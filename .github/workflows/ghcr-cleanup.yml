@@ -1,0 +1,62 @@
+name: GHCR cleanup
+
+# Weekly cleanup of old dev images in ghcr.io/saifer88/saas-gestionale:
+# - sha-* tags older than 30 days, keeping the 10 most recent;
+# - untagged versions older than 1 day.
+# Version tags (X.Y.Z, X.Y) and the moving "master" tag never match and are kept.
+# Requires the repository secret GHCR_CLEANUP_TOKEN (classic PAT with
+# read:packages + delete:packages); without it the job is skipped with a notice.
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Only list what would be deleted'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Check cleanup token
+        id: token
+        env:
+          GHCR_CLEANUP_TOKEN: ${{ secrets.GHCR_CLEANUP_TOKEN }}
+        run: |
+          if [ -z "$GHCR_CLEANUP_TOKEN" ]; then
+            echo "::notice::GHCR_CLEANUP_TOKEN is not set, skipping GHCR cleanup"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Delete old sha-* dev images
+        if: steps.token.outputs.present == 'true'
+        uses: snok/container-retention-policy@v3.1.0
+        with:
+          account: user
+          token: ${{ secrets.GHCR_CLEANUP_TOKEN }}
+          image-names: saas-gestionale
+          image-tags: 'sha-*'
+          tag-selection: tagged
+          cut-off: 30d
+          keep-n-most-recent: 10
+          dry-run: ${{ inputs.dry-run || false }}
+
+      - name: Delete untagged versions
+        if: steps.token.outputs.present == 'true'
+        uses: snok/container-retention-policy@v3.1.0
+        with:
+          account: user
+          token: ${{ secrets.GHCR_CLEANUP_TOKEN }}
+          image-names: saas-gestionale
+          tag-selection: untagged
+          cut-off: 1d
+          dry-run: ${{ inputs.dry-run || false }}

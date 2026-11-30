@@ -12,11 +12,26 @@ prepagati e contabilità, con ogni studio isolato dagli altri.
 - Maven 3.9+
 - PostgreSQL (produzione/remoto) o H2 (sviluppo locale)
 
-### Dev mode (hot reload, H2 locale)
+### Chiavi JWT locali (una tantum)
+La coppia di chiavi JWT per dev/test sta in `config/jwt/` (git-ignored, fuori dal
+classpath: non finisce in nessun artefatto). Se avevi già le chiavi in
+`src/main/resources/`, spostale:
 ```bash
-./mvnw quarkus:dev
+mkdir -p config/jwt && mv src/main/resources/jwtRS256.key src/main/resources/jwtRS256.pub config/jwt/
 ```
-API su `http://localhost:8080/api`. Swagger UI su `http://localhost:8080/q/swagger-ui`.
+Su un clone nuovo, generale:
+```bash
+mkdir -p config/jwt \
+  && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out config/jwt/jwtRS256.key \
+  && openssl pkey -in config/jwt/jwtRS256.key -pubout -out config/jwt/jwtRS256.pub
+```
+
+### Dev mode (hot reload, H2 locale, JVM)
+```bash
+./mvnw quarkus:dev    # oppure: quarkus dev
+```
+API su `http://localhost:8080/api`. Swagger UI su `http://localhost:8080/q/swagger-ui`
+(solo in dev/test: nell'immagine di produzione è disattivata).
 
 ### Test
 ```bash
@@ -29,6 +44,141 @@ Lo schema è gestito da **Liquibase** (eseguito automaticamente all'avvio in dev
 ./mvnw liquibase:update     # applica
 ./mvnw liquibase:validate   # valida checksum
 ```
+
+---
+
+## 🐳 Docker & CI/CD
+
+Ambienti:
+- **Locale**: JVM in dev mode (`quarkus dev`), H2. Nessun container.
+- **Dev e prod**: stack Docker su Portainer CE (stesso host amd64), immagine **nativa**
+  da GHCR `ghcr.io/saifer88/saas-gestionale` + PostgreSQL in un container accanto.
+
+Il deploy è manuale in Portainer: la CI costruisce e pubblica solo le immagini.
+Reverse proxy/HTTPS sono esterni al progetto; lo stack pubblica solo la porta dell'app.
+
+### Build dell'immagine in locale (opzionale)
+Non serve GraalVM: l'eseguibile nativo è compilato nel builder Mandrel (multi-stage).
+```bash
+docker build -f src/main/docker/Dockerfile.native-multistage --platform linux/amd64 -t saas-gestionale:local .
+```
+L'immagine è solo linux/amd64: su Apple Silicon la build gira in emulazione ed è molto
+lenta. Il percorso normale è la CI.
+
+### Chiavi JWT per gli stack
+Ogni ambiente (dev, prod) ha la **sua** coppia di chiavi. Generale fuori dal repo:
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-prod.key
+openssl pkey -in jwt-prod.key -pubout -out jwt-prod.pub
+```
+Negli stack le chiavi si passano come **corpo PEM su una riga** (senza le righe
+`-----BEGIN/END-----`):
+```bash
+grep -v -- ----- jwt-prod.key | tr -d '\n'   # valore di JWT_PRIVATE_KEY
+grep -v -- ----- jwt-prod.pub | tr -d '\n'   # valore di JWT_PUBLIC_KEY
+```
+Incolla i due valori nelle variabili d'ambiente dello stack, poi conserva le chiavi in
+un posto sicuro (non nel repo). Cambiare la chiave invalida i token già emessi.
+
+### Variabili dello stack
+Template unico per dev e prod: `deploy/portainer/stack.yml`; esempio in
+`deploy/portainer/stack.env.example`.
+
+| Variabile | Obbligatoria | Default | Descrizione |
+|-----------|:---:|---------|-------------|
+| `IMAGE_TAG` | sì | — | `master` per dev, `X.Y.Z` per prod |
+| `APP_PORT` | no | `8080` | Porta host dell'app (diversa per ogni stack) |
+| `POSTGRES_DB` | no | `gestionale` | Nome database |
+| `POSTGRES_USER` | no | `gestionale` | Utente database |
+| `POSTGRES_PASSWORD` | sì | — | Password database |
+| `CORS_ORIGINS` | sì | — | Origin consentiti, separati da virgola |
+| `JWT_PRIVATE_KEY` | sì | — | Chiave privata (PKCS#8), corpo PEM su una riga |
+| `JWT_PUBLIC_KEY` | sì | — | Chiave pubblica, corpo PEM su una riga |
+| `BACKUP_SCHEDULE` | no | `@daily` | Pianificazione del pg_dump (formato cron) |
+| `BACKUP_KEEP_DAYS` | no | `7` | Dump giornalieri conservati |
+| `BACKUP_KEEP_WEEKS` | no | `4` | Dump settimanali conservati |
+| `BACKUP_KEEP_MONTHS` | no | `6` | Dump mensili conservati |
+
+L'app riceve `DB_URL`/`DB_USER`/`DB_PASSWORD` dallo stack (derivati dalle `POSTGRES_*`)
+e parte solo quando il db è healthy: Liquibase migra lo schema all'avvio.
+
+### Deploy in Portainer CE
+1. Dopo il primo push su GHCR rendi pubblico il package (GitHub → Packages →
+   `saas-gestionale` → Package settings → Change visibility → Public), oppure aggiungi
+   le credenziali GHCR nei registry di Portainer.
+2. **Stacks → Add stack → Web editor**: incolla `deploy/portainer/stack.yml`.
+3. In **Environment variables** imposta le variabili (o carica un file `.env` ricavato da
+   `stack.env.example`). Usa un nome di stack diverso per dev e prod
+   (es. `gestionale-dev`, `gestionale-prod`): Portainer separa volumi e reti per stack.
+4. **Deploy the stack**.
+
+Aggiornare: dev segue il tag mobile `master`, quindi nello stack usa **Update the stack**
+con *Re-pull image*. Per prod cambia `IMAGE_TAG` alla nuova versione e aggiorna.
+
+### Primo admin
+Il primo account si crea da SQL, dalla console del container `db`
+(Containers → `…-db-1` → Console → `/bin/sh`):
+```bash
+psql -U gestionale -d gestionale
+```
+```sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+INSERT INTO studio (id, name, is_active, created_at, updated_at)
+  VALUES (gen_random_uuid(), 'Studio Paola', TRUE, now(), now());
+INSERT INTO account (id, studio_id, email, password_hash, display_name, role_raw, is_active, created_at, updated_at)
+  SELECT gen_random_uuid(), id, 'admin@example.com', crypt('<password>', gen_salt('bf', 10)),
+         'Admin', 'admin', TRUE, now(), now()
+  FROM studio WHERE name = 'Studio Paola';
+```
+Poi `POST /api/auth/login` con quelle credenziali; gli altri studi/account si creano via
+`/api/admin`.
+
+### CI e flusso di release
+Workflow `.github/workflows/ci.yml`:
+
+| Evento | Job | Immagine |
+|--------|-----|----------|
+| Pull request | test | — |
+| Push su `master` | test → build nativa → smoke test → push | `master` (mobile) + `sha-<7 caratteri>` |
+| Tag `vX.Y.Z` | test → build nativa → smoke test → push | `X.Y.Z` + `X.Y` (nessun `latest`) |
+| Push su `release/**` | test | — |
+
+Lo smoke test (`.github/scripts/native-smoke.sh`) avvia l'immagine contro PostgreSQL 16
+con chiavi JWT da env e verifica health, login, `GET /api/overview` e Swagger UI spenta (404).
+
+Flusso:
+- `master` è il branch "dev", sempre funzionante: ogni push produce l'immagine `master`
+  (da deployare sullo stack dev).
+- Release:
+  ```bash
+  git switch -c release/1.2 master
+  git push -u origin release/1.2
+  git tag v1.2.0 && git push origin v1.2.0     # → immagini 1.2.0 e 1.2
+  ```
+- Hotfix: commit su `release/1.2`, poi nuovo tag patch (i tag non si spostano mai):
+  ```bash
+  git tag v1.2.1 && git push origin v1.2.1     # → immagini 1.2.1 e 1.2
+  ```
+- Quando prod è stabile, merge manuale di `release/1.2` su `master`.
+
+### Backup
+Il servizio `backup` (`prodrigestivill/postgres-backup-local`) esegue un `pg_dump`
+pianificato nel volume `pgbackups` (`/backups/daily|weekly|monthly`, più
+`/backups/last/<db>-latest.sql.gz`) con la retention delle variabili `BACKUP_KEEP_*`.
+
+Ripristino (su un database vuoto, con l'app ferma), dall'host:
+```bash
+docker exec <stack>-backup-1 cat /backups/last/gestionale-latest.sql.gz \
+  | gunzip -c | docker exec -i <stack>-db-1 psql -U gestionale -d gestionale
+```
+
+### Cleanup GHCR
+Workflow `.github/workflows/ghcr-cleanup.yml`, settimanale (lunedì 03:00 UTC) o manuale
+(con opzione *dry-run*). Cancella le immagini `sha-*` più vecchie di 30 giorni tenendo
+le 10 più recenti, e le versioni senza tag. Non tocca mai `master` né i tag di versione.
+Richiede il secret di repository `GHCR_CLEANUP_TOKEN`: un PAT *classic* con scope
+`read:packages` e `delete:packages` (il `GITHUB_TOKEN` non supporta i filtri per tag).
+Senza secret il job si salta con un avviso.
 
 ---
 

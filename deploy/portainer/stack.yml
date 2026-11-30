@@ -1,0 +1,70 @@
+# =========================================================================
+# Gestionale Paola - Portainer CE stack template (dev AND prod)
+# =========================================================================
+# One template for both environments: create two stacks in Portainer
+# (Stacks -> Add stack -> Web editor) and paste this file in each, then set the
+# environment variables per stack (see stack.env.example):
+#   - IMAGE_TAG: "master" for dev, "X.Y.Z" for prod
+#   - APP_PORT:  a distinct host port per stack (e.g. 8081 dev, 8080 prod)
+#   - POSTGRES_PASSWORD, CORS_ORIGINS, JWT_PRIVATE_KEY, JWT_PUBLIC_KEY:
+#     different values per environment
+# Portainer prefixes volumes and networks with the stack name, so dev and prod
+# stay isolated on the same host. Only the app port is published; the reverse
+# proxy / HTTPS is managed outside this project.
+# =========================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gestionale}
+      POSTGRES_USER: ${POSTGRES_USER:-gestionale}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  app:
+    image: ghcr.io/saifer88/saas-gestionale:${IMAGE_TAG:?IMAGE_TAG is required (master for dev, X.Y.Z for prod)}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-gestionale}
+      DB_USER: ${POSTGRES_USER:-gestionale}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?JWT_PRIVATE_KEY is required}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?JWT_PUBLIC_KEY is required}
+
+  backup:
+    image: prodrigestivill/postgres-backup-local:16
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB:-gestionale}
+      POSTGRES_USER: ${POSTGRES_USER:-gestionale}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      SCHEDULE: ${BACKUP_SCHEDULE:-@daily}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+      BACKUP_KEEP_WEEKS: ${BACKUP_KEEP_WEEKS:-4}
+      BACKUP_KEEP_MONTHS: ${BACKUP_KEEP_MONTHS:-6}
+      HEALTHCHECK_PORT: 8080
+    volumes:
+      - pgbackups:/backups
+
+volumes:
+  pgdata:
+  pgbackups:

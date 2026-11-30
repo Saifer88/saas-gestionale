@@ -144,9 +144,16 @@ con Bean Validation, path) già definito per tutti gli endpoint.
 
 ## Phase 5: Produzione 🚀
 - [x] Autenticazione (JWT) e autorizzazione (ruoli) — vedi Phase 1b
-- [ ] Hardening config PostgreSQL (pool, segreti via env) e chiave JWT via secret
+- [ ] Hardening config PostgreSQL (pool)
+- [x] Segreti DB/CORS via env dello stack
+- [x] Chiave JWT via secret (env, fuori dal classpath): in locale `config/jwt/`, negli stack `JWT_PRIVATE_KEY`/`JWT_PUBLIC_KEY`
+- [x] Swagger UI disattivata in prod
 - [ ] Più operatori per studio (estensione del modello account)
-- [ ] Dockerizzazione e CI/CD
+- [x] Dockerizzazione e CI/CD
+  - Immagine nativa multi-stage (Mandrel, linux/amd64): `src/main/docker/Dockerfile.native-multistage`
+  - CI GitHub Actions: test su ogni PR/push, build + smoke test + push su GHCR da `master` e dai tag `vX.Y.Z`
+  - Stack Portainer con PostgreSQL + backup giornaliero: `deploy/portainer/stack.yml`
+  - Cleanup settimanale delle immagini dev su GHCR
 
 ## Fuori ambito MVP
 Pagamenti manuali, acconti, rimborsi, allocazioni pagamento→addebito, saldi storici

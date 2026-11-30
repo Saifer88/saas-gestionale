@@ -1,0 +1,40 @@
+####
+# Multi-stage build of the Quarkus native (GraalVM/Mandrel) image.
+# No local GraalVM is needed: the native executable is compiled inside the
+# Mandrel builder image, then copied into a minimal UBI runtime image.
+#
+# Build (from the repository root, build context = repo root):
+#
+# docker build -f src/main/docker/Dockerfile.native-multistage --platform linux/amd64 -t saas-gestionale:local .
+#
+# The target is linux/amd64 only. On Apple Silicon the build runs under emulation
+# and is very slow: the normal build path is the CI workflow (.github/workflows/ci.yml).
+#
+# Runtime configuration (env): DB_URL, DB_USER, DB_PASSWORD, CORS_ORIGINS,
+# JWT_PRIVATE_KEY, JWT_PUBLIC_KEY. See deploy/portainer/stack.yml.
+###
+
+## Stage 1: build the native executable with Mandrel
+FROM quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-21 AS build
+USER root
+RUN mkdir -p /code && chown quarkus:quarkus /code
+USER quarkus
+WORKDIR /code
+COPY --chown=quarkus:quarkus --chmod=0755 mvnw ./
+COPY --chown=quarkus:quarkus pom.xml ./
+COPY --chown=quarkus:quarkus .mvn .mvn
+# Dependencies in their own layer, reused while pom.xml is unchanged.
+RUN ./mvnw -B -q org.apache.maven.plugins:maven-dependency-plugin:3.8.1:go-offline
+COPY --chown=quarkus:quarkus src src
+RUN ./mvnw -B package -Dnative -DskipTests
+
+## Stage 2: minimal runtime image
+FROM registry.access.redhat.com/ubi9/ubi-minimal:9.7
+WORKDIR /work/
+RUN chown 1001 /work \
+    && chmod "g+rwX" /work \
+    && chown 1001:root /work
+COPY --from=build --chown=1001:root --chmod=0755 /code/target/*-runner /work/application
+EXPOSE 8080
+USER 1001
+ENTRYPOINT ["./application", "-Dquarkus.http.host=0.0.0.0"]
