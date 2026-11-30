@@ -65,7 +65,16 @@ class ResourceRegistrationSmokeTest {
     }
 
     @Test
+    @TestSecurity(user = "smoke@test", roles = "user")
+    @JwtSecurity(claims = @Claim(key = "studio_id", value = STUDIO))
+    void reportIsServed() {
+        given().when().get("/api/report").then().statusCode(200);
+        given().when().get("/api/report/forfettario").then().statusCode(200);
+    }
+
+    @Test
     void anonymousIsRejected() {
         given().when().get("/api/expenses").then().statusCode(401);
+        given().when().get("/api/report").then().statusCode(401);
     }
 }

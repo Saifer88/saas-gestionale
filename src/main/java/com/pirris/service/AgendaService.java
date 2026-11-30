@@ -19,15 +19,27 @@ import com.pirris.dto.agenda.SessionParticipantDto;
 import com.pirris.dto.agenda.UnavailabilityDraftDto;
 import com.pirris.dto.agenda.UnavailabilityDto;
 import com.pirris.mapper.AgendaMapper;
+import com.pirris.model.ClientModel;
+import com.pirris.model.CourseModel;
+import com.pirris.model.LessonPackageModel;
+import com.pirris.model.SessionParticipantModel;
+import com.pirris.model.TrainingServiceModel;
 import com.pirris.model.TrainingSessionModel;
 import com.pirris.model.UnavailabilityModel;
+import com.pirris.model.enums.SessionStatus;
+import com.pirris.repository.ClientRepository;
+import com.pirris.repository.CourseRepository;
+import com.pirris.repository.LessonPackageRepository;
 import com.pirris.repository.SessionParticipantRepository;
+import com.pirris.repository.TrainingServiceRepository;
 import com.pirris.repository.TrainingSessionRepository;
 import com.pirris.repository.UnavailabilityRepository;
+import com.pirris.resource.error.BusinessRuleException;
 import com.pirris.resource.error.NotFoundException;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 /**
  * Business logic for the Agenda view: the day/week/month calendar, sessions
@@ -36,8 +48,16 @@ import jakarta.inject.Inject;
  * {@link CalendarSlotDto} for the calendar. All data access goes through
  * tenant-aware repositories.
  *
- * <p>Reads are implemented; writes are stubs. Overlap validation and slot
- * suggestion belong to the Phase 3 {@code SchedulingService}.</p>
+ * <p>Writes resolve every referenced id (service, course, client, package) in
+ * the current studio first (404). Sessions, participants and unavailability
+ * blocks are physically deleted; deleting a session removes its participants.
+ * A participant's package must not be expired at the session start (400). A
+ * session saved as PLANNED must not overlap another PLANNED session or an
+ * unavailability block (409, {@link SchedulingService}). A status change on
+ * update must follow the transition table, and a session that is or becomes
+ * COMPLETED (on create, update or participant writes) passes the completion
+ * check on expiry and credits (400, {@link SessionService}). The client
+ * preference snapshot is deferred.</p>
  */
 @ApplicationScoped
 public class AgendaService {
@@ -52,7 +72,28 @@ public class AgendaService {
     UnavailabilityRepository unavailabilities;
 
     @Inject
+    ClientRepository clients;
+
+    @Inject
+    TrainingServiceRepository services;
+
+    @Inject
+    CourseRepository courses;
+
+    @Inject
+    LessonPackageRepository packages;
+
+    @Inject
     AgendaMapper mapper;
+
+    @Inject
+    PackageService packageService;
+
+    @Inject
+    SchedulingService scheduling;
+
+    @Inject
+    SessionService sessionRules;
 
     /**
      * Calendar blocks of the range containing {@code reference}: non-cancelled
@@ -101,43 +142,85 @@ public class AgendaService {
         return mapper.toSessionDetail(session, mapper.toParticipantDtos(participants.listBySession(session.id)));
     }
 
-    /** Creates a session with its participants. */
+    /**
+     * Creates a session with its participants. Every referenced id (service,
+     * course, each participant's client and package) must be in the studio (404)
+     * and is checked before anything is persisted.
+     */
+    @Transactional
     public SessionDetailDto createSession(SessionDraftDto draft) {
-        // TODO(Phase 3): overlap validation via SchedulingService, tenant-check referenced ids,
-        // persist session + participants, client preference snapshot.
-        throw new UnsupportedOperationException("AgendaService.createSession not yet implemented");
+        checkReferences(draft);
+        TrainingSessionModel session = new TrainingSessionModel();
+        mapper.applySessionDraft(session, draft);
+        scheduling.checkPlannedSlot(session);
+        sessions.persistForTenant(session);
+        insertParticipants(session.id, draft.participants());
+        sessionRules.enforceCompletion(session);
+        return sessionDetail(session.id);
     }
 
-    /** Updates a session and its participants. */
+    /**
+     * Updates a session. When the draft carries a participant list it replaces
+     * the current one; a null list leaves the participants untouched.
+     */
+    @Transactional
     public SessionDetailDto updateSession(UUID id, SessionDraftDto draft) {
-        // TODO(Phase 3): overlap validation via SchedulingService, tenant-check referenced ids,
-        // apply the draft, client preference snapshot.
-        throw new UnsupportedOperationException("AgendaService.updateSession not yet implemented");
+        TrainingSessionModel session = requireSession(id);
+        checkReferences(draft);
+        SessionStatus before = session.status;
+        LocalDateTime startBefore = session.startDate;
+        mapper.applySessionDraft(session, draft);
+        SessionService.checkTransition(before, session.status);
+        scheduling.checkPlannedSlot(session);
+        if (draft.participants() != null) {
+            participants.deleteBySession(session.id);
+            insertParticipants(session.id, draft.participants());
+        } else if (!session.startDate.equals(startBefore)) {
+            sessionRules.checkParticipantsBookable(session);
+        }
+        sessionRules.enforceCompletion(session);
+        return sessionDetail(session.id);
     }
 
-    /** Deletes a session and its participants. */
+    /** Physically deletes a session together with all its participants. */
+    @Transactional
     public void deleteSession(UUID id) {
-        // TODO(Phase 3): decide physical delete vs status CANCELLED; remove participants.
-        throw new UnsupportedOperationException("AgendaService.deleteSession not yet implemented");
+        TrainingSessionModel session = requireSession(id);
+        participants.deleteBySession(session.id);
+        sessions.delete(session);
     }
 
-    /** Adds a participant to a session. */
+    /** Adds a participant to a session; client and optional package must be in the studio
+     * (404) and the package must belong to that client (400). */
+    @Transactional
     public SessionParticipantDto addParticipant(UUID sessionId, SessionParticipantDraftDto draft) {
-        // TODO: require the session in the studio, tenant-check client/package, persist.
-        throw new UnsupportedOperationException("AgendaService.addParticipant not yet implemented");
+        TrainingSessionModel session = requireSession(sessionId);
+        checkParticipantRefs(draft, session.startDate);
+        SessionParticipantModel participant = new SessionParticipantModel();
+        mapper.applyParticipantDraft(participant, draft);
+        participant.sessionId = session.id;
+        participants.persistForTenant(participant);
+        sessionRules.enforceCompletion(session);
+        return mapper.toParticipantDto(participant);
     }
 
-    /** Updates a participant of a session. */
+    /** Updates a participant of a session; 404 when it belongs to another session. */
+    @Transactional
     public SessionParticipantDto updateParticipant(UUID sessionId, UUID participantId,
             SessionParticipantDraftDto draft) {
-        // TODO: require the participant in the studio and belonging to sessionId, apply the draft.
-        throw new UnsupportedOperationException("AgendaService.updateParticipant not yet implemented");
+        TrainingSessionModel session = requireSession(sessionId);
+        SessionParticipantModel participant = requireParticipant(sessionId, participantId);
+        checkParticipantRefs(draft, session.startDate);
+        mapper.applyParticipantDraft(participant, draft);
+        sessionRules.enforceCompletion(session);
+        return mapper.toParticipantDto(participant);
     }
 
-    /** Removes a participant from a session. */
+    /** Removes a participant from a session (physical delete). */
+    @Transactional
     public void removeParticipant(UUID sessionId, UUID participantId) {
-        // TODO: require the participant in the studio and belonging to sessionId, delete it.
-        throw new UnsupportedOperationException("AgendaService.removeParticipant not yet implemented");
+        requireSession(sessionId);
+        participants.delete(requireParticipant(sessionId, participantId));
     }
 
     // ---- unavailability ----
@@ -147,22 +230,74 @@ public class AgendaService {
         return mapper.toUnavailabilityDto(requireUnavailability(id));
     }
 
-    /** Creates an unavailability block. */
+    /** Creates an unavailability block; the end must follow the start (400). */
+    @Transactional
     public UnavailabilityDto createUnavailability(UnavailabilityDraftDto draft) {
-        // TODO(Phase 3): validate start < end and overlaps via SchedulingService, persist.
-        throw new UnsupportedOperationException("AgendaService.createUnavailability not yet implemented");
+        checkRange(draft);
+        UnavailabilityModel block = new UnavailabilityModel();
+        mapper.applyUnavailabilityDraft(block, draft);
+        unavailabilities.persistForTenant(block);
+        return mapper.toUnavailabilityDto(block);
     }
 
-    /** Updates an unavailability block. */
+    /** Updates an unavailability block; the end must follow the start (400). */
+    @Transactional
     public UnavailabilityDto updateUnavailability(UUID id, UnavailabilityDraftDto draft) {
-        // TODO(Phase 3): require the block in the studio, validate, apply the draft.
-        throw new UnsupportedOperationException("AgendaService.updateUnavailability not yet implemented");
+        UnavailabilityModel block = requireUnavailability(id);
+        checkRange(draft);
+        mapper.applyUnavailabilityDraft(block, draft);
+        return mapper.toUnavailabilityDto(block);
     }
 
     /** Deletes an unavailability block (physical: the table has no archived flag). */
+    @Transactional
     public void deleteUnavailability(UUID id) {
-        // TODO: deleteByIdForTenant, 404 when nothing was removed.
-        throw new UnsupportedOperationException("AgendaService.deleteUnavailability not yet implemented");
+        if (!unavailabilities.deleteByIdForTenant(id)) {
+            throw NotFoundException.of("Unavailability", id);
+        }
+    }
+
+    private void insertParticipants(UUID sessionId, List<SessionParticipantDraftDto> drafts) {
+        if (drafts == null) {
+            return;
+        }
+        for (SessionParticipantDraftDto draft : drafts) {
+            SessionParticipantModel participant = new SessionParticipantModel();
+            mapper.applyParticipantDraft(participant, draft);
+            participant.sessionId = sessionId;
+            participants.persistForTenant(participant);
+        }
+    }
+
+    private void checkReferences(SessionDraftDto draft) {
+        if (draft.serviceId() != null) {
+            requireService(draft.serviceId());
+        }
+        if (draft.courseId() != null) {
+            requireCourse(draft.courseId());
+        }
+        if (draft.participants() != null) {
+            draft.participants().forEach(participant -> checkParticipantRefs(participant, draft.startDate()));
+        }
+    }
+
+    /** Client and package in the studio (404), package owned by the client and not expired at
+     * {@code sessionStart} (400). */
+    private void checkParticipantRefs(SessionParticipantDraftDto draft, LocalDateTime sessionStart) {
+        requireClient(draft.clientId());
+        if (draft.packageId() != null) {
+            LessonPackageModel lessonPackage = requirePackage(draft.packageId());
+            if (!lessonPackage.clientId.equals(draft.clientId())) {
+                throw new BusinessRuleException("Il pacchetto non appartiene al cliente.");
+            }
+            packageService.checkBookable(lessonPackage, sessionStart);
+        }
+    }
+
+    private static void checkRange(UnavailabilityDraftDto draft) {
+        if (!draft.endDate().isAfter(draft.startDate())) {
+            throw new BusinessRuleException("La fine deve essere successiva all'inizio.");
+        }
     }
 
     private TrainingSessionModel requireSession(UUID id) {
@@ -173,5 +308,31 @@ public class AgendaService {
     private UnavailabilityModel requireUnavailability(UUID id) {
         return unavailabilities.findByIdForTenant(id)
                 .orElseThrow(() -> NotFoundException.of("Unavailability", id));
+    }
+
+    private SessionParticipantModel requireParticipant(UUID sessionId, UUID participantId) {
+        return participants.findByIdForTenant(participantId)
+                .filter(participant -> participant.sessionId.equals(sessionId))
+                .orElseThrow(() -> NotFoundException.of("SessionParticipant", participantId));
+    }
+
+    private ClientModel requireClient(UUID id) {
+        return clients.findByIdForTenant(id)
+                .orElseThrow(() -> NotFoundException.of("Client", id));
+    }
+
+    private TrainingServiceModel requireService(UUID id) {
+        return services.findByIdForTenant(id)
+                .orElseThrow(() -> NotFoundException.of("TrainingService", id));
+    }
+
+    private CourseModel requireCourse(UUID id) {
+        return courses.findByIdForTenant(id)
+                .orElseThrow(() -> NotFoundException.of("Course", id));
+    }
+
+    private LessonPackageModel requirePackage(UUID id) {
+        return packages.findByIdForTenant(id)
+                .orElseThrow(() -> NotFoundException.of("LessonPackage", id));
     }
 }

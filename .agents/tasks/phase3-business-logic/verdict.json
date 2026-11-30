@@ -1,0 +1,10 @@
+{
+  "verdict": "APPROVED",
+  "summary": "Phase 3 implements plan.md items 1-6 and decisions D1-D3/E1-E5: derived package credits and expiry, PLANNED-only overlap/unavailability checks with free slots, session transitions with idempotent completion and reschedule, derived client balance/history/potential income, and idempotent course occurrence generation with the deactivation cascade. ./mvnw test: 77 tests, 0 failures. /api/payments and /api/overview still 501, no schema/ledger/consumption table, money in long cents, all new data access through TenantRepository, PLAN.md updated. Only non-blocking notes remain.",
+  "findings": [
+    "Expiry not re-checked when a session moves (non-blocking): PUT /agenda/sessions/{id} without participants and POST .../reschedule change startDate without re-validating existing participants' packages; re-run checkBookable on start change or rely on the completion check.",
+    "Overlap check is not serialized (non-blocking): checkPlannedSlot reads then writes without a lock, so concurrent PLANNED writes into the same slot can both succeed; acceptable for a single trainer.",
+    "Zero-amount course lessons in history (non-blocking): completed course occurrences whose enrollment has no package add 0-cent 'lesson' entries to client history; filter priceCents == 0 if unwanted."
+  ],
+  "reviewDoc": "/Users/pirrima001/coding/personal/saas-gestionale/.agents/tasks/phase3-business-logic/review.md"
+}

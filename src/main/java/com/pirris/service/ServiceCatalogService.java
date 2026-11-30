@@ -18,13 +18,12 @@ import com.pirris.resource.error.NotFoundException;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 /**
  * Business logic for the Servizi view: the catalogue of training services and
  * their rates. All data access goes through tenant-aware repositories.
  * Services and rates are archived, never physically deleted.
- *
- * <p>Reads are implemented; writes are stubs until the write flow is built.</p>
  */
 @ApplicationScoped
 public class ServiceCatalogService {
@@ -57,55 +56,66 @@ public class ServiceCatalogService {
     }
 
     /** Creates a service from the draft. */
+    @Transactional
     public TrainingServiceDto create(TrainingServiceDraftDto draft) {
-        // TODO: map the draft onto a new TrainingServiceModel and persist it for the tenant.
-        throw new UnsupportedOperationException("ServiceCatalogService.create not yet implemented");
+        TrainingServiceModel service = new TrainingServiceModel();
+        mapper.applyServiceDraft(service, draft);
+        services.persistForTenant(service);
+        return mapper.toDto(service, List.of());
     }
-
-    /** Updates an existing service from the draft. */
+    /** Updates an existing service from the draft; returns it with all its rates. */
+    @Transactional
     public TrainingServiceDto update(UUID id, TrainingServiceDraftDto draft) {
-        // TODO: require the service in the studio, apply the draft.
-        throw new UnsupportedOperationException("ServiceCatalogService.update not yet implemented");
+        TrainingServiceModel service = requireService(id);
+        mapper.applyServiceDraft(service, draft);
+        return mapper.toDto(service, mapper.toRateDtos(rates.listByServices(List.of(id), true)));
     }
-
     /** Archives a service (soft delete). */
+    @Transactional
     public void archive(UUID id) {
-        // TODO: require the service in the studio, set archived = true.
-        throw new UnsupportedOperationException("ServiceCatalogService.archive not yet implemented");
+        requireService(id).archived = true;
     }
-
     /** Restores an archived service. */
+    @Transactional
     public void restore(UUID id) {
-        // TODO: require the service in the studio, set archived = false.
-        throw new UnsupportedOperationException("ServiceCatalogService.restore not yet implemented");
+        requireService(id).archived = false;
     }
-
-    /** Adds a rate to a service. */
+    /** Adds a rate to a service; 404 when the service is not in the studio. */
+    @Transactional
     public ServiceRateDto addRate(UUID serviceId, ServiceRateDraftDto draft) {
-        // TODO: require the service in the studio, persist a new ServiceRateModel for it.
-        throw new UnsupportedOperationException("ServiceCatalogService.addRate not yet implemented");
+        requireService(serviceId);
+        ServiceRateModel rate = new ServiceRateModel();
+        mapper.applyRateDraft(rate, draft);
+        rate.serviceId = serviceId;
+        rates.persistForTenant(rate);
+        return mapper.toRateDto(rate);
     }
-
     /** Updates a rate of a service. */
+    @Transactional
     public ServiceRateDto updateRate(UUID serviceId, UUID rateId, ServiceRateDraftDto draft) {
-        // TODO: require the rate in the studio and belonging to serviceId, apply the draft.
-        throw new UnsupportedOperationException("ServiceCatalogService.updateRate not yet implemented");
+        ServiceRateModel rate = requireRate(serviceId, rateId);
+        mapper.applyRateDraft(rate, draft);
+        return mapper.toRateDto(rate);
     }
-
     /** Archives a rate (soft delete). */
+    @Transactional
     public void archiveRate(UUID serviceId, UUID rateId) {
-        // TODO: require the rate in the studio and belonging to serviceId, set archived = true.
-        throw new UnsupportedOperationException("ServiceCatalogService.archiveRate not yet implemented");
+        requireRate(serviceId, rateId).archived = true;
     }
-
     /** Restores an archived rate. */
+    @Transactional
     public void restoreRate(UUID serviceId, UUID rateId) {
-        // TODO: require the rate in the studio and belonging to serviceId, set archived = false.
-        throw new UnsupportedOperationException("ServiceCatalogService.restoreRate not yet implemented");
+        requireRate(serviceId, rateId).archived = false;
     }
-
     private TrainingServiceModel requireService(UUID id) {
         return services.findByIdForTenant(id)
                 .orElseThrow(() -> NotFoundException.of("TrainingService", id));
+    }
+    /** A rate of the studio that belongs to {@code serviceId}; 404 otherwise. */
+    private ServiceRateModel requireRate(UUID serviceId, UUID rateId) {
+        requireService(serviceId);
+        return rates.findByIdForTenant(rateId)
+                .filter(rate -> rate.serviceId.equals(serviceId))
+                .orElseThrow(() -> NotFoundException.of("ServiceRate", rateId));
     }
 }

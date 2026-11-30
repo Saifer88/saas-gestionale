@@ -1,7 +1,6 @@
 package com.pirris.model.enums;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
  * Kind of a {@code lesson_package}, persisted in {@code kind_raw}.
@@ -18,7 +17,6 @@ public enum PackageKind {
         this.raw = raw;
     }
 
-    @JsonValue
     public String raw() {
         return raw;
     }
@@ -27,7 +25,11 @@ public enum PackageKind {
         return RawEnums.fromRaw(values(), PackageKind::raw, value, LESSONS);
     }
 
-    /** Strict JSON deserialization: unknown tokens are rejected (400). */
+    /**
+     * Strict JSON deserialization: accepts the Java name or the raw value,
+     * case-insensitively; unknown tokens are rejected (400). JSON output is the
+     * Java name.
+     */
     @JsonCreator
     public static PackageKind fromJson(String value) {
         return RawEnums.parse(PackageKind.class, values(), PackageKind::raw, value);

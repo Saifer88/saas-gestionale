@@ -1,0 +1,32 @@
+ M PLAN.md
+ M src/main/java/com/pirris/mapper/AgendaMapper.java
+ M src/main/java/com/pirris/mapper/CourseMapper.java
+ M src/main/java/com/pirris/mapper/ExpenseMapper.java
+ M src/main/java/com/pirris/mapper/LessonPackageMapper.java
+ M src/main/java/com/pirris/mapper/ServiceCatalogMapper.java
+ M src/main/java/com/pirris/model/enums/AccountRole.java
+ M src/main/java/com/pirris/model/enums/ExpenseKind.java
+ M src/main/java/com/pirris/model/enums/InvoiceStatus.java
+ M src/main/java/com/pirris/model/enums/PackageKind.java
+ M src/main/java/com/pirris/model/enums/PaymentMethod.java
+ M src/main/java/com/pirris/model/enums/SessionStatus.java
+ M src/main/java/com/pirris/repository/CourseParticipantRepository.java
+ M src/main/java/com/pirris/repository/CourseRepository.java
+ M src/main/java/com/pirris/repository/SessionParticipantRepository.java
+ M src/main/java/com/pirris/resource/CourseResource.java
+ M src/main/java/com/pirris/resource/ServiceCatalogResource.java
+ M src/main/java/com/pirris/service/AgendaService.java
+ M src/main/java/com/pirris/service/CourseService.java
+ M src/main/java/com/pirris/service/ExpenseService.java
+ M src/main/java/com/pirris/service/LessonPackageService.java
+ M src/main/java/com/pirris/service/ServiceCatalogService.java
+?? .agents/tasks/phase3-business-logic/
+?? .agents/tasks/write-endpoints/
+?? src/main/java/com/pirris/resource/error/BusinessRuleException.java
+?? src/main/java/com/pirris/resource/error/BusinessRuleExceptionMapper.java
+?? src/test/java/com/pirris/resource/AgendaWriteTest.java
+?? src/test/java/com/pirris/resource/CourseWriteTest.java
+?? src/test/java/com/pirris/resource/ExpenseWriteTest.java
+?? src/test/java/com/pirris/resource/LessonPackageWriteTest.java
+?? src/test/java/com/pirris/resource/NotImplementedStubTest.java
+?? src/test/java/com/pirris/resource/ServiceCatalogWriteTest.java

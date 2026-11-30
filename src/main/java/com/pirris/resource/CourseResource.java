@@ -9,7 +9,9 @@ import org.jboss.resteasy.reactive.RestQuery;
 import com.pirris.dto.course.CourseDetailDto;
 import com.pirris.dto.course.CourseDraftDto;
 import com.pirris.dto.course.CourseEnrollmentDraftDto;
+import com.pirris.dto.course.CourseOccurrencesDto;
 import com.pirris.dto.course.CourseSummaryDto;
+import com.pirris.dto.course.OccurrenceGenerationDraftDto;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.validation.Valid;
@@ -24,8 +26,8 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 /**
- * Serves the Corsi screen: course templates (CRUD, deactivate/reactivate) and
- * enrollments. Implemented by {@code CourseResourceImpl}. Every endpoint is
+ * Serves the Corsi screen: course templates (CRUD, deactivate/reactivate),
+ * occurrence generation and enrollments. Implemented by {@code CourseResourceImpl}. Every endpoint is
  * tenant-scoped through the service layer and requires an authenticated
  * account.
  */
@@ -65,7 +67,17 @@ public interface CourseResource {
     /** Reactivates a course; responds 204. */
     @POST
     @Path("/{id}/restore")
+    @Consumes(MediaType.WILDCARD)
     Response activate(@RestPath UUID id);
+
+    /**
+     * Generates the PLANNED occurrences of the course between {@code from} and
+     * {@code to} (inclusive, max 26 weeks). Idempotent: dates already generated or
+     * in conflict are listed as skipped.
+     */
+    @POST
+    @Path("/{id}/occurrences")
+    CourseOccurrencesDto generateOccurrences(@RestPath UUID id, @Valid OccurrenceGenerationDraftDto draft);
 
     /** Enrolls a client; responds 201 with the created enrollment. */
     @POST

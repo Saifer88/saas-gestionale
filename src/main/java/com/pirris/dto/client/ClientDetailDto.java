@@ -11,9 +11,8 @@ import java.util.UUID;
  * texts, scheduling preferences, derived balance and activity history.
  *
  * <p>All monetary amounts are in cents. The {@code balanceCents} and
- * {@code history} fields are <b>derived</b> from sessions, packages and
- * expenses; their population is owned by the accounting logic (Phase 3), not by
- * the client context itself.</p>
+ * {@code history} fields are <b>derived</b> from completed sessions and
+ * package purchases by {@code AccountService}, not stored on the client.</p>
  */
 public record ClientDetailDto(
         UUID id,

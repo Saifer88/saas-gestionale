@@ -1,48 +1,156 @@
 package com.pirris.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+import com.pirris.dto.client.ClientDetailDto;
 import com.pirris.dto.payment.ClientBalanceDto;
 import com.pirris.dto.payment.StatementDto;
 import com.pirris.dto.payment.UnpaidLessonDto;
+import com.pirris.mapper.PaymentMapper;
+import com.pirris.model.ClientModel;
+import com.pirris.model.LessonPackageModel;
+import com.pirris.model.SessionParticipantModel;
+import com.pirris.model.TrainingSessionModel;
+import com.pirris.repository.ClientRepository;
+import com.pirris.repository.LessonPackageRepository;
+import com.pirris.repository.SessionParticipantRepository;
+import com.pirris.repository.TrainingSessionRepository;
+import com.pirris.resource.error.BusinessRuleException;
+import com.pirris.resource.error.NotFoundException;
 
+import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 /**
  * Builds the data for the Pagamenti screen: client balances, unpaid lessons and
- * statements.
+ * statements. Everything is <b>derived</b> (no ledger) from completed sessions,
+ * their participants and package purchases of the current studio, in cents.
  *
- * <p><b>Stub.</b> Everything here is <b>derived</b> accounting (no ledger):
- * charges and payments are computed from completed sessions, their
- * participants and package purchases. That logic belongs to the Phase 3
- * {@code AccountService}.</p>
+ * <ul>
+ *   <li><b>Balance</b>: {@code chargesCents} = completed single lessons (paid +
+ *   unpaid) + packages; {@code paymentsCents} = paid completed single lessons +
+ *   packages (paid at purchase); {@code balanceCents} = charges − payments, i.e.
+ *   the unpaid completed single lessons ("da saldare", {@link AccountService#balance}).</li>
+ *   <li><b>Balances</b>: every non-archived client (also at 0) plus archived
+ *   clients that still owe or are owed something, by last name, first name.</li>
+ *   <li><b>Statement</b>: the client history ({@link AccountService#history}) in
+ *   {@code [from, to]} (inclusive days, either bound optional), oldest first;
+ *   the opening balance sums the entries before {@code from}, the closing one
+ *   adds the entries in range. A lesson payment is dated at the session start.</li>
+ * </ul>
+ * A client unknown or of another studio answers 404.
  */
 @ApplicationScoped
 public class PaymentService {
 
-    /** Balances of the studio's clients. */
+    @Inject
+    ClientRepository clients;
+
+    @Inject
+    SessionParticipantRepository participants;
+
+    @Inject
+    TrainingSessionRepository sessions;
+
+    @Inject
+    LessonPackageRepository packages;
+
+    @Inject
+    AccountService account;
+
+    @Inject
+    PaymentMapper mapper;
+
+    /** Balances of the studio's clients (see class doc for which clients are listed). */
     public List<ClientBalanceDto> balances() {
-        // TODO(Phase 3): AccountService — derive charges/payments per client.
-        throw new UnsupportedOperationException("PaymentService.balances not yet implemented");
+        Map<UUID, List<SessionParticipantModel>> lessonsByClient = participants
+                .listCompletedSingleLessons(null, null).stream()
+                .collect(Collectors.groupingBy(p -> p.clientId));
+        Map<UUID, List<LessonPackageModel>> packagesByClient = packages.listAllSorted().stream()
+                .collect(Collectors.groupingBy(p -> p.clientId));
+        List<ClientBalanceDto> result = new ArrayList<>();
+        for (ClientModel client : clients.listAllForTenant(Sort.by("lastName").and("firstName"))) {
+            ClientBalanceDto balance = toBalance(client.id,
+                    lessonsByClient.getOrDefault(client.id, List.of()),
+                    packagesByClient.getOrDefault(client.id, List.of()));
+            if (!client.archived || balance.balanceCents() != 0) {
+                result.add(balance);
+            }
+        }
+        return result;
     }
 
     /** Balance of one client. */
     public ClientBalanceDto balance(UUID clientId) {
-        // TODO(Phase 3): AccountService — tenant-check the client, derive its balance.
-        throw new UnsupportedOperationException("PaymentService.balance not yet implemented");
+        ClientModel client = requireClient(clientId);
+        return toBalance(client.id, participants.listCompletedSingleLessons(client.id, null),
+                packages.listByClient(client.id));
     }
 
-    /** Completed lessons of one client not paid and not covered by a package. */
+    /**
+     * Completed single lessons of one client not paid and not covered by a
+     * package, oldest first. Lessons priced 0 owe nothing and are skipped.
+     */
     public List<UnpaidLessonDto> unpaidLessons(UUID clientId) {
-        // TODO(Phase 3): AccountService — tenant-check the client, derive unpaid participations.
-        throw new UnsupportedOperationException("PaymentService.unpaidLessons not yet implemented");
+        ClientModel client = requireClient(clientId);
+        List<SessionParticipantModel> unpaid = participants.listCompletedSingleLessons(client.id, false).stream()
+                .filter(p -> p.priceCents != 0)
+                .toList();
+        Map<UUID, TrainingSessionModel> sessionById = sessions
+                .listByIds(unpaid.stream().map(p -> p.sessionId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(s -> s.id, Function.identity()));
+        return unpaid.stream()
+                .map(p -> mapper.toUnpaidLesson(p, sessionById.get(p.sessionId)))
+                .sorted(Comparator.comparing(UnpaidLessonDto::startDate,
+                        Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
     }
 
-    /** Statement of one client over {@code [from, to]}; either bound may be null. */
+    /** Statement of one client over {@code [from, to]}; either bound may be null; {@code from > to} is 400. */
     public StatementDto statement(UUID clientId, LocalDate from, LocalDate to) {
-        // TODO(Phase 3): AccountService — tenant-check the client, derive opening/closing balance and entries.
-        throw new UnsupportedOperationException("PaymentService.statement not yet implemented");
+        ClientModel client = requireClient(clientId);
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new BusinessRuleException("La data iniziale è successiva a quella finale.");
+        }
+        LocalDateTime start = from != null ? from.atStartOfDay() : null;
+        LocalDateTime end = to != null ? to.plusDays(1).atStartOfDay() : null;
+        // history is newest first; reversing gives chronological order with each charge before its payment
+        List<ClientDetailDto.HistoryEntry> chronological = new ArrayList<>(account.history(client.id));
+        Collections.reverse(chronological);
+        long opening = 0;
+        List<StatementDto.Entry> entries = new ArrayList<>();
+        for (ClientDetailDto.HistoryEntry entry : chronological) {
+            if (start != null && (entry.date() == null || entry.date().isBefore(start))) {
+                opening += entry.amountCents();
+            } else if (end == null || entry.date() == null || entry.date().isBefore(end)) {
+                entries.add(mapper.toStatementEntry(entry));
+            }
+        }
+        long closing = opening + entries.stream().mapToLong(StatementDto.Entry::amountCents).sum();
+        return new StatementDto(client.id, from, to, opening, closing, entries);
+    }
+
+    private ClientModel requireClient(UUID id) {
+        return clients.findByIdForTenant(id).orElseThrow(() -> NotFoundException.of("Client", id));
+    }
+
+    private static ClientBalanceDto toBalance(UUID clientId, List<SessionParticipantModel> lessons,
+            List<LessonPackageModel> clientPackages) {
+        long lessonCharges = lessons.stream().mapToLong(p -> p.priceCents).sum();
+        long lessonPayments = lessons.stream().filter(p -> p.paid).mapToLong(p -> p.priceCents).sum();
+        long packageCents = clientPackages.stream().mapToLong(p -> p.priceCents).sum();
+        long charges = lessonCharges + packageCents;
+        long payments = lessonPayments + packageCents;
+        return new ClientBalanceDto(clientId, charges, payments, charges - payments);
     }
 }

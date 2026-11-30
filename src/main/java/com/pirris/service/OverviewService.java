@@ -1,30 +1,101 @@
 package com.pirris.service;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.pirris.dto.overview.OverviewDto;
+import com.pirris.mapper.OverviewMapper;
+import com.pirris.model.SessionParticipantModel;
+import com.pirris.model.TrainingSessionModel;
+import com.pirris.model.enums.SessionStatus;
+import com.pirris.repository.SessionParticipantRepository;
+import com.pirris.repository.TrainingSessionRepository;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 /**
- * Builds the data for the Panoramica (overview) screen.
+ * Builds the data for the Panoramica (overview) screen of the current studio.
+ * Amounts in cents; the week is Monday–Sunday containing the reference date.
  *
- * <p><b>Stub.</b> The real implementation will aggregate ledger entries and
- * planned sessions per the frontend's rules (see PROGETTO.md §4.6): gross income
- * for current calendar periods, forecast = sum of prices of still-planned
- * lessons in the future excluding package-covered participants, weekly counters
- * where a client booked multiple times counts once and a group lesson counts as
- * one lesson.</p>
+ * <ul>
+ *   <li><b>Income</b> (week, month, year): the potential income
+ *   ({@link AccountService#potentialIncomeCents}) of the full week, calendar
+ *   month and calendar year containing the reference.</li>
+ *   <li><b>Forecast</b>: Σ {@code priceCents} of participants without a package
+ *   in PLANNED sessions (PROVISIONAL excluded) starting from the reference day
+ *   on, with no end bound.</li>
+ *   <li><b>Weekly counters</b>: non-cancelled sessions of the week (the agenda
+ *   set); {@code plannedLessons} counts sessions (a group lesson once),
+ *   {@code bookedClients} counts distinct clients among their participants.</li>
+ *   <li><b>Today</b>: non-cancelled sessions of the reference day by time, with
+ *   their clients and the sum of their participants' prices.</li>
+ * </ul>
  */
 @ApplicationScoped
 public class OverviewService {
+
+    @Inject
+    AccountService account;
+
+    @Inject
+    TrainingSessionRepository sessions;
+
+    @Inject
+    SessionParticipantRepository participants;
+
+    @Inject
+    OverviewMapper mapper;
 
     /**
      * @param reference the "today" the overview is computed against (the client's
      *                  local date); the week is Monday–Sunday containing it.
      */
     public OverviewDto overview(LocalDate reference) {
-        // TODO: aggregate income counters, weekly counters and today's appointments.
-        throw new UnsupportedOperationException("OverviewService.overview not yet implemented");
+        LocalDateTime weekStart = reference.with(DayOfWeek.MONDAY).atStartOfDay();
+        LocalDateTime weekEnd = weekStart.plusDays(7);
+        LocalDateTime monthStart = reference.withDayOfMonth(1).atStartOfDay();
+        LocalDateTime yearStart = reference.withDayOfYear(1).atStartOfDay();
+        LocalDateTime dayStart = reference.atStartOfDay();
+
+        List<UUID> planned = sessions.listByStatusStartingFrom(SessionStatus.PLANNED, dayStart).stream()
+                .map(s -> s.id)
+                .toList();
+        long forecast = participants.listBySessions(planned).stream()
+                .filter(p -> p.packageId == null)
+                .mapToLong(p -> p.priceCents)
+                .sum();
+        OverviewDto.IncomeCounters income = new OverviewDto.IncomeCounters(
+                account.potentialIncomeCents(weekStart, weekEnd),
+                account.potentialIncomeCents(monthStart, monthStart.plusMonths(1)),
+                account.potentialIncomeCents(yearStart, yearStart.plusYears(1)),
+                forecast);
+
+        List<TrainingSessionModel> weekSessions = sessions.listNotCancelledBetween(weekStart, weekEnd);
+        long bookedClients = participants.listBySessions(weekSessions.stream().map(s -> s.id).toList()).stream()
+                .map(p -> p.clientId)
+                .distinct()
+                .count();
+        OverviewDto.WeeklyCounters week = new OverviewDto.WeeklyCounters((int) bookedClients,
+                weekSessions.size());
+
+        List<TrainingSessionModel> today = sessions.listNotCancelledBetween(dayStart, dayStart.plusDays(1));
+        Map<UUID, List<SessionParticipantModel>> bySession = participants
+                .listBySessions(today.stream().map(s -> s.id).toList()).stream()
+                .collect(Collectors.groupingBy(p -> p.sessionId));
+        List<OverviewDto.TodayAppointment> appointments = new ArrayList<>();
+        for (TrainingSessionModel session : today) {
+            List<SessionParticipantModel> rows = bySession.getOrDefault(session.id, List.of());
+            appointments.add(mapper.toTodayAppointment(session,
+                    rows.stream().map(p -> p.clientId).toList(),
+                    rows.stream().mapToLong(p -> p.priceCents).sum()));
+        }
+        return new OverviewDto(income, week, appointments);
     }
 }

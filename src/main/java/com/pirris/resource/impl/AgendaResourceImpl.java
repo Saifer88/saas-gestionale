@@ -6,6 +6,8 @@ import java.util.UUID;
 
 import com.pirris.dto.agenda.CalendarSlotDto;
 import com.pirris.dto.agenda.CalendarView;
+import com.pirris.dto.agenda.FreeSlotDto;
+import com.pirris.dto.agenda.RescheduleDraftDto;
 import com.pirris.dto.agenda.SessionDetailDto;
 import com.pirris.dto.agenda.SessionDraftDto;
 import com.pirris.dto.agenda.SessionParticipantDraftDto;
@@ -14,6 +16,8 @@ import com.pirris.dto.agenda.UnavailabilityDraftDto;
 import com.pirris.dto.agenda.UnavailabilityDto;
 import com.pirris.resource.AgendaResource;
 import com.pirris.service.AgendaService;
+import com.pirris.service.SchedulingService;
+import com.pirris.service.SessionService;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -21,8 +25,10 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Response;
 
 /**
- * Implementation of {@link AgendaResource}. Thin: applies the calendar
- * defaults and forwards to {@link AgendaService}. The class-level {@code @Path}
+ * Implementation of {@link AgendaResource}. Thin: applies the calendar and
+ * free-slot defaults and forwards to {@link AgendaService},
+ * {@link SchedulingService} (free slots) and {@link SessionService}
+ * (complete, reschedule). The class-level {@code @Path}
  * is repeated because Quarkus REST registers the root resource from the
  * concrete class.
  */
@@ -33,11 +39,24 @@ public class AgendaResourceImpl implements AgendaResource {
     @Inject
     AgendaService agendaService;
 
+    @Inject
+    SchedulingService schedulingService;
+
+    @Inject
+    SessionService sessionService;
+
     @Override
     public List<CalendarSlotDto> calendar(CalendarView view, LocalDate reference) {
         return agendaService.calendar(
                 view != null ? view : CalendarView.WEEK,
                 reference != null ? reference : LocalDate.now());
+    }
+
+    @Override
+    public List<FreeSlotDto> freeSlots(LocalDate date, Integer durationMinutes) {
+        return schedulingService.freeSlots(
+                date != null ? date : LocalDate.now(),
+                durationMinutes != null ? durationMinutes : 60);
     }
 
     // ---- sessions ----
@@ -62,6 +81,16 @@ public class AgendaResourceImpl implements AgendaResource {
     public Response deleteSession(UUID id) {
         agendaService.deleteSession(id);
         return Response.noContent().build();
+    }
+
+    @Override
+    public SessionDetailDto completeSession(UUID id) {
+        return sessionService.complete(id);
+    }
+
+    @Override
+    public SessionDetailDto rescheduleSession(UUID id, RescheduleDraftDto draft) {
+        return sessionService.reschedule(id, draft);
     }
 
     @Override

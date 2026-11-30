@@ -65,6 +65,7 @@ public interface ServiceCatalogResource {
     /** Restores an archived service; responds 204. */
     @POST
     @Path("/{id}/restore")
+    @Consumes(MediaType.WILDCARD)
     Response restore(@RestPath UUID id);
 
     /** Adds a rate to the service; responds 201 with the created rate. */
@@ -85,5 +86,6 @@ public interface ServiceCatalogResource {
     /** Restores an archived rate; responds 204. */
     @POST
     @Path("/{id}/rates/{rateId}/restore")
+    @Consumes(MediaType.WILDCARD)
     Response restoreRate(@RestPath UUID id, @RestPath UUID rateId);
 }

@@ -1,5 +1,6 @@
 package com.pirris.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,15 +15,16 @@ import com.pirris.resource.error.NotFoundException;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 /**
  * Business logic for the Pacchetti view: list (per client), detail and
  * purchase of prepaid packages. All data access goes through tenant-aware
  * repositories; a referenced client is resolved in the current studio first.
  *
- * <p>Remaining credits are <b>derived</b> (Phase 3, {@code PackageService});
- * the mapper leaves them at neutral values. Reads are implemented; the purchase
- * is a stub.</p>
+ * <p>Used and remaining credits are <b>derived</b> by {@link PackageService}
+ * from completed sessions. Income is derived from the package itself (no
+ * ledger).</p>
  */
 @ApplicationScoped
 public class LessonPackageService {
@@ -36,28 +38,39 @@ public class LessonPackageService {
     @Inject
     LessonPackageMapper mapper;
 
+    @Inject
+    PackageService packageService;
+
     /**
      * Packages of one client (404 when the client is not in the studio), or of
      * the whole studio when {@code clientId} is null.
      */
     public List<LessonPackageDto> list(UUID clientId) {
         if (clientId == null) {
-            return mapper.toDtos(packages.listAllSorted());
+            return packageService.toDtos(packages.listAllSorted());
         }
         ClientModel client = requireClient(clientId);
-        return mapper.toDtos(packages.listByClient(client.id));
+        return packageService.toDtos(packages.listByClient(client.id));
     }
 
     /** One package; 404 when it does not belong to the studio. */
     public LessonPackageDto detail(UUID id) {
-        return mapper.toDto(requirePackage(id));
+        return packageService.toDto(requirePackage(id));
     }
 
-    /** Purchases a package for a client. */
+    /**
+     * Purchases a package for a client of the studio (404 otherwise);
+     * {@code purchasedOn} defaults to now.
+     */
+    @Transactional
     public LessonPackageDto purchase(PackagePurchaseDraftDto draft) {
-        // TODO: tenant-check clientId, persist, update client preferredPackageId if needed;
-        // income is derived from the package itself (no ledger).
-        throw new UnsupportedOperationException("LessonPackageService.purchase not yet implemented");
+        ClientModel client = requireClient(draft.clientId());
+        LessonPackageModel lessonPackage = new LessonPackageModel();
+        mapper.applyPurchaseDraft(lessonPackage, draft);
+        lessonPackage.clientId = client.id;
+        lessonPackage.purchasedOn = draft.purchasedOn() != null ? draft.purchasedOn() : LocalDateTime.now();
+        packages.persistForTenant(lessonPackage);
+        return packageService.toDto(lessonPackage);
     }
 
     private ClientModel requireClient(UUID id) {

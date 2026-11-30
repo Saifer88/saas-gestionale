@@ -2,9 +2,14 @@ package com.pirris.mapper;
 
 import java.util.List;
 
+import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValuePropertyMappingStrategy;
 
+import com.pirris.dto.expense.ExpenseDraftDto;
 import com.pirris.dto.expense.ExpenseDto;
 import com.pirris.model.ExpenseModel;
 
@@ -20,4 +25,16 @@ public interface ExpenseMapper {
     ExpenseDto toDto(ExpenseModel expense);
 
     List<ExpenseDto> toDtos(List<ExpenseModel> expenses);
+    // ---- draft -> entity (writes) ----
+    /**
+     * Applies the editable fields of a draft onto an expense. Identity and audit
+     * columns are left untouched; null fields on the draft are ignored,
+     * preserving the entity's non-null defaults.
+     */
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "studioId", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    void applyDraft(@MappingTarget ExpenseModel expense, ExpenseDraftDto draft);
 }

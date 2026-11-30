@@ -1,0 +1,11 @@
+{
+  "task_id": "task-write-endpoints",
+  "task_description": "Implement the Phase 2 write endpoints that are still service stubs (Expenses, Services/rates, Courses/enrollments, Package purchase, Agenda sessions/participants/unavailabilities) with validation, tenant isolation of referenced ids and tests; switch enum JSON to Java names; prove remaining stubs return 501; update PLAN.md. No git staging/commit/push ever.",
+  "status": "completed",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003"
+  ],
+  "blocked_reason": null
+}

@@ -1,7 +1,6 @@
 package com.pirris.model.enums;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
  * Authorization role of an {@code account}.
@@ -21,7 +20,6 @@ public enum AccountRole {
         this.raw = raw;
     }
 
-    @JsonValue
     public String raw() {
         return raw;
     }
@@ -30,7 +28,11 @@ public enum AccountRole {
         return RawEnums.fromRaw(values(), AccountRole::raw, value, USER);
     }
 
-    /** Strict JSON deserialization: unknown tokens are rejected (400). */
+    /**
+     * Strict JSON deserialization: accepts the Java name or the raw value,
+     * case-insensitively; unknown tokens are rejected (400). JSON output is the
+     * Java name.
+     */
     @JsonCreator
     public static AccountRole fromJson(String value) {
         return RawEnums.parse(AccountRole.class, values(), AccountRole::raw, value);

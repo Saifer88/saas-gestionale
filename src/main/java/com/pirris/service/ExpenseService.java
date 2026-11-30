@@ -13,13 +13,12 @@ import com.pirris.resource.error.NotFoundException;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 /**
  * Business logic for the Spese view. All data access goes through
  * {@link ExpenseRepository}, so every operation is confined to the current
  * studio. Entity/DTO conversion is delegated to {@link ExpenseMapper}.
- *
- * <p>Reads are implemented; writes are stubs until the write flow is built.</p>
  */
 @ApplicationScoped
 public class ExpenseService {
@@ -46,23 +45,27 @@ public class ExpenseService {
     }
 
     /** Creates an expense from the draft. */
+    @Transactional
     public ExpenseDto create(ExpenseDraftDto draft) {
-        // TODO: map the draft onto a new ExpenseModel and persist it for the tenant.
-        throw new UnsupportedOperationException("ExpenseService.create not yet implemented");
+        ExpenseModel expense = new ExpenseModel();
+        mapper.applyDraft(expense, draft);
+        expenses.persistForTenant(expense);
+        return mapper.toDto(expense);
     }
-
-    /** Updates an existing expense from the draft. */
+    /** Updates an existing expense from the draft; 404 when not in the studio. */
+    @Transactional
     public ExpenseDto update(UUID id, ExpenseDraftDto draft) {
-        // TODO: require the expense in the studio, apply the draft.
-        throw new UnsupportedOperationException("ExpenseService.update not yet implemented");
+        ExpenseModel expense = requireExpense(id);
+        mapper.applyDraft(expense, draft);
+        return mapper.toDto(expense);
     }
-
-    /** Deletes an expense (physical: the table has no archived flag). */
+    /** Deletes an expense (physical: the table has no archived flag); 404 when not in the studio. */
+    @Transactional
     public void delete(UUID id) {
-        // TODO: deleteByIdForTenant, 404 when nothing was removed.
-        throw new UnsupportedOperationException("ExpenseService.delete not yet implemented");
+        if (!expenses.deleteByIdForTenant(id)) {
+            throw NotFoundException.of("Expense", id);
+        }
     }
-
     private ExpenseModel requireExpense(UUID id) {
         return expenses.findByIdForTenant(id)
                 .orElseThrow(() -> NotFoundException.of("Expense", id));

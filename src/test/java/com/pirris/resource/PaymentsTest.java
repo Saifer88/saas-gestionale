@@ -1,0 +1,188 @@
+package com.pirris.resource;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import com.pirris.model.ClientModel;
+import com.pirris.model.SessionParticipantModel;
+import com.pirris.model.TrainingSessionModel;
+import com.pirris.model.enums.SessionStatus;
+
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
+import io.quarkus.test.security.jwt.Claim;
+import io.quarkus.test.security.jwt.JwtSecurity;
+import io.restassured.http.ContentType;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Pagamenti endpoints: client balance (charges, payments, "da saldare"), unpaid
+ * lessons, statement with opening/closing balance, the studio-wide balance list,
+ * and 404 on unknown or foreign-studio clients.
+ */
+@QuarkusTest
+@TestSecurity(user = "payments@test", roles = "user")
+@JwtSecurity(claims = @Claim(key = "studio_id", value = PaymentsTest.STUDIO))
+class PaymentsTest {
+
+    static final String STUDIO = "8b8b8b8b-8b8b-8b8b-8b8b-8b8b8b8b8b8b";
+    static final String FOREIGN_STUDIO = "8b8b0000-8b8b-8b8b-8b8b-8b8b8b8b8b8b";
+
+    private static String createClient(String lastName) {
+        return given().contentType(ContentType.JSON)
+                .body("""
+                        {"firstName":"Pagante","lastName":"%s"}
+                        """.formatted(lastName))
+                .when().post("/api/clients")
+                .then().statusCode(201)
+                .extract().path("id");
+    }
+
+    private static String createPackage(String clientId, long priceCents, String purchasedOn) {
+        return given().contentType(ContentType.JSON)
+                .body("""
+                        {"clientId":"%s","purchasedOn":"%s","priceCents":%d,"capacity":5,
+                         "paymentMethod":"CARD","kind":"LESSONS"}
+                        """.formatted(clientId, purchasedOn, priceCents))
+                .when().post("/api/packages")
+                .then().statusCode(201)
+                .extract().path("id");
+    }
+
+    private static String participant(String clientId, long priceCents, boolean paid, String packageId) {
+        return """
+                [{"clientId":"%s","priceCents":%d,"packageId":%s,"paymentMethod":"CASH","paid":%s,"black":false}]
+                """.formatted(clientId, priceCents, packageId == null ? "null" : "\"" + packageId + "\"", paid);
+    }
+
+    private static String createSession(String startDate, String status, String participantsJson) {
+        return given().contentType(ContentType.JSON)
+                .body("""
+                        {"startDate":"%s","durationMinutes":60,"notes":"n","status":"%s","participants":%s}
+                        """.formatted(startDate, status, participantsJson))
+                .when().post("/api/agenda/sessions")
+                .then().statusCode(201)
+                .extract().path("id");
+    }
+
+    /** Foreign-studio client with an unpaid completed lesson in January 2037. */
+    private static UUID foreignClient() {
+        UUID studio = UUID.fromString(FOREIGN_STUDIO);
+        return QuarkusTransaction.requiringNew().call(() -> {
+            ClientModel client = new ClientModel();
+            client.studioId = studio;
+            client.firstName = "Estraneo";
+            client.lastName = "Pagamenti";
+            client.joinedOn = LocalDateTime.of(2037, 1, 1, 0, 0);
+            client.persist();
+            TrainingSessionModel session = new TrainingSessionModel();
+            session.studioId = studio;
+            session.startDate = LocalDateTime.of(2037, 1, 11, 10, 0);
+            session.status = SessionStatus.COMPLETED;
+            session.persist();
+            SessionParticipantModel row = new SessionParticipantModel();
+            row.studioId = studio;
+            row.sessionId = session.id;
+            row.clientId = client.id;
+            row.priceCents = 99_999;
+            row.persist();
+            return client.id;
+        });
+    }
+
+    /**
+     * One client in the given month of 2037: unpaid 3000 (day 10), paid 2000
+     * (day 12), package 10000 (day 5) and noise that owes nothing. Each test uses
+     * its own month so planned sessions never overlap.
+     */
+    private static String[] clientWithActivity(int month) {
+        String m = "2037-%02d-".formatted(month);
+        String clientId = createClient("Attivo");
+        String unpaidSession = createSession(m + "10T10:00:00", "COMPLETED",
+                participant(clientId, 3000, false, null));
+        createSession(m + "12T10:00:00", "COMPLETED", participant(clientId, 2000, true, null));
+        String packageId = createPackage(clientId, 10_000, m + "05T09:00:00");
+        createSession(m + "15T10:00:00", "COMPLETED", participant(clientId, 700, false, packageId));
+        createSession(m + "20T10:00:00", "PLANNED", participant(clientId, 500, false, null));
+        createSession(m + "25T10:00:00", "COMPLETED", participant(clientId, 0, false, null));
+        return new String[] { clientId, unpaidSession };
+    }
+
+    @Test
+    void balanceUnpaidAndStatementOfOneClient() {
+        String[] fixture = clientWithActivity(1);
+        String clientId = fixture[0];
+
+        given().when().get("/api/payments/clients/{id}/balance", clientId)
+                .then().statusCode(200)
+                .body("clientId", is(clientId))
+                .body("chargesCents", is(15_000))
+                .body("paymentsCents", is(12_000))
+                .body("balanceCents", is(3000));
+
+        given().when().get("/api/payments/clients/{id}/unpaid", clientId)
+                .then().statusCode(200)
+                .body("size()", is(1))
+                .body("[0].sessionId", is(fixture[1]))
+                .body("[0].startDate", is("2037-01-10T10:00:00"))
+                .body("[0].priceCents", is(3000));
+
+        given().queryParam("from", "2037-01-11").queryParam("to", "2037-01-31")
+                .when().get("/api/payments/clients/{id}/statement", clientId)
+                .then().statusCode(200)
+                .body("clientId", is(clientId))
+                .body("from", is("2037-01-11"))
+                .body("to", is("2037-01-31"))
+                .body("openingBalanceCents", is(3000))
+                .body("closingBalanceCents", is(3000))
+                .body("entries.type", contains("lesson", "lesson_payment"))
+                .body("entries.date", contains("2037-01-12T10:00:00", "2037-01-12T10:00:00"))
+                .body("entries.amountCents", contains(2000, -2000));
+
+        given().when().get("/api/payments/clients/{id}/statement", clientId)
+                .then().statusCode(200)
+                .body("openingBalanceCents", is(0))
+                .body("closingBalanceCents", is(3000))
+                .body("entries.type", contains("package", "package_payment", "lesson", "lesson", "lesson_payment"))
+                .body("entries.date", contains("2037-01-05T09:00:00", "2037-01-05T09:00:00",
+                        "2037-01-10T10:00:00", "2037-01-12T10:00:00", "2037-01-12T10:00:00"));
+
+        given().queryParam("from", "2037-02-01").queryParam("to", "2037-01-01")
+                .when().get("/api/payments/clients/{id}/statement", clientId)
+                .then().statusCode(400);
+    }
+
+    @Test
+    void balancesListsTheStudioClients() {
+        UUID foreign = foreignClient();
+        String active = clientWithActivity(2)[0];
+        String idle = createClient("Inattivo");
+        String archived = createClient("Archiviato");
+        given().when().delete("/api/clients/{id}", archived).then().statusCode(204);
+
+        given().when().get("/api/payments/balances")
+                .then().statusCode(200)
+                .body("find { it.clientId == '%s' }.balanceCents".formatted(active), is(3000))
+                .body("find { it.clientId == '%s' }.chargesCents".formatted(active), is(15_000))
+                .body("find { it.clientId == '%s' }.balanceCents".formatted(idle), is(0))
+                .body("clientId", not(hasItem(archived)))
+                .body("clientId", not(hasItem(foreign.toString())));
+    }
+
+    @Test
+    void foreignAndUnknownClientsAre404() {
+        UUID foreign = foreignClient();
+        for (UUID id : new UUID[] { foreign, UUID.randomUUID() }) {
+            given().when().get("/api/payments/clients/{id}/balance", id).then().statusCode(404);
+            given().when().get("/api/payments/clients/{id}/unpaid", id).then().statusCode(404);
+            given().when().get("/api/payments/clients/{id}/statement", id).then().statusCode(404);
+        }
+    }
+}

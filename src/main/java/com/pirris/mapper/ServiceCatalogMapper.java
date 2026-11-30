@@ -2,11 +2,16 @@ package com.pirris.mapper;
 
 import java.util.List;
 
+import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValuePropertyMappingStrategy;
 
+import com.pirris.dto.service.ServiceRateDraftDto;
 import com.pirris.dto.service.ServiceRateDto;
+import com.pirris.dto.service.TrainingServiceDraftDto;
 import com.pirris.dto.service.TrainingServiceDto;
 import com.pirris.model.ServiceRateModel;
 import com.pirris.model.TrainingServiceModel;
@@ -33,4 +38,30 @@ public interface ServiceCatalogMapper {
     @Mapping(target = "archived", source = "service.archived")
     @Mapping(target = "rates", source = "rates")
     TrainingServiceDto toDto(TrainingServiceModel service, List<ServiceRateDto> rates);
+    // ---- draft -> entity (writes) ----
+    /**
+     * Applies the editable fields of a draft onto a service. Identity, audit
+     * columns and the archived flag are left untouched; null fields on the
+     * draft are ignored, preserving the entity's non-null defaults.
+     */
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "studioId", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "archived", ignore = true)
+    void applyServiceDraft(@MappingTarget TrainingServiceModel service, TrainingServiceDraftDto draft);
+    /**
+     * Applies the editable fields of a draft onto a rate. The owning service,
+     * identity, audit columns and the archived flag are left untouched; null
+     * fields on the draft are ignored.
+     */
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "studioId", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "archived", ignore = true)
+    @Mapping(target = "serviceId", ignore = true)
+    void applyRateDraft(@MappingTarget ServiceRateModel rate, ServiceRateDraftDto draft);
 }

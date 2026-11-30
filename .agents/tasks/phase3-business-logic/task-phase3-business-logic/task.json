@@ -1,0 +1,12 @@
+{
+  "task_id": "task-phase3-business-logic",
+  "task_description": "Phase 3 of the Gestionale Paola Quarkus backend: derived business logic (PackageService credits/expiry, SchedulingService overlap/unavailability/free slots, SessionService completion/reschedule/transitions, AccountService balance/history/potential income, course occurrence generation), with tests and PLAN.md updates. Decisions and exact signatures are in /Users/pirrima001/coding/personal/saas-gestionale/.agents/tasks/phase3-business-logic/plan.md",
+  "status": "pending",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003",
+    "FEAT-004"
+  ],
+  "blocked_reason": null
+}

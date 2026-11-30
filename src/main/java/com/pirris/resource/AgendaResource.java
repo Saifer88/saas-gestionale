@@ -9,6 +9,8 @@ import org.jboss.resteasy.reactive.RestQuery;
 
 import com.pirris.dto.agenda.CalendarSlotDto;
 import com.pirris.dto.agenda.CalendarView;
+import com.pirris.dto.agenda.FreeSlotDto;
+import com.pirris.dto.agenda.RescheduleDraftDto;
 import com.pirris.dto.agenda.SessionDetailDto;
 import com.pirris.dto.agenda.SessionDraftDto;
 import com.pirris.dto.agenda.SessionParticipantDraftDto;
@@ -51,6 +53,18 @@ public interface AgendaResource {
     List<CalendarSlotDto> calendar(@RestQuery("view") CalendarView view,
             @RestQuery("reference") LocalDate reference);
 
+    /**
+     * Free slots of one day inside the configured working hours, avoiding
+     * PLANNED sessions and unavailability blocks.
+     *
+     * @param date            optional ISO date; defaults to the server date
+     * @param durationMinutes optional slot length; defaults to 60
+     */
+    @GET
+    @Path("/free-slots")
+    List<FreeSlotDto> freeSlots(@RestQuery("date") LocalDate date,
+            @RestQuery("durationMinutes") Integer durationMinutes);
+
     // ---- sessions ----
 
     /** One session with its participants. */
@@ -72,6 +86,25 @@ public interface AgendaResource {
     @DELETE
     @Path("/sessions/{id}")
     Response deleteSession(@RestPath UUID id);
+
+    /**
+     * Marks a session COMPLETED (no body). Idempotent: completing an already
+     * completed session answers 200 unchanged. 400 when the status cannot move
+     * to COMPLETED or a participant's package is expired or out of credits.
+     */
+    @POST
+    @Path("/sessions/{id}/complete")
+    @Consumes(MediaType.WILDCARD)
+    SessionDetailDto completeSession(@RestPath UUID id);
+
+    /**
+     * Moves a PLANNED or PROVISIONAL session to a new start (and optional
+     * duration). 400 for any other status; 409 when a PLANNED session lands on
+     * a busy slot.
+     */
+    @POST
+    @Path("/sessions/{id}/reschedule")
+    SessionDetailDto rescheduleSession(@RestPath UUID id, @Valid RescheduleDraftDto draft);
 
     /** Adds a participant; responds 201 with the created participant. */
     @POST

@@ -1,29 +1,55 @@
 package com.pirris.service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.pirris.dto.course.CourseDetailDto;
 import com.pirris.dto.course.CourseDraftDto;
 import com.pirris.dto.course.CourseEnrollmentDraftDto;
+import com.pirris.dto.course.CourseOccurrencesDto;
 import com.pirris.dto.course.CourseParticipantDto;
 import com.pirris.dto.course.CourseSummaryDto;
+import com.pirris.dto.course.OccurrenceGenerationDraftDto;
+import com.pirris.dto.course.OccurrenceSkipReason;
 import com.pirris.mapper.CourseMapper;
+import com.pirris.model.ClientModel;
 import com.pirris.model.CourseModel;
+import com.pirris.model.CourseParticipantModel;
+import com.pirris.model.LessonPackageModel;
+import com.pirris.model.SessionParticipantModel;
+import com.pirris.model.TrainingServiceModel;
+import com.pirris.model.TrainingSessionModel;
+import com.pirris.model.enums.SessionStatus;
+import com.pirris.repository.ClientRepository;
 import com.pirris.repository.CourseParticipantRepository;
 import com.pirris.repository.CourseRepository;
+import com.pirris.repository.LessonPackageRepository;
+import com.pirris.repository.SessionParticipantRepository;
+import com.pirris.repository.TrainingServiceRepository;
+import com.pirris.repository.TrainingSessionRepository;
+import com.pirris.resource.error.BusinessRuleException;
 import com.pirris.resource.error.NotFoundException;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 /**
  * Business logic for the Corsi view: group course templates and enrollments.
  * A course is only the weekly recurrence template; its concrete occurrences are
- * {@code training_session} rows with {@code course_id} (generation is Phase 3).
- * All data access goes through tenant-aware repositories.
- *
- * <p>Reads are implemented; writes are stubs until the write flow is built.</p>
+ * {@code training_session} rows with {@code course_id}, generated on request
+ * ({@link #generateOccurrences}) as PLANNED sessions whose participants are the
+ * active enrollments. Deactivating a course cancels its future PLANNED
+ * occurrences; template changes leave existing occurrences untouched.
+ * All data access goes through tenant-aware repositories; every referenced id
+ * (service, client, package) is resolved in the current studio first.
+ * Courses and enrollments are deactivated, never physically deleted.
  */
 @ApplicationScoped
 public class CourseService {
@@ -33,6 +59,24 @@ public class CourseService {
 
     @Inject
     CourseParticipantRepository participants;
+
+    @Inject
+    TrainingServiceRepository services;
+
+    @Inject
+    ClientRepository clients;
+
+    @Inject
+    LessonPackageRepository packages;
+
+    @Inject
+    TrainingSessionRepository sessions;
+
+    @Inject
+    SessionParticipantRepository sessionParticipants;
+
+    @Inject
+    SchedulingService scheduling;
 
     @Inject
     CourseMapper mapper;
@@ -48,44 +92,195 @@ public class CourseService {
         return mapper.toDetail(course, mapper.toParticipantDtos(participants.listActiveByCourse(course.id)));
     }
 
-    /** Creates a course template from the draft. */
+    /** Creates a course template from the draft; a referenced service must be in the studio. */
+    @Transactional
     public CourseDetailDto create(CourseDraftDto draft) {
-        // TODO: tenant-check serviceId, map the draft onto a new CourseModel and persist it.
-        throw new UnsupportedOperationException("CourseService.create not yet implemented");
+        if (draft.serviceId() != null) {
+            requireService(draft.serviceId());
+        }
+        CourseModel course = new CourseModel();
+        mapper.applyDraft(course, draft);
+        courses.persistForTenant(course);
+        return mapper.toDetail(course, List.of());
     }
 
-    /** Updates a course template from the draft. */
+    /**
+     * Updates a course template from the draft; returns it with its active
+     * enrollments. A capacity below the current active enrollments answers 400.
+     */
+    @Transactional
     public CourseDetailDto update(UUID id, CourseDraftDto draft) {
-        // TODO: require the course in the studio, tenant-check serviceId, apply the draft.
-        throw new UnsupportedOperationException("CourseService.update not yet implemented");
+        CourseModel course = courses.findByIdForTenantForUpdate(id)
+                .orElseThrow(() -> NotFoundException.of("Course", id));
+        if (draft.serviceId() != null) {
+            requireService(draft.serviceId());
+        }
+        if (draft.maxCapacity() != null
+                && draft.maxCapacity() < participants.countActiveByCourse(course.id)) {
+            throw new BusinessRuleException("La capienza è inferiore agli iscritti attivi.");
+        }
+        mapper.applyDraft(course, draft);
+        return mapper.toDetail(course, mapper.toParticipantDtos(participants.listActiveByCourse(course.id)));
     }
 
-    /** Deactivates a course (soft, {@code active = false}). */
+    /**
+     * Deactivates a course (soft, {@code active = false}) and cancels its PLANNED
+     * occurrences starting after now. Past and non-PLANNED occurrences are kept.
+     */
+    @Transactional
     public void deactivate(UUID id) {
-        // TODO: require the course in the studio, set active = false.
-        throw new UnsupportedOperationException("CourseService.deactivate not yet implemented");
+        CourseModel course = requireCourse(id);
+        course.active = false;
+        sessions.listByCourseStatusStartingAfter(course.id, SessionStatus.PLANNED, LocalDateTime.now())
+                .forEach(session -> session.status = SessionStatus.CANCELLED);
     }
 
-    /** Reactivates a course. */
+    /** Reactivates a course; cancelled occurrences are not recreated. */
+    @Transactional
     public void activate(UUID id) {
-        // TODO: require the course in the studio, set active = true.
-        throw new UnsupportedOperationException("CourseService.activate not yet implemented");
+        requireCourse(id).active = true;
     }
 
-    /** Enrolls a client in a course. */
+    /**
+     * Enrolls a client in a course. Course, client and package (required:
+     * course attendees always use a package) must be in the studio (404) and the
+     * package must belong to the client (400); a full
+     * course answers 400 and an already active enrollment 409. A previous
+     * (unenrolled) enrollment of the same client is reactivated and refreshed
+     * from the draft. {@code joinedOn} defaults to now. The course row is locked
+     * so concurrent enrollments cannot exceed the capacity.
+     */
+    @Transactional
     public CourseParticipantDto enroll(UUID courseId, CourseEnrollmentDraftDto draft) {
-        // TODO: tenant-check course/client/package, capacity check, persist the enrollment.
-        throw new UnsupportedOperationException("CourseService.enroll not yet implemented");
+        CourseModel course = courses.findByIdForTenantForUpdate(courseId)
+                .orElseThrow(() -> NotFoundException.of("Course", courseId));
+        ClientModel client = requireClient(draft.clientId());
+        if (!requirePackage(draft.packageId()).clientId.equals(client.id)) {
+            throw new BusinessRuleException("Il pacchetto non appartiene al cliente.");
+        }
+        CourseParticipantModel participant = participants.findByCourseAndClient(course.id, client.id)
+                .orElse(null);
+        if (participant != null && participant.active) {
+            throw BusinessRuleException.conflict("Il cliente è già iscritto al corso.");
+        }
+        if (participants.countActiveByCourse(course.id) >= course.maxCapacity) {
+            throw new BusinessRuleException("Corso al completo.");
+        }
+        boolean isNew = participant == null;
+        if (isNew) {
+            participant = new CourseParticipantModel();
+            participant.courseId = course.id;
+            participant.clientId = client.id;
+        }
+        mapper.applyEnrollmentDraft(participant, draft);
+        participant.active = true;
+        participant.joinedOn = draft.joinedOn() != null ? draft.joinedOn() : LocalDateTime.now();
+        if (isNew) {
+            participants.persistForTenant(participant);
+        }
+        return mapper.toParticipantDto(participant);
     }
 
-    /** Unenrolls a participant (soft, {@code active = false}). */
+    /**
+     * Generates the occurrences of an active course for every date in
+     * {@code [from, to]} (inclusive, at most 26 weeks) on the course weekday, at
+     * the template start time. Each one is a PLANNED session with the template
+     * duration and service, whose participants are the active enrollments (their
+     * package as is, price 0). Idempotent: a date where a session of the course
+     * already starts (any status) is skipped as {@code ALREADY_EXISTS}; a date
+     * overlapping a PLANNED session or an unavailability block is skipped as
+     * {@code OVERLAP} / {@code UNAVAILABLE}. 404 for an unknown course, 400 for an
+     * invalid range or an inactive course.
+     */
+    @Transactional
+    public CourseOccurrencesDto generateOccurrences(UUID courseId, OccurrenceGenerationDraftDto draft) {
+        CourseModel course = courses.findByIdForTenantForUpdate(courseId)
+                .orElseThrow(() -> NotFoundException.of("Course", courseId));
+        LocalDate from = draft.from();
+        LocalDate to = draft.to();
+        if (to.isBefore(from)) {
+            throw new BusinessRuleException("La fine deve essere successiva all'inizio.");
+        }
+        if (to.isAfter(from.plusWeeks(26))) {
+            throw new BusinessRuleException("Intervallo massimo 26 settimane.");
+        }
+        if (!course.active) {
+            throw new BusinessRuleException("Il corso non è attivo.");
+        }
+        Set<LocalDateTime> existing = sessions
+                .listByCourseStartingBetween(course.id, from.atStartOfDay(), to.plusDays(1).atStartOfDay())
+                .stream()
+                .map(session -> session.startDate)
+                .collect(Collectors.toSet());
+        List<CourseParticipantModel> enrolled = participants.listActiveByCourse(course.id);
+        List<CourseOccurrencesDto.Created> created = new ArrayList<>();
+        List<CourseOccurrencesDto.Skipped> skipped = new ArrayList<>();
+        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            if (date.getDayOfWeek().getValue() != course.weekday) {
+                continue;
+            }
+            LocalDateTime start = date.atTime(course.startTime);
+            if (existing.contains(start)) {
+                skipped.add(new CourseOccurrencesDto.Skipped(start, OccurrenceSkipReason.ALREADY_EXISTS));
+                continue;
+            }
+            Optional<SchedulingService.Conflict> conflict = scheduling.findConflict(start,
+                    course.durationMinutes, null);
+            if (conflict.isPresent()) {
+                skipped.add(new CourseOccurrencesDto.Skipped(start,
+                        conflict.get() == SchedulingService.Conflict.OVERLAP
+                                ? OccurrenceSkipReason.OVERLAP
+                                : OccurrenceSkipReason.UNAVAILABLE));
+                continue;
+            }
+            TrainingSessionModel session = new TrainingSessionModel();
+            session.startDate = start;
+            session.durationMinutes = course.durationMinutes;
+            session.serviceId = course.serviceId;
+            session.courseId = course.id;
+            session.notes = "";
+            session.status = SessionStatus.PLANNED;
+            sessions.persistForTenant(session);
+            for (CourseParticipantModel enrollment : enrolled) {
+                SessionParticipantModel participant = new SessionParticipantModel();
+                participant.sessionId = session.id;
+                participant.clientId = enrollment.clientId;
+                participant.packageId = enrollment.packageId;
+                participant.priceCents = 0;
+                sessionParticipants.persistForTenant(participant);
+            }
+            created.add(new CourseOccurrencesDto.Created(session.id, start));
+        }
+        return new CourseOccurrencesDto(course.id, created, skipped);
+    }
+
+    /** Unenrolls a participant of the course (soft, {@code active = false}). */
+    @Transactional
     public void unenroll(UUID courseId, UUID participantId) {
-        // TODO: require the enrollment in the studio and belonging to courseId, set active = false.
-        throw new UnsupportedOperationException("CourseService.unenroll not yet implemented");
+        requireCourse(courseId);
+        participants.findByIdForTenant(participantId)
+                .filter(participant -> participant.courseId.equals(courseId))
+                .orElseThrow(() -> NotFoundException.of("CourseParticipant", participantId))
+                .active = false;
     }
 
     private CourseModel requireCourse(UUID id) {
         return courses.findByIdForTenant(id)
                 .orElseThrow(() -> NotFoundException.of("Course", id));
+    }
+
+    private TrainingServiceModel requireService(UUID id) {
+        return services.findByIdForTenant(id)
+                .orElseThrow(() -> NotFoundException.of("TrainingService", id));
+    }
+
+    private ClientModel requireClient(UUID id) {
+        return clients.findByIdForTenant(id)
+                .orElseThrow(() -> NotFoundException.of("Client", id));
+    }
+
+    private LessonPackageModel requirePackage(UUID id) {
+        return packages.findByIdForTenant(id)
+                .orElseThrow(() -> NotFoundException.of("LessonPackage", id));
     }
 }

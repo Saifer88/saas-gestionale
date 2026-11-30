@@ -2,11 +2,16 @@ package com.pirris.mapper;
 
 import java.util.List;
 
+import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValuePropertyMappingStrategy;
 
 import com.pirris.dto.course.CourseDetailDto;
+import com.pirris.dto.course.CourseDraftDto;
+import com.pirris.dto.course.CourseEnrollmentDraftDto;
 import com.pirris.dto.course.CourseParticipantDto;
 import com.pirris.dto.course.CourseSummaryDto;
 import com.pirris.model.CourseModel;
@@ -42,4 +47,35 @@ public interface CourseMapper {
     @Mapping(target = "notes", source = "course.notes")
     @Mapping(target = "participants", source = "participants")
     CourseDetailDto toDetail(CourseModel course, List<CourseParticipantDto> participants);
+
+    // ---- draft -> entity (writes) ----
+
+    /**
+     * Applies the editable fields of a draft onto a course template. Identity,
+     * audit columns and the active flag are left untouched. Null fields keep the
+     * entity's defaults, except {@code serviceId}, which a null clears.
+     */
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "studioId", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "active", ignore = true)
+    @Mapping(target = "serviceId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    void applyDraft(@MappingTarget CourseModel course, CourseDraftDto draft);
+
+    /**
+     * Applies an enrollment draft onto a participant. {@code courseId},
+     * {@code joinedOn} and the active flag are set by the service.
+     */
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "studioId", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "courseId", ignore = true)
+    @Mapping(target = "active", ignore = true)
+    @Mapping(target = "joinedOn", ignore = true)
+    @Mapping(target = "packageId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    void applyEnrollmentDraft(@MappingTarget CourseParticipantModel participant, CourseEnrollmentDraftDto draft);
 }

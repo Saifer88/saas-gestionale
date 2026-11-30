@@ -2,6 +2,7 @@ package com.pirris.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.pirris.dto.ClientDraftDto;
@@ -23,10 +24,8 @@ import jakarta.transaction.Transactional;
  * is delegated to the compile-time {@link ClientMapper}.
  *
  * <p>The client's {@code balanceCents} and activity history are <b>derived</b>
- * from sessions, packages and expenses. That accounting logic is owned by a
- * dedicated collaborator (Phase 3, {@code AccountService}); the mapper leaves
- * those fields at their neutral values so the Clienti context stays
- * self-contained and does not grow premature accounting queries.</p>
+ * from completed sessions and package purchases by {@link AccountService}; the
+ * list and search load every balance with one aggregated query.</p>
  */
 @ApplicationScoped
 public class ClientService {
@@ -37,9 +36,12 @@ public class ClientService {
     @Inject
     ClientMapper mapper;
 
+    @Inject
+    AccountService account;
+
     /** Active (non-archived) clients of the current studio, ordered by name. */
     public List<ClientSummaryDto> listActive() {
-        return mapper.toSummaries(clients.listActive());
+        return toSummaries(clients.listActive());
     }
 
     /** Case-insensitive search over name, phone and email within the studio. */
@@ -47,12 +49,12 @@ public class ClientService {
         if (term == null || term.isBlank()) {
             return listActive();
         }
-        return mapper.toSummaries(clients.search(term));
+        return toSummaries(clients.search(term));
     }
 
     /** Full profile of one client; 404 when it does not belong to the studio. */
     public ClientDetailDto detail(UUID id) {
-        return mapper.toDetail(requireClient(id));
+        return toDetail(requireClient(id));
     }
 
     /** Creates a new client from the draft and returns its full profile. */
@@ -62,7 +64,7 @@ public class ClientService {
         mapper.applyDraft(client, draft);
         client.joinedOn = draft.joinedOn() != null ? draft.joinedOn() : LocalDateTime.now();
         clients.persistForTenant(client);
-        return mapper.toDetail(client);
+        return toDetail(client);
     }
 
     /**
@@ -77,7 +79,7 @@ public class ClientService {
         if (draft.joinedOn() != null) {
             client.joinedOn = draft.joinedOn();
         }
-        return mapper.toDetail(client);
+        return toDetail(client);
     }
 
     /** Archives a client (soft delete); 404 when not in the studio. */
@@ -90,6 +92,17 @@ public class ClientService {
     @Transactional
     public void unarchive(UUID id) {
         requireClient(id).archived = false;
+    }
+
+    private List<ClientSummaryDto> toSummaries(List<ClientModel> list) {
+        Map<UUID, Long> balances = account.balances();
+        return list.stream()
+                .map(c -> mapper.toSummary(c, balances.getOrDefault(c.id, 0L)))
+                .toList();
+    }
+
+    private ClientDetailDto toDetail(ClientModel client) {
+        return mapper.toDetail(client, account.balance(client.id), account.history(client.id));
     }
 
     private ClientModel requireClient(UUID id) {

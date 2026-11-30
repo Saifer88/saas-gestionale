@@ -1,0 +1,9 @@
+{
+  "verdict": "APPROVED",
+  "summary": "Pass 2. All write endpoints in scope (Expenses, Services/rates, Courses/enrollments, package purchase, Agenda sessions/participants/unavailabilities) are implemented with tenant-aware lookups, 404 for unknown or foreign-tenant ids including referenced ids, Bean Validation 400s, a physical session delete together with its participants, enum JSON as Java names, and 501 for the remaining Payments/Overview stubs. PLAN.md is updated and the three decisions are marked resolved. All seven pass-1 findings are fixed and tested: enroll reactivates an inactive enrollment and answers 409 for an active duplicate, a package must belong to the participant's client (400), restore POSTs accept requests with no Content-Type, business-rule errors return an ApiError body, zero-length unavailability blocks are rejected, capacity is locked and cannot be set below active enrollments, and the raw login role is documented as an exception. ./mvnw test passes locally with 56 tests and 0 failures. Two minor non-blocking issues remain.",
+  "findings": [
+    "Re-enroll keeps stale notes (confirmed, minor): applyEnrollmentDraft ignores a null notes, so a reactivated enrollment keeps the previous notes. Add SET_TO_NULL for notes if re-enrollment should start clean.",
+    "Enrollment on a deactivated course (confirmed, minor): CourseService.enroll does not check course.active. Reject with a BusinessRuleException, or accept as intended."
+  ],
+  "reviewDoc": "/Users/pirrima001/coding/personal/saas-gestionale/.agents/tasks/write-endpoints/review.md"
+}

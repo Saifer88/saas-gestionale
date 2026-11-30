@@ -6,8 +6,10 @@ import java.util.UUID;
 import com.pirris.dto.course.CourseDetailDto;
 import com.pirris.dto.course.CourseDraftDto;
 import com.pirris.dto.course.CourseEnrollmentDraftDto;
+import com.pirris.dto.course.CourseOccurrencesDto;
 import com.pirris.dto.course.CourseParticipantDto;
 import com.pirris.dto.course.CourseSummaryDto;
+import com.pirris.dto.course.OccurrenceGenerationDraftDto;
 import com.pirris.resource.CourseResource;
 import com.pirris.service.CourseService;
 
@@ -59,6 +61,11 @@ public class CourseResourceImpl implements CourseResource {
     public Response activate(UUID id) {
         courseService.activate(id);
         return Response.noContent().build();
+    }
+
+    @Override
+    public CourseOccurrencesDto generateOccurrences(UUID id, OccurrenceGenerationDraftDto draft) {
+        return courseService.generateOccurrences(id, draft);
     }
 
     @Override

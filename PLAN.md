@@ -41,74 +41,105 @@ mapping a mano nel service).
 
 Stato per schermata: letture (lista/ricerca/dettaglio) implementate come query
 tenant-aware + mapper; scritture e logica derivata sono stub con firma definitiva
-(`// TODO` + `UnsupportedOperationException` → oggi 500). Contratto HTTP (DTO, draft
+(`// TODO` + `UnsupportedOperationException` → 501 Not Implemented). Contratto HTTP (DTO, draft
 con Bean Validation, path) già definito per tutti gli endpoint.
 
-- [ ] 🚧 **Spese** (`/api/expenses`): CRUD spese
+- [x] **Spese** (`/api/expenses`): CRUD spese
     - [x] `GET /expenses?from=&to=` lista per intervallo (date inclusive, opzionali)
     - [x] `GET /expenses/{id}` dettaglio
-    - [ ] `POST /expenses` crea (stub)
-    - [ ] `PUT /expenses/{id}` aggiorna (stub)
-    - [ ] `DELETE /expenses/{id}` elimina fisicamente, la tabella non ha `archived` (stub)
-- [ ] 🚧 **Servizi** (`/api/services`): listino con tariffe (servizio + rate insieme), attiva/disattiva
+    - [x] `POST /expenses` crea
+    - [x] `PUT /expenses/{id}` aggiorna
+    - [x] `DELETE /expenses/{id}` elimina fisicamente, la tabella non ha `archived`
+- [x] **Servizi** (`/api/services`): listino con tariffe (servizio + rate insieme), attiva/disattiva
     - [x] `GET /services?includeArchived=` listino con tariffe
     - [x] `GET /services/{id}` dettaglio con tutte le tariffe (anche archiviate)
-    - [ ] `POST` / `PUT /services/{id}` crea/aggiorna servizio (stub)
-    - [ ] `DELETE /services/{id}` archivia, `POST /services/{id}/restore` ripristina (stub)
-    - [ ] `POST /services/{id}/rates`, `PUT` / `DELETE /services/{id}/rates/{rateId}`, `POST .../restore`: tariffe (stub)
-- [ ] 🚧 **Pacchetti** (`/api/packages`): lista per cliente, residui derivati, acquisto
+    - [x] `POST` / `PUT /services/{id}` crea/aggiorna servizio
+    - [x] `DELETE /services/{id}` archivia, `POST /services/{id}/restore` ripristina
+    - [x] `POST /services/{id}/rates`, `PUT` / `DELETE /services/{id}/rates/{rateId}`, `POST .../restore`: tariffe (rate verificata sul servizio del path → 404)
+- [x] **Pacchetti** (`/api/packages`): lista per cliente, residui derivati, acquisto
     - [x] `GET /packages?clientId=` lista (cliente opzionale, verificato sul tenant → 404)
     - [x] `GET /packages/{id}` dettaglio
-    - [ ] `POST /packages` acquisto (stub)
-    - [ ] crediti usati/residui derivati: oggi `0` neutro nel mapper, calcolo in `PackageService` (Phase 3)
-- [ ] 🚧 **Corsi** (`/api/courses`): template + gestione occorrenze (come sessioni)
+    - [x] `POST /packages` acquisto (cliente verificato sul tenant → 404, `purchasedOn` default ora)
+    - [x] crediti usati/residui derivati da `PackageService` (usati = partecipanti col pacchetto e sessione completata, residui = `capacity − usati`) in lista e dettaglio; pacchetto scaduto prima dell'inizio della sessione → 400 alla prenotazione (POST/PUT sessione, POST/PUT partecipante)
+- [x] **Corsi** (`/api/courses`): template + gestione occorrenze (come sessioni)
     - [x] `GET /courses?includeInactive=` lista template
     - [x] `GET /courses/{id}` dettaglio con iscritti attivi
-    - [ ] `POST` / `PUT /courses/{id}` crea/aggiorna template (stub)
-    - [ ] `DELETE /courses/{id}` disattiva, `POST /courses/{id}/restore` riattiva (stub)
-    - [ ] `POST /courses/{id}/participants` iscrizione, `DELETE .../participants/{participantId}` disiscrizione soft (stub)
-    - [ ] generazione occorrenze come `training_session` (Phase 3, nessun endpoint)
-- [ ] 🚧 **Agenda** (`/api/agenda`): calendario giorno/settimana/mese (sessioni non annullate + indisponibilità), slot suggeriti
+    - [x] `POST` / `PUT /courses/{id}` crea/aggiorna template (servizio verificato sul tenant → 404)
+    - [x] `DELETE /courses/{id}` disattiva, `POST /courses/{id}/restore` riattiva
+    - [x] `POST /courses/{id}/participants` iscrizione (cliente/pacchetto verificati sul tenant → 404, pacchetto obbligatorio (senza → 400), pacchetto di un altro cliente → 400, capienza → 400 con lock sulla riga del corso, già iscritto → 409, iscrizione disattivata → riattivata), `DELETE .../participants/{participantId}` disiscrizione soft
+    - [x] `PUT /courses/{id}` con `maxCapacity` sotto gli iscritti attivi → 400
+    - [x] `POST /courses/{id}/occurrences {from, to}` genera le occorrenze come `training_session` PLANNED (idempotente, date saltate elencate); `DELETE` annulla le occorrenze PLANNED future
+- [x] **Agenda** (`/api/agenda`): calendario giorno/settimana/mese (sessioni non annullate + indisponibilità), slot suggeriti
     - [x] `GET /agenda?view=DAY|WEEK|MONTH&reference=` vista calendario (default WEEK, oggi; settimana lun–dom)
     - [x] `GET /agenda/sessions/{id}` dettaglio sessione con partecipanti
     - [x] `GET /agenda/unavailabilities/{id}` dettaglio indisponibilità
-    - [ ] `POST` / `PUT` / `DELETE /agenda/sessions[/{id}]` CRUD sessioni (stub)
-    - [ ] `POST` / `PUT` / `DELETE /agenda/sessions/{id}/participants[/{participantId}]` CRUD partecipanti (stub)
-    - [ ] `POST` / `PUT` / `DELETE /agenda/unavailabilities[/{id}]` CRUD indisponibilità (stub)
-    - [ ] validazione sovrapposizioni e slot suggeriti via `SchedulingService` (Phase 3, nessun endpoint)
-- [ ] 🚧 **Pagamenti** (`/api/payments`): saldo cliente, lezioni non pagate, estratto conto
-    - [x] contratto esposto (DTO + resource + impl); nessuna lettura implementata
-    - [ ] `GET /payments/balances` saldi di tutti i clienti (stub)
-    - [ ] `GET /payments/clients/{clientId}/balance` saldo cliente (stub)
-    - [ ] `GET /payments/clients/{clientId}/unpaid` lezioni non pagate (stub)
-    - [ ] `GET /payments/clients/{clientId}/statement?from=&to=` estratto conto (stub)
-- [ ] 🚧 **Overview** (Panoramica): incassi week/mese/anno/previsti, contatori settimanali, appuntamenti di oggi
+    - [x] `POST` / `PUT` / `DELETE /agenda/sessions[/{id}]` CRUD sessioni (riferimenti verificati sul tenant → 404; `PUT` con `participants` sostituisce la lista, senza la lascia invariata; `DELETE` fisico con i partecipanti)
+    - [x] `POST` / `PUT` / `DELETE /agenda/sessions/{id}/participants[/{participantId}]` CRUD partecipanti (partecipante verificato sulla sessione del path → 404; pacchetto di un altro cliente → 400)
+    - [x] `POST` / `PUT` / `DELETE /agenda/unavailabilities[/{id}]` CRUD indisponibilità (fine non successiva all'inizio → 400, `DELETE` fisico)
+    - [x] validazione sovrapposizioni via `SchedulingService`: una sessione salvata `PLANNED` che si sovrappone a un'altra `PLANNED` o a un'indisponibilità → 409 (POST/PUT sessione); slot liberi con `GET /agenda/free-slots?date=&durationMinutes=` (orario di lavoro in `gestionale.agenda.*`, default 07:00–21:00, passo 30 min)
+- [x] **Pagamenti** (`/api/payments`): saldo cliente, lezioni non pagate, estratto conto
+    - [x] contratto esposto (DTO + resource + impl), letture in `PaymentService` (cliente sconosciuto o di altro studio → 404)
+    - [x] `GET /payments/balances` saldi di tutti i clienti
+    - [x] `GET /payments/clients/{clientId}/balance` saldo cliente
+    - [x] `GET /payments/clients/{clientId}/unpaid` lezioni non pagate
+    - [x] `GET /payments/clients/{clientId}/statement?from=&to=` estratto conto
+    - decisioni: *saldo* `chargesCents` = lezioni singole completate (pagate + non) + pacchetti, `paymentsCents` = lezioni singole pagate + pacchetti, `balanceCents` = differenza (da saldare); *balances* = clienti non archiviati (anche a 0) + archiviati con saldo ≠ 0, per cognome/nome; *estratto conto* = storico cliente in `[from, to]` (giorni inclusi, opzionali) dal più vecchio, saldo iniziale = Σ movimenti prima di `from`, finale = iniziale + Σ movimenti nell'intervallo, `from` > `to` → 400
+- [x] **Overview** (Panoramica): incassi week/mese/anno/previsti, contatori settimanali, appuntamenti di oggi
     - [x] `OverviewResource` (interfaccia, `@RolesAllowed`) + `OverviewResourceImpl` (default `reference` = oggi)
     - [x] `OverviewDto`: `statusRaw` sostituito da `SessionStatus status` tipizzato
-    - [ ] `GET /overview?reference=` contatori incassi/settimanali e appuntamenti di oggi (`OverviewService` stub)
+    - [x] `GET /overview?reference=` contatori incassi/settimanali e appuntamenti di oggi
+    - decisioni: *incassi* settimana lun–dom / mese / anno solari contenenti `reference` via `AccountService.potentialIncomeCents`; *previsti* = Σ prezzo partecipanti senza pacchetto di sessioni PLANNED (PROVISIONAL escluse) da `reference` in poi; *contatori* sulle sessioni non annullate della settimana: `plannedLessons` = numero sessioni (lezione di gruppo = 1), `bookedClients` = clienti distinti
 - [x] 🚧 **Clienti**: lista/ricerca/filtri (attivi/archiviati), dettaglio con saldo e storico, save draft, archivia
     - [x] `ClientDraftDto` (input; preferenze escluse: snapshot gestito dal flusso sessioni)
     - [x] `ClientRepository` tenant-aware (list attivi, ricerca)
     - [x] `ClientResource` / `ClientResourceImpl` / `ClientService`
     - [x] DTO di output (`ClientSummaryDto` lista, `ClientDetailDto` dettaglio)
-    - [ ] saldo e storico: campi nel contratto, popolamento derivato rimandato a `AccountService` (Phase 3)
-- [ ] **Report**: incassi per periodo/metodo, ore lavorate, fasce orarie, media oraria, forfettario
+    - [x] saldo e storico derivati da `AccountService`: `balanceCents` su dettaglio e lista (una query aggregata), `history` dal più recente (`lesson`, `lesson_payment`, `package`, `package_payment`)
+- [x] **Report** (`/api/report`): incassi per periodo/metodo, ore lavorate, fasce orarie, media oraria, forfettario
+    - [x] contratto esposto (`ReportDto`/`ForfettarioDto` + `ReportResource` + impl), calcoli in `ReportService` (nessun mapper: DTO di sole cifre calcolate)
+    - [x] `GET /report?from=&to=&granularity=WEEK|MONTH` incassi per metodo, ore lavorate, fasce orarie, media oraria, incassi vs spese
+    - [x] `GET /report/forfettario?year=` stima forfettario dell'anno solare
+    - decisioni: *intervallo* `[from, to]` giorni inclusi (semiaperto `[from 00:00, to+1 00:00)`), default anno solare corrente, `granularity` default MONTH, `from` > `to` → 400; *incasso* = `AccountService.potentialIncomeCents`, lezioni singole pagate sul metodo del partecipante, pacchetti acquistati sul metodo del pacchetto, lezioni singole non pagate in `unpaidCents`, `byMethod` con tutti i metodi (anche 0) in ordine enum, `blackCents` = voci in nero già incluse nel totale; *ore lavorate* = sessioni COMPLETED nell'intervallo (gruppo/corso = 1) e Σ minuti; *fasce orarie* = per ora di inizio, durata intera sull'ora di inizio, solo ore con sessioni; *media oraria* = arrotondamento half-up di incasso × 60 / minuti (0 senza minuti); *incassi vs spese* = settimane lun–dom o mesi solari tagliati sull'intervallo + riga totali, incasso potenziale del periodo, spese aziendali/personali alla loro data (ricorrenti non espanse), netto = incasso − spese aziendali; *forfettario* (anno solare, stima, principio di cassa) ricavi = lezioni singole pagate completate + pacchetti acquistati, `is_black` escluso e mostrato a parte, imponibile = ricavi × coefficiente, INPS gestione separata = imponibile × aliquota INPS, imposta = (imponibile − INPS) × aliquota, ogni passo arrotondato half-up, soglia residua (anche negativa) e superamento
+    - ⚠️ parametri forfettario `gestionale.forfettario.*` (coefficiente 78%, aliquota 15%, INPS 26,07%, soglia 85.000 €) sono default provvisori **da confermare per Paola** (coefficiente 78% vs 67%, aliquota 15% vs 5%)
 - [x] Smoke test registrazione resource (`ResourceRegistrationSmokeTest`) + isolamento tenant sulle nuove letture (`ResourceTenantIsolationTest`)
-- [ ] Decisioni aperte: formato JSON enum (nomi Jackson vs `raw()`), stub → 501 invece di 500, sessione eliminata vs `CANCELLED`
+- [x] Decisioni risolte: enum JSON = nomi Java (es. `COMPLETED`; in input si accetta anche il valore `raw()`); `DELETE` sessione = cancellazione fisica con partecipanti; stub non implementati → 501
+    - eccezione: `TokenResponse.role` del login resta il valore `raw()` (`admin`/`user`), come nei gruppi JWT; è una `String`, non un enum serializzato
+    - errori di regola di business (400/409) con corpo `ApiError` via `BusinessRuleException`; `POST .../restore` accettano richieste senza `Content-Type`
 
 ## Phase 3: Logica di business (servizi derivati) 🧠
 **Obiettivo**: riempire i servizi stub con la logica, tutta derivata dagli eventi.
 
-- [ ] **AccountService**: `saldo = addebiti netti − incassi netti` da sessioni completate + pacchetti
-- [ ] **PackageService**: crediti residui = `capacity − partecipanti con pacchetto e sessione completata`; validazione scadenza
-- [ ] **SchedulingService**: validazione sovrapposizioni (solo per `planned`), indisponibilità, slot liberi
-- [ ] **SessionService**: completamento sessione (effetti derivati, idempotente per natura), reschedule, stati
-- [ ] **Course occurrences**: generazione occorrenze dal template corso come `training_session`
+- [x] **AccountService**: saldo cliente, storico e incasso potenziale, derivati da sessioni completate + pacchetti
+    - Decisioni Phase 3 (E1):
+        - *saldo cliente* = Σ prezzo partecipanti senza pacchetto, sessione completata, `paid = false` (i pacchetti si addebitano e si pagano all'acquisto: netto 0; le lezioni coperte da pacchetto non generano addebito)
+        - *incasso (potenziale)* in un intervallo = Σ prezzo partecipanti senza pacchetto di sessioni completate nell'intervallo (pagati + non pagati) + Σ prezzo pacchetti acquistati nell'intervallo, calcolato da `AccountService.potentialIncomeCents` (da riusare in Overview/Report)
+        - `is_black` ignorato da saldo e incasso; `/api/payments` e `/api/overview` implementati (vedi Phase 2)
+- [x] **PackageService**: crediti residui = `capacity − partecipanti con pacchetto e sessione completata`; validazione scadenza
+    - [ ] aggiornamento `preferredPackageId` del cliente all'acquisto (rimandato)
+- [x] **SchedulingService**: validazione sovrapposizioni (solo per `planned`), indisponibilità, slot liberi
+- [x] **SessionService**: completamento sessione (effetti derivati, idempotente), reschedule, stati
+    - `POST /agenda/sessions/{id}/complete` (senza body, idempotente: 200 anche se già completata) e `POST /agenda/sessions/{id}/reschedule {startDate, durationMinutes?}` (solo da PLANNED/PROVISIONAL, 409 su slot occupato)
+    - transizioni (valide anche su `PUT /agenda/sessions/{id}`): stesso stato sempre ok; PROVISIONAL ↔ PLANNED; PROVISIONAL/PLANNED → COMPLETED/CANCELLED/NO_SHOW; COMPLETED/CANCELLED/NO_SHOW → PLANNED (riapertura); altro → 400
+    - al completamento (complete, POST/PUT sessione, aggiunta/modifica partecipante su sessione completata): pacchetto scaduto all'inizio sessione o pacchetto LESSONS senza crediti residui → 400 col cliente, nulla salvato; pacchetti TIME solo scadenza
+    - [ ] snapshot preferenze cliente al salvataggio sessione (rimandato)
+- [x] **Course occurrences**: generazione occorrenze dal template corso come `training_session` (`CourseService.generateOccurrences`)
+    - `POST /courses/{id}/occurrences {from, to}` (date incluse, max 26 settimane): sessioni PLANNED nel giorno del corso all'ora del template, durata/servizio dal template, partecipanti = iscritti attivi (loro pacchetto, prezzo 0); idempotente, le date saltate sono elencate in `skipped` (`ALREADY_EXISTS` = sessione del corso già a quell'ora in qualsiasi stato, `OVERLAP`, `UNAVAILABLE`); corso non attivo / intervallo non valido → 400
+    - `DELETE /courses/{id}`: occorrenze PLANNED future → CANCELLED; il ripristino non le ricrea; modifiche al template non toccano le occorrenze esistenti
+
+**Decisioni Phase 3**:
+- **D1** completamento/reschedule con endpoint dedicati (`complete`, `reschedule`); tutte le transizioni di stato (anche via `PUT`) passano dalle stesse regole; NO_SHOW: nessun addebito, nessun credito consumato
+- **D2** occorrenze corso esplicite e idempotenti (`POST /courses/{id}/occurrences`); disattivazione → occorrenze PLANNED future annullate
+- **D3** pacchetto scaduto (`expiresOn` < inizio sessione) → 400 alla prenotazione e al completamento; crediti verificati solo al completamento e solo per pacchetti LESSONS → 400 col cliente, nulla salvato
+- **E1** saldo cliente e incasso potenziale: vedi definizioni sotto AccountService
+- **E2** sovrapposizioni: si verifica solo una sessione PLANNED salvata, contro altre PLANNED e indisponibilità → 409; creare un'indisponibilità sopra sessioni esistenti resta consentito
+- **E3** slot liberi `GET /agenda/free-slots?date=&durationMinutes=`, orario di lavoro in config (default 07:00–21:00, passo 30 min)
+- **E4** `balanceCents` valorizzato anche nella lista clienti, con una query aggregata
+- **E5** `preferredPackageId` all'acquisto e snapshot preferenze al salvataggio sessione rimandati
 
 ## Phase 4: Reporting & Export 📈
-- [ ] Dashboard incassi vs spese per periodo
-- [ ] Statistiche ore lavorate, fasce orarie, media oraria
-- [ ] Estratto conto cliente (saldo iniziale/finale per intervallo)
+- [x] Dashboard incassi vs spese per periodo, servito da `GET /report`
+- [x] Statistiche ore lavorate, fasce orarie, media oraria, servito da `GET /report`
+- [x] Estratto conto cliente (saldo iniziale/finale per intervallo), servito da `GET /payments/clients/{id}/statement`
 - [ ] Export CSV/PDF (documento non fiscale)
 
 ## Phase 5: Produzione 🚀

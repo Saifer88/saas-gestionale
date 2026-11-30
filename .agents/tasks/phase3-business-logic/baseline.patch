@@ -1,0 +1,1339 @@
+diff --git a/PLAN.md b/PLAN.md
+index fc5328a..5401209 100644
+--- a/PLAN.md
++++ b/PLAN.md
+@@ -41,40 +41,41 @@ mapping a mano nel service).
+ 
+ Stato per schermata: letture (lista/ricerca/dettaglio) implementate come query
+ tenant-aware + mapper; scritture e logica derivata sono stub con firma definitiva
+-(`// TODO` + `UnsupportedOperationException` → oggi 500). Contratto HTTP (DTO, draft
++(`// TODO` + `UnsupportedOperationException` → 501 Not Implemented). Contratto HTTP (DTO, draft
+ con Bean Validation, path) già definito per tutti gli endpoint.
+ 
+-- [ ] 🚧 **Spese** (`/api/expenses`): CRUD spese
++- [x] **Spese** (`/api/expenses`): CRUD spese
+     - [x] `GET /expenses?from=&to=` lista per intervallo (date inclusive, opzionali)
+     - [x] `GET /expenses/{id}` dettaglio
+-    - [ ] `POST /expenses` crea (stub)
+-    - [ ] `PUT /expenses/{id}` aggiorna (stub)
+-    - [ ] `DELETE /expenses/{id}` elimina fisicamente, la tabella non ha `archived` (stub)
+-- [ ] 🚧 **Servizi** (`/api/services`): listino con tariffe (servizio + rate insieme), attiva/disattiva
++    - [x] `POST /expenses` crea
++    - [x] `PUT /expenses/{id}` aggiorna
++    - [x] `DELETE /expenses/{id}` elimina fisicamente, la tabella non ha `archived`
++- [x] **Servizi** (`/api/services`): listino con tariffe (servizio + rate insieme), attiva/disattiva
+     - [x] `GET /services?includeArchived=` listino con tariffe
+     - [x] `GET /services/{id}` dettaglio con tutte le tariffe (anche archiviate)
+-    - [ ] `POST` / `PUT /services/{id}` crea/aggiorna servizio (stub)
+-    - [ ] `DELETE /services/{id}` archivia, `POST /services/{id}/restore` ripristina (stub)
+-    - [ ] `POST /services/{id}/rates`, `PUT` / `DELETE /services/{id}/rates/{rateId}`, `POST .../restore`: tariffe (stub)
++    - [x] `POST` / `PUT /services/{id}` crea/aggiorna servizio
++    - [x] `DELETE /services/{id}` archivia, `POST /services/{id}/restore` ripristina
++    - [x] `POST /services/{id}/rates`, `PUT` / `DELETE /services/{id}/rates/{rateId}`, `POST .../restore`: tariffe (rate verificata sul servizio del path → 404)
+ - [ ] 🚧 **Pacchetti** (`/api/packages`): lista per cliente, residui derivati, acquisto
+     - [x] `GET /packages?clientId=` lista (cliente opzionale, verificato sul tenant → 404)
+     - [x] `GET /packages/{id}` dettaglio
+-    - [ ] `POST /packages` acquisto (stub)
++    - [x] `POST /packages` acquisto (cliente verificato sul tenant → 404, `purchasedOn` default ora)
+     - [ ] crediti usati/residui derivati: oggi `0` neutro nel mapper, calcolo in `PackageService` (Phase 3)
+ - [ ] 🚧 **Corsi** (`/api/courses`): template + gestione occorrenze (come sessioni)
+     - [x] `GET /courses?includeInactive=` lista template
+     - [x] `GET /courses/{id}` dettaglio con iscritti attivi
+-    - [ ] `POST` / `PUT /courses/{id}` crea/aggiorna template (stub)
+-    - [ ] `DELETE /courses/{id}` disattiva, `POST /courses/{id}/restore` riattiva (stub)
+-    - [ ] `POST /courses/{id}/participants` iscrizione, `DELETE .../participants/{participantId}` disiscrizione soft (stub)
++    - [x] `POST` / `PUT /courses/{id}` crea/aggiorna template (servizio verificato sul tenant → 404)
++    - [x] `DELETE /courses/{id}` disattiva, `POST /courses/{id}/restore` riattiva
++    - [x] `POST /courses/{id}/participants` iscrizione (cliente/pacchetto verificati sul tenant → 404, pacchetto di un altro cliente → 400, capienza → 400 con lock sulla riga del corso, già iscritto → 409, iscrizione disattivata → riattivata), `DELETE .../participants/{participantId}` disiscrizione soft
++    - [x] `PUT /courses/{id}` con `maxCapacity` sotto gli iscritti attivi → 400
+     - [ ] generazione occorrenze come `training_session` (Phase 3, nessun endpoint)
+ - [ ] 🚧 **Agenda** (`/api/agenda`): calendario giorno/settimana/mese (sessioni non annullate + indisponibilità), slot suggeriti
+     - [x] `GET /agenda?view=DAY|WEEK|MONTH&reference=` vista calendario (default WEEK, oggi; settimana lun–dom)
+     - [x] `GET /agenda/sessions/{id}` dettaglio sessione con partecipanti
+     - [x] `GET /agenda/unavailabilities/{id}` dettaglio indisponibilità
+-    - [ ] `POST` / `PUT` / `DELETE /agenda/sessions[/{id}]` CRUD sessioni (stub)
+-    - [ ] `POST` / `PUT` / `DELETE /agenda/sessions/{id}/participants[/{participantId}]` CRUD partecipanti (stub)
+-    - [ ] `POST` / `PUT` / `DELETE /agenda/unavailabilities[/{id}]` CRUD indisponibilità (stub)
++    - [x] `POST` / `PUT` / `DELETE /agenda/sessions[/{id}]` CRUD sessioni (riferimenti verificati sul tenant → 404; `PUT` con `participants` sostituisce la lista, senza la lascia invariata; `DELETE` fisico con i partecipanti)
++    - [x] `POST` / `PUT` / `DELETE /agenda/sessions/{id}/participants[/{participantId}]` CRUD partecipanti (partecipante verificato sulla sessione del path → 404; pacchetto di un altro cliente → 400)
++    - [x] `POST` / `PUT` / `DELETE /agenda/unavailabilities[/{id}]` CRUD indisponibilità (fine non successiva all'inizio → 400, `DELETE` fisico)
+     - [ ] validazione sovrapposizioni e slot suggeriti via `SchedulingService` (Phase 3, nessun endpoint)
+ - [ ] 🚧 **Pagamenti** (`/api/payments`): saldo cliente, lezioni non pagate, estratto conto
+     - [x] contratto esposto (DTO + resource + impl); nessuna lettura implementata
+@@ -94,15 +95,19 @@ con Bean Validation, path) già definito per tutti gli endpoint.
+     - [ ] saldo e storico: campi nel contratto, popolamento derivato rimandato a `AccountService` (Phase 3)
+ - [ ] **Report**: incassi per periodo/metodo, ore lavorate, fasce orarie, media oraria, forfettario
+ - [x] Smoke test registrazione resource (`ResourceRegistrationSmokeTest`) + isolamento tenant sulle nuove letture (`ResourceTenantIsolationTest`)
+-- [ ] Decisioni aperte: formato JSON enum (nomi Jackson vs `raw()`), stub → 501 invece di 500, sessione eliminata vs `CANCELLED`
++- [x] Decisioni risolte: enum JSON = nomi Java (es. `COMPLETED`; in input si accetta anche il valore `raw()`); `DELETE` sessione = cancellazione fisica con partecipanti; stub non implementati → 501
++    - eccezione: `TokenResponse.role` del login resta il valore `raw()` (`admin`/`user`), come nei gruppi JWT; è una `String`, non un enum serializzato
++    - errori di regola di business (400/409) con corpo `ApiError` via `BusinessRuleException`; `POST .../restore` accettano richieste senza `Content-Type`
+ 
+ ## Phase 3: Logica di business (servizi derivati) 🧠
+ **Obiettivo**: riempire i servizi stub con la logica, tutta derivata dagli eventi.
+ 
+ - [ ] **AccountService**: `saldo = addebiti netti − incassi netti` da sessioni completate + pacchetti
+ - [ ] **PackageService**: crediti residui = `capacity − partecipanti con pacchetto e sessione completata`; validazione scadenza
++    - [ ] aggiornamento `preferredPackageId` del cliente all'acquisto (rimandato)
+ - [ ] **SchedulingService**: validazione sovrapposizioni (solo per `planned`), indisponibilità, slot liberi
+ - [ ] **SessionService**: completamento sessione (effetti derivati, idempotente per natura), reschedule, stati
++    - [ ] snapshot preferenze cliente al salvataggio sessione (rimandato)
+ - [ ] **Course occurrences**: generazione occorrenze dal template corso come `training_session`
+ 
+ ## Phase 4: Reporting & Export 📈
+diff --git a/src/main/java/com/pirris/mapper/AgendaMapper.java b/src/main/java/com/pirris/mapper/AgendaMapper.java
+index 1784a7f..020a76f 100644
+--- a/src/main/java/com/pirris/mapper/AgendaMapper.java
++++ b/src/main/java/com/pirris/mapper/AgendaMapper.java
+@@ -3,13 +3,19 @@ package com.pirris.mapper;
+ import java.util.List;
+ import java.util.UUID;
+ 
++import org.mapstruct.BeanMapping;
+ import org.mapstruct.Mapper;
+ import org.mapstruct.Mapping;
+ import org.mapstruct.MappingConstants;
++import org.mapstruct.MappingTarget;
++import org.mapstruct.NullValuePropertyMappingStrategy;
+ 
+ import com.pirris.dto.agenda.CalendarSlotDto;
+ import com.pirris.dto.agenda.SessionDetailDto;
++import com.pirris.dto.agenda.SessionDraftDto;
++import com.pirris.dto.agenda.SessionParticipantDraftDto;
+ import com.pirris.dto.agenda.SessionParticipantDto;
++import com.pirris.dto.agenda.UnavailabilityDraftDto;
+ import com.pirris.dto.agenda.UnavailabilityDto;
+ import com.pirris.model.SessionParticipantModel;
+ import com.pirris.model.TrainingSessionModel;
+@@ -67,4 +73,43 @@ public interface AgendaMapper {
+     @Mapping(target = "courseId", ignore = true)
+     @Mapping(target = "clientIds", expression = "java(java.util.List.of())")
+     CalendarSlotDto unavailabilitySlot(UnavailabilityModel unavailability);
++
++    // ---- draft -> entity (writes) ----
++
++    /**
++     * Applies the editable fields of a draft onto a session. Identity and audit
++     * columns are left untouched; participants are handled by the service. Null
++     * fields keep the entity's values, except {@code serviceId}, {@code courseId}
++     * and {@code invoiceDate}, which a null clears.
++     */
++    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
++    @Mapping(target = "id", ignore = true)
++    @Mapping(target = "studioId", ignore = true)
++    @Mapping(target = "createdAt", ignore = true)
++    @Mapping(target = "updatedAt", ignore = true)
++    @Mapping(target = "serviceId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
++    @Mapping(target = "courseId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
++    @Mapping(target = "invoiceDate", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
++    void applySessionDraft(@MappingTarget TrainingSessionModel session, SessionDraftDto draft);
++
++    /**
++     * Applies a participant draft. {@code sessionId} is set by the service; a
++     * null {@code packageId} clears it, a null payment method keeps the current one.
++     */
++    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
++    @Mapping(target = "id", ignore = true)
++    @Mapping(target = "studioId", ignore = true)
++    @Mapping(target = "createdAt", ignore = true)
++    @Mapping(target = "updatedAt", ignore = true)
++    @Mapping(target = "sessionId", ignore = true)
++    @Mapping(target = "packageId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
++    void applyParticipantDraft(@MappingTarget SessionParticipantModel participant, SessionParticipantDraftDto draft);
++
++    /** Applies the editable fields of a draft onto an unavailability block. */
++    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
++    @Mapping(target = "id", ignore = true)
++    @Mapping(target = "studioId", ignore = true)
++    @Mapping(target = "createdAt", ignore = true)
++    @Mapping(target = "updatedAt", ignore = true)
++    void applyUnavailabilityDraft(@MappingTarget UnavailabilityModel block, UnavailabilityDraftDto draft);
+ }
+diff --git a/src/main/java/com/pirris/mapper/CourseMapper.java b/src/main/java/com/pirris/mapper/CourseMapper.java
+index bf58724..193dd6d 100644
+--- a/src/main/java/com/pirris/mapper/CourseMapper.java
++++ b/src/main/java/com/pirris/mapper/CourseMapper.java
+@@ -2,11 +2,16 @@ package com.pirris.mapper;
+ 
+ import java.util.List;
+ 
++import org.mapstruct.BeanMapping;
+ import org.mapstruct.Mapper;
+ import org.mapstruct.Mapping;
+ import org.mapstruct.MappingConstants;
++import org.mapstruct.MappingTarget;
++import org.mapstruct.NullValuePropertyMappingStrategy;
+ 
+ import com.pirris.dto.course.CourseDetailDto;
++import com.pirris.dto.course.CourseDraftDto;
++import com.pirris.dto.course.CourseEnrollmentDraftDto;
+ import com.pirris.dto.course.CourseParticipantDto;
+ import com.pirris.dto.course.CourseSummaryDto;
+ import com.pirris.model.CourseModel;
+@@ -42,4 +47,35 @@ public interface CourseMapper {
+     @Mapping(target = "notes", source = "course.notes")
+     @Mapping(target = "participants", source = "participants")
+     CourseDetailDto toDetail(CourseModel course, List<CourseParticipantDto> participants);
++
++    // ---- draft -> entity (writes) ----
++
++    /**
++     * Applies the editable fields of a draft onto a course template. Identity,
++     * audit columns and the active flag are left untouched. Null fields keep the
++     * entity's defaults, except {@code serviceId}, which a null clears.
++     */
++    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
++    @Mapping(target = "id", ignore = true)
++    @Mapping(target = "studioId", ignore = true)
++    @Mapping(target = "createdAt", ignore = true)
++    @Mapping(target = "updatedAt", ignore = true)
++    @Mapping(target = "active", ignore = true)
++    @Mapping(target = "serviceId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
++    void applyDraft(@MappingTarget CourseModel course, CourseDraftDto draft);
++
++    /**
++     * Applies an enrollment draft onto a participant. {@code courseId},
++     * {@code joinedOn} and the active flag are set by the service.
++     */
++    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
++    @Mapping(target = "id", ignore = true)
++    @Mapping(target = "studioId", ignore = true)
++    @Mapping(target = "createdAt", ignore = true)
++    @Mapping(target = "updatedAt", ignore = true)
++    @Mapping(target = "courseId", ignore = true)
++    @Mapping(target = "active", ignore = true)
++    @Mapping(target = "joinedOn", ignore = true)
++    @Mapping(target = "packageId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
++    void applyEnrollmentDraft(@MappingTarget CourseParticipantModel participant, CourseEnrollmentDraftDto draft);
+ }
+diff --git a/src/main/java/com/pirris/mapper/ExpenseMapper.java b/src/main/java/com/pirris/mapper/ExpenseMapper.java
+index dbcf6f1..eb620c8 100644
+--- a/src/main/java/com/pirris/mapper/ExpenseMapper.java
++++ b/src/main/java/com/pirris/mapper/ExpenseMapper.java
+@@ -2,9 +2,14 @@ package com.pirris.mapper;
+ 
+ import java.util.List;
+ 
++import org.mapstruct.BeanMapping;
+ import org.mapstruct.Mapper;
++import org.mapstruct.Mapping;
+ import org.mapstruct.MappingConstants;
++import org.mapstruct.MappingTarget;
++import org.mapstruct.NullValuePropertyMappingStrategy;
+ 
++import com.pirris.dto.expense.ExpenseDraftDto;
+ import com.pirris.dto.expense.ExpenseDto;
+ import com.pirris.model.ExpenseModel;
+ 
+@@ -20,4 +25,16 @@ public interface ExpenseMapper {
+     ExpenseDto toDto(ExpenseModel expense);
+ 
+     List<ExpenseDto> toDtos(List<ExpenseModel> expenses);
++    // ---- draft -> entity (writes) ----
++    /**
++     * Applies the editable fields of a draft onto an expense. Identity and audit
++     * columns are left untouched; null fields on the draft are ignored,
++     * preserving the entity's non-null defaults.
++     */
++    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
++    @Mapping(target = "id", ignore = true)
++    @Mapping(target = "studioId", ignore = true)
++    @Mapping(target = "createdAt", ignore = true)
++    @Mapping(target = "updatedAt", ignore = true)
++    void applyDraft(@MappingTarget ExpenseModel expense, ExpenseDraftDto draft);
+ }
+diff --git a/src/main/java/com/pirris/mapper/LessonPackageMapper.java b/src/main/java/com/pirris/mapper/LessonPackageMapper.java
+index 7da8601..80681ba 100644
+--- a/src/main/java/com/pirris/mapper/LessonPackageMapper.java
++++ b/src/main/java/com/pirris/mapper/LessonPackageMapper.java
+@@ -2,11 +2,15 @@ package com.pirris.mapper;
+ 
+ import java.util.List;
+ 
++import org.mapstruct.BeanMapping;
+ import org.mapstruct.Mapper;
+ import org.mapstruct.Mapping;
+ import org.mapstruct.MappingConstants;
++import org.mapstruct.MappingTarget;
++import org.mapstruct.NullValuePropertyMappingStrategy;
+ 
+ import com.pirris.dto.lessonpackage.LessonPackageDto;
++import com.pirris.dto.lessonpackage.PackagePurchaseDraftDto;
+ import com.pirris.model.LessonPackageModel;
+ 
+ /**
+@@ -28,4 +32,19 @@ public interface LessonPackageMapper {
+     LessonPackageDto toDto(LessonPackageModel lessonPackage);
+ 
+     List<LessonPackageDto> toDtos(List<LessonPackageModel> lessonPackages);
++
++    // ---- draft -> entity (writes) ----
++
++    /**
++     * Applies a purchase draft onto a new package. Identity, audit columns and
++     * {@code purchasedOn} (defaulted by the service) are left untouched; null
++     * fields keep the entity's defaults.
++     */
++    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
++    @Mapping(target = "id", ignore = true)
++    @Mapping(target = "studioId", ignore = true)
++    @Mapping(target = "createdAt", ignore = true)
++    @Mapping(target = "updatedAt", ignore = true)
++    @Mapping(target = "purchasedOn", ignore = true)
++    void applyPurchaseDraft(@MappingTarget LessonPackageModel lessonPackage, PackagePurchaseDraftDto draft);
+ }
+diff --git a/src/main/java/com/pirris/mapper/ServiceCatalogMapper.java b/src/main/java/com/pirris/mapper/ServiceCatalogMapper.java
+index 725d542..17df397 100644
+--- a/src/main/java/com/pirris/mapper/ServiceCatalogMapper.java
++++ b/src/main/java/com/pirris/mapper/ServiceCatalogMapper.java
+@@ -2,11 +2,16 @@ package com.pirris.mapper;
+ 
+ import java.util.List;
+ 
++import org.mapstruct.BeanMapping;
+ import org.mapstruct.Mapper;
+ import org.mapstruct.Mapping;
+ import org.mapstruct.MappingConstants;
++import org.mapstruct.MappingTarget;
++import org.mapstruct.NullValuePropertyMappingStrategy;
+ 
++import com.pirris.dto.service.ServiceRateDraftDto;
+ import com.pirris.dto.service.ServiceRateDto;
++import com.pirris.dto.service.TrainingServiceDraftDto;
+ import com.pirris.dto.service.TrainingServiceDto;
+ import com.pirris.model.ServiceRateModel;
+ import com.pirris.model.TrainingServiceModel;
+@@ -33,4 +38,30 @@ public interface ServiceCatalogMapper {
+     @Mapping(target = "archived", source = "service.archived")
+     @Mapping(target = "rates", source = "rates")
+     TrainingServiceDto toDto(TrainingServiceModel service, List<ServiceRateDto> rates);
++    // ---- draft -> entity (writes) ----
++    /**
++     * Applies the editable fields of a draft onto a service. Identity, audit
++     * columns and the archived flag are left untouched; null fields on the
++     * draft are ignored, preserving the entity's non-null defaults.
++     */
++    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
++    @Mapping(target = "id", ignore = true)
++    @Mapping(target = "studioId", ignore = true)
++    @Mapping(target = "createdAt", ignore = true)
++    @Mapping(target = "updatedAt", ignore = true)
++    @Mapping(target = "archived", ignore = true)
++    void applyServiceDraft(@MappingTarget TrainingServiceModel service, TrainingServiceDraftDto draft);
++    /**
++     * Applies the editable fields of a draft onto a rate. The owning service,
++     * identity, audit columns and the archived flag are left untouched; null
++     * fields on the draft are ignored.
++     */
++    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
++    @Mapping(target = "id", ignore = true)
++    @Mapping(target = "studioId", ignore = true)
++    @Mapping(target = "createdAt", ignore = true)
++    @Mapping(target = "updatedAt", ignore = true)
++    @Mapping(target = "archived", ignore = true)
++    @Mapping(target = "serviceId", ignore = true)
++    void applyRateDraft(@MappingTarget ServiceRateModel rate, ServiceRateDraftDto draft);
+ }
+diff --git a/src/main/java/com/pirris/model/enums/AccountRole.java b/src/main/java/com/pirris/model/enums/AccountRole.java
+index 3e7fcac..2a83529 100644
+--- a/src/main/java/com/pirris/model/enums/AccountRole.java
++++ b/src/main/java/com/pirris/model/enums/AccountRole.java
+@@ -1,7 +1,6 @@
+ package com.pirris.model.enums;
+ 
+ import com.fasterxml.jackson.annotation.JsonCreator;
+-import com.fasterxml.jackson.annotation.JsonValue;
+ 
+ /**
+  * Authorization role of an {@code account}.
+@@ -21,7 +20,6 @@ public enum AccountRole {
+         this.raw = raw;
+     }
+ 
+-    @JsonValue
+     public String raw() {
+         return raw;
+     }
+@@ -30,7 +28,11 @@ public enum AccountRole {
+         return RawEnums.fromRaw(values(), AccountRole::raw, value, USER);
+     }
+ 
+-    /** Strict JSON deserialization: unknown tokens are rejected (400). */
++    /**
++     * Strict JSON deserialization: accepts the Java name or the raw value,
++     * case-insensitively; unknown tokens are rejected (400). JSON output is the
++     * Java name.
++     */
+     @JsonCreator
+     public static AccountRole fromJson(String value) {
+         return RawEnums.parse(AccountRole.class, values(), AccountRole::raw, value);
+diff --git a/src/main/java/com/pirris/model/enums/ExpenseKind.java b/src/main/java/com/pirris/model/enums/ExpenseKind.java
+index 302ed15..ed12c35 100644
+--- a/src/main/java/com/pirris/model/enums/ExpenseKind.java
++++ b/src/main/java/com/pirris/model/enums/ExpenseKind.java
+@@ -1,7 +1,6 @@
+ package com.pirris.model.enums;
+ 
+ import com.fasterxml.jackson.annotation.JsonCreator;
+-import com.fasterxml.jackson.annotation.JsonValue;
+ 
+ /**
+  * Kind of an {@code expense}, persisted in {@code kind_raw}.
+@@ -16,7 +15,6 @@ public enum ExpenseKind {
+         this.raw = raw;
+     }
+ 
+-    @JsonValue
+     public String raw() {
+         return raw;
+     }
+@@ -25,7 +23,11 @@ public enum ExpenseKind {
+         return RawEnums.fromRaw(values(), ExpenseKind::raw, value, ONE_TIME);
+     }
+ 
+-    /** Strict JSON deserialization: unknown tokens are rejected (400). */
++    /**
++     * Strict JSON deserialization: accepts the Java name or the raw value,
++     * case-insensitively; unknown tokens are rejected (400). JSON output is the
++     * Java name.
++     */
+     @JsonCreator
+     public static ExpenseKind fromJson(String value) {
+         return RawEnums.parse(ExpenseKind.class, values(), ExpenseKind::raw, value);
+diff --git a/src/main/java/com/pirris/model/enums/InvoiceStatus.java b/src/main/java/com/pirris/model/enums/InvoiceStatus.java
+index f8a1320..22599df 100644
+--- a/src/main/java/com/pirris/model/enums/InvoiceStatus.java
++++ b/src/main/java/com/pirris/model/enums/InvoiceStatus.java
+@@ -1,7 +1,6 @@
+ package com.pirris.model.enums;
+ 
+ import com.fasterxml.jackson.annotation.JsonCreator;
+-import com.fasterxml.jackson.annotation.JsonValue;
+ 
+ /**
+  * Status of an {@code invoice}, persisted in {@code status_raw}.
+@@ -18,7 +17,6 @@ public enum InvoiceStatus {
+         this.raw = raw;
+     }
+ 
+-    @JsonValue
+     public String raw() {
+         return raw;
+     }
+@@ -27,7 +25,11 @@ public enum InvoiceStatus {
+         return RawEnums.fromRaw(values(), InvoiceStatus::raw, value, DRAFT);
+     }
+ 
+-    /** Strict JSON deserialization: unknown tokens are rejected (400). */
++    /**
++     * Strict JSON deserialization: accepts the Java name or the raw value,
++     * case-insensitively; unknown tokens are rejected (400). JSON output is the
++     * Java name.
++     */
+     @JsonCreator
+     public static InvoiceStatus fromJson(String value) {
+         return RawEnums.parse(InvoiceStatus.class, values(), InvoiceStatus::raw, value);
+diff --git a/src/main/java/com/pirris/model/enums/PackageKind.java b/src/main/java/com/pirris/model/enums/PackageKind.java
+index 6c17f23..9d7c3e8 100644
+--- a/src/main/java/com/pirris/model/enums/PackageKind.java
++++ b/src/main/java/com/pirris/model/enums/PackageKind.java
+@@ -1,7 +1,6 @@
+ package com.pirris.model.enums;
+ 
+ import com.fasterxml.jackson.annotation.JsonCreator;
+-import com.fasterxml.jackson.annotation.JsonValue;
+ 
+ /**
+  * Kind of a {@code lesson_package}, persisted in {@code kind_raw}.
+@@ -18,7 +17,6 @@ public enum PackageKind {
+         this.raw = raw;
+     }
+ 
+-    @JsonValue
+     public String raw() {
+         return raw;
+     }
+@@ -27,7 +25,11 @@ public enum PackageKind {
+         return RawEnums.fromRaw(values(), PackageKind::raw, value, LESSONS);
+     }
+ 
+-    /** Strict JSON deserialization: unknown tokens are rejected (400). */
++    /**
++     * Strict JSON deserialization: accepts the Java name or the raw value,
++     * case-insensitively; unknown tokens are rejected (400). JSON output is the
++     * Java name.
++     */
+     @JsonCreator
+     public static PackageKind fromJson(String value) {
+         return RawEnums.parse(PackageKind.class, values(), PackageKind::raw, value);
+diff --git a/src/main/java/com/pirris/model/enums/PaymentMethod.java b/src/main/java/com/pirris/model/enums/PaymentMethod.java
+index 4e7c98e..6a21121 100644
+--- a/src/main/java/com/pirris/model/enums/PaymentMethod.java
++++ b/src/main/java/com/pirris/model/enums/PaymentMethod.java
+@@ -1,11 +1,10 @@
+ package com.pirris.model.enums;
+ 
+ import com.fasterxml.jackson.annotation.JsonCreator;
+-import com.fasterxml.jackson.annotation.JsonValue;
+ 
+ /**
+  * Payment method shared by packages and session participants, persisted in
+- * {@code payment_method_raw}. Serialized in JSON as its raw token.
++ * {@code payment_method_raw}. Serialized in JSON as its Java name (e.g. {@code "CARD"}).
+  */
+ public enum PaymentMethod {
+     CASH("cash"),
+@@ -19,7 +18,6 @@ public enum PaymentMethod {
+         this.raw = raw;
+     }
+ 
+-    @JsonValue
+     public String raw() {
+         return raw;
+     }
+@@ -28,7 +26,11 @@ public enum PaymentMethod {
+         return RawEnums.fromRaw(values(), PaymentMethod::raw, value, CASH);
+     }
+ 
+-    /** Strict JSON deserialization: unknown tokens are rejected (400). */
++    /**
++     * Strict JSON deserialization: accepts the Java name or the raw value,
++     * case-insensitively; unknown tokens are rejected (400). JSON output is the
++     * Java name.
++     */
+     @JsonCreator
+     public static PaymentMethod fromJson(String value) {
+         return RawEnums.parse(PaymentMethod.class, values(), PaymentMethod::raw, value);
+diff --git a/src/main/java/com/pirris/model/enums/SessionStatus.java b/src/main/java/com/pirris/model/enums/SessionStatus.java
+index 7193366..33f501e 100644
+--- a/src/main/java/com/pirris/model/enums/SessionStatus.java
++++ b/src/main/java/com/pirris/model/enums/SessionStatus.java
+@@ -1,11 +1,10 @@
+ package com.pirris.model.enums;
+ 
+ import com.fasterxml.jackson.annotation.JsonCreator;
+-import com.fasterxml.jackson.annotation.JsonValue;
+ 
+ /**
+  * Lifecycle status of a {@code training_session}, persisted in
+- * {@code status_raw}. Serialized in JSON as its raw token (e.g. {@code "noShow"}).
++ * {@code status_raw}. Serialized in JSON as its Java name (e.g. {@code "NO_SHOW"}).
+  */
+ public enum SessionStatus {
+     /** Tentative booking: does not block overlaps. */
+@@ -21,7 +20,6 @@ public enum SessionStatus {
+         this.raw = raw;
+     }
+ 
+-    @JsonValue
+     public String raw() {
+         return raw;
+     }
+@@ -30,7 +28,11 @@ public enum SessionStatus {
+         return RawEnums.fromRaw(values(), SessionStatus::raw, value, PLANNED);
+     }
+ 
+-    /** Strict JSON deserialization: unknown tokens are rejected (400). */
++    /**
++     * Strict JSON deserialization: accepts the Java name or the raw value,
++     * case-insensitively; unknown tokens are rejected (400). JSON output is the
++     * Java name.
++     */
+     @JsonCreator
+     public static SessionStatus fromJson(String value) {
+         return RawEnums.parse(SessionStatus.class, values(), SessionStatus::raw, value);
+diff --git a/src/main/java/com/pirris/repository/CourseParticipantRepository.java b/src/main/java/com/pirris/repository/CourseParticipantRepository.java
+index 8afdbd2..f3cc17c 100644
+--- a/src/main/java/com/pirris/repository/CourseParticipantRepository.java
++++ b/src/main/java/com/pirris/repository/CourseParticipantRepository.java
+@@ -2,6 +2,7 @@ package com.pirris.repository;
+ 
+ import java.util.List;
+ import java.util.Map;
++import java.util.Optional;
+ import java.util.UUID;
+ 
+ import com.pirris.model.CourseParticipantModel;
+@@ -27,4 +28,16 @@ public class CourseParticipantRepository extends TenantRepository<CourseParticip
+         return queryForTenant("courseId = :cid and active = true", Sort.by("joinedOn"),
+                 Map.of("cid", courseId)).list();
+     }
++
++    /** Number of active enrollments of one course. */
++    public long countActiveByCourse(UUID courseId) {
++        return queryForTenant("courseId = :cid and active = true", null,
++                Map.of("cid", courseId)).count();
++    }
++
++    /** The enrollment (active or not) of a client in a course; at most one by unique key. */
++    public Optional<CourseParticipantModel> findByCourseAndClient(UUID courseId, UUID clientId) {
++        return queryForTenant("courseId = :cid and clientId = :clid", null,
++                Map.of("cid", courseId, "clid", clientId)).firstResultOptional();
++    }
+ }
+diff --git a/src/main/java/com/pirris/repository/CourseRepository.java b/src/main/java/com/pirris/repository/CourseRepository.java
+index 0eb972e..fc232d3 100644
+--- a/src/main/java/com/pirris/repository/CourseRepository.java
++++ b/src/main/java/com/pirris/repository/CourseRepository.java
+@@ -1,12 +1,15 @@
+ package com.pirris.repository;
+ 
+ import java.util.List;
++import java.util.Map;
++import java.util.Optional;
+ import java.util.UUID;
+ 
+ import com.pirris.model.CourseModel;
+ 
+ import io.quarkus.panache.common.Sort;
+ import jakarta.enterprise.context.ApplicationScoped;
++import jakarta.persistence.LockModeType;
+ 
+ /**
+  * Tenant-scoped data access for {@link CourseModel}. All reads are confined to
+@@ -26,4 +29,14 @@ public class CourseRepository extends TenantRepository<CourseModel> {
+         return queryForTenant(includeInactive ? null : "active = true",
+                 Sort.by("weekday").and("startTime"), null).list();
+     }
++
++    /**
++     * Finds a course of the current studio and locks its row for the rest of the
++     * transaction, so concurrent enrollments are serialized on the capacity check.
++     */
++    public Optional<CourseModel> findByIdForTenantForUpdate(UUID id) {
++        return queryForTenant("id = :id", null, Map.of("id", id))
++                .withLock(LockModeType.PESSIMISTIC_WRITE)
++                .firstResultOptional();
++    }
+ }
+diff --git a/src/main/java/com/pirris/repository/SessionParticipantRepository.java b/src/main/java/com/pirris/repository/SessionParticipantRepository.java
+index 9f775fc..1e45b58 100644
+--- a/src/main/java/com/pirris/repository/SessionParticipantRepository.java
++++ b/src/main/java/com/pirris/repository/SessionParticipantRepository.java
+@@ -35,4 +35,10 @@ public class SessionParticipantRepository extends TenantRepository<SessionPartic
+         // ":sid" is reserved for the tenant parameter added by queryForTenant.
+         return queryForTenant("sessionId = :sessionId", null, Map.of("sessionId", sessionId)).list();
+     }
++
++    /** Deletes every participant of one session in the current studio; returns the rows removed. */
++    public long deleteBySession(UUID sessionId) {
++        return delete("studioId = :sid and sessionId = :sessionId",
++                Map.of("sid", tenant.currentStudioId(), "sessionId", sessionId));
++    }
+ }
+diff --git a/src/main/java/com/pirris/resource/CourseResource.java b/src/main/java/com/pirris/resource/CourseResource.java
+index c02a44a..2730cd3 100644
+--- a/src/main/java/com/pirris/resource/CourseResource.java
++++ b/src/main/java/com/pirris/resource/CourseResource.java
+@@ -65,6 +65,7 @@ public interface CourseResource {
+     /** Reactivates a course; responds 204. */
+     @POST
+     @Path("/{id}/restore")
++    @Consumes(MediaType.WILDCARD)
+     Response activate(@RestPath UUID id);
+ 
+     /** Enrolls a client; responds 201 with the created enrollment. */
+diff --git a/src/main/java/com/pirris/resource/ServiceCatalogResource.java b/src/main/java/com/pirris/resource/ServiceCatalogResource.java
+index 4c9b8b4..5e1e1df 100644
+--- a/src/main/java/com/pirris/resource/ServiceCatalogResource.java
++++ b/src/main/java/com/pirris/resource/ServiceCatalogResource.java
+@@ -65,6 +65,7 @@ public interface ServiceCatalogResource {
+     /** Restores an archived service; responds 204. */
+     @POST
+     @Path("/{id}/restore")
++    @Consumes(MediaType.WILDCARD)
+     Response restore(@RestPath UUID id);
+ 
+     /** Adds a rate to the service; responds 201 with the created rate. */
+@@ -85,5 +86,6 @@ public interface ServiceCatalogResource {
+     /** Restores an archived rate; responds 204. */
+     @POST
+     @Path("/{id}/rates/{rateId}/restore")
++    @Consumes(MediaType.WILDCARD)
+     Response restoreRate(@RestPath UUID id, @RestPath UUID rateId);
+ }
+diff --git a/src/main/java/com/pirris/service/AgendaService.java b/src/main/java/com/pirris/service/AgendaService.java
+index a391270..15e3bf4 100644
+--- a/src/main/java/com/pirris/service/AgendaService.java
++++ b/src/main/java/com/pirris/service/AgendaService.java
+@@ -19,15 +19,26 @@ import com.pirris.dto.agenda.SessionParticipantDto;
+ import com.pirris.dto.agenda.UnavailabilityDraftDto;
+ import com.pirris.dto.agenda.UnavailabilityDto;
+ import com.pirris.mapper.AgendaMapper;
++import com.pirris.model.ClientModel;
++import com.pirris.model.CourseModel;
++import com.pirris.model.LessonPackageModel;
++import com.pirris.model.SessionParticipantModel;
++import com.pirris.model.TrainingServiceModel;
+ import com.pirris.model.TrainingSessionModel;
+ import com.pirris.model.UnavailabilityModel;
++import com.pirris.repository.ClientRepository;
++import com.pirris.repository.CourseRepository;
++import com.pirris.repository.LessonPackageRepository;
+ import com.pirris.repository.SessionParticipantRepository;
++import com.pirris.repository.TrainingServiceRepository;
+ import com.pirris.repository.TrainingSessionRepository;
+ import com.pirris.repository.UnavailabilityRepository;
++import com.pirris.resource.error.BusinessRuleException;
+ import com.pirris.resource.error.NotFoundException;
+ 
+ import jakarta.enterprise.context.ApplicationScoped;
+ import jakarta.inject.Inject;
++import jakarta.transaction.Transactional;
+ 
+ /**
+  * Business logic for the Agenda view: the day/week/month calendar, sessions
+@@ -36,8 +47,11 @@ import jakarta.inject.Inject;
+  * {@link CalendarSlotDto} for the calendar. All data access goes through
+  * tenant-aware repositories.
+  *
+- * <p>Reads are implemented; writes are stubs. Overlap validation and slot
+- * suggestion belong to the Phase 3 {@code SchedulingService}.</p>
++ * <p>Writes resolve every referenced id (service, course, client, package) in
++ * the current studio first (404). Sessions, participants and unavailability
++ * blocks are physically deleted; deleting a session removes its participants.
++ * Overlap validation, slot suggestion and the client preference snapshot
++ * belong to Phase 3.</p>
+  */
+ @ApplicationScoped
+ public class AgendaService {
+@@ -51,6 +65,18 @@ public class AgendaService {
+     @Inject
+     UnavailabilityRepository unavailabilities;
+ 
++    @Inject
++    ClientRepository clients;
++
++    @Inject
++    TrainingServiceRepository services;
++
++    @Inject
++    CourseRepository courses;
++
++    @Inject
++    LessonPackageRepository packages;
++
+     @Inject
+     AgendaMapper mapper;
+ 
+@@ -101,43 +127,74 @@ public class AgendaService {
+         return mapper.toSessionDetail(session, mapper.toParticipantDtos(participants.listBySession(session.id)));
+     }
+ 
+-    /** Creates a session with its participants. */
++    /**
++     * Creates a session with its participants. Every referenced id (service,
++     * course, each participant's client and package) must be in the studio (404)
++     * and is checked before anything is persisted.
++     */
++    @Transactional
+     public SessionDetailDto createSession(SessionDraftDto draft) {
+-        // TODO(Phase 3): overlap validation via SchedulingService, tenant-check referenced ids,
+-        // persist session + participants, client preference snapshot.
+-        throw new UnsupportedOperationException("AgendaService.createSession not yet implemented");
++        checkReferences(draft);
++        TrainingSessionModel session = new TrainingSessionModel();
++        mapper.applySessionDraft(session, draft);
++        sessions.persistForTenant(session);
++        insertParticipants(session.id, draft.participants());
++        return sessionDetail(session.id);
+     }
+ 
+-    /** Updates a session and its participants. */
++    /**
++     * Updates a session. When the draft carries a participant list it replaces
++     * the current one; a null list leaves the participants untouched.
++     */
++    @Transactional
+     public SessionDetailDto updateSession(UUID id, SessionDraftDto draft) {
+-        // TODO(Phase 3): overlap validation via SchedulingService, tenant-check referenced ids,
+-        // apply the draft, client preference snapshot.
+-        throw new UnsupportedOperationException("AgendaService.updateSession not yet implemented");
++        TrainingSessionModel session = requireSession(id);
++        checkReferences(draft);
++        mapper.applySessionDraft(session, draft);
++        if (draft.participants() != null) {
++            participants.deleteBySession(session.id);
++            insertParticipants(session.id, draft.participants());
++        }
++        return sessionDetail(session.id);
+     }
+ 
+-    /** Deletes a session and its participants. */
++    /** Physically deletes a session together with all its participants. */
++    @Transactional
+     public void deleteSession(UUID id) {
+-        // TODO(Phase 3): decide physical delete vs status CANCELLED; remove participants.
+-        throw new UnsupportedOperationException("AgendaService.deleteSession not yet implemented");
++        TrainingSessionModel session = requireSession(id);
++        participants.deleteBySession(session.id);
++        sessions.delete(session);
+     }
+ 
+-    /** Adds a participant to a session. */
++    /** Adds a participant to a session; client and optional package must be in the studio
++     * (404) and the package must belong to that client (400). */
++    @Transactional
+     public SessionParticipantDto addParticipant(UUID sessionId, SessionParticipantDraftDto draft) {
+-        // TODO: require the session in the studio, tenant-check client/package, persist.
+-        throw new UnsupportedOperationException("AgendaService.addParticipant not yet implemented");
++        TrainingSessionModel session = requireSession(sessionId);
++        checkParticipantRefs(draft);
++        SessionParticipantModel participant = new SessionParticipantModel();
++        mapper.applyParticipantDraft(participant, draft);
++        participant.sessionId = session.id;
++        participants.persistForTenant(participant);
++        return mapper.toParticipantDto(participant);
+     }
+ 
+-    /** Updates a participant of a session. */
++    /** Updates a participant of a session; 404 when it belongs to another session. */
++    @Transactional
+     public SessionParticipantDto updateParticipant(UUID sessionId, UUID participantId,
+             SessionParticipantDraftDto draft) {
+-        // TODO: require the participant in the studio and belonging to sessionId, apply the draft.
+-        throw new UnsupportedOperationException("AgendaService.updateParticipant not yet implemented");
++        requireSession(sessionId);
++        SessionParticipantModel participant = requireParticipant(sessionId, participantId);
++        checkParticipantRefs(draft);
++        mapper.applyParticipantDraft(participant, draft);
++        return mapper.toParticipantDto(participant);
+     }
+ 
+-    /** Removes a participant from a session. */
++    /** Removes a participant from a session (physical delete). */
++    @Transactional
+     public void removeParticipant(UUID sessionId, UUID participantId) {
+-        // TODO: require the participant in the studio and belonging to sessionId, delete it.
+-        throw new UnsupportedOperationException("AgendaService.removeParticipant not yet implemented");
++        requireSession(sessionId);
++        participants.delete(requireParticipant(sessionId, participantId));
+     }
+ 
+     // ---- unavailability ----
+@@ -147,22 +204,69 @@ public class AgendaService {
+         return mapper.toUnavailabilityDto(requireUnavailability(id));
+     }
+ 
+-    /** Creates an unavailability block. */
++    /** Creates an unavailability block; the end must follow the start (400). */
++    @Transactional
+     public UnavailabilityDto createUnavailability(UnavailabilityDraftDto draft) {
+-        // TODO(Phase 3): validate start < end and overlaps via SchedulingService, persist.
+-        throw new UnsupportedOperationException("AgendaService.createUnavailability not yet implemented");
++        checkRange(draft);
++        UnavailabilityModel block = new UnavailabilityModel();
++        mapper.applyUnavailabilityDraft(block, draft);
++        unavailabilities.persistForTenant(block);
++        return mapper.toUnavailabilityDto(block);
+     }
+ 
+-    /** Updates an unavailability block. */
++    /** Updates an unavailability block; the end must follow the start (400). */
++    @Transactional
+     public UnavailabilityDto updateUnavailability(UUID id, UnavailabilityDraftDto draft) {
+-        // TODO(Phase 3): require the block in the studio, validate, apply the draft.
+-        throw new UnsupportedOperationException("AgendaService.updateUnavailability not yet implemented");
++        UnavailabilityModel block = requireUnavailability(id);
++        checkRange(draft);
++        mapper.applyUnavailabilityDraft(block, draft);
++        return mapper.toUnavailabilityDto(block);
+     }
+ 
+     /** Deletes an unavailability block (physical: the table has no archived flag). */
++    @Transactional
+     public void deleteUnavailability(UUID id) {
+-        // TODO: deleteByIdForTenant, 404 when nothing was removed.
+-        throw new UnsupportedOperationException("AgendaService.deleteUnavailability not yet implemented");
++        if (!unavailabilities.deleteByIdForTenant(id)) {
++            throw NotFoundException.of("Unavailability", id);
++        }
++    }
++
++    private void insertParticipants(UUID sessionId, List<SessionParticipantDraftDto> drafts) {
++        if (drafts == null) {
++            return;
++        }
++        for (SessionParticipantDraftDto draft : drafts) {
++            SessionParticipantModel participant = new SessionParticipantModel();
++            mapper.applyParticipantDraft(participant, draft);
++            participant.sessionId = sessionId;
++            participants.persistForTenant(participant);
++        }
++    }
++
++    private void checkReferences(SessionDraftDto draft) {
++        if (draft.serviceId() != null) {
++            requireService(draft.serviceId());
++        }
++        if (draft.courseId() != null) {
++            requireCourse(draft.courseId());
++        }
++        if (draft.participants() != null) {
++            draft.participants().forEach(this::checkParticipantRefs);
++        }
++    }
++
++    private void checkParticipantRefs(SessionParticipantDraftDto draft) {
++        requireClient(draft.clientId());
++        if (draft.packageId() != null
++                && !requirePackage(draft.packageId()).clientId.equals(draft.clientId())) {
++            throw new BusinessRuleException("Il pacchetto non appartiene al cliente.");
++        }
++    }
++
++    private static void checkRange(UnavailabilityDraftDto draft) {
++        if (!draft.endDate().isAfter(draft.startDate())) {
++            throw new BusinessRuleException("La fine deve essere successiva all'inizio.");
++        }
+     }
+ 
+     private TrainingSessionModel requireSession(UUID id) {
+@@ -174,4 +278,30 @@ public class AgendaService {
+         return unavailabilities.findByIdForTenant(id)
+                 .orElseThrow(() -> NotFoundException.of("Unavailability", id));
+     }
++
++    private SessionParticipantModel requireParticipant(UUID sessionId, UUID participantId) {
++        return participants.findByIdForTenant(participantId)
++                .filter(participant -> participant.sessionId.equals(sessionId))
++                .orElseThrow(() -> NotFoundException.of("SessionParticipant", participantId));
++    }
++
++    private ClientModel requireClient(UUID id) {
++        return clients.findByIdForTenant(id)
++                .orElseThrow(() -> NotFoundException.of("Client", id));
++    }
++
++    private TrainingServiceModel requireService(UUID id) {
++        return services.findByIdForTenant(id)
++                .orElseThrow(() -> NotFoundException.of("TrainingService", id));
++    }
++
++    private CourseModel requireCourse(UUID id) {
++        return courses.findByIdForTenant(id)
++                .orElseThrow(() -> NotFoundException.of("Course", id));
++    }
++
++    private LessonPackageModel requirePackage(UUID id) {
++        return packages.findByIdForTenant(id)
++                .orElseThrow(() -> NotFoundException.of("LessonPackage", id));
++    }
+ }
+diff --git a/src/main/java/com/pirris/service/CourseService.java b/src/main/java/com/pirris/service/CourseService.java
+index bfc095f..368e965 100644
+--- a/src/main/java/com/pirris/service/CourseService.java
++++ b/src/main/java/com/pirris/service/CourseService.java
+@@ -1,5 +1,6 @@
+ package com.pirris.service;
+ 
++import java.time.LocalDateTime;
+ import java.util.List;
+ import java.util.UUID;
+ 
+@@ -9,21 +10,30 @@ import com.pirris.dto.course.CourseEnrollmentDraftDto;
+ import com.pirris.dto.course.CourseParticipantDto;
+ import com.pirris.dto.course.CourseSummaryDto;
+ import com.pirris.mapper.CourseMapper;
++import com.pirris.model.ClientModel;
+ import com.pirris.model.CourseModel;
++import com.pirris.model.CourseParticipantModel;
++import com.pirris.model.LessonPackageModel;
++import com.pirris.model.TrainingServiceModel;
++import com.pirris.repository.ClientRepository;
+ import com.pirris.repository.CourseParticipantRepository;
+ import com.pirris.repository.CourseRepository;
++import com.pirris.repository.LessonPackageRepository;
++import com.pirris.repository.TrainingServiceRepository;
++import com.pirris.resource.error.BusinessRuleException;
+ import com.pirris.resource.error.NotFoundException;
+ 
+ import jakarta.enterprise.context.ApplicationScoped;
+ import jakarta.inject.Inject;
++import jakarta.transaction.Transactional;
+ 
+ /**
+  * Business logic for the Corsi view: group course templates and enrollments.
+  * A course is only the weekly recurrence template; its concrete occurrences are
+  * {@code training_session} rows with {@code course_id} (generation is Phase 3).
+- * All data access goes through tenant-aware repositories.
+- *
+- * <p>Reads are implemented; writes are stubs until the write flow is built.</p>
++ * All data access goes through tenant-aware repositories; every referenced id
++ * (service, client, package) is resolved in the current studio first.
++ * Courses and enrollments are deactivated, never physically deleted.
+  */
+ @ApplicationScoped
+ public class CourseService {
+@@ -34,6 +44,15 @@ public class CourseService {
+     @Inject
+     CourseParticipantRepository participants;
+ 
++    @Inject
++    TrainingServiceRepository services;
++
++    @Inject
++    ClientRepository clients;
++
++    @Inject
++    LessonPackageRepository packages;
++
+     @Inject
+     CourseMapper mapper;
+ 
+@@ -48,44 +67,115 @@ public class CourseService {
+         return mapper.toDetail(course, mapper.toParticipantDtos(participants.listActiveByCourse(course.id)));
+     }
+ 
+-    /** Creates a course template from the draft. */
++    /** Creates a course template from the draft; a referenced service must be in the studio. */
++    @Transactional
+     public CourseDetailDto create(CourseDraftDto draft) {
+-        // TODO: tenant-check serviceId, map the draft onto a new CourseModel and persist it.
+-        throw new UnsupportedOperationException("CourseService.create not yet implemented");
++        if (draft.serviceId() != null) {
++            requireService(draft.serviceId());
++        }
++        CourseModel course = new CourseModel();
++        mapper.applyDraft(course, draft);
++        courses.persistForTenant(course);
++        return mapper.toDetail(course, List.of());
+     }
+ 
+-    /** Updates a course template from the draft. */
++    /**
++     * Updates a course template from the draft; returns it with its active
++     * enrollments. A capacity below the current active enrollments answers 400.
++     */
++    @Transactional
+     public CourseDetailDto update(UUID id, CourseDraftDto draft) {
+-        // TODO: require the course in the studio, tenant-check serviceId, apply the draft.
+-        throw new UnsupportedOperationException("CourseService.update not yet implemented");
++        CourseModel course = courses.findByIdForTenantForUpdate(id)
++                .orElseThrow(() -> NotFoundException.of("Course", id));
++        if (draft.serviceId() != null) {
++            requireService(draft.serviceId());
++        }
++        if (draft.maxCapacity() != null
++                && draft.maxCapacity() < participants.countActiveByCourse(course.id)) {
++            throw new BusinessRuleException("La capienza è inferiore agli iscritti attivi.");
++        }
++        mapper.applyDraft(course, draft);
++        return mapper.toDetail(course, mapper.toParticipantDtos(participants.listActiveByCourse(course.id)));
+     }
+ 
+     /** Deactivates a course (soft, {@code active = false}). */
++    @Transactional
+     public void deactivate(UUID id) {
+-        // TODO: require the course in the studio, set active = false.
+-        throw new UnsupportedOperationException("CourseService.deactivate not yet implemented");
++        requireCourse(id).active = false;
+     }
+ 
+     /** Reactivates a course. */
++    @Transactional
+     public void activate(UUID id) {
+-        // TODO: require the course in the studio, set active = true.
+-        throw new UnsupportedOperationException("CourseService.activate not yet implemented");
++        requireCourse(id).active = true;
+     }
+ 
+-    /** Enrolls a client in a course. */
++    /**
++     * Enrolls a client in a course. Course, client and optional package must be
++     * in the studio (404) and the package must belong to the client (400); a full
++     * course answers 400 and an already active enrollment 409. A previous
++     * (unenrolled) enrollment of the same client is reactivated and refreshed
++     * from the draft. {@code joinedOn} defaults to now. The course row is locked
++     * so concurrent enrollments cannot exceed the capacity.
++     */
++    @Transactional
+     public CourseParticipantDto enroll(UUID courseId, CourseEnrollmentDraftDto draft) {
+-        // TODO: tenant-check course/client/package, capacity check, persist the enrollment.
+-        throw new UnsupportedOperationException("CourseService.enroll not yet implemented");
++        CourseModel course = courses.findByIdForTenantForUpdate(courseId)
++                .orElseThrow(() -> NotFoundException.of("Course", courseId));
++        ClientModel client = requireClient(draft.clientId());
++        if (draft.packageId() != null && !requirePackage(draft.packageId()).clientId.equals(client.id)) {
++            throw new BusinessRuleException("Il pacchetto non appartiene al cliente.");
++        }
++        CourseParticipantModel participant = participants.findByCourseAndClient(course.id, client.id)
++                .orElse(null);
++        if (participant != null && participant.active) {
++            throw BusinessRuleException.conflict("Il cliente è già iscritto al corso.");
++        }
++        if (participants.countActiveByCourse(course.id) >= course.maxCapacity) {
++            throw new BusinessRuleException("Corso al completo.");
++        }
++        boolean isNew = participant == null;
++        if (isNew) {
++            participant = new CourseParticipantModel();
++            participant.courseId = course.id;
++            participant.clientId = client.id;
++        }
++        mapper.applyEnrollmentDraft(participant, draft);
++        participant.active = true;
++        participant.joinedOn = draft.joinedOn() != null ? draft.joinedOn() : LocalDateTime.now();
++        if (isNew) {
++            participants.persistForTenant(participant);
++        }
++        return mapper.toParticipantDto(participant);
+     }
+ 
+-    /** Unenrolls a participant (soft, {@code active = false}). */
++    /** Unenrolls a participant of the course (soft, {@code active = false}). */
++    @Transactional
+     public void unenroll(UUID courseId, UUID participantId) {
+-        // TODO: require the enrollment in the studio and belonging to courseId, set active = false.
+-        throw new UnsupportedOperationException("CourseService.unenroll not yet implemented");
++        requireCourse(courseId);
++        participants.findByIdForTenant(participantId)
++                .filter(participant -> participant.courseId.equals(courseId))
++                .orElseThrow(() -> NotFoundException.of("CourseParticipant", participantId))
++                .active = false;
+     }
+ 
+     private CourseModel requireCourse(UUID id) {
+         return courses.findByIdForTenant(id)
+                 .orElseThrow(() -> NotFoundException.of("Course", id));
+     }
++
++    private TrainingServiceModel requireService(UUID id) {
++        return services.findByIdForTenant(id)
++                .orElseThrow(() -> NotFoundException.of("TrainingService", id));
++    }
++
++    private ClientModel requireClient(UUID id) {
++        return clients.findByIdForTenant(id)
++                .orElseThrow(() -> NotFoundException.of("Client", id));
++    }
++
++    private LessonPackageModel requirePackage(UUID id) {
++        return packages.findByIdForTenant(id)
++                .orElseThrow(() -> NotFoundException.of("LessonPackage", id));
++    }
+ }
+diff --git a/src/main/java/com/pirris/service/ExpenseService.java b/src/main/java/com/pirris/service/ExpenseService.java
+index ad916fa..b9718b8 100644
+--- a/src/main/java/com/pirris/service/ExpenseService.java
++++ b/src/main/java/com/pirris/service/ExpenseService.java
+@@ -13,13 +13,12 @@ import com.pirris.resource.error.NotFoundException;
+ 
+ import jakarta.enterprise.context.ApplicationScoped;
+ import jakarta.inject.Inject;
++import jakarta.transaction.Transactional;
+ 
+ /**
+  * Business logic for the Spese view. All data access goes through
+  * {@link ExpenseRepository}, so every operation is confined to the current
+  * studio. Entity/DTO conversion is delegated to {@link ExpenseMapper}.
+- *
+- * <p>Reads are implemented; writes are stubs until the write flow is built.</p>
+  */
+ @ApplicationScoped
+ public class ExpenseService {
+@@ -46,23 +45,27 @@ public class ExpenseService {
+     }
+ 
+     /** Creates an expense from the draft. */
++    @Transactional
+     public ExpenseDto create(ExpenseDraftDto draft) {
+-        // TODO: map the draft onto a new ExpenseModel and persist it for the tenant.
+-        throw new UnsupportedOperationException("ExpenseService.create not yet implemented");
++        ExpenseModel expense = new ExpenseModel();
++        mapper.applyDraft(expense, draft);
++        expenses.persistForTenant(expense);
++        return mapper.toDto(expense);
+     }
+-
+-    /** Updates an existing expense from the draft. */
++    /** Updates an existing expense from the draft; 404 when not in the studio. */
++    @Transactional
+     public ExpenseDto update(UUID id, ExpenseDraftDto draft) {
+-        // TODO: require the expense in the studio, apply the draft.
+-        throw new UnsupportedOperationException("ExpenseService.update not yet implemented");
++        ExpenseModel expense = requireExpense(id);
++        mapper.applyDraft(expense, draft);
++        return mapper.toDto(expense);
+     }
+-
+-    /** Deletes an expense (physical: the table has no archived flag). */
++    /** Deletes an expense (physical: the table has no archived flag); 404 when not in the studio. */
++    @Transactional
+     public void delete(UUID id) {
+-        // TODO: deleteByIdForTenant, 404 when nothing was removed.
+-        throw new UnsupportedOperationException("ExpenseService.delete not yet implemented");
++        if (!expenses.deleteByIdForTenant(id)) {
++            throw NotFoundException.of("Expense", id);
++        }
+     }
+-
+     private ExpenseModel requireExpense(UUID id) {
+         return expenses.findByIdForTenant(id)
+                 .orElseThrow(() -> NotFoundException.of("Expense", id));
+diff --git a/src/main/java/com/pirris/service/LessonPackageService.java b/src/main/java/com/pirris/service/LessonPackageService.java
+index c747f90..177b861 100644
+--- a/src/main/java/com/pirris/service/LessonPackageService.java
++++ b/src/main/java/com/pirris/service/LessonPackageService.java
+@@ -1,5 +1,6 @@
+ package com.pirris.service;
+ 
++import java.time.LocalDateTime;
+ import java.util.List;
+ import java.util.UUID;
+ 
+@@ -14,6 +15,7 @@ import com.pirris.resource.error.NotFoundException;
+ 
+ import jakarta.enterprise.context.ApplicationScoped;
+ import jakarta.inject.Inject;
++import jakarta.transaction.Transactional;
+ 
+ /**
+  * Business logic for the Pacchetti view: list (per client), detail and
+@@ -21,8 +23,8 @@ import jakarta.inject.Inject;
+  * repositories; a referenced client is resolved in the current studio first.
+  *
+  * <p>Remaining credits are <b>derived</b> (Phase 3, {@code PackageService});
+- * the mapper leaves them at neutral values. Reads are implemented; the purchase
+- * is a stub.</p>
++ * the mapper leaves them at neutral values. Income is derived from the package
++ * itself (no ledger).</p>
+  */
+ @ApplicationScoped
+ public class LessonPackageService {
+@@ -53,11 +55,19 @@ public class LessonPackageService {
+         return mapper.toDto(requirePackage(id));
+     }
+ 
+-    /** Purchases a package for a client. */
++    /**
++     * Purchases a package for a client of the studio (404 otherwise);
++     * {@code purchasedOn} defaults to now.
++     */
++    @Transactional
+     public LessonPackageDto purchase(PackagePurchaseDraftDto draft) {
+-        // TODO: tenant-check clientId, persist, update client preferredPackageId if needed;
+-        // income is derived from the package itself (no ledger).
+-        throw new UnsupportedOperationException("LessonPackageService.purchase not yet implemented");
++        ClientModel client = requireClient(draft.clientId());
++        LessonPackageModel lessonPackage = new LessonPackageModel();
++        mapper.applyPurchaseDraft(lessonPackage, draft);
++        lessonPackage.clientId = client.id;
++        lessonPackage.purchasedOn = draft.purchasedOn() != null ? draft.purchasedOn() : LocalDateTime.now();
++        packages.persistForTenant(lessonPackage);
++        return mapper.toDto(lessonPackage);
+     }
+ 
+     private ClientModel requireClient(UUID id) {
+diff --git a/src/main/java/com/pirris/service/ServiceCatalogService.java b/src/main/java/com/pirris/service/ServiceCatalogService.java
+index 38fb02d..c2f87b7 100644
+--- a/src/main/java/com/pirris/service/ServiceCatalogService.java
++++ b/src/main/java/com/pirris/service/ServiceCatalogService.java
+@@ -18,13 +18,12 @@ import com.pirris.resource.error.NotFoundException;
+ 
+ import jakarta.enterprise.context.ApplicationScoped;
+ import jakarta.inject.Inject;
++import jakarta.transaction.Transactional;
+ 
+ /**
+  * Business logic for the Servizi view: the catalogue of training services and
+  * their rates. All data access goes through tenant-aware repositories.
+  * Services and rates are archived, never physically deleted.
+- *
+- * <p>Reads are implemented; writes are stubs until the write flow is built.</p>
+  */
+ @ApplicationScoped
+ public class ServiceCatalogService {
+@@ -57,55 +56,66 @@ public class ServiceCatalogService {
+     }
+ 
+     /** Creates a service from the draft. */
++    @Transactional
+     public TrainingServiceDto create(TrainingServiceDraftDto draft) {
+-        // TODO: map the draft onto a new TrainingServiceModel and persist it for the tenant.
+-        throw new UnsupportedOperationException("ServiceCatalogService.create not yet implemented");
++        TrainingServiceModel service = new TrainingServiceModel();
++        mapper.applyServiceDraft(service, draft);
++        services.persistForTenant(service);
++        return mapper.toDto(service, List.of());
+     }
+-
+-    /** Updates an existing service from the draft. */
++    /** Updates an existing service from the draft; returns it with all its rates. */
++    @Transactional
+     public TrainingServiceDto update(UUID id, TrainingServiceDraftDto draft) {
+-        // TODO: require the service in the studio, apply the draft.
+-        throw new UnsupportedOperationException("ServiceCatalogService.update not yet implemented");
++        TrainingServiceModel service = requireService(id);
++        mapper.applyServiceDraft(service, draft);
++        return mapper.toDto(service, mapper.toRateDtos(rates.listByServices(List.of(id), true)));
+     }
+-
+     /** Archives a service (soft delete). */
++    @Transactional
+     public void archive(UUID id) {
+-        // TODO: require the service in the studio, set archived = true.
+-        throw new UnsupportedOperationException("ServiceCatalogService.archive not yet implemented");
++        requireService(id).archived = true;
+     }
+-
+     /** Restores an archived service. */
++    @Transactional
+     public void restore(UUID id) {
+-        // TODO: require the service in the studio, set archived = false.
+-        throw new UnsupportedOperationException("ServiceCatalogService.restore not yet implemented");
++        requireService(id).archived = false;
+     }
+-
+-    /** Adds a rate to a service. */
++    /** Adds a rate to a service; 404 when the service is not in the studio. */
++    @Transactional
+     public ServiceRateDto addRate(UUID serviceId, ServiceRateDraftDto draft) {
+-        // TODO: require the service in the studio, persist a new ServiceRateModel for it.
+-        throw new UnsupportedOperationException("ServiceCatalogService.addRate not yet implemented");
++        requireService(serviceId);
++        ServiceRateModel rate = new ServiceRateModel();
++        mapper.applyRateDraft(rate, draft);
++        rate.serviceId = serviceId;
++        rates.persistForTenant(rate);
++        return mapper.toRateDto(rate);
+     }
+-
+     /** Updates a rate of a service. */
++    @Transactional
+     public ServiceRateDto updateRate(UUID serviceId, UUID rateId, ServiceRateDraftDto draft) {
+-        // TODO: require the rate in the studio and belonging to serviceId, apply the draft.
+-        throw new UnsupportedOperationException("ServiceCatalogService.updateRate not yet implemented");
++        ServiceRateModel rate = requireRate(serviceId, rateId);
++        mapper.applyRateDraft(rate, draft);
++        return mapper.toRateDto(rate);
+     }
+-
+     /** Archives a rate (soft delete). */
++    @Transactional
+     public void archiveRate(UUID serviceId, UUID rateId) {
+-        // TODO: require the rate in the studio and belonging to serviceId, set archived = true.
+-        throw new UnsupportedOperationException("ServiceCatalogService.archiveRate not yet implemented");
++        requireRate(serviceId, rateId).archived = true;
+     }
+-
+     /** Restores an archived rate. */
++    @Transactional
+     public void restoreRate(UUID serviceId, UUID rateId) {
+-        // TODO: require the rate in the studio and belonging to serviceId, set archived = false.
+-        throw new UnsupportedOperationException("ServiceCatalogService.restoreRate not yet implemented");
++        requireRate(serviceId, rateId).archived = false;
+     }
+-
+     private TrainingServiceModel requireService(UUID id) {
+         return services.findByIdForTenant(id)
+                 .orElseThrow(() -> NotFoundException.of("TrainingService", id));
+     }
++    /** A rate of the studio that belongs to {@code serviceId}; 404 otherwise. */
++    private ServiceRateModel requireRate(UUID serviceId, UUID rateId) {
++        requireService(serviceId);
++        return rates.findByIdForTenant(rateId)
++                .filter(rate -> rate.serviceId.equals(serviceId))
++                .orElseThrow(() -> NotFoundException.of("ServiceRate", rateId));
++    }
+ }

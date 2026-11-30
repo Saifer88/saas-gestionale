@@ -3,13 +3,19 @@ package com.pirris.mapper;
 import java.util.List;
 import java.util.UUID;
 
+import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValuePropertyMappingStrategy;
 
 import com.pirris.dto.agenda.CalendarSlotDto;
 import com.pirris.dto.agenda.SessionDetailDto;
+import com.pirris.dto.agenda.SessionDraftDto;
+import com.pirris.dto.agenda.SessionParticipantDraftDto;
 import com.pirris.dto.agenda.SessionParticipantDto;
+import com.pirris.dto.agenda.UnavailabilityDraftDto;
 import com.pirris.dto.agenda.UnavailabilityDto;
 import com.pirris.model.SessionParticipantModel;
 import com.pirris.model.TrainingSessionModel;
@@ -67,4 +73,43 @@ public interface AgendaMapper {
     @Mapping(target = "courseId", ignore = true)
     @Mapping(target = "clientIds", expression = "java(java.util.List.of())")
     CalendarSlotDto unavailabilitySlot(UnavailabilityModel unavailability);
+
+    // ---- draft -> entity (writes) ----
+
+    /**
+     * Applies the editable fields of a draft onto a session. Identity and audit
+     * columns are left untouched; participants are handled by the service. Null
+     * fields keep the entity's values, except {@code serviceId}, {@code courseId}
+     * and {@code invoiceDate}, which a null clears.
+     */
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "studioId", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "serviceId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    @Mapping(target = "courseId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    @Mapping(target = "invoiceDate", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    void applySessionDraft(@MappingTarget TrainingSessionModel session, SessionDraftDto draft);
+
+    /**
+     * Applies a participant draft. {@code sessionId} is set by the service; a
+     * null {@code packageId} clears it, a null payment method keeps the current one.
+     */
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "studioId", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "sessionId", ignore = true)
+    @Mapping(target = "packageId", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    void applyParticipantDraft(@MappingTarget SessionParticipantModel participant, SessionParticipantDraftDto draft);
+
+    /** Applies the editable fields of a draft onto an unavailability block. */
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "studioId", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    void applyUnavailabilityDraft(@MappingTarget UnavailabilityModel block, UnavailabilityDraftDto draft);
 }
