@@ -138,7 +138,9 @@ Reverse proxy/HTTPS sono esterni al progetto; lo stack pubblica la porta del fro
 diretto alle API).
 
 ### Build dell'immagine in locale (opzionale)
-Non serve GraalVM: l'eseguibile nativo è compilato nel builder Mandrel (multi-stage).
+Non serve installare GraalVM: il Dockerfile esegue `./mvnw -B clean package -Dnative -DskipTests`
+nel builder ufficiale Mandrel 25 su UBI 9. I test JVM della CI restano su Java 21 e
+l'immagine finale contiene solo l'eseguibile nativo su UBI 9, senza JDK.
 ```bash
 docker build -f src/main/docker/Dockerfile.native-multistage --platform linux/amd64 -t saas-gestionale:local .
 ```

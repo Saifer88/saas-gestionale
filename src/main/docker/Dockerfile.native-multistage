@@ -14,8 +14,8 @@
 # JWT_PRIVATE_KEY, JWT_PUBLIC_KEY. See deploy/portainer/stack.yml.
 ###
 
-## Stage 1: build the native executable with Mandrel
-FROM quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-21 AS build
+## Stage 1: build the native executable with Mandrel 25
+FROM quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25 AS build
 USER root
 RUN mkdir -p /code && chown quarkus:quarkus /code
 USER quarkus
@@ -26,7 +26,7 @@ COPY --chown=quarkus:quarkus .mvn .mvn
 # Dependencies in their own layer, reused while pom.xml is unchanged.
 RUN ./mvnw -B -q org.apache.maven.plugins:maven-dependency-plugin:3.8.1:go-offline
 COPY --chown=quarkus:quarkus src src
-RUN ./mvnw -B package -Dnative -DskipTests
+RUN native-image --version && ./mvnw -B clean package -Dnative -DskipTests
 
 ## Stage 2: minimal runtime image
 FROM registry.access.redhat.com/ubi9/ubi-minimal:9.7
