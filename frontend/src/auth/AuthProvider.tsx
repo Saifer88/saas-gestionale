@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { login as loginRequest } from '@/api/auth'
+import type { TokenResponse } from '@/api/types'
 import { detachDeviceOnLogout, rebindDeviceAfterLogin } from '@/features/notifications/push'
 import { AuthContext, type AuthContextValue } from './context'
 import {
   clearSession,
   expireSession,
   loadSession,
+  PASSWORD_CHANGE_EVENT,
   saveSession,
   SESSION_EXPIRED_EVENT,
   SESSION_STORAGE_KEY,
@@ -58,6 +60,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [queryClient, t])
 
+  // 403 PASSWORD_CHANGE_REQUIRED from any request: the stored session is now flagged.
+  useEffect(() => {
+    const onRequired = () => {
+      setSession(loadSession())
+    }
+    window.addEventListener(PASSWORD_CHANGE_EVENT, onRequired)
+    return () => {
+      window.removeEventListener(PASSWORD_CHANGE_EVENT, onRequired)
+    }
+  }, [])
   // Login/logout in another tab of the app.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
@@ -79,6 +91,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return next
   }, [])
 
+  const replaceSession = useCallback((token: TokenResponse) => {
+    const next = sessionFromToken(token)
+    saveSession(next)
+    setSession(next)
+    return next
+  }, [])
   const logout = useCallback(async () => {
     // Before clearSession: the backend DELETE still needs this session's token.
     await detachDeviceOnLogout()
@@ -89,8 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, signedOut, login, logout }),
-    [session, signedOut, login, logout],
+    () => ({ session, signedOut, login, replaceSession, logout }),
+    [session, signedOut, login, replaceSession, logout],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

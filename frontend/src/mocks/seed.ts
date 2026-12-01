@@ -20,7 +20,23 @@ import {
 } from '@/lib/dates'
 import type { MockClient, MockDb } from './db'
 
+/** The demo studio and admin the mock login resolves to (and the fake JWT carries). */
+export const MOCK_STUDIO_ID = '57d10000-0000-4000-8000-000000000001'
+export const MOCK_ACCOUNT_ID = 'acc00000-0000-4000-8000-000000000001'
+
 export const seedIds = {
+  adminArea: {
+    studios: {
+      paola: MOCK_STUDIO_ID,
+      palestra: '57d10000-0000-4000-8000-000000000002',
+      dismesso: '57d10000-0000-4000-8000-000000000003',
+    },
+    accounts: {
+      paola: MOCK_ACCOUNT_ID,
+      luca: 'acc00000-0000-4000-8000-000000000002',
+      marta: 'acc00000-0000-4000-8000-000000000003',
+    },
+  },
   services: {
     personal: '5e7a1c10-0000-4000-8000-000000000001',
     pilates: '5e7a1c10-0000-4000-8000-000000000002',
@@ -940,9 +956,53 @@ function business(now: Date): Business {
   return state
 }
 
+function studiosAndAccounts(now: Date): Pick<MockDb, 'studios' | 'accounts'> {
+  const createdAt = formatLocalDateTime(addDays(now, -120))
+  const { studios, accounts } = seedIds.adminArea
+  const studio = (id: string, name: string, active: boolean) => ({
+    id,
+    name,
+    timeZone: 'Europe/Rome',
+    active,
+    createdAt,
+  })
+  const account = (
+    id: string,
+    studioId: string,
+    email: string,
+    displayName: string,
+    role: 'admin' | 'user',
+    active: boolean,
+  ) => ({
+    id,
+    studioId,
+    email,
+    displayName,
+    role,
+    active,
+    mustChangePassword: false,
+    temporaryPasswordExpiresAt: null,
+    createdAt,
+    password: null,
+  })
+  return {
+    studios: [
+      studio(studios.paola, 'Studio Paola', true),
+      studio(studios.palestra, 'Palestra Centro', true),
+      studio(studios.dismesso, 'Studio Dismesso', false),
+    ],
+    accounts: [
+      account(accounts.paola, studios.paola, 'paola@studio.it', 'Paola', 'admin', true),
+      account(accounts.luca, studios.palestra, 'luca@palestra.it', 'Luca Ferri', 'user', true),
+      account(accounts.marta, studios.palestra, 'marta@palestra.it', 'Marta Greco', 'user', false),
+    ],
+  }
+}
+
 /** A fresh seeded database. */
 export function createSeed(now: Date = new Date()): MockDb {
   return {
+    ...studiosAndAccounts(now),
     clients: clients(now),
     services: services(),
     expenses: expenses(now),
@@ -952,6 +1012,5 @@ export function createSeed(now: Date = new Date()): MockDb {
       dailySummary: { enabled: true, time: '07:30', includeAmount: true },
     },
     pushSubscriptions: [],
-    password: null,
   }
 }

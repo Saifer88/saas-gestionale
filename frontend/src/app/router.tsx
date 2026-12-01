@@ -1,6 +1,10 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { ForcedPasswordPage } from '@/auth/ForcedPasswordPage'
 import { LoginPage } from '@/auth/LoginPage'
+import { FORCED_PASSWORD_PATH } from '@/auth/next'
+import { RequireAdmin } from '@/auth/RequireAdmin'
 import { RequireAuth } from '@/auth/RequireAuth'
+import { AdminUsersPage } from '@/features/admin/AdminUsersPage'
 import { AgendaPage } from '@/features/agenda/AgendaPage'
 import { ClientDetailPage } from '@/features/clients/ClientDetailPage'
 import { ClientSessionsPage } from '@/features/clients/ClientSessionsPage'
@@ -21,6 +25,15 @@ import { DEFAULT_PATH } from './sections'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
+  {
+    path: FORCED_PASSWORD_PATH,
+    element: (
+      <RequireAuth>
+        <ForcedPasswordPage />
+      </RequireAuth>
+    ),
+    errorElement: <RouteError />,
+  },
   {
     path: '/',
     element: (
@@ -60,6 +73,14 @@ export const routes: RouteObject[] = [
       },
       { path: 'spese', element: <ExpensesPage /> },
       { path: 'servizi', element: <ServicesPage /> },
+      {
+        path: 'utenti',
+        element: (
+          <RequireAdmin>
+            <AdminUsersPage />
+          </RequireAdmin>
+        ),
+      },
       { path: 'impostazioni', element: <SettingsPage /> },
       { path: 'altro', element: <MorePage /> },
       { path: '*', element: <NotFound /> },

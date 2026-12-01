@@ -1,3 +1,4 @@
+import admin from './locales/it/admin.json'
 import agenda from './locales/it/agenda.json'
 import auth from './locales/it/auth.json'
 import clients from './locales/it/clients.json'
@@ -21,10 +22,11 @@ export const namespaces = [
   'packages',
   'courses',
   'overview',
+  'admin',
 ] as const
 
 export const resources = {
-  it: { common, auth, clients, expenses, services, settings, agenda, packages, courses, overview },
+  it: { common, auth, clients, expenses, services, settings, agenda, packages, courses, overview, admin },
 } as const
 
 export type AppLanguage = keyof typeof resources

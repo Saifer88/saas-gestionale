@@ -63,6 +63,15 @@
             <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
                 <constraints nullable="false"/>
             </column>
+            <!-- temporary password handed out by an admin: the owner must replace it -->
+            <column name="must_change_password" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="temp_password_expires_at" type="TIMESTAMP"/>
+            <!-- bumped to revoke every token issued before (claim "tv") -->
+            <column name="token_version" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
             <column name="created_at" type="TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
@@ -841,6 +850,37 @@
         <createIndex tableName="notification_log" indexName="idx_notification_log_studio">
             <column name="studio_id"/>
             <column name="sent_at"/>
+        </createIndex>
+    </changeSet>
+    <!-- 19. ADMIN AUDIT LOG (who did what on accounts/studios; never secrets) -->
+    <changeSet id="019-create-table-admin-audit-log" author="gestionale">
+        <comment>Audit of admin mutations on accounts and studios; no FK so the log survives its targets</comment>
+        <createTable tableName="admin_audit_log">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_admin_audit_log"/>
+            </column>
+            <column name="actor_account_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="action_raw" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_type_raw" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="detail" type="VARCHAR(500)"/>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="admin_audit_log" indexName="idx_admin_audit_log_target">
+            <column name="target_id"/>
         </createIndex>
     </changeSet>
 </databaseChangeLog>

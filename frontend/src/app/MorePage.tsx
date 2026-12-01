@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
 import { PageHeader } from '@/components/app/PageHeader'
 import { useIsDesktop, useMediaQuery } from '@/lib/useMediaQuery'
 import { COMPACT_TABS_QUERY, DEFAULT_PATH, moreSectionsFor } from './sections'
@@ -12,7 +13,8 @@ import { COMPACT_TABS_QUERY, DEFAULT_PATH, moreSectionsFor } from './sections'
 export function MorePage() {
   const { t } = useTranslation()
   const isDesktop = useIsDesktop()
-  const moreSections = moreSectionsFor(useMediaQuery(COMPACT_TABS_QUERY))
+  const { session } = useAuth()
+  const moreSections = moreSectionsFor(useMediaQuery(COMPACT_TABS_QUERY), session?.role)
   if (isDesktop) return <Navigate to={DEFAULT_PATH} replace />
 
   return (

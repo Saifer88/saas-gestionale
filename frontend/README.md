@@ -131,14 +131,38 @@ schermata (es. Agenda) usano i tre puntini verticali (`EllipsisVertical`).
 
 Clienti, Pacchetti e Corsi sopra `lg` sono master–detail (elenco 360px a sinistra).
 
-**Panoramica** (`src/features/overview`, `GET /api/overview?reference=<oggi>`): scorciatoie,
-appuntamenti di oggi e domani (righe verso il giorno in Agenda con il dettaglio aperto; quelli
-già terminati oggi sono attenuati), incassi (settimana, mese, anno, previsti), lezioni e clienti
-della settimana, «Da incassare» per cliente (verso la scheda). Mobile: una colonna con gli
-appuntamenti in alto; da `lg`: contatori a sinistra (2/3) e appuntamenti a destra (1/3). Tutti
-gli importi passano da `MoneyText` (modalità privacy). Rinviati con Contabilità e report (su
-richiesta dell'utente): spese attività, conversioni, utile netto/INPS/imposte, bilancio
-personale, migliori clienti, note generali.
+**Utenti e studi** (`/utenti`, `src/features/admin`, solo ruolo `admin`): sezione del gruppo
+«Applicazione», prima di Impostazioni; non è mai nella barra in basso (si apre da «Menu»/`/altro` o
+dalla sidebar) e `sectionsForRole` la toglie ai `user`. Un `user` che apre l'URL vede la vista 403
+(`RequireAdmin`); il backend risponde 403 comunque. Due schede (`?scheda=studi`; default Utenti) con
+ricerca, filtro di stato (`?stato=active|inactive|all`; default Tutti per gli utenti, Attivi per gli
+studi) e sheet `?utente=new|<id>` / `?studio=new|<id>`. «Elimina» è **disattiva/riattiva** (mai
+cancellazione), con `ConfirmDialog` alla disattivazione. Il backend genera la password temporanea
+(12 caratteri, 72 ore) alla creazione e al «Reimposta password»: `TemporaryPasswordDialog` la mostra
+**una volta** (copia negli appunti, si chiude solo col pulsante, mai nella cache di TanStack Query:
+`gcTime: 0`). Gli errori di business (`ApiError.code`: `EMAIL_TAKEN`, `LAST_ADMIN`,
+`SELF_DEACTIVATION`, …) diventano messaggi in `features/admin/errors.ts`.
+**Prima password** (`/imposta-password`, fuori dalla shell): con `mustChangePassword` (login con
+password temporanea) `RequireAuth` porta solo lì (il backend risponde 403 `PASSWORD_CHANGE_REQUIRED`
+a tutto il resto, e `http.ts` allinea la sessione). Il cambio password restituisce un nuovo token
+(`replaceSession`): il vecchio è revocato dal backend. Mock: account demo `paola@studio.it` (admin) e
+`luca@palestra.it` (user); un'email sconosciuta entra come Paola, come prima.
+
+**Panoramica** (`src/features/overview`, `GET /api/overview?reference=<oggi>&anchor=<mese>`,
+`POST /api/payments/clients/{id}/settle`): le informazioni della Panoramica Swift. Scorciatoie; poi
+il gruppo «a oggi»: «Da incassare» per cliente con «Salda» (sheet con le lezioni completate non
+pagate e «Conferma»: imposta `paid`, nessun incasso registrato a parte) e «Netto paga oraria»;
+poi il selettore del mese (`?mese=<scarto>`, ‹ › e «Oggi») con incassi e spese (settimana, mese,
+anno, previsti/futuri), utile netto reale (mese e anno: neri, bianchi, rivalsa INPS, INPS,
+imposte, spese, netto), spese personali e bilancio personale, migliori clienti (top 3 mese/anno);
+infine la tabella Conversioni (lordo → contanti/bianco/carta/Stripe, riga libera calcolata nel
+browser con i parametri del payload, `domain/conversions.ts`). Spiegazioni dei calcoli con
+`InfoTip` (popover Radix: tap, click, hover col mouse, focus da tastiera; Escape chiude).
+Mobile: una colonna in quest'ordine (Conversioni chiusa); da `lg`: gruppo «a oggi» a destra (4/12),
+gruppo del mese a sinistra (8/12), Conversioni a tutta larghezza e aperta. Tutti gli importi,
+anche nei popover, passano da `MoneyText`; con gli importi nascosti segno, icona e parola
+utile/perdita non compaiono. Rimossi: appuntamenti di oggi/domani e contatori settimanali. Non
+portate: note generali (non richieste).
 
 **Agenda, pagamenti**: per ogni partecipante la card (mobile) e il dettaglio mostrano quanto
 paga. Chi paga la lezione vede prezzo e chip «Pagato» (toggle con casella vuota/spuntata, nome accessibile

@@ -8,11 +8,14 @@ package com.pirris.dto.auth;
  * @param studioId     tenant the token is scoped to
  * @param role         role of the authenticated account ("admin"/"user")
  * @param displayName  human-readable account name
+ * @param mustChangePassword true while the account still has an admin-issued temporary
+ *                     password: the token only works for {@code POST /api/auth/change-password}
  */
 public record TokenResponse(
         String accessToken,
         long expiresInSeconds,
         String studioId,
         String role,
-        String displayName) {
+        String displayName,
+        boolean mustChangePassword) {
 }

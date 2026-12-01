@@ -77,6 +77,7 @@ test.describe('app shell', () => {
         'Pacchetti',
         'Spese',
         'Servizi',
+        'Utenti e studi',
         'Impostazioni',
       ])
       await expect(sidebar.getByTestId('sidebar-user')).toHaveText('Paola')
@@ -116,6 +117,7 @@ test.describe('app shell', () => {
       await expect(page.getByRole('heading', { name: 'Altro', level: 1 })).toBeVisible()
       await expect(page.getByTestId('more-list').getByRole('link')).toHaveText([
         'Corsi',
+        'Utenti e studi',
         'Impostazioni',
       ])
       await shot(page, testInfo, 'more')
@@ -180,6 +182,7 @@ test.describe('app shell', () => {
       'Corsi',
       'Spese',
       'Servizi',
+      'Utenti e studi',
       'Impostazioni',
     ])
     await page.getByTestId('more-list').getByRole('link', { name: 'Servizi' }).click()

@@ -1,10 +1,13 @@
 import type { Page } from '@playwright/test'
 import { expect, expectNoA11yViolations, isMobile, login, shot, test } from './fixtures'
 
-/** Amount-like text left in the DOM ("12,50 €"), same check as privacy.spec. */
+/**
+ * Amount-like text left in the DOM ("12,50 €"), same check as privacy.spec, except percentages
+ * ("26,07%" is a tax rate, not an amount). Text and attributes.
+ */
 function amountLeaks(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const money = /\d,\d{2}(?!\d)|€\s*\d|\d\s*€/
+    const money = /\d,\d{2}(?![\d%])|€\s*\d|\d\s*€/
     const found: string[] = []
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -13,70 +16,201 @@ function amountLeaks(page: Page): Promise<string[]> {
       const text = node.textContent ?? ''
       if (money.test(text)) found.push(text.trim())
     }
+    for (const el of Array.from(document.body.querySelectorAll('*'))) {
+      for (const attr of Array.from(el.attributes)) {
+        if (attr.name === 'class' || attr.name === 'style' || attr.name === 'd') continue
+        if (money.test(attr.value)) found.push(`${el.tagName}[${attr.name}]: ${attr.value}`)
+      }
+    }
     return found
   })
 }
 
+const SECTIONS = [
+  'overview-unpaid',
+  'overview-period',
+  'overview-income',
+  'overview-expenses',
+  'overview-net',
+  'overview-personal',
+  'overview-hourly',
+  'overview-best',
+  'overview-conversions',
+] as const
+
+const SHOTS = process.env.SCREENSHOT_DIR
+
+async function setHidden(page: Page, hidden: boolean) {
+  const toggle = page.locator('[data-testid="privacy-toggle"]:visible')
+  const pressed = (await toggle.getAttribute('aria-pressed')) === 'true'
+  if (pressed !== hidden) await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', String(hidden))
+}
+
+/** The open explanation popover (a closing one may still be animating out). */
+function openTip(page: Page) {
+  return page.locator('[data-testid="info-tip-content"][data-state="open"]')
+}
+
+async function box(page: Page, id: string) {
+  const b = await page.getByTestId(id).boundingBox()
+  if (!b) throw new Error(`missing box ${id}`)
+  return b
+}
+
 test.describe('panoramica', () => {
   test.beforeEach(async ({ page }) => {
-    // 08:00 today: the seed's 09:00 lesson is still ahead, so nothing of today is muted yet.
     const now = new Date()
     now.setHours(8, 0, 0, 0)
     await page.clock.setFixedTime(now)
   })
 
-  test('renders the overview, accessible, with the dedicated desktop layout', async ({
+  test('every section of the old overview, no appointments, dedicated layouts', async ({
     page,
   }, testInfo) => {
     await login(page)
     await expect(page).toHaveURL(/\/panoramica$/)
     await expect(page.getByRole('heading', { name: 'Panoramica', level: 1 })).toBeVisible()
-    const today = page.getByTestId('overview-today')
-    await expect(today.getByTestId('overview-appointment').first()).toBeVisible()
-    await expect(page.getByTestId('overview-income')).toBeVisible()
-    await expect(page.getByTestId('overview-week')).toBeVisible()
-    await expect(page.getByTestId('overview-unpaid')).toBeVisible()
-
-    const todayBox = await today.boundingBox()
-    const incomeBox = await page.getByTestId('overview-income').boundingBox()
-    if (!todayBox || !incomeBox) throw new Error('missing boxes')
-    // No horizontal overflow (long names truncate instead of widening the page).
+    for (const id of SECTIONS) await expect(page.getByTestId(id)).toBeVisible()
+    for (const id of ['overview-today', 'overview-tomorrow', 'overview-week']) {
+      await expect(page.getByTestId(id)).toHaveCount(0)
+    }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
+
+    const unpaid = await box(page, 'overview-unpaid')
+    const income = await box(page, 'overview-income')
+    const expenses = await box(page, 'overview-expenses')
+    const net = await box(page, 'overview-net')
     if (isMobile(testInfo)) {
-      // One column, appointments first.
-      expect(todayBox.y).toBeLessThan(incomeBox.y)
-      expect(Math.abs(todayBox.x - incomeBox.x)).toBeLessThanOrEqual(1)
+      // One column in reading order: "Da incassare" first.
+      expect(unpaid.y).toBeLessThan(income.y)
+      expect(income.y).toBeLessThan(expenses.y)
+      expect(expenses.y).toBeLessThan(net.y)
+      expect(Math.abs(unpaid.x - income.x)).toBeLessThanOrEqual(1)
+      await expect(page.getByTestId('conversions-toggle')).toHaveAttribute('aria-expanded', 'false')
     } else {
-      // Counters on the left (2/3), appointments on the right (1/3), side by side.
-      expect(todayBox.x).toBeGreaterThan(incomeBox.x + incomeBox.width - 1)
-      expect(Math.abs(todayBox.y - incomeBox.y)).toBeLessThan(80)
+      // 12-column grid: Incassi | Spese side by side, "Da incassare" in the right column.
+      expect(Math.abs(income.y - expenses.y)).toBeLessThan(2)
+      expect(expenses.x).toBeGreaterThan(income.x + income.width - 1)
+      expect(unpaid.x).toBeGreaterThan(expenses.x + expenses.width - 1)
+      expect(unpaid.y).toBeLessThan(net.y)
+      await expect(page.getByTestId('conversions-toggle')).toHaveAttribute('aria-expanded', 'true')
     }
-    await shot(page, testInfo, 'overview')
     await expectNoA11yViolations(page)
   })
 
-  test('360px phone: no horizontal overflow', async ({ page }, testInfo) => {
-    test.skip(!isMobile(testInfo), 'narrow phone layout')
-    await page.setViewportSize({ width: 360, height: 740 })
-    await login(page)
-    await expect(page.getByTestId('overview-today')).toBeVisible()
-    expect(await page.evaluate(() => window.innerWidth)).toBe(360)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
-  })
-
-  test('privacy mode hides every amount on the overview', async ({ page }, testInfo) => {
+  test('screenshots and privacy mode: visible, then hidden with no amount left', async ({
+    page,
+  }, testInfo) => {
     await login(page)
     await expect(page.getByTestId('overview-income')).toBeVisible()
+    if (isMobile(testInfo)) await page.getByTestId('conversions-toggle').click()
+    await expect(page.getByTestId('conversion-row').first()).toBeVisible()
+    await setHidden(page, false)
     expect((await amountLeaks(page)).length).toBeGreaterThan(0)
-    await page.locator('[data-testid="privacy-toggle"]:visible').click()
+    await shot(page, testInfo, 'overview-visible')
+    await expectNoA11yViolations(page)
+
+    await setHidden(page, true)
     await expect(
       page.getByTestId('overview-income').getByTestId('amount-mask').first(),
     ).toBeVisible()
     expect(await amountLeaks(page)).toEqual([])
-    await shot(page, testInfo, 'overview-private')
+    // The custom conversion row stays masked too.
+    await page.getByLabel('Altro importo (€)').fill('600')
+    await expect(
+      page.getByTestId('conversion-custom-white').getByTestId('amount-mask'),
+    ).toBeVisible()
+    await page.getByLabel('Altro importo (€)').fill('')
+    expect(await amountLeaks(page)).toEqual([])
+    // An explanation opened while hidden masks its amounts as well.
+    await page.getByTestId('overview-net-month-info').click()
+    const tip = openTip(page)
+    await expect(tip).toBeVisible()
+    await expect(tip.getByTestId('amount-mask').first()).toBeVisible()
+    expect(await amountLeaks(page)).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(tip).toBeHidden()
+    await shot(page, testInfo, 'overview-hidden')
     await expectNoA11yViolations(page)
+    await setHidden(page, false)
+    if (SHOTS) testInfo.annotations.push({ type: 'screenshots', description: SHOTS })
+  })
+
+  test('360px phone: no horizontal overflow, even with the conversions open', async ({
+    page,
+  }, testInfo) => {
+    test.skip(!isMobile(testInfo), 'narrow phone layout')
+    await page.setViewportSize({ width: 360, height: 740 })
+    await login(page)
+    await expect(page.getByTestId('overview-unpaid')).toBeVisible()
+    await page.getByTestId('conversions-toggle').click()
+    await expect(page.getByTestId('conversion-row').first()).toBeVisible()
+    expect(await page.evaluate(() => window.innerWidth)).toBe(360)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  })
+
+  test('explanations open by tap on phones and by hover/focus on desktop', async ({
+    page,
+  }, testInfo) => {
+    await login(page)
+    if (isMobile(testInfo)) await page.getByTestId('conversions-toggle').click()
+    const trigger = page.getByTestId('conversion-white-info')
+    await expect(trigger).toBeVisible()
+    const tip = openTip(page)
+    if (isMobile(testInfo)) {
+      await trigger.tap()
+      await expect(tip).toBeVisible()
+      await expect(tip).toContainText('Lordo × 4%')
+      await expectNoA11yViolations(page)
+      // A tap outside closes it.
+      await page.getByRole('heading', { name: 'Panoramica', level: 1 }).tap()
+      await expect(tip).toBeHidden()
+    } else {
+      await trigger.hover()
+      await expect(tip).toBeVisible()
+      await expect(tip).toContainText('26,07%')
+      await page.mouse.move(0, 0)
+      await expect(tip).toBeHidden()
+      await trigger.focus()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect(tip).toBeVisible()
+      await expectNoA11yViolations(page)
+      await page.keyboard.press('Escape')
+      await expect(tip).toBeHidden()
+      await expect(trigger).toBeFocused()
+    }
+  })
+
+  test('the month stepper changes the period and keeps it in the URL', async ({ page }) => {
+    await login(page)
+    const label = page.getByTestId('period-label')
+    const current = await label.textContent()
+    await page.getByRole('button', { name: 'Mese precedente' }).click()
+    await expect(page).toHaveURL(/\/panoramica\?mese=-1$/)
+    await expect(label).not.toHaveText(current ?? '')
+    await page.reload()
+    await expect(page.getByTestId('period-label')).not.toHaveText(current ?? '')
+    await page.getByTestId('period-today').click()
+    await expect(page).toHaveURL(/\/panoramica$/)
+    await expect(page.getByTestId('period-label')).toHaveText(current ?? '')
+  })
+
+  test('"Salda" settles every unpaid lesson of a client', async ({ page }) => {
+    await login(page)
+    const rows = page.getByTestId('overview-unpaid').getByTestId('overview-unpaid-row')
+    await expect(rows.first()).toBeVisible()
+    const count = await rows.count()
+    await rows.first().getByTestId('overview-settle').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('settle-lesson').first()).toBeVisible()
+    await expectNoA11yViolations(page)
+    await dialog.getByTestId('settle-confirm').click()
+    await expect(dialog).toBeHidden()
+    await expect(rows).toHaveCount(count - 1)
   })
 
   test('shortcut opens the appointment editor', async ({ page }) => {
@@ -84,14 +218,5 @@ test.describe('panoramica', () => {
     await page.getByRole('link', { name: 'Nuovo appuntamento', exact: true }).click()
     await expect(page).toHaveURL(/\/agenda\?appuntamento=new$/)
     await expect(page.getByRole('dialog', { name: 'Nuovo appuntamento' })).toBeVisible()
-  })
-
-  test('an appointment row opens the Agenda day with the session sheet', async ({ page }) => {
-    await login(page)
-    const row = page.getByTestId('overview-today').getByRole('link').first()
-    await expect(row).toBeVisible()
-    await row.click()
-    await expect(page).toHaveURL(/\/agenda\?vista=giorno&data=\d{4}-\d{2}-\d{2}&sessione=/)
-    await expect(page.getByTestId('session-status')).toBeVisible()
   })
 })

@@ -1,84 +1,205 @@
 /**
  * `OverviewResource`: the Panoramica payload derived from the mock database, with the rules
- * of the backend `OverviewService` (income = completed single lessons + purchased packages,
- * forecast = planned lessons without a package from the reference day on, week Monday–Sunday).
+ * of the backend `OverviewService` / `OverviewFinanceService`: income = completed single lessons
+ * + purchased packages (split black/white), expenses with monthly recurrences (year capped at the
+ * end of the anchor month), net profit and conversions with the tax parameters, personal
+ * balance, best clients (max 3), net hourly rate, unpaid completed single lessons per client.
+ * Week Monday–Sunday; periods half-open; `anchor` selects the month, `reference` is "today".
  */
 import { http, HttpResponse } from 'msw'
-import type { Overview, TodayAppointment } from '@/api/types'
-import { addDays, parseLocalDate, startOfDayLocal, startOfWeekMonday } from '@/lib/dates'
-import { getDb, type MockDb, type MockSession } from '../db'
+import type { ClientRanking, ConversionParams, Expense, Overview, TaxBreakdown } from '@/api/types'
+import { transactionFee, whiteSteps } from '@/features/overview/domain/conversions'
+import { parseLocalDate, startOfDayLocal, startOfWeekMonday, toLocalDate } from '@/lib/dates'
+import { getDb, type MockDb } from '../db'
 import { wall } from '../derive'
 import { API, apiError, latency, requireAuth } from './utils'
 
-function sumWithoutPackage(db: MockDb, sessions: readonly MockSession[]): number {
-  const ids = new Set(sessions.map((s) => s.id))
-  return db.participants
-    .filter((p) => ids.has(p.sessionId) && p.packageId === null)
-    .reduce((sum, p) => sum + p.priceCents, 0)
+/** `gestionale.overview.tax.*` defaults (basis points / cents). */
+export const MOCK_TAX_PARAMS: ConversionParams = {
+  rivalsaBps: 400,
+  coefficientBps: 7800,
+  inpsRateBps: 2607,
+  taxRateBps: 500,
+  cardFeeBps: 140,
+  cardFeeFixedCents: 10,
+  stripeFeeBps: 150,
+  stripeFeeFixedCents: 25,
 }
 
-function between(from: Date, to: Date) {
-  const start = wall(from)
-  const end = wall(to)
-  return (session: MockSession) => {
-    const at = wall(session.startDate)
-    return at >= start && at < end
-  }
+const CONVERSION_GROSS = [60_000, 45_000, 6_000, 4_000]
+const BEST_CLIENTS = 3
+
+const at = (year: number, month: number, day = 1) => new Date(year, month, day)
+
+interface Income {
+  at: number
+  cents: number
+  black: boolean
 }
 
-/** `AccountService.potentialIncomeCents`: completed single lessons plus packages bought in range. */
-function potentialIncome(db: MockDb, from: Date, to: Date): number {
-  const completed = db.sessions.filter((s) => s.status === 'COMPLETED').filter(between(from, to))
-  const start = wall(from)
-  const end = wall(to)
-  const purchased = db.packages
-    .filter((p) => wall(p.purchasedOn) >= start && wall(p.purchasedOn) < end)
-    .reduce((sum, p) => sum + p.priceCents, 0)
-  return sumWithoutPackage(db, completed) + purchased
-}
-
-function appointmentsOf(db: MockDb, day: Date): TodayAppointment[] {
-  return db.sessions
-    .filter((s) => s.status !== 'CANCELLED')
-    .filter(between(day, addDays(day, 1)))
-    .sort((a, b) => wall(a.startDate) - wall(b.startDate))
-    .map((session) => {
-      const rows = db.participants.filter((p) => p.sessionId === session.id)
-      return {
-        sessionId: session.id,
-        time: session.startDate.slice(11, 19),
-        durationMinutes: session.durationMinutes,
-        serviceId: session.serviceId,
-        courseId: session.courseId,
-        clientIds: rows.map((p) => p.clientId),
-        totalPriceCents: rows.reduce((sum, p) => sum + p.priceCents, 0),
-        status: session.status,
-      }
-    })
-}
-
-/** The overview of `reference` (a local day). */
-export function buildOverview(db: MockDb, reference: Date): Overview {
-  const day = startOfDayLocal(reference)
-  const weekStart = startOfWeekMonday(day)
-  const weekEnd = addDays(weekStart, 7)
-  const monthStart = new Date(day.getFullYear(), day.getMonth(), 1)
-  const yearStart = new Date(day.getFullYear(), 0, 1)
-
-  const planned = db.sessions
-    .filter((s) => s.status === 'PLANNED')
-    .filter((s) => wall(s.startDate) >= wall(day))
-  const weekSessions = db.sessions
-    .filter((s) => s.status !== 'CANCELLED')
-    .filter(between(weekStart, weekEnd))
-  const weekIds = new Set(weekSessions.map((s) => s.id))
-  const booked = new Set(
-    db.participants.filter((p) => weekIds.has(p.sessionId)).map((p) => p.clientId),
-  )
-
+/** Completed single lessons (by session start) and packages (by purchase date). */
+function incomes(db: MockDb): Income[] {
   const completed = new Map(
     db.sessions.filter((s) => s.status === 'COMPLETED').map((s) => [s.id, s]),
   )
+  const result: Income[] = []
+  for (const p of db.participants) {
+    const session = completed.get(p.sessionId)
+    if (session && p.packageId === null) {
+      result.push({ at: wall(session.startDate), cents: p.priceCents, black: p.black })
+    }
+  }
+  for (const pkg of db.packages) {
+    result.push({ at: wall(pkg.purchasedOn), cents: pkg.priceCents, black: pkg.black })
+  }
+  return result
+}
+
+function sumIncome(items: Income[], from: Date, to: Date, black?: boolean): number {
+  const start = wall(from)
+  const end = wall(to)
+  return items
+    .filter((i) => i.at >= start && i.at < end && (black === undefined || i.black === black))
+    .reduce((sum, i) => sum + i.cents, 0)
+}
+
+/** `ExpenseTotals.occurrences`: one-time by date; monthly on each 1st in `[from, to)`. */
+function occurrences(expense: Expense, from: Date, to: Date): number {
+  const start = wall(from)
+  const end = wall(to)
+  if (expense.kind !== 'RECURRING') {
+    const date = wall(expense.date)
+    return date >= start && date < end ? 1 : 0
+  }
+  const first = parseLocalDate(expense.date.slice(0, 10)) ?? new Date(0)
+  const endDate = expense.endDate ? wall(parseLocalDate(expense.endDate) ?? new Date(0)) : null
+  let year = first.getFullYear()
+  let month = first.getMonth()
+  const fromMonth = at(from.getFullYear(), from.getMonth())
+  if (at(year, month) < fromMonth) {
+    year = fromMonth.getFullYear()
+    month = fromMonth.getMonth()
+  }
+  let count = 0
+  for (;;) {
+    const cursor = wall(at(year, month))
+    if (cursor >= end) break
+    if (endDate !== null && cursor > endDate) break
+    if (cursor >= start) count++
+    month++
+    if (month > 11) {
+      month = 0
+      year++
+    }
+  }
+  return count
+}
+
+function expenseTotal(expenses: Expense[], from: Date, to: Date, personal: boolean): number {
+  return expenses
+    .filter((e) => e.personal === personal)
+    .reduce((sum, e) => sum + e.amountCents * occurrences(e, from, to), 0)
+}
+
+/** `OverviewTaxCalculator.breakdown`: net = black + (white − rivalsa) − inps − tax − expenses. */
+function breakdown(black: number, white: number, expenses: number): TaxBreakdown {
+  const steps = whiteSteps(Math.max(white, 0), MOCK_TAX_PARAMS)
+  return {
+    blackCents: black,
+    whiteCents: white,
+    rivalsaCents: white - (steps.gross - steps.rivalsa),
+    inpsCents: steps.inps,
+    taxCents: steps.tax,
+    expensesCents: expenses,
+    netCents: black + steps.result - expenses,
+  }
+}
+
+interface Revenue {
+  clientId: string
+  at: number
+  cents: number
+}
+
+function ranking(db: MockDb, revenues: Revenue[], from: Date, to: Date): ClientRanking[] {
+  const start = wall(from)
+  const end = wall(to)
+  const names = new Map(db.clients.map((c) => [c.id, `${c.lastName} ${c.firstName}`.toLowerCase()]))
+  const totals = new Map<string, number>()
+  for (const r of revenues) {
+    if (r.at >= start && r.at < end) totals.set(r.clientId, (totals.get(r.clientId) ?? 0) + r.cents)
+  }
+  return [...totals.entries()]
+    .filter(([, total]) => total > 0)
+    .sort(
+      ([ida, a], [idb, b]) =>
+        b - a ||
+        (names.get(ida) ?? '').localeCompare(names.get(idb) ?? '') ||
+        ida.localeCompare(idb),
+    )
+    .slice(0, BEST_CLIENTS)
+    .map(([clientId, totalCents]) => ({ clientId, totalCents }))
+}
+
+function revenuesOf(db: MockDb): Revenue[] {
+  const counted = new Map(
+    db.sessions
+      .filter((s) => s.status === 'PLANNED' || s.status === 'COMPLETED')
+      .map((s) => [s.id, s]),
+  )
+  const result: Revenue[] = []
+  for (const p of db.participants) {
+    const session = counted.get(p.sessionId)
+    if (session && p.packageId === null) {
+      result.push({ clientId: p.clientId, at: wall(session.startDate), cents: p.priceCents })
+    }
+  }
+  for (const pkg of db.packages) {
+    result.push({ clientId: pkg.clientId, at: wall(pkg.purchasedOn), cents: pkg.priceCents })
+  }
+  return result
+}
+
+/** Net hourly rate in cents (half-up) over all completed sessions, `null` without hours. */
+function netHourly(db: MockDb): number | null {
+  const packages = new Map(db.packages.map((p) => [p.id, p]))
+  let cents = 0
+  let minutes = 0
+  for (const session of db.sessions.filter((s) => s.status === 'COMPLETED')) {
+    if (session.durationMinutes <= 0) continue
+    let sessionCents = 0
+    for (const p of db.participants.filter((row) => row.sessionId === session.id)) {
+      if (p.packageId === null) {
+        if (p.priceCents > 0) sessionCents += p.priceCents
+      } else {
+        const pkg = packages.get(p.packageId)
+        if (pkg && pkg.capacity > 0 && pkg.priceCents > 0) {
+          sessionCents += Math.trunc(pkg.priceCents / pkg.capacity)
+        }
+      }
+    }
+    if (sessionCents > 0) {
+      cents += sessionCents
+      minutes += session.durationMinutes
+    }
+  }
+  return minutes > 0 ? Math.floor((cents * 60) / minutes + 0.5) : null
+}
+
+function forecast(db: MockDb, day: Date): number {
+  const planned = new Set(
+    db.sessions
+      .filter((s) => s.status === 'PLANNED' && wall(s.startDate) >= wall(day))
+      .map((s) => s.id),
+  )
+  return db.participants
+    .filter((p) => planned.has(p.sessionId) && p.packageId === null)
+    .reduce((sum, p) => sum + p.priceCents, 0)
+}
+
+function unpaidByClient(db: MockDb): Overview['unpaidByClient'] {
+  const completed = new Set(db.sessions.filter((s) => s.status === 'COMPLETED').map((s) => s.id))
+  const names = new Map(db.clients.map((c) => [c.id, `${c.lastName} ${c.firstName}`.toLowerCase()]))
   const unpaid = new Map<string, { sessions: Set<string>; total: number }>()
   for (const p of db.participants) {
     if (!completed.has(p.sessionId) || p.packageId !== null || p.paid || p.priceCents <= 0) continue
@@ -87,28 +208,97 @@ export function buildOverview(db: MockDb, reference: Date): Overview {
     entry.total += p.priceCents
     unpaid.set(p.clientId, entry)
   }
+  return [...unpaid.entries()]
+    .map(([clientId, { sessions, total }]) => ({
+      clientId,
+      sessionCount: sessions.size,
+      totalCents: total,
+    }))
+    .sort(
+      (a, b) =>
+        b.totalCents - a.totalCents ||
+        (names.get(a.clientId) ?? '').localeCompare(names.get(b.clientId) ?? '') ||
+        a.clientId.localeCompare(b.clientId),
+    )
+}
+
+/** The overview of `reference` (a local day) with the periods of the month of `anchor`. */
+export function buildOverview(db: MockDb, reference: Date, anchor: Date = reference): Overview {
+  const today = startOfDayLocal(reference)
+  const day = startOfDayLocal(anchor)
+  const weekStart = startOfWeekMonday(day)
+  const weekEnd = at(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7)
+  const monthStart = at(day.getFullYear(), day.getMonth())
+  const monthEnd = at(day.getFullYear(), day.getMonth() + 1)
+  const yearStart = at(day.getFullYear(), 0)
+  const yearEnd = at(day.getFullYear() + 1, 0)
+
+  const items = incomes(db)
+  const expenses = db.expenses
+  const expenseCounters = {
+    weekCents: expenseTotal(expenses, weekStart, weekEnd, false),
+    monthCents: expenseTotal(expenses, monthStart, monthEnd, false),
+    yearCents: expenseTotal(expenses, yearStart, monthEnd, false),
+    futureCents: expenseTotal(expenses, monthEnd, yearEnd, false),
+  }
+  const monthNet = breakdown(
+    sumIncome(items, monthStart, monthEnd, true),
+    sumIncome(items, monthStart, monthEnd, false),
+    expenseCounters.monthCents,
+  )
+  const yearNet = breakdown(
+    sumIncome(items, yearStart, yearEnd, true),
+    sumIncome(items, yearStart, yearEnd, false),
+    expenseCounters.yearCents,
+  )
+  const monthPersonal = expenseTotal(expenses, monthStart, monthEnd, true)
+  const yearPersonal = expenseTotal(expenses, yearStart, monthEnd, true)
+  const revenues = revenuesOf(db)
 
   return {
-    income: {
-      weekCents: potentialIncome(db, weekStart, weekEnd),
-      monthCents: potentialIncome(
-        db,
-        monthStart,
-        new Date(day.getFullYear(), day.getMonth() + 1, 1),
-      ),
-      yearCents: potentialIncome(db, yearStart, new Date(day.getFullYear() + 1, 0, 1)),
-      forecastCents: sumWithoutPackage(db, planned),
+    period: {
+      anchor: toLocalDate(day),
+      weekStart: toLocalDate(weekStart),
+      monthStart: toLocalDate(monthStart),
+      yearStart: toLocalDate(yearStart),
     },
-    week: { bookedClients: booked.size, plannedLessons: weekSessions.length },
-    todayAppointments: appointmentsOf(db, day),
-    tomorrowAppointments: appointmentsOf(db, addDays(day, 1)),
-    unpaidByClient: [...unpaid.entries()]
-      .map(([clientId, { sessions, total }]) => ({
-        clientId,
-        sessionCount: sessions.size,
-        totalCents: total,
-      }))
-      .sort((a, b) => b.totalCents - a.totalCents || a.clientId.localeCompare(b.clientId)),
+    income: {
+      weekCents: sumIncome(items, weekStart, weekEnd),
+      monthCents: sumIncome(items, monthStart, monthEnd),
+      yearCents: sumIncome(items, yearStart, yearEnd),
+      forecastCents: forecast(db, today),
+    },
+    expenses: expenseCounters,
+    netProfit: { month: monthNet, year: yearNet },
+    personal: {
+      month: {
+        personalExpensesCents: monthPersonal,
+        balanceCents: monthNet.netCents - monthPersonal,
+      },
+      year: { personalExpensesCents: yearPersonal, balanceCents: yearNet.netCents - yearPersonal },
+    },
+    bestClients: {
+      month: ranking(db, revenues, monthStart, monthEnd),
+      year: ranking(db, revenues, yearStart, yearEnd),
+    },
+    unpaidByClient: unpaidByClient(db),
+    netHourlyCents: netHourly(db),
+    conversions: {
+      params: MOCK_TAX_PARAMS,
+      rows: CONVERSION_GROSS.map((gross) => {
+        const steps = whiteSteps(gross, MOCK_TAX_PARAMS)
+        const fee = (bps: number, fixed: number) => transactionFee(gross, bps, fixed)
+        return {
+          grossCents: gross,
+          cashCents: gross,
+          whiteCents: steps.result,
+          cardCents:
+            steps.result - fee(MOCK_TAX_PARAMS.cardFeeBps, MOCK_TAX_PARAMS.cardFeeFixedCents),
+          stripeCents:
+            steps.result - fee(MOCK_TAX_PARAMS.stripeFeeBps, MOCK_TAX_PARAMS.stripeFeeFixedCents),
+        }
+      }),
+    },
   }
 }
 
@@ -117,9 +307,12 @@ export const overviewHandlers = [
     await latency()
     const unauthorized = requireAuth(request)
     if (unauthorized) return unauthorized
-    const raw = new URL(request.url).searchParams.get('reference')
-    const reference = raw === null ? new Date() : parseLocalDate(raw)
-    if (!reference) return apiError(400, 'Bad Request', 'Parametri non validi.')
-    return HttpResponse.json(buildOverview(getDb(), reference))
+    const params = new URL(request.url).searchParams
+    const rawReference = params.get('reference')
+    const rawAnchor = params.get('anchor')
+    const reference = rawReference === null ? new Date() : parseLocalDate(rawReference)
+    const anchor = rawAnchor === null ? reference : parseLocalDate(rawAnchor)
+    if (!reference || !anchor) return apiError(400, 'Bad Request', 'Parametri non validi.')
+    return HttpResponse.json(buildOverview(getDb(), reference, anchor))
   }),
 ]

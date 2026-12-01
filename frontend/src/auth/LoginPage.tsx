@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { apiMocksEnabled, demoCredentials } from './demo'
-import { safeNext } from './next'
+import { forcedPasswordUrl, safeNext } from './next'
 import { useAuth } from './useAuth'
 
 export function LoginPage() {
@@ -51,15 +51,25 @@ export function LoginPage() {
     reValidateMode: 'onChange',
   })
 
-  if (session) return <Navigate to={next} replace />
+  if (session) {
+    return <Navigate to={session.mustChangePassword ? forcedPasswordUrl(next) : next} replace />
+  }
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
     try {
-      await login(values.email, values.password)
-      void navigate(next, { replace: true })
+      const signedIn = await login(values.email, values.password)
+      void navigate(signedIn.mustChangePassword ? forcedPasswordUrl(next) : next, {
+        replace: true,
+      })
     } catch (error) {
-      if (error instanceof ApiRequestError && (error.status === 401 || error.status === 403)) {
+      if (error instanceof ApiRequestError && error.code === 'TEMP_PASSWORD_EXPIRED') {
+        setFormError(t('errors.tempPasswordExpired'))
+        setFocus('password')
+      } else if (
+        error instanceof ApiRequestError &&
+        (error.status === 401 || error.status === 403)
+      ) {
         setFormError(t('errors.invalidCredentials'))
         setFocus('password')
       } else if (error instanceof NetworkError) {

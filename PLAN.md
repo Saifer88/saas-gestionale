@@ -85,10 +85,12 @@ con Bean Validation, path) già definito per tutti gli endpoint.
     - [x] `GET /payments/clients/{clientId}/unpaid` lezioni non pagate
     - [x] `GET /payments/clients/{clientId}/statement?from=&to=` estratto conto
     - decisioni: *saldo* `chargesCents` = lezioni singole completate (pagate + non) + pacchetti, `paymentsCents` = lezioni singole pagate + pacchetti, `balanceCents` = differenza (da saldare); *balances* = clienti non archiviati (anche a 0) + archiviati con saldo ≠ 0, per cognome/nome; *estratto conto* = storico cliente in `[from, to]` (giorni inclusi, opzionali) dal più vecchio, saldo iniziale = Σ movimenti prima di `from`, finale = iniziale + Σ movimenti nell'intervallo, `from` > `to` → 400
-- [x] **Overview** (Panoramica): incassi week/mese/anno/previsti, contatori settimanali, appuntamenti di oggi
+- [x] **Overview** (Panoramica): incassi, spese, utile netto reale, spese personali, migliori clienti, da incassare, netto paga oraria, tabella conversioni (stesse formule della vecchia app Swift)
     - [x] `OverviewResource` (interfaccia, `@RolesAllowed`) + `OverviewResourceImpl` (default `reference` = oggi)
     - [x] `OverviewDto`: `statusRaw` sostituito da `SessionStatus status` tipizzato
-    - [x] `GET /overview?reference=` contatori incassi/settimanali e appuntamenti di oggi
+    - [x] `GET /overview?reference=` `&anchor=` (mese selezionato): incassi, spese, utile netto, bilancio personale, migliori clienti, netto orario, conversioni; rimossi contatori settimanali e appuntamenti di oggi/domani
+    - [x] `POST /payments/clients/{clientId}/settle`: segna come pagate (flag `paid`, nessun ledger) le lezioni singole completate indicate
+    - decisioni Panoramica: periodi (settimana lun–dom, mese, anno) intorno ad `anchor`; spese non personali, anno limitato a fine mese, "futuri" = mese successivo–31/12, ricorrenti contate una volta per ogni 1° del mese (rispettando `endDate`); utile netto = neri + bianchi×(1−rivalsa) − INPS − imposte − spese (parametri `gestionale.overview.tax.*`: rivalsa 4%, coeff. 78%, INPS 26,07%, imposte 5%); migliori clienti top 3 per lezioni singole PLANNED/COMPLETED + pacchetti acquistati; netto orario = Σ prezzi (pacchetto = prezzo/capacità) / ore sulle sessioni completate. Rimandati: parametri fiscali per studio, spese automatiche per commissioni carta/Stripe
     - decisioni: *incassi* settimana lun–dom / mese / anno solari contenenti `reference` via `AccountService.potentialIncomeCents`; *previsti* = Σ prezzo partecipanti senza pacchetto di sessioni PLANNED (PROVISIONAL escluse) da `reference` in poi; *contatori* sulle sessioni non annullate della settimana: `plannedLessons` = numero sessioni (lezione di gruppo = 1), `bookedClients` = clienti distinti
 - [x] 🚧 **Clienti**: lista/ricerca/filtri (attivi/archiviati), dettaglio con saldo e storico, save draft, archivia
     - [x] `ClientDraftDto` (input; preferenze escluse: snapshot gestito dal flusso sessioni)
@@ -146,6 +148,7 @@ con Bean Validation, path) già definito per tutti gli endpoint.
 - [x] Crittografia Web Push solo JDK (RFC 8291/8292), self-check all'avvio e nello smoke test nativo
 - [x] Fuso orario dello studio (`studio.time_zone`, default Europe/Rome) per "oggi" di Panoramica/Agenda e per lo scheduler
 - [x] Panoramica: appuntamenti di domani, durata/servizio/corso, "Da incassare" per cliente
+- [x] Panoramica web completa (come la Swift): incassi, spese, utile netto reale, spese personali/bilancio, migliori clienti, netto paga oraria, conversioni, "Da incassare" con "Salda" (`POST /payments/clients/{id}/settle`), selettore del mese; rimossi appuntamenti oggi/domani e contatori settimanali. Note generali non portate
 - [x] Clienti: filtro `status`, restore senza body, preferenze e `birthDate:null` sul PUT, `createdAt/updatedAt`
 - [x] Servizi: `sortOrder` tariffe, salvataggio atomico servizio + tariffe, nomi distinti, ultima tariffa attiva non archiviabile, durata ≤ 1440
 - [x] Corsi: `enrolledCount`, iscrizione propagata alle occorrenze future, generazione che salta i pacchetti scaduti

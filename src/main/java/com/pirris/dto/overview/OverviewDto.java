@@ -1,31 +1,38 @@
 package com.pirris.dto.overview;
 
-import java.time.LocalTime;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import com.pirris.model.enums.SessionStatus;
-
 /**
- * Payload for the Panoramica (overview) screen. Mirrors the four rows the app
- * shows, in order:
- * <ol>
- *   <li>income counters (week / month / year / forecast),</li>
- *   <li>weekly booked-clients and planned-lessons counters,</li>
- *   <li>today's and tomorrow's appointments (cancelled excluded),</li>
- *   <li>amounts still to collect per client ("Da incassare"),</li>
- *   <li>shortcuts are a pure UI concern and not part of this payload.</li>
- * </ol>
- * All amounts are in cents.
+ * Payload for the Panoramica (overview) screen. All amounts are in cents.
+ *
+ * <ul>
+ *   <li>{@code income}, {@code expenses}, {@code netProfit}, {@code personal} and
+ *   {@code bestClients} refer to the week / month / year containing the
+ *   {@code period.anchor} (the month selected in the app);</li>
+ *   <li>{@code income.forecastCents}, {@code netHourlyCents} and
+ *   {@code unpaidByClient} refer to the real reference day;</li>
+ *   <li>{@code conversions} carries the tax parameters and the fixed gross rows
+ *   of the conversion table.</li>
+ * </ul>
  */
 public record OverviewDto(
+        Period period,
         IncomeCounters income,
-        WeeklyCounters week,
-        List<TodayAppointment> todayAppointments,
-        List<TodayAppointment> tomorrowAppointments,
-        List<UnpaidByClient> unpaidByClient) {
+        ExpenseCounters expenses,
+        NetProfit netProfit,
+        PersonalBalance personal,
+        BestClients bestClients,
+        List<UnpaidByClient> unpaidByClient,
+        Long netHourlyCents,
+        Conversions conversions) {
 
-    /** Row 1: gross income for the current calendar periods plus forecast. */
+    /** Period the selected-month figures refer to. */
+    public record Period(LocalDate anchor, LocalDate weekStart, LocalDate monthStart, LocalDate yearStart) {
+    }
+
+    /** Income (potential, derived) for the full calendar periods plus the forecast. */
     public record IncomeCounters(
             long weekCents,
             long monthCents,
@@ -33,26 +40,48 @@ public record OverviewDto(
             long forecastCents) {
     }
 
-    /** Row 2: a client booked several times counts once; a group lesson counts once. */
-    public record WeeklyCounters(
-            int bookedClients,
-            int plannedLessons) {
+    /**
+     * Business expenses; the year runs to the end of the selected month and
+     * {@code futureCents} from the next month to 31 December.
+     */
+    public record ExpenseCounters(
+            long weekCents,
+            long monthCents,
+            long yearCents,
+            long futureCents) {
+    }
+
+    /** Real net profit of the month and of the year. */
+    public record NetProfit(TaxBreakdown month, TaxBreakdown year) {
     }
 
     /**
-     * Row 3: one entry per appointment of the day (today or tomorrow), ordered by time. Participants are
-     * referenced by id (names are not denormalized; the app resolves them from
-     * the client list, as for agenda slots).
+     * Steps of the net profit: {@code netCents = blackCents + (whiteCents −
+     * rivalsaCents) − inpsCents − taxCents − expensesCents}.
      */
-    public record TodayAppointment(
-            UUID sessionId,
-            LocalTime time,
-            int durationMinutes,
-            UUID serviceId,
-            UUID courseId,
-            List<UUID> clientIds,
-            long totalPriceCents,
-            SessionStatus status) {
+    public record TaxBreakdown(
+            long blackCents,
+            long whiteCents,
+            long rivalsaCents,
+            long inpsCents,
+            long taxCents,
+            long expensesCents,
+            long netCents) {
+    }
+
+    /** Personal balance of the month and of the year. */
+    public record PersonalBalance(PersonalPeriod month, PersonalPeriod year) {
+    }
+
+    /** {@code balanceCents = net profit − personalExpensesCents}. */
+    public record PersonalPeriod(long personalExpensesCents, long balanceCents) {
+    }
+
+    /** Top clients (max 3) of the month and of the year. */
+    public record BestClients(List<ClientRanking> month, List<ClientRanking> year) {
+    }
+
+    public record ClientRanking(UUID clientId, long totalCents) {
     }
 
     /**
@@ -63,5 +92,28 @@ public record OverviewDto(
             UUID clientId,
             int sessionCount,
             long totalCents) {
+    }
+
+    /** Conversion table: parameters (basis points / cents) and the fixed rows. */
+    public record Conversions(ConversionParams params, List<ConversionRow> rows) {
+    }
+
+    public record ConversionParams(
+            int rivalsaBps,
+            int coefficientBps,
+            int inpsRateBps,
+            int taxRateBps,
+            int cardFeeBps,
+            long cardFeeFixedCents,
+            int stripeFeeBps,
+            long stripeFeeFixedCents) {
+    }
+
+    public record ConversionRow(
+            long grossCents,
+            long cashCents,
+            long whiteCents,
+            long cardCents,
+            long stripeCents) {
     }
 }

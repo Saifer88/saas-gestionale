@@ -6,7 +6,10 @@ export function login(request: LoginRequest): Promise<TokenResponse> {
   return apiFetch<TokenResponse>('/auth/login', { method: 'POST', body: request, auth: false })
 }
 
-/** `POST /api/auth/change-password` → 204. */
-export function changePassword(request: ChangePasswordRequest): Promise<void> {
-  return apiFetch<undefined>('/auth/change-password', { method: 'POST', body: request })
+/**
+ * `POST /api/auth/change-password` → 200 with a fresh token: the old one is revoked by the
+ * change itself (token version), so the caller must store the returned session.
+ */
+export function changePassword(request: ChangePasswordRequest): Promise<TokenResponse> {
+  return apiFetch<TokenResponse>('/auth/change-password', { method: 'POST', body: request })
 }

@@ -26,7 +26,10 @@ public interface OverviewResource {
      *
      * @param reference optional "today" (ISO date); defaults to today in the studio
      *                  time zone when absent. Lets the client ask for its own local day.
+     * @param anchor    optional date in the month shown (ISO date); week, month and year of
+     *                  income, expenses, net profit, personal balance and best clients
+     *                  contain it. Defaults to {@code reference}.
      */
     @GET
-    OverviewDto overview(@RestQuery LocalDate reference);
+    OverviewDto overview(@RestQuery LocalDate reference, @RestQuery LocalDate anchor);
 }

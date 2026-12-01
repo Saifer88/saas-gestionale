@@ -190,6 +190,75 @@ class PaymentsTest {
                 .body("clientId", not(hasItem(foreign.toString())));
     }
 
+    private static String unpaidParticipantId(String clientId, int index) {
+        return given().when().get("/api/payments/clients/{id}/unpaid", clientId)
+                .then().statusCode(200).extract().path("[" + index + "].participantId");
+    }
+
+    private static String settleBody(String... ids) {
+        return "{\"participantIds\":[" + (ids.length == 0 ? "" : "\"" + String.join("\",\"", ids) + "\"") + "]}";
+    }
+
+    @Test
+    void settleMarksUnpaidLessonsAsPaidAndIsIdempotent() {
+        String clientId = clientWithActivity(3)[0];
+        String participantId = unpaidParticipantId(clientId, 0);
+        given().contentType(ContentType.JSON).body(settleBody(participantId))
+                .when().post("/api/payments/clients/{id}/settle", clientId)
+                .then().statusCode(200)
+                .body("clientId", is(clientId))
+                .body("balanceCents", is(0));
+        given().when().get("/api/payments/clients/{id}/unpaid", clientId)
+                .then().statusCode(200).body("size()", is(0));
+        // paid flag only: charges unchanged, payments now include the lesson
+        given().when().get("/api/payments/clients/{id}/balance", clientId)
+                .then().body("chargesCents", is(15_000)).body("paymentsCents", is(15_000));
+        // already paid: ignored
+        given().contentType(ContentType.JSON).body(settleBody(participantId))
+                .when().post("/api/payments/clients/{id}/settle", clientId)
+                .then().statusCode(200).body("balanceCents", is(0));
+    }
+
+    @Test
+    void settleRejectsInvalidRowsAndForeignIdsWithoutChangingAnything() {
+        String clientId = clientWithActivity(4)[0];
+        String other = createClient("Altro");
+        String unpaid = unpaidParticipantId(clientId, 0);
+        String otherSession = createSession("2037-04-02T10:00:00", "COMPLETED",
+                participant(other, 900, false, null));
+        String otherRow = unpaidParticipantId(other, 0);
+        // planned lesson of the same client
+        String planned = createSession("2037-04-28T10:00:00", "PLANNED", participant(clientId, 500, false, null));
+        String plannedRow = given().when().get("/api/agenda/sessions/{id}", planned)
+                .then().statusCode(200).extract().path("participants[0].id");
+        // lesson covered by a package
+        String packageId = createPackage(clientId, 5000, "2037-04-01T09:00:00");
+        String covered = createSession("2037-04-03T10:00:00", "COMPLETED",
+                participant(clientId, 0, false, packageId));
+        String coveredRow = given().when().get("/api/agenda/sessions/{id}", covered)
+                .then().statusCode(200).extract().path("participants[0].id");
+
+        given().contentType(ContentType.JSON).body(settleBody(unpaid, plannedRow))
+                .when().post("/api/payments/clients/{id}/settle", clientId).then().statusCode(400);
+        given().contentType(ContentType.JSON).body(settleBody(coveredRow))
+                .when().post("/api/payments/clients/{id}/settle", clientId).then().statusCode(400);
+        // another client's row, an unknown id, an unknown client
+        given().contentType(ContentType.JSON).body(settleBody(otherRow))
+                .when().post("/api/payments/clients/{id}/settle", clientId).then().statusCode(404);
+        given().contentType(ContentType.JSON).body(settleBody(UUID.randomUUID().toString()))
+                .when().post("/api/payments/clients/{id}/settle", clientId).then().statusCode(404);
+        given().contentType(ContentType.JSON).body(settleBody(unpaid))
+                .when().post("/api/payments/clients/{id}/settle", UUID.randomUUID()).then().statusCode(404);
+        given().contentType(ContentType.JSON).body(settleBody())
+                .when().post("/api/payments/clients/{id}/settle", clientId).then().statusCode(400);
+        // nothing was settled by the failed calls
+        given().when().get("/api/payments/clients/{id}/balance", clientId)
+                .then().body("balanceCents", is(3000));
+        given().when().get("/api/payments/clients/{id}/balance", other)
+                .then().body("balanceCents", is(900));
+        org.junit.jupiter.api.Assertions.assertNotNull(otherSession);
+    }
+
     @Test
     void foreignAndUnknownClientsAre404() {
         UUID foreign = foreignClient();

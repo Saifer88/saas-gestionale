@@ -11,9 +11,34 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    role?: string;
+                    status?: string;
+                    studioId?: components["schemas"]["UUID"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAccountDto"][];
+                    };
+                };
+            };
+        };
         put?: never;
-        /** Register */
+        /** Create */
         post: {
             parameters: {
                 query?: never;
@@ -23,7 +48,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["RegisterAccountRequest"];
+                    "application/json": components["schemas"]["AdminAccountCreateDto"];
                 };
             };
             responses: {
@@ -42,6 +67,408 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAccountDto"];
+                    };
+                };
+            };
+        };
+        /** Update */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminAccountUpdateDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAccountDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accounts/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deactivate */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAccountDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accounts/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAccountDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accounts/{id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Password */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TemporaryPasswordDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/studios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    status?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminStudioDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminStudioDraftDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/studios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminStudioDto"];
+                    };
+                };
+            };
+        };
+        /** Update */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminStudioDraftDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminStudioDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/studios/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deactivate */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminStudioDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/studios/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminStudioDto"];
+                    };
                 };
             };
         };
@@ -674,7 +1101,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": components["schemas"]["TokenResponse"];
                     };
                 };
                 /** @description Bad Request */
@@ -1518,6 +1945,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    anchor?: components["schemas"]["LocalDate"];
                     reference?: components["schemas"]["LocalDate"];
                 };
                 header?: never;
@@ -1775,6 +2203,55 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/clients/{clientId}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Settle */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    clientId: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SettleRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientBalanceDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2457,6 +2934,51 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminAccountCreateDto: {
+            studioId?: components["schemas"]["UUID"];
+            studioName?: string;
+            email: string;
+            displayName: string;
+            role?: string;
+        };
+        AdminAccountDto: {
+            id?: components["schemas"]["UUID"];
+            studioId?: components["schemas"]["UUID"];
+            studioName?: string;
+            studioActive?: boolean;
+            email?: string;
+            displayName?: string;
+            role?: string;
+            active?: boolean;
+            mustChangePassword?: boolean;
+            temporaryPasswordExpiresAt?: components["schemas"]["LocalDateTime"];
+            createdAt?: components["schemas"]["LocalDateTime"];
+        };
+        AdminAccountUpdateDto: {
+            displayName: string;
+            email: string;
+            role: string;
+            studioId: components["schemas"]["UUID"];
+        };
+        AdminStudioDraftDto: {
+            name: string;
+            timeZone?: string;
+        };
+        AdminStudioDto: {
+            id?: components["schemas"]["UUID"];
+            name?: string;
+            timeZone?: string;
+            active?: boolean;
+            /** Format: int64 */
+            accountCount?: number;
+            /** Format: int64 */
+            activeAccountCount?: number;
+            createdAt?: components["schemas"]["LocalDateTime"];
+        };
+        BestClients: {
+            month?: components["schemas"]["ClientRanking"][];
+            year?: components["schemas"]["ClientRanking"][];
+        };
         CalendarSlotDto: {
             type?: components["schemas"]["CalendarSlotType"];
             id?: components["schemas"]["UUID"];
@@ -2531,6 +3053,11 @@ export interface components {
             preferredRateId?: components["schemas"]["UUID"];
             joinedOn?: components["schemas"]["LocalDateTime"];
         };
+        ClientRanking: {
+            clientId?: components["schemas"]["UUID"];
+            /** Format: int64 */
+            totalCents?: number;
+        };
         ClientSummaryDto: {
             id?: components["schemas"]["UUID"];
             firstName?: string;
@@ -2540,6 +3067,40 @@ export interface components {
             archived?: boolean;
             /** Format: int64 */
             balanceCents?: number;
+        };
+        ConversionParams: {
+            /** Format: int32 */
+            rivalsaBps?: number;
+            /** Format: int32 */
+            coefficientBps?: number;
+            /** Format: int32 */
+            inpsRateBps?: number;
+            /** Format: int32 */
+            taxRateBps?: number;
+            /** Format: int32 */
+            cardFeeBps?: number;
+            /** Format: int64 */
+            cardFeeFixedCents?: number;
+            /** Format: int32 */
+            stripeFeeBps?: number;
+            /** Format: int64 */
+            stripeFeeFixedCents?: number;
+        };
+        ConversionRow: {
+            /** Format: int64 */
+            grossCents?: number;
+            /** Format: int64 */
+            cashCents?: number;
+            /** Format: int64 */
+            whiteCents?: number;
+            /** Format: int64 */
+            cardCents?: number;
+            /** Format: int64 */
+            stripeCents?: number;
+        };
+        Conversions: {
+            params?: components["schemas"]["ConversionParams"];
+            rows?: components["schemas"]["ConversionRow"][];
         };
         CourseDetailDto: {
             id?: components["schemas"]["UUID"];
@@ -2621,6 +3182,16 @@ export interface components {
             description?: string;
             /** Format: int64 */
             amountCents?: number;
+        };
+        ExpenseCounters: {
+            /** Format: int64 */
+            weekCents?: number;
+            /** Format: int64 */
+            monthCents?: number;
+            /** Format: int64 */
+            yearCents?: number;
+            /** Format: int64 */
+            futureCents?: number;
         };
         ExpenseDraftDto: {
             name: string;
@@ -2757,6 +3328,10 @@ export interface components {
             /** Format: int64 */
             amountCents?: number;
         };
+        NetProfit: {
+            month?: components["schemas"]["TaxBreakdown"];
+            year?: components["schemas"]["TaxBreakdown"];
+        };
         NotificationPreferencesDto: {
             lessonStart: components["schemas"]["LessonStart"];
             dailySummary: components["schemas"]["DailySummary"];
@@ -2770,11 +3345,16 @@ export interface components {
         /** @enum {string} */
         OccurrenceSkipReason: "ALREADY_EXISTS" | "OVERLAP" | "UNAVAILABLE";
         OverviewDto: {
+            period?: components["schemas"]["Period"];
             income?: components["schemas"]["IncomeCounters"];
-            week?: components["schemas"]["WeeklyCounters"];
-            todayAppointments?: components["schemas"]["TodayAppointment"][];
-            tomorrowAppointments?: components["schemas"]["TodayAppointment"][];
+            expenses?: components["schemas"]["ExpenseCounters"];
+            netProfit?: components["schemas"]["NetProfit"];
+            personal?: components["schemas"]["PersonalBalance"];
+            bestClients?: components["schemas"]["BestClients"];
             unpaidByClient?: components["schemas"]["UnpaidByClient"][];
+            /** Format: int64 */
+            netHourlyCents?: number;
+            conversions?: components["schemas"]["Conversions"];
         };
         /** @enum {string} */
         PackageKind: "LESSONS" | "TIME";
@@ -2806,6 +3386,12 @@ export interface components {
         };
         /** @enum {string} */
         PaymentMethod: "CASH" | "CARD" | "TRANSFER" | "OTHER";
+        Period: {
+            anchor?: components["schemas"]["LocalDate"];
+            weekStart?: components["schemas"]["LocalDate"];
+            monthStart?: components["schemas"]["LocalDate"];
+            yearStart?: components["schemas"]["LocalDate"];
+        };
         PeriodRow: {
             periodStart?: components["schemas"]["LocalDate"];
             periodEnd?: components["schemas"]["LocalDate"];
@@ -2817,6 +3403,16 @@ export interface components {
             personalExpensesCents?: number;
             /** Format: int64 */
             netCents?: number;
+        };
+        PersonalBalance: {
+            month?: components["schemas"]["PersonalPeriod"];
+            year?: components["schemas"]["PersonalPeriod"];
+        };
+        PersonalPeriod: {
+            /** Format: int64 */
+            personalExpensesCents?: number;
+            /** Format: int64 */
+            balanceCents?: number;
         };
         PushEndpointDto: {
             endpoint: string;
@@ -2835,14 +3431,6 @@ export interface components {
         };
         PushTestDraftDto: {
             type: components["schemas"]["NotificationType"];
-        };
-        RegisterAccountRequest: {
-            studioId?: components["schemas"]["UUID"];
-            studioName?: string;
-            email: string;
-            password: string;
-            displayName: string;
-            role?: string;
         };
         ReportDto: {
             from?: components["schemas"]["LocalDate"];
@@ -2938,6 +3526,9 @@ export interface components {
         };
         /** @enum {string} */
         SessionStatus: "PROVISIONAL" | "PLANNED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+        SettleRequest: {
+            participantIds: string[];
+        };
         Skipped: {
             startDate?: components["schemas"]["LocalDateTime"];
             reason?: components["schemas"]["OccurrenceSkipReason"];
@@ -2952,6 +3543,26 @@ export interface components {
             closingBalanceCents?: number;
             entries?: components["schemas"]["Entry"][];
         };
+        TaxBreakdown: {
+            /** Format: int64 */
+            blackCents?: number;
+            /** Format: int64 */
+            whiteCents?: number;
+            /** Format: int64 */
+            rivalsaCents?: number;
+            /** Format: int64 */
+            inpsCents?: number;
+            /** Format: int64 */
+            taxCents?: number;
+            /** Format: int64 */
+            expensesCents?: number;
+            /** Format: int64 */
+            netCents?: number;
+        };
+        TemporaryPasswordDto: {
+            temporaryPassword?: string;
+            temporaryPasswordExpiresAt?: components["schemas"]["LocalDateTime"];
+        };
         TimeSlot: {
             /** Format: int32 */
             hour?: number;
@@ -2960,18 +3571,6 @@ export interface components {
             /** Format: int64 */
             minutes?: number;
         };
-        TodayAppointment: {
-            sessionId?: components["schemas"]["UUID"];
-            time?: components["schemas"]["LocalTime"];
-            /** Format: int32 */
-            durationMinutes?: number;
-            serviceId?: components["schemas"]["UUID"];
-            courseId?: components["schemas"]["UUID"];
-            clientIds?: string[];
-            /** Format: int64 */
-            totalPriceCents?: number;
-            status?: components["schemas"]["SessionStatus"];
-        };
         TokenResponse: {
             accessToken?: string;
             /** Format: int64 */
@@ -2979,6 +3578,7 @@ export interface components {
             studioId?: string;
             role?: string;
             displayName?: string;
+            mustChangePassword?: boolean;
         };
         TrainingServiceDraftDto: {
             name: string;
@@ -3033,12 +3633,6 @@ export interface components {
         VapidKeyDto: {
             publicKey?: string;
             testEnabled?: boolean;
-        };
-        WeeklyCounters: {
-            /** Format: int32 */
-            bookedClients?: number;
-            /** Format: int32 */
-            plannedLessons?: number;
         };
         WorkedHours: {
             /** Format: int32 */

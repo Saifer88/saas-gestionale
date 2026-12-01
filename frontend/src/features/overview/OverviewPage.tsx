@@ -1,49 +1,66 @@
-import {
-  AlertTriangle,
-  CalendarPlus,
-  ChevronRight,
-  CircleAlert,
-  Layers,
-  UserPlus,
-  Users,
-  CalendarCheck,
-  type LucideIcon,
-} from 'lucide-react'
-import type { ReactNode } from 'react'
+import { AlertTriangle, CalendarPlus, Layers, UserPlus, type LucideIcon } from 'lucide-react'
+import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
-import type { Overview, TodayAppointment } from '@/api/types'
+import { Link, useSearchParams } from 'react-router'
+import type { Overview } from '@/api/types'
 import { EmptyState } from '@/components/app/EmptyState'
-import { MoneyText } from '@/components/app/MoneyText'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAgendaLookups, type AgendaLookups } from '@/features/agenda/useAgenda'
 import { useLocale } from '@/i18n'
-import { cn } from '@/lib/cn'
-import { addDays, formatLongDay, parseTime, toLocalDate } from '@/lib/dates'
+import { addMonthsLocal, formatLongDay, startOfDayLocal, toLocalDate } from '@/lib/dates'
+import { BestClientsCard } from './BestClientsCard'
+import { ConversionsCard } from './ConversionsCard'
+import { ExpensesCard, IncomeCard, PersonalCard } from './FinanceCards'
+import { NetHourlyStat } from './NetHourlyStat'
+import { NetProfitCard } from './NetProfitCard'
+import { PeriodSwitcher } from './PeriodSwitcher'
+import { UnpaidCard } from './UnpaidCard'
 import { useNow, useOverview } from './useOverview'
 
-const CARD = 'rounded-2xl border bg-card shadow-card'
+/** Months the period stepper can go back or forward (keeps the URL parameter sane). */
+const MAX_OFFSET = 240
 
-/** Deep link of an appointment: the Agenda day with its detail sheet (same as the push). */
-function sessionLink(day: string, sessionId: string): string {
-  return `/agenda?vista=giorno&data=${day}&sessione=${sessionId}`
+/** `?mese=-1` → −1; anything else → 0 (the current month). */
+function parseOffset(raw: string | null): number {
+  const value = raw === null ? 0 : Number(raw)
+  return Number.isInteger(value) && Math.abs(value) <= MAX_OFFSET ? value : 0
 }
 
 /**
- * Panoramica (Swift `OverviewView`): shortcuts, today's and tomorrow's appointments, income
- * counters, weekly counters and the amounts to collect per client. Mobile: one column with the
- * appointments first; desktop: counters (2/3) next to the appointments (1/3).
+ * Panoramica (Swift `OverviewView`): shortcuts, then what the user decides with. Mobile is one
+ * column in reading order: the "as of today" group first (Da incassare, the action needed, and
+ * Netto paga oraria), then the month stepper with the figures it drives (incassi, spese, utile
+ * netto reale, spese personali, migliori clienti) and the conversions calculator last. Desktop
+ * (≥1024px): same DOM order; the "today" group is the right column (4/12), the period group the
+ * left (8/12), conversions full width. Keyboard order = reading order. `?mese=<offset>`.
  */
 export function OverviewPage() {
   const { t } = useTranslation(['overview', 'common'])
   const locale = useLocale()
   const now = useNow()
   const today = toLocalDate(now)
-  const tomorrow = toLocalDate(addDays(now, 1))
-  const overview = useOverview(today)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const offset = parseOffset(searchParams.get('mese'))
+  const anchorDate = useMemo(
+    () => addMonthsLocal(startOfDayLocal(new Date(`${today}T00:00:00`)), offset),
+    [today, offset],
+  )
+  const overview = useOverview(today, toLocalDate(anchorDate))
   const lookups = useAgendaLookups()
+
+  const setOffset = (next: number) => {
+    setSearchParams(
+      (params) => {
+        const updated = new URLSearchParams(params)
+        if (next === 0) updated.delete('mese')
+        else updated.set('mese', String(next))
+        return updated
+      },
+      { replace: true },
+    )
+  }
 
   let body: ReactNode
   if (overview.isPending) {
@@ -66,9 +83,10 @@ export function OverviewPage() {
       <OverviewBody
         data={overview.data}
         lookups={lookups}
-        today={today}
-        tomorrow={tomorrow}
-        now={now}
+        offset={offset}
+        month={new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1)}
+        onOffsetChange={setOffset}
+        stale={overview.isPlaceholderData}
       />
     )
   }
@@ -133,343 +151,68 @@ function Shortcuts() {
 interface BodyProps {
   data: Overview
   lookups: AgendaLookups
-  today: string
-  tomorrow: string
-  now: Date
+  offset: number
+  month: Date
+  onOffsetChange: (offset: number) => void
+  /** The previous month is still shown while the selected one loads. */
+  stale: boolean
 }
 
-function OverviewBody({ data, lookups, today, tomorrow, now }: BodyProps) {
-  const { t } = useTranslation('overview')
+function OverviewBody({ data, lookups, offset, month, onOffsetChange, stale }: BodyProps) {
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 lg:items-start">
-      {/* DOM order = mobile order: appointments first. On desktop they move to the right column. */}
-      <div className="min-w-0 space-y-5 lg:col-start-3 lg:row-start-1">
-        <DayList
-          testId="overview-today"
-          title={t('days.today')}
-          empty={t('days.emptyToday')}
-          day={today}
-          appointments={data.todayAppointments}
-          lookups={lookups}
-          now={now}
-        />
-        <DayList
-          testId="overview-tomorrow"
-          title={t('days.tomorrow')}
-          empty={t('days.emptyTomorrow')}
-          day={tomorrow}
-          appointments={data.tomorrowAppointments}
-          lookups={lookups}
-          now={now}
-        />
-      </div>
-      <div className="min-w-0 space-y-5 lg:col-span-2 lg:col-start-1 lg:row-start-1">
-        <IncomeCard income={data.income} />
-        <WeekCard week={data.week} />
+    <div
+      aria-busy={stale || undefined}
+      data-testid="overview-body"
+      className="grid grid-cols-1 gap-5 transition-opacity duration-150 data-[stale]:opacity-60 motion-reduce:transition-none lg:grid-cols-12 lg:items-start"
+      data-stale={stale || undefined}
+    >
+      {/*
+        DOM order = mobile reading order = tab order. First what is always "as of today" (amounts
+        to collect, net hourly rate), then the month stepper with the figures it drives. Desktop:
+        the "today" group is the right column (the Swift top-right box), the period group the left.
+      */}
+      <div className="min-w-0 space-y-5 lg:col-span-4 lg:col-start-9 lg:row-start-1">
         <UnpaidCard unpaid={data.unpaidByClient} lookups={lookups} />
+        <NetHourlyStat cents={data.netHourlyCents} />
+      </div>
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:col-span-8 lg:col-start-1 lg:row-start-1 lg:grid-cols-2">
+        <div className="min-w-0 lg:col-span-2">
+          <PeriodSwitcher offset={offset} month={month} onChange={onOffsetChange} />
+        </div>
+        <IncomeCard income={data.income} />
+        <ExpensesCard expenses={data.expenses} />
+        <div className="min-w-0 lg:col-span-2">
+          <NetProfitCard netProfit={data.netProfit} />
+        </div>
+        <div className="min-w-0 lg:col-span-2">
+          <PersonalCard personal={data.personal} />
+        </div>
+        <div className="min-w-0 lg:col-span-2">
+          <BestClientsCard best={data.bestClients} lookups={lookups} />
+        </div>
+      </div>
+      <div className="min-w-0 lg:col-span-12">
+        <ConversionsCard conversions={data.conversions} />
       </div>
     </div>
-  )
-}
-
-function SectionTitle({
-  id,
-  children,
-  trailing,
-}: {
-  id: string
-  children: ReactNode
-  trailing?: ReactNode
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 px-1 pb-2">
-      <h2 id={id} className="text-[1.0625rem] font-semibold">
-        {children}
-      </h2>
-      {trailing}
-    </div>
-  )
-}
-
-function endMinutes(appointment: TodayAppointment): number {
-  return (parseTime(appointment.time) ?? 0) + appointment.durationMinutes
-}
-
-function DayList({
-  testId,
-  title,
-  empty,
-  day,
-  appointments,
-  lookups,
-  now,
-}: {
-  testId: string
-  title: string
-  empty: string
-  day: string
-  appointments: TodayAppointment[]
-  lookups: AgendaLookups
-  now: Date
-}) {
-  const { t } = useTranslation('overview')
-  const headingId = `${testId}-title`
-  const isToday = day === toLocalDate(now)
-  const nowMinutes = now.getHours() * 60 + now.getMinutes()
-  return (
-    <section aria-labelledby={headingId} data-testid={testId}>
-      <SectionTitle
-        id={headingId}
-        trailing={
-          appointments.length > 0 && (
-            <span className="text-sm text-muted-foreground">
-              {t('days.count', { count: appointments.length })}
-            </span>
-          )
-        }
-      >
-        {title}
-      </SectionTitle>
-      <div className={cn(CARD, 'overflow-hidden')}>
-        {appointments.length === 0 ? (
-          <p className="px-4 py-5 text-[0.9375rem] text-muted-foreground">{empty}</p>
-        ) : (
-          <ul className="divide-y">
-            {appointments.map((appointment) => (
-              <AppointmentRow
-                key={appointment.sessionId}
-                appointment={appointment}
-                day={day}
-                lookups={lookups}
-                done={
-                  appointment.status === 'COMPLETED' ||
-                  (isToday && endMinutes(appointment) <= nowMinutes)
-                }
-              />
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
-  )
-}
-
-function AppointmentRow({
-  appointment,
-  day,
-  lookups,
-  done,
-}: {
-  appointment: TodayAppointment
-  day: string
-  lookups: AgendaLookups
-  done: boolean
-}) {
-  const { t } = useTranslation(['overview', 'common'])
-  const start = appointment.time.slice(0, 5)
-  const endTotal = endMinutes(appointment)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const end = `${pad(Math.floor(endTotal / 60) % 24)}:${pad(endTotal % 60)}`
-  const course = lookups.courseName(appointment.courseId)
-  const names = appointment.clientIds.map((id) => lookups.knownClientName(id))
-  const people =
-    course ||
-    (names.length === 0
-      ? t('appointment.noClients')
-      : names.length > 2
-        ? t('appointment.participants', { count: names.length })
-        : names.map((name) => name ?? t('appointment.unknownClient')).join(', '))
-  const service = lookups.serviceName(appointment.serviceId)
-  return (
-    <li data-testid="overview-appointment" data-done={done || undefined}>
-      <Link
-        to={sessionLink(day, appointment.sessionId)}
-        viewTransition
-        className={cn(
-          'pressable flex min-h-16 items-center gap-3 px-4 py-3 transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-          done && 'text-muted-foreground',
-        )}
-      >
-        <span className="w-[3.25rem] shrink-0 tabular">
-          <span className={cn('block text-[0.9375rem] font-semibold', !done && 'text-foreground')}>
-            {start}
-          </span>
-          <span className="block text-xs text-muted-foreground">{end}</span>
-        </span>
-        <span className="min-w-0 flex-1">
-          <span
-            className={cn(
-              'block truncate text-[0.9375rem] font-medium',
-              !done && 'text-foreground',
-            )}
-          >
-            {people}
-          </span>
-          <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-            {service && <span className="truncate">{service}</span>}
-            {appointment.status === 'PROVISIONAL' && (
-              <span className="shrink-0 rounded-full bg-warning/15 px-2 py-px text-xs font-medium text-warning">
-                {t('common:sessionStatus.PROVISIONAL')}
-              </span>
-            )}
-            {done && <span className="sr-only">{t('appointment.done')}</span>}
-          </span>
-        </span>
-        {appointment.totalPriceCents > 0 && (
-          <MoneyText
-            cents={appointment.totalPriceCents}
-            tone={done ? 'muted' : 'default'}
-            peek={false}
-            className="text-[0.9375rem]"
-          />
-        )}
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      </Link>
-    </li>
-  )
-}
-
-function IncomeCard({ income }: { income: Overview['income'] }) {
-  const { t } = useTranslation('overview')
-  const rows = [
-    { key: 'week', label: t('income.week'), cents: income.weekCents },
-    { key: 'month', label: t('income.month'), cents: income.monthCents },
-    { key: 'year', label: t('income.year'), cents: income.yearCents },
-    { key: 'forecast', label: t('income.forecast'), cents: income.forecastCents },
-  ] as const
-  return (
-    <section aria-labelledby="overview-income-title" data-testid="overview-income">
-      <SectionTitle id="overview-income-title">{t('income.title')}</SectionTitle>
-      <div className={cn(CARD, 'p-3')}>
-        <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {rows.map((row) => (
-            <div
-              key={row.key}
-              data-testid={`overview-income-${row.key}`}
-              className={cn(
-                'min-w-0 rounded-xl px-3 pt-2.5 pb-3',
-                row.key === 'forecast'
-                  ? 'bg-muted'
-                  : 'bg-[color-mix(in_srgb,var(--primary)_9%,var(--card))]',
-              )}
-            >
-              <dt className="text-sm text-muted-foreground">{row.label}</dt>
-              <dd className="mt-1 text-xl font-semibold">
-                <MoneyText cents={row.cents} />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-      <p className="px-1 pt-2 text-sm leading-snug text-muted-foreground">{t('income.footer')}</p>
-    </section>
-  )
-}
-
-function WeekCard({ week }: { week: Overview['week'] }) {
-  const { t } = useTranslation('overview')
-  const counters = [
-    { key: 'lessons', icon: CalendarCheck, label: t('week.lessons'), value: week.plannedLessons },
-    { key: 'clients', icon: Users, label: t('week.clients'), value: week.bookedClients },
-  ] as const
-  return (
-    <section aria-labelledby="overview-week-title" data-testid="overview-week">
-      <SectionTitle id="overview-week-title">{t('week.title')}</SectionTitle>
-      <dl className="grid grid-cols-2 gap-2.5">
-        {counters.map(({ key, icon: Icon, label, value }) => (
-          <div key={key} data-testid={`overview-week-${key}`} className={cn(CARD, 'px-4 py-3')}>
-            <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Icon className="size-4 text-link" aria-hidden="true" />
-              {label}
-            </dt>
-            <dd className="mt-1 text-2xl font-semibold tabular">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  )
-}
-
-function UnpaidCard({
-  unpaid,
-  lookups,
-}: {
-  unpaid: Overview['unpaidByClient']
-  lookups: AgendaLookups
-}) {
-  const { t } = useTranslation('overview')
-  return (
-    <section aria-labelledby="overview-unpaid-title" data-testid="overview-unpaid">
-      <SectionTitle
-        id="overview-unpaid-title"
-        trailing={
-          unpaid.length > 0 && (
-            <span className="text-sm text-muted-foreground tabular">
-              {t('unpaid.countLabel', { count: unpaid.length })}
-            </span>
-          )
-        }
-      >
-        <span className="flex items-center gap-1.5">
-          <CircleAlert className="size-[1.125rem] text-destructive" aria-hidden="true" />
-          {t('unpaid.title')}
-        </span>
-      </SectionTitle>
-      <div className={cn(CARD, 'overflow-hidden')}>
-        {unpaid.length === 0 ? (
-          <p className="px-4 py-5 text-[0.9375rem] text-muted-foreground">{t('unpaid.empty')}</p>
-        ) : (
-          <ul className="divide-y">
-            {unpaid.map((row) => (
-              <li key={row.clientId} data-testid="overview-unpaid-row">
-                <Link
-                  to={`/clienti/${row.clientId}`}
-                  viewTransition
-                  className="pressable flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[0.9375rem] font-medium">
-                      {lookups.knownClientName(row.clientId) ?? t('appointment.unknownClient')}
-                    </span>
-                    <span className="block text-sm text-muted-foreground">
-                      {t('unpaid.lessons', { count: row.sessionCount })}
-                    </span>
-                  </span>
-                  <MoneyText
-                    cents={row.totalCents}
-                    tone="negative"
-                    peek={false}
-                    className="text-[0.9375rem] font-semibold"
-                  />
-                  <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
   )
 }
 
 function OverviewSkeleton() {
   const { t } = useTranslation()
   return (
-    <div role="status" aria-live="polite" className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+    <div role="status" aria-live="polite" className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       <span className="sr-only">{t('status.loading')}</span>
-      <div aria-hidden="true" className="min-w-0 space-y-5 lg:col-start-3 lg:row-start-1">
-        <Skeleton className="h-44 w-full rounded-2xl" />
-        <Skeleton className="h-32 w-full rounded-2xl" />
+      <div aria-hidden="true" className="min-w-0 lg:col-span-4 lg:col-start-9 lg:row-start-1">
+        <Skeleton className="h-56 w-full rounded-2xl" />
       </div>
       <div
         aria-hidden="true"
-        className="min-w-0 space-y-5 lg:col-span-2 lg:col-start-1 lg:row-start-1"
+        className="min-w-0 space-y-5 lg:col-span-8 lg:col-start-1 lg:row-start-1"
       >
+        <Skeleton className="h-12 w-full rounded-2xl" />
         <Skeleton className="h-28 w-full rounded-2xl" />
-        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
         <Skeleton className="h-40 w-full rounded-2xl" />
       </div>
     </div>

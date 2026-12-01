@@ -43,6 +43,15 @@ public class PushSubscriptionRepository extends TenantRepository<PushSubscriptio
         return queryForTenant("accountId in :ids", null, Map.of("ids", accountIds)).list();
     }
 
+    /** Removes every subscription of the given accounts in the current studio. */
+    public long deleteByAccounts(Collection<UUID> accountIds) {
+        if (accountIds == null || accountIds.isEmpty()) {
+            return 0;
+        }
+        return delete("studioId = :sid and accountId in :ids",
+                Map.of("sid", tenant.currentStudioId(), "ids", accountIds));
+    }
+
     /** Removes the subscription with this endpoint in ANY studio (rebind); requires an authenticated tenant. */
     public long deleteByEndpoint(String endpoint) {
         tenant.currentStudioId();

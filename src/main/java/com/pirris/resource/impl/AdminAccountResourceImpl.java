@@ -1,9 +1,16 @@
 package com.pirris.resource.impl;
 
-import com.pirris.dto.auth.RegisterAccountRequest;
-import com.pirris.dto.auth.TokenResponse;
+import java.util.List;
+import java.util.UUID;
+
+import org.eclipse.microprofile.jwt.JsonWebToken;
+
+import com.pirris.dto.admin.AdminAccountCreateDto;
+import com.pirris.dto.admin.AdminAccountDto;
+import com.pirris.dto.admin.AdminAccountUpdateDto;
+import com.pirris.dto.admin.TemporaryPasswordDto;
 import com.pirris.resource.AdminAccountResource;
-import com.pirris.service.AuthService;
+import com.pirris.service.AdminUserService;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -21,11 +28,44 @@ import jakarta.ws.rs.core.Response;
 public class AdminAccountResourceImpl implements AdminAccountResource {
 
     @Inject
-    AuthService authService;
+    AdminUserService service;
+
+    @Inject
+    JsonWebToken jwt;
 
     @Override
-    public Response register(RegisterAccountRequest request) {
-        TokenResponse created = authService.register(request);
-        return Response.status(Response.Status.CREATED).entity(created).build();
+    public List<AdminAccountDto> list(String q, String status, UUID studioId, String role) {
+        return service.list(q, status, studioId, role);
+    }
+
+    @Override
+    public Response create(AdminAccountCreateDto request) {
+        return Response.status(Response.Status.CREATED)
+                .entity(service.create(AdminActor.id(jwt), request)).build();
+    }
+
+    @Override
+    public AdminAccountDto get(UUID id) {
+        return service.get(id);
+    }
+
+    @Override
+    public AdminAccountDto update(UUID id, AdminAccountUpdateDto request) {
+        return service.update(AdminActor.id(jwt), id, request);
+    }
+
+    @Override
+    public AdminAccountDto deactivate(UUID id) {
+        return service.deactivate(AdminActor.id(jwt), id);
+    }
+
+    @Override
+    public AdminAccountDto reactivate(UUID id) {
+        return service.reactivate(AdminActor.id(jwt), id);
+    }
+
+    @Override
+    public TemporaryPasswordDto resetPassword(UUID id) {
+        return service.resetPassword(AdminActor.id(jwt), id);
     }
 }

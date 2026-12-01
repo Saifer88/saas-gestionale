@@ -1,3 +1,4 @@
+import { adminHandlers } from './handlers/admin'
 import { agendaHandlers, agendaSessionListHandlers } from './handlers/agenda'
 import { authHandlers } from './handlers/auth'
 import { clientHandlers } from './handlers/clients'
@@ -6,12 +7,14 @@ import { expenseHandlers } from './handlers/expenses'
 import { notificationHandlers } from './handlers/notifications'
 import { overviewHandlers } from './handlers/overview'
 import { packageEditHandlers, packageHandlers } from './handlers/packages'
+import { paymentHandlers } from './handlers/payments'
 import { pushHandlers } from './handlers/push'
 import { serviceHandlers } from './handlers/services'
 
 /** Every mocked endpoint (`./dev.sh --mock`, tests, e2e): the backend contract (OpenAPI snapshot). */
 export const handlers = [
   ...authHandlers,
+  ...adminHandlers,
   ...clientHandlers,
   ...expenseHandlers,
   ...serviceHandlers,
@@ -23,6 +26,7 @@ export const handlers = [
   ...notificationHandlers,
   ...pushHandlers,
   ...overviewHandlers,
+  ...paymentHandlers,
 ]
 
 /**

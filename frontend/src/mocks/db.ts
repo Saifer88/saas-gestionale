@@ -3,6 +3,8 @@
  * (a new tab/session starts from the seed again).
  */
 import type {
+  AdminAccount,
+  AdminStudio,
   ClientDetail,
   CourseDetail,
   CourseParticipant,
@@ -18,7 +20,11 @@ import type {
 } from '@/api/types'
 import { createSeed } from './seed'
 
-/** v2: agenda, packages and courses; client balance/history derived (`derive.ts`). */
+/**
+ * v2: agenda, packages and courses; client balance/history derived (`derive.ts`).
+ * Studios and accounts (admin area) were added without a key bump: a stored state without
+ * them is discarded and reseeded.
+ */
 export const MOCK_DB_STORAGE_KEY = 'gestionale.mockdb.v2'
 
 /**
@@ -55,7 +61,20 @@ export type MockCourse = Omit<CourseDetail, 'participants'>
 /** An enrollment, active or not (unenroll is soft). */
 export type MockCourseParticipant = CourseParticipant
 
+/** A studio as stored; the account counters are derived by the admin handlers. */
+export type MockStudio = Pick<AdminStudio, 'id' | 'name' | 'timeZone' | 'active' | 'createdAt'>
+
+/**
+ * An account as stored. `password` is the current secret in clear (it is a mock); `null` means
+ * "any non-empty password works" (the demo accounts). `studioName`/`studioActive` are derived.
+ */
+export type MockAccount = Omit<AdminAccount, 'studioName' | 'studioActive'> & {
+  password: string | null
+}
+
 export interface MockDb {
+  studios: MockStudio[]
+  accounts: MockAccount[]
   clients: MockClient[]
   services: TrainingService[]
   expenses: Expense[]
@@ -67,8 +86,6 @@ export interface MockDb {
   courseParticipants: MockCourseParticipant[]
   notificationPreferences: NotificationPreferences
   pushSubscriptions: (PushSubscriptionDraft & { createdAt: string })[]
-  /** Password of the demo account (any password works at login; change-password checks this). */
-  password: string | null
 }
 
 let db: MockDb | null = null
@@ -85,7 +102,8 @@ function load(): MockDb | null {
   const raw = storage()?.getItem(MOCK_DB_STORAGE_KEY)
   if (!raw) return null
   try {
-    return JSON.parse(raw) as MockDb
+    const parsed = JSON.parse(raw) as Partial<MockDb>
+    return parsed.accounts && parsed.studios ? (parsed as MockDb) : null
   } catch {
     return null
   }

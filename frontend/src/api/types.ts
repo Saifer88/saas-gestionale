@@ -271,6 +271,30 @@ export type ChangePasswordRequest = Schemas['ChangePasswordRequest']
 
 export type AccountRole = 'admin' | 'user'
 
+// ---- Admin: users and studios (`/api/admin/*`) ----
+export type AdminAccount = Omit<
+  Wire<Schemas['AdminAccountDto'], 'temporaryPasswordExpiresAt'>,
+  'role'
+> & { role: AccountRole }
+export type AdminStudio = Wire<Schemas['AdminStudioDto']>
+export type AdminStudioDraft = Schemas['AdminStudioDraftDto']
+export type AdminAccountUpdate = Omit<Schemas['AdminAccountUpdateDto'], 'role'> & {
+  role: AccountRole
+}
+/** `studioId` XOR `studioName` (the backend answers 400 otherwise). */
+export type AdminAccountCreate = Omit<Schemas['AdminAccountCreateDto'], 'role'> & {
+  role?: AccountRole
+}
+/** `POST /api/admin/accounts` → 201. The schema snapshot types this response as `unknown`. */
+export interface AdminAccountCreated {
+  account: AdminAccount
+  temporaryPassword: string
+  temporaryPasswordExpiresAt: LocalDateTime
+}
+/** `POST /api/admin/accounts/{id}/reset-password` → 200. Shown once, never stored. */
+export type TemporaryPassword = Wire<Schemas['TemporaryPasswordDto']>
+export type AdminStatusFilter = 'active' | 'inactive' | 'all'
+
 // ---- Errors ----
 
 /** Uniform error payload (`com.pirris.resource.error.ApiError`). */
@@ -280,6 +304,8 @@ export interface ApiError {
   message: string
   details: string[]
   timestamp: LocalDateTime
+  /** Machine-readable business error (e.g. `EMAIL_TAKEN`); absent for plain errors. */
+  code?: string
 }
 
 // ---- Notifications & web push ----
@@ -306,18 +332,31 @@ export interface PushPayload {
   tag: string
 }
 // ---- Overview ----
-export type TodayAppointment = Omit<
-  Wire<Schemas['TodayAppointment'], 'serviceId' | 'courseId'>,
-  'clientIds'
-> & {
-  clientIds: Uuid[]
-}
 export type UnpaidByClient = Wire<Schemas['UnpaidByClient']>
-/** `GET /api/overview?reference=<day>`; `reference` defaults to the studio's today. */
+export type TaxBreakdown = Wire<Schemas['TaxBreakdown']>
+export type PersonalPeriod = Wire<Schemas['PersonalPeriod']>
+export type ClientRanking = Wire<Schemas['ClientRanking']>
+export type ConversionParams = Wire<Schemas['ConversionParams']>
+export type ConversionRow = Wire<Schemas['ConversionRow']>
+/**
+ * `GET /api/overview?reference=<today>&anchor=<day of the selected month>`; `anchor` defaults to
+ * `reference`. Income, expenses, net profit, personal balance and best clients refer to the
+ * week/month/year containing `period.anchor`; forecast, net hourly and unpaid to `reference`.
+ * `netHourlyCents` is `null` when it cannot be computed.
+ */
 export interface Overview {
+  period: Wire<Schemas['Period']>
   income: Wire<Schemas['IncomeCounters']>
-  week: Wire<Schemas['WeeklyCounters']>
-  todayAppointments: TodayAppointment[]
-  tomorrowAppointments: TodayAppointment[]
+  expenses: Wire<Schemas['ExpenseCounters']>
+  netProfit: { month: TaxBreakdown; year: TaxBreakdown }
+  personal: { month: PersonalPeriod; year: PersonalPeriod }
+  bestClients: { month: ClientRanking[]; year: ClientRanking[] }
   unpaidByClient: UnpaidByClient[]
+  netHourlyCents: number | null
+  conversions: { params: ConversionParams; rows: ConversionRow[] }
 }
+// ---- Payments ----
+/** `GET /api/payments/clients/{id}/unpaid`. */
+export type UnpaidLesson = Wire<Schemas['UnpaidLessonDto']>
+/** `POST /api/payments/clients/{id}/settle` answer. */
+export type ClientBalance = Wire<Schemas['ClientBalanceDto']>

@@ -18,13 +18,20 @@ export async function latency(): Promise<void> {
   await delay(Math.round(min + Math.random() * (max - min)))
 }
 
-export function apiError(status: number, error: string, message: string, details: string[] = []) {
+export function apiError(
+  status: number,
+  error: string,
+  message: string,
+  details: string[] = [],
+  code?: string,
+) {
   const body: ApiError = {
     status,
     error,
     message,
     details,
     timestamp: formatLocalDateTime(new Date()),
+    ...(code ? { code } : {}),
   }
   return HttpResponse.json(body, { status })
 }
@@ -75,27 +82,56 @@ export function nowLocal(): string {
   return formatLocalDateTime(new Date())
 }
 
-function jwtPayload(token: string): { exp?: number } | null {
+export interface TokenClaims {
+  sub?: string
+  groups?: string[]
+  exp?: number
+  /** Must change password (temporary-password token). */
+  mcp?: boolean
+}
+
+function jwtPayload(token: string): TokenClaims | null {
   const part = token.split('.')[1]
   if (!part) return null
   try {
     const base64 = part.replace(/-/g, '+').replace(/_/g, '/')
-    return JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))) as {
-      exp?: number
-    }
+    return JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))) as TokenClaims
   } catch {
     return null
   }
 }
 
-/** 401 (empty body, like Quarkus) unless a non-expired bearer token is present. */
-export function requireAuth(request: Request): Response | null {
+/** Claims of the bearer token, `null` when missing/malformed/expired. */
+export function tokenClaims(request: Request): TokenClaims | null {
   const header = request.headers.get('Authorization') ?? ''
   const token = header.startsWith('Bearer ') ? header.slice(7) : ''
   const payload = token ? jwtPayload(token) : null
   if (!payload || (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now())) {
-    return new HttpResponse(null, { status: 401 })
+    return null
   }
+  return payload
+}
+
+export const PASSWORD_CHANGE_REQUIRED_RESPONSE = () =>
+  apiError(
+    403,
+    'Forbidden',
+    'Devi impostare una nuova password prima di continuare.',
+    [],
+    'PASSWORD_CHANGE_REQUIRED',
+  )
+
+/**
+ * 401 (empty body, like Quarkus) unless a non-expired bearer token is present; 403
+ * `PASSWORD_CHANGE_REQUIRED` for a temporary-password token (except change-password).
+ */
+export function requireAuth(
+  request: Request,
+  { allowPasswordChange = false }: { allowPasswordChange?: boolean } = {},
+): Response | null {
+  const claims = tokenClaims(request)
+  if (!claims) return new HttpResponse(null, { status: 401 })
+  if (claims.mcp === true && !allowPasswordChange) return PASSWORD_CHANGE_REQUIRED_RESPONSE()
   return null
 }
 

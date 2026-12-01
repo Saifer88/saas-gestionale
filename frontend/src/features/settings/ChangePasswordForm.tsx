@@ -8,15 +8,26 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { changePassword } from '@/api/auth'
 import { ApiRequestError, NetworkError } from '@/api/http'
+import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 const MIN_LENGTH = 8
 
-/** Change-password form → `POST /api/auth/change-password`. */
-export function ChangePasswordForm() {
-  const { t } = useTranslation(['settings', 'common'])
+interface ChangePasswordFormProps {
+  /** Forced first-access screen: temporary-password label, full-width primary button. */
+  forced?: boolean
+  onChanged?: () => void
+}
+
+/**
+ * Change-password form → `POST /api/auth/change-password`. The backend answers with a fresh
+ * token (the old one is revoked by the change), which replaces the stored session.
+ */
+export function ChangePasswordForm({ forced = false, onChanged }: ChangePasswordFormProps) {
+  const { t } = useTranslation(['settings', 'common', 'auth'])
+  const { replaceSession } = useAuth()
   const baseId = useId()
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -56,12 +67,14 @@ export function ChangePasswordForm() {
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
     try {
-      await mutation.mutateAsync({
+      const token = await mutation.mutateAsync({
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       })
+      replaceSession(token)
       reset()
-      toast.success(t('password.success'))
+      toast.success(forced ? t('auth:forced.success') : t('password.success'))
+      onChanged?.()
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 400) {
         if (error.details.some((detail) => detail.includes('newPassword'))) {
@@ -114,7 +127,11 @@ export function ChangePasswordForm() {
     <form noValidate onSubmit={onSubmit} className="space-y-4">
       {/* Lets password managers associate the new password with the account. */}
       <input type="text" name="username" autoComplete="username" hidden readOnly />
-      {field('currentPassword', t('password.current'), 'current-password')}
+      {field(
+        'currentPassword',
+        forced ? t('auth:forced.current') : t('password.current'),
+        'current-password',
+      )}
       {field('newPassword', t('password.new'), 'new-password', t('password.hint'))}
       {field('confirmPassword', t('password.confirm'), 'new-password')}
       {formError && (
@@ -122,9 +139,15 @@ export function ChangePasswordForm() {
           {formError}
         </p>
       )}
-      <Button type="submit" variant="secondary" disabled={mutation.isPending}>
+      <Button
+        type="submit"
+        variant={forced ? 'default' : 'secondary'}
+        size={forced ? 'lg' : 'default'}
+        className={forced ? 'w-full' : undefined}
+        disabled={mutation.isPending}
+      >
         {mutation.isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
-        {t('password.submit')}
+        {forced ? t('auth:forced.submit') : t('password.submit')}
       </Button>
     </form>
   )

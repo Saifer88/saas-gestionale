@@ -1,0 +1,170 @@
+{
+  "title": "Utenti e studi",
+  "subtitle": "Gestisci gli account e gli studi della piattaforma.",
+  "tabs": {
+    "label": "Sezione",
+    "accounts": "Utenti",
+    "studios": "Studi"
+  },
+  "status": {
+    "label": "Stato",
+    "active": "Attivi",
+    "inactive": "Disattivati",
+    "all": "Tutti"
+  },
+  "role": {
+    "admin": "Amministratore",
+    "user": "Operatore"
+  },
+  "forbidden": {
+    "title": "Non hai accesso a questa sezione",
+    "body": "Solo gli amministratori possono gestire utenti e studi.",
+    "home": "Vai alla Panoramica"
+  },
+  "list": {
+    "accountsLabel": "Elenco utenti",
+    "studiosLabel": "Elenco studi",
+    "searchLabelAccounts": "Cerca utenti",
+    "searchLabelStudios": "Cerca studi",
+    "searchPlaceholderAccounts": "Nome, email o studio",
+    "searchPlaceholderStudios": "Nome dello studio",
+    "clearSearch": "Cancella ricerca",
+    "loadError": "Impossibile caricare l'elenco",
+    "noResultsTitle": "Nessun risultato",
+    "noResultsBody": "Prova con un altro nome o cambia il filtro di stato.",
+    "emptyAccountsTitle": "Nessun utente",
+    "emptyAccountsBody": "Crea il primo utente: riceverà una password temporanea da cambiare al primo accesso.",
+    "emptyStudiosTitle": "Nessuno studio",
+    "emptyStudiosBody": "Crea uno studio per poterci aggiungere degli utenti.",
+    "countAccounts_one": "{{count}} utente",
+    "countAccounts_other": "{{count}} utenti",
+    "countStudios_one": "{{count}} studio",
+    "countStudios_other": "{{count}} studi",
+    "columns": {
+      "name": "Utente",
+      "studio": "Studio",
+      "role": "Ruolo",
+      "state": "Stato"
+    }
+  },
+  "new": {
+    "account": "Nuovo utente",
+    "studio": "Nuovo studio"
+  },
+  "badges": {
+    "you": "Tu",
+    "inactive": "Disattivato",
+    "studioInactive": "Studio disattivato",
+    "temporaryPassword": "Password temporanea",
+    "temporaryPasswordUntil": "Password temporanea fino al {{date}}"
+  },
+  "row": {
+    "actions": "Azioni per {{name}}",
+    "edit": "Modifica",
+    "resetPassword": "Reimposta password",
+    "deactivate": "Disattiva",
+    "reactivate": "Riattiva",
+    "studioAccounts_one": "{{count}} utente ({{active}} attivi)",
+    "studioAccounts_other": "{{count}} utenti ({{active}} attivi)",
+    "timeZone": "Fuso orario: {{zone}}"
+  },
+  "account": {
+    "newTitle": "Nuovo utente",
+    "editTitle": "Modifica utente",
+    "description": "Dati di accesso e studio dell'utente.",
+    "fields": {
+      "displayName": "Nome",
+      "email": "Email",
+      "role": "Ruolo",
+      "studio": "Studio",
+      "newStudioName": "Nome del nuovo studio"
+    },
+    "newStudioOption": "Nuovo studio…",
+    "studioPlaceholder": "Scegli uno studio",
+    "inactiveStudioSuffix": "{{name}} (disattivato)",
+    "hints": {
+      "create": "Alla creazione ricevi una password temporanea, valida 72 ore: l'utente dovrà sostituirla al primo accesso.",
+      "selfRole": "Non puoi togliere a te stesso il ruolo di amministratore.",
+      "roleChange": "Cambiando ruolo o studio l'utente dovrà accedere di nuovo."
+    },
+    "validation": {
+      "nameRequired": "Inserisci il nome.",
+      "emailRequired": "Inserisci l'email.",
+      "emailInvalid": "Inserisci un indirizzo email valido.",
+      "studioRequired": "Scegli uno studio o inserisci il nome del nuovo."
+    },
+    "saveFailedTitle": "Impossibile salvare",
+    "create": "Crea utente",
+    "creating": "Creazione…",
+    "unavailable": "Questo utente non è più disponibile."
+  },
+  "studio": {
+    "newTitle": "Nuovo studio",
+    "editTitle": "Modifica studio",
+    "description": "Nome e fuso orario dello studio.",
+    "fields": {
+      "name": "Nome dello studio",
+      "timeZone": "Fuso orario"
+    },
+    "hints": {
+      "timeZone": "Nome IANA, ad esempio Europe/Rome. Decide gli orari delle notifiche."
+    },
+    "validation": {
+      "nameRequired": "Inserisci il nome dello studio.",
+      "timeZoneInvalid": "Fuso orario non valido (esempio: Europe/Rome)."
+    },
+    "saveFailedTitle": "Impossibile salvare",
+    "unavailable": "Questo studio non è più disponibile."
+  },
+  "deactivateAccount": {
+    "title": "Disattivare {{name}}?",
+    "body": "L'utente perde subito l'accesso e le notifiche push dei suoi dispositivi vengono rimosse. I dati restano e potrai riattivarlo.",
+    "confirm": "Disattiva utente",
+    "done": "Utente disattivato",
+    "undo": "Riattiva"
+  },
+  "reactivateAccount": {
+    "done": "Utente riattivato"
+  },
+  "deactivateStudio": {
+    "title": "Disattivare {{name}}?",
+    "body_one": "Lo studio sparisce dall'elenco degli attivi e il suo utente ({{count}}) perde subito l'accesso; le notifiche push vengono rimosse. I dati restano e potrai riattivarlo.",
+    "body_other": "Lo studio sparisce dall'elenco degli attivi e i suoi utenti ({{count}}) perdono subito l'accesso; le notifiche push vengono rimosse. I dati restano e potrai riattivarlo.",
+    "bodyEmpty": "Lo studio sparisce dall'elenco degli attivi. I dati restano e potrai riattivarlo.",
+    "confirm": "Disattiva studio",
+    "done": "Studio disattivato"
+  },
+  "reactivateStudio": {
+    "done": "Studio riattivato"
+  },
+  "resetPassword": {
+    "title": "Reimpostare la password di {{name}}?",
+    "body": "Viene generata una nuova password temporanea e l'utente esce da tutti i dispositivi. Al prossimo accesso dovrà scegliere una nuova password.",
+    "confirm": "Reimposta password"
+  },
+  "temporaryPassword": {
+    "titleCreated": "Utente creato",
+    "titleReset": "Password reimpostata",
+    "description": "Password temporanea di {{name}} ({{email}}).",
+    "label": "Password temporanea",
+    "copy": "Copia password",
+    "copied": "Copiata",
+    "copyFailed": "Copia non riuscita: seleziona la password e copiala a mano.",
+    "warning": "Non sarà più visibile dopo la chiusura. Consegnala all'utente in modo riservato.",
+    "expires": "Valida fino al {{date}}. Al primo accesso l'utente dovrà sceglierne una propria.",
+    "close": "Ho copiato la password, chiudi"
+  },
+  "errors": {
+    "load": "Impossibile caricare i dati.",
+    "action": "Operazione non riuscita. Riprova.",
+    "codes": {
+      "EMAIL_TAKEN": "Esiste già un utente con questa email.",
+      "STUDIO_INACTIVE": "Lo studio è disattivato: riattivalo oppure scegli un altro studio.",
+      "SELF_DEACTIVATION": "Non puoi disattivare il tuo account né il tuo studio.",
+      "SELF_DEMOTION": "Non puoi togliere a te stesso il ruolo di amministratore.",
+      "SELF_RESET": "Per cambiare la tua password usa Impostazioni.",
+      "ACCOUNT_INACTIVE": "L'utente è disattivato: riattivalo prima di reimpostare la password.",
+      "LAST_ADMIN": "Deve restare almeno un amministratore attivo."
+    }
+  }
+}

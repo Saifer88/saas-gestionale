@@ -1,0 +1,262 @@
+package com.pirris.service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import com.pirris.dto.overview.OverviewDto;
+import com.pirris.model.ClientModel;
+import com.pirris.model.ExpenseModel;
+import com.pirris.model.LessonPackageModel;
+import com.pirris.model.SessionParticipantModel;
+import com.pirris.model.TrainingSessionModel;
+import com.pirris.model.enums.SessionStatus;
+import com.pirris.repository.ClientRepository;
+import com.pirris.repository.ExpenseRepository;
+import com.pirris.repository.LessonPackageRepository;
+import com.pirris.repository.SessionParticipantRepository;
+import com.pirris.repository.TrainingSessionRepository;
+
+import io.quarkus.panache.common.Sort;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+/**
+ * Money figures of the Panoramica, derived (no ledger) with the formulas of the
+ * Swift Overview, in cents. Periods are half-open and in studio wall time; the
+ * week is Monday–Sunday.
+ *
+ * <ul>
+ *   <li><b>Income</b>: completed single lessons by session start + packages by
+ *   purchase date (the same set as {@link AccountService#potentialIncomeCents}),
+ *   split in black ("neri") and white by the {@code black} flag.</li>
+ *   <li><b>Expenses</b>: see {@link ExpenseTotals}; the year is capped at the end
+ *   of the anchor month, "future" runs from the next month to 31 December.</li>
+ *   <li><b>Net profit</b>: {@link OverviewTaxCalculator#breakdown}.</li>
+ *   <li><b>Personal balance</b>: net profit − personal expenses.</li>
+ *   <li><b>Best clients</b>: top 3 by single lessons (planned or completed, no
+ *   package) starting in the period + packages purchased in it; ties by name.</li>
+ *   <li><b>Net hourly</b>: over all completed sessions, a package lesson is worth
+ *   {@code price / capacity} (integer division).</li>
+ * </ul>
+ */
+@ApplicationScoped
+public class OverviewFinanceService {
+
+    private static final int BEST_CLIENTS = 3;
+    /** Fixed gross rows of the conversion table, in cents. */
+    private static final long[] CONVERSION_GROSS = { 60_000, 45_000, 6_000, 4_000 };
+
+    @Inject
+    TrainingSessionRepository sessions;
+    @Inject
+    SessionParticipantRepository participants;
+    @Inject
+    LessonPackageRepository packages;
+    @Inject
+    ExpenseRepository expenses;
+    @Inject
+    ClientRepository clients;
+    @Inject
+    OverviewTaxCalculator tax;
+
+    /** One income event (lesson or package purchase). */
+    private record Income(LocalDateTime date, long cents, boolean black) {
+    }
+
+    /** One revenue event for the ranking. */
+    private record Revenue(UUID clientId, LocalDateTime date, long cents) {
+    }
+
+    /** Figures for the periods containing the anchor; the caller adds the forecast. */
+    public record Figures(
+            OverviewDto.Period period,
+            long weekIncomeCents,
+            long monthIncomeCents,
+            long yearIncomeCents,
+            OverviewDto.ExpenseCounters expenses,
+            OverviewDto.NetProfit netProfit,
+            OverviewDto.PersonalBalance personal,
+            OverviewDto.BestClients bestClients) {
+    }
+
+    /** The finance part of the overview for the periods containing {@code anchor}. */
+    public Figures figures(LocalDate anchor) {
+        LocalDate weekStartDate = anchor.with(DayOfWeek.MONDAY);
+        LocalDateTime weekStart = weekStartDate.atStartOfDay();
+        LocalDateTime weekEnd = weekStart.plusDays(7);
+        LocalDateTime monthStart = anchor.withDayOfMonth(1).atStartOfDay();
+        LocalDateTime monthEnd = monthStart.plusMonths(1);
+        LocalDateTime yearStart = anchor.withDayOfYear(1).atStartOfDay();
+        LocalDateTime yearEnd = yearStart.plusYears(1);
+
+        List<Income> incomes = incomes(min(weekStart, yearStart), max(weekEnd, yearEnd));
+
+        List<ExpenseModel> allExpenses = expenses.listAllForTenant(Sort.by("date"));
+        OverviewDto.ExpenseCounters expenseCounters = new OverviewDto.ExpenseCounters(
+                ExpenseTotals.total(allExpenses, weekStart, weekEnd, false),
+                ExpenseTotals.total(allExpenses, monthStart, monthEnd, false),
+                ExpenseTotals.total(allExpenses, yearStart, monthEnd, false),
+                ExpenseTotals.total(allExpenses, monthEnd, yearEnd, false));
+
+        OverviewDto.TaxBreakdown monthNet = tax.breakdown(
+                sum(incomes, monthStart, monthEnd, true),
+                sum(incomes, monthStart, monthEnd, false),
+                expenseCounters.monthCents());
+        OverviewDto.TaxBreakdown yearNet = tax.breakdown(
+                sum(incomes, yearStart, yearEnd, true),
+                sum(incomes, yearStart, yearEnd, false),
+                expenseCounters.yearCents());
+        long monthPersonal = ExpenseTotals.total(allExpenses, monthStart, monthEnd, true);
+        long yearPersonal = ExpenseTotals.total(allExpenses, yearStart, monthEnd, true);
+
+        return new Figures(
+                new OverviewDto.Period(anchor, weekStartDate, monthStart.toLocalDate(), yearStart.toLocalDate()),
+                sum(incomes, weekStart, weekEnd, null),
+                sum(incomes, monthStart, monthEnd, null),
+                sum(incomes, yearStart, yearEnd, null),
+                expenseCounters,
+                new OverviewDto.NetProfit(monthNet, yearNet),
+                new OverviewDto.PersonalBalance(
+                        new OverviewDto.PersonalPeriod(monthPersonal, monthNet.netCents() - monthPersonal),
+                        new OverviewDto.PersonalPeriod(yearPersonal, yearNet.netCents() - yearPersonal)),
+                bestClients(monthStart, monthEnd, yearStart, yearEnd));
+    }
+
+    /** Completed single lessons and packages in {@code [from, to)} with their black flag. */
+    private List<Income> incomes(LocalDateTime from, LocalDateTime to) {
+        Map<UUID, LocalDateTime> startById = sessions
+                .listByStatusStartingBetween(SessionStatus.COMPLETED, from, to).stream()
+                .collect(Collectors.toMap(s -> s.id, s -> s.startDate));
+        List<Income> result = new ArrayList<>();
+        for (SessionParticipantModel p : participants.listBySessions(startById.keySet())) {
+            if (p.packageId == null) {
+                result.add(new Income(startById.get(p.sessionId), p.priceCents, p.black));
+            }
+        }
+        for (LessonPackageModel pkg : packages.listPurchasedBetween(from, to)) {
+            result.add(new Income(pkg.purchasedOn, pkg.priceCents, pkg.black));
+        }
+        return result;
+    }
+
+    private static long sum(List<Income> incomes, LocalDateTime from, LocalDateTime to, Boolean black) {
+        return incomes.stream()
+                .filter(i -> !i.date().isBefore(from) && i.date().isBefore(to))
+                .filter(i -> black == null || i.black() == black)
+                .mapToLong(Income::cents)
+                .sum();
+    }
+
+    private OverviewDto.BestClients bestClients(LocalDateTime monthStart, LocalDateTime monthEnd,
+            LocalDateTime yearStart, LocalDateTime yearEnd) {
+        List<Revenue> revenues = new ArrayList<>();
+        for (SessionStatus status : new SessionStatus[] { SessionStatus.PLANNED, SessionStatus.COMPLETED }) {
+            Map<UUID, LocalDateTime> startById = sessions.listByStatusStartingBetween(status, yearStart, yearEnd)
+                    .stream()
+                    .collect(Collectors.toMap(s -> s.id, s -> s.startDate));
+            for (SessionParticipantModel p : participants.listBySessions(startById.keySet())) {
+                if (p.packageId == null) {
+                    revenues.add(new Revenue(p.clientId, startById.get(p.sessionId), p.priceCents));
+                }
+            }
+        }
+        for (LessonPackageModel pkg : packages.listPurchasedBetween(yearStart, yearEnd)) {
+            revenues.add(new Revenue(pkg.clientId, pkg.purchasedOn, pkg.priceCents));
+        }
+        Map<UUID, String> names = clientNames();
+        return new OverviewDto.BestClients(ranking(revenues, monthStart, monthEnd, names),
+                ranking(revenues, yearStart, yearEnd, names));
+    }
+
+    private static List<OverviewDto.ClientRanking> ranking(List<Revenue> revenues, LocalDateTime from,
+            LocalDateTime to, Map<UUID, String> names) {
+        Map<UUID, Long> totals = revenues.stream()
+                .filter(r -> !r.date().isBefore(from) && r.date().isBefore(to))
+                .collect(Collectors.groupingBy(Revenue::clientId, Collectors.summingLong(Revenue::cents)));
+        return totals.entrySet().stream()
+                .filter(e -> e.getValue() > 0)
+                .sorted(Comparator.<Map.Entry<UUID, Long>>comparingLong(Map.Entry::getValue).reversed()
+                        .thenComparing(e -> names.getOrDefault(e.getKey(), ""))
+                        .thenComparing(e -> e.getKey().toString()))
+                .limit(BEST_CLIENTS)
+                .map(e -> new OverviewDto.ClientRanking(e.getKey(), e.getValue()))
+                .toList();
+    }
+
+    /** Lower-case "last first" per client of the studio, for deterministic tie-breaks. */
+    Map<UUID, String> clientNames() {
+        Map<UUID, String> names = new HashMap<>();
+        for (ClientModel c : clients.listAllForTenant(Sort.by("lastName").and("firstName"))) {
+            names.put(c.id, (c.lastName + " " + c.firstName).toLowerCase());
+        }
+        return names;
+    }
+
+    /**
+     * Net hourly rate in cents (half-up) over all completed sessions with a
+     * positive duration, or {@code null} when no hours are valid.
+     */
+    public Long netHourlyCents() {
+        Map<UUID, LessonPackageModel> packageById = packages.listAllSorted().stream()
+                .collect(Collectors.toMap(p -> p.id, p -> p));
+        List<TrainingSessionModel> completed = sessions.listByStatus(SessionStatus.COMPLETED);
+        Map<UUID, List<SessionParticipantModel>> bySession = participants
+                .listBySessions(completed.stream().map(s -> s.id).toList()).stream()
+                .collect(Collectors.groupingBy(p -> p.sessionId));
+        long cents = 0;
+        long minutes = 0;
+        for (TrainingSessionModel session : completed) {
+            if (session.durationMinutes <= 0) {
+                continue;
+            }
+            long sessionCents = 0;
+            for (SessionParticipantModel p : bySession.getOrDefault(session.id, List.of())) {
+                if (p.packageId == null) {
+                    if (p.priceCents > 0) {
+                        sessionCents += p.priceCents;
+                    }
+                } else {
+                    LessonPackageModel pkg = packageById.get(p.packageId);
+                    if (pkg != null && pkg.capacity > 0 && pkg.priceCents > 0) {
+                        sessionCents += pkg.priceCents / pkg.capacity;
+                    }
+                }
+            }
+            if (sessionCents > 0) {
+                cents += sessionCents;
+                minutes += session.durationMinutes;
+            }
+        }
+        if (minutes <= 0) {
+            return null;
+        }
+        return BigDecimal.valueOf(cents).multiply(BigDecimal.valueOf(60))
+                .divide(BigDecimal.valueOf(minutes), 0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    public OverviewDto.Conversions conversions() {
+        List<OverviewDto.ConversionRow> rows = new ArrayList<>();
+        for (long gross : CONVERSION_GROSS) {
+            rows.add(tax.row(gross));
+        }
+        return new OverviewDto.Conversions(tax.params(), rows);
+    }
+
+    private static LocalDateTime min(LocalDateTime a, LocalDateTime b) {
+        return a.isBefore(b) ? a : b;
+    }
+
+    private static LocalDateTime max(LocalDateTime a, LocalDateTime b) {
+        return a.isAfter(b) ? a : b;
+    }
+}

@@ -95,5 +95,14 @@ class ResourceRegistrationSmokeTest {
         given().when().get("/api/push/vapid-public-key").then().statusCode(401);
         given().when().post("/api/push/test").then().statusCode(401);
         given().when().get("/api/agenda/sessions").then().statusCode(401);
+        given().when().get("/api/admin/accounts").then().statusCode(401);
+        given().when().get("/api/admin/studios").then().statusCode(401);
+    }
+
+    @Test
+    @TestSecurity(user = "root", roles = "admin")
+    void adminResourcesAreServed() {
+        given().when().get("/api/admin/accounts").then().statusCode(200);
+        given().when().get("/api/admin/studios").then().statusCode(200);
     }
 }

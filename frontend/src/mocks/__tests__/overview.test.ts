@@ -1,31 +1,170 @@
 import { getOverview } from '@/api/overview'
-import { addDays, toLocalDate } from '@/lib/dates'
-import { getDb, mutateDb } from '@/mocks/db'
+import { listUnpaidLessons, settleLessons } from '@/api/payments'
+import { toLocalDate } from '@/lib/dates'
+import { getDb, type MockDb } from '@/mocks/db'
+import { buildOverview } from '@/mocks/handlers/overview'
 import { signIn } from '@/test/utils'
 
-describe('overview handler', () => {
-  beforeEach(() => {
-    signIn()
+const A = 'client-a'
+const B = 'client-b'
+
+function participant(
+  id: string,
+  sessionId: string,
+  clientId: string,
+  priceCents: number,
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    id,
+    sessionId,
+    clientId,
+    priceCents,
+    packageId: null,
+    paymentMethod: 'CASH',
+    paid: false,
+    black: false,
+    ...extra,
+  }
+}
+
+function session(id: string, startDate: string, durationMinutes: number, status: string) {
+  return { id, startDate, durationMinutes, status, serviceId: null, courseId: null }
+}
+
+/** A small hand-computed database (see the expected figures below). */
+function scenario(): MockDb {
+  return {
+    clients: [
+      { id: A, firstName: 'Anna', lastName: 'Rossi' },
+      { id: B, firstName: 'Bruno', lastName: 'Bianchi' },
+    ],
+    sessions: [
+      session('s1', '2026-05-12T10:00:00', 60, 'COMPLETED'),
+      session('s2', '2026-05-13T10:00:00', 60, 'COMPLETED'),
+      session('s3', '2026-05-20T10:00:00', 60, 'PLANNED'),
+      session('s4', '2026-04-10T10:00:00', 30, 'COMPLETED'),
+    ],
+    participants: [
+      participant('p1', 's1', A, 5000),
+      participant('p2', 's2', B, 4000, { black: true, paid: true }),
+      participant('p3', 's3', A, 6000),
+      participant('p4', 's4', B, 3000, { packageId: 'pk1' }),
+    ],
+    packages: [
+      {
+        id: 'pk1',
+        clientId: B,
+        purchasedOn: '2026-05-02T09:00:00',
+        priceCents: 30_000,
+        capacity: 10,
+        black: false,
+      },
+    ],
+    expenses: [
+      expense('e1', '2026-05-03T00:00:00', 1000, 'ONE_TIME', false),
+      expense('e2', '2026-03-10T00:00:00', 2000, 'RECURRING', false),
+      expense('e3', '2026-05-05T00:00:00', 500, 'ONE_TIME', true),
+    ],
+  } as unknown as MockDb
+}
+
+function expense(id: string, date: string, amountCents: number, kind: string, personal: boolean) {
+  return { id, name: id, date, amountCents, kind, personal, sourceKey: '', endDate: null }
+}
+
+describe('buildOverview (hand-computed scenario)', () => {
+  const overview = buildOverview(scenario(), new Date(2026, 4, 15))
+
+  it('has the Monday-based periods of the anchor', () => {
+    expect(overview.period).toEqual({
+      anchor: '2026-05-15',
+      weekStart: '2026-05-11',
+      monthStart: '2026-05-01',
+      yearStart: '2026-01-01',
+    })
   })
 
-  it('lists today and tomorrow by time without cancelled sessions', async () => {
-    const today = toLocalDate(new Date())
-    const overview = await getOverview(today)
-    const times = overview.todayAppointments.map((a) => a.time)
-    expect([...times].sort()).toEqual(times)
-    const tomorrowKey = toLocalDate(addDays(new Date(), 1))
-    for (const appointment of overview.tomorrowAppointments) {
-      const session = getDb().sessions.find((s) => s.id === appointment.sessionId)
-      expect(session?.startDate.startsWith(tomorrowKey)).toBe(true)
-    }
-    const first = overview.todayAppointments.find((a) => a.status === 'PLANNED')
-    if (!first) return
-    mutateDb((db) => {
-      const session = db.sessions.find((s) => s.id === first.sessionId)
-      if (session) session.status = 'CANCELLED'
+  it('income: completed single lessons + packages, forecast from the reference day', () => {
+    expect(overview.income).toEqual({
+      weekCents: 9000,
+      monthCents: 39_000,
+      yearCents: 39_000,
+      forecastCents: 6000,
     })
-    const after = await getOverview(today)
-    expect(after.todayAppointments.map((a) => a.sessionId)).not.toContain(first.sessionId)
+  })
+
+  it('expenses: recurring monthly, year capped at the month end, future to 31 Dec', () => {
+    expect(overview.expenses).toEqual({
+      weekCents: 0,
+      monthCents: 3000,
+      yearCents: 7000,
+      futureCents: 14_000,
+    })
+  })
+
+  it('net profit of the month: black + white − rivalsa − INPS − tax − expenses', () => {
+    expect(overview.netProfit.month).toEqual({
+      blackCents: 4000,
+      whiteCents: 35_000,
+      rivalsaCents: 1400,
+      inpsCents: 6832,
+      taxCents: 969,
+      expensesCents: 3000,
+      netCents: 26_799,
+    })
+  })
+
+  it('personal balance = net profit − personal expenses', () => {
+    expect(overview.personal.month).toEqual({ personalExpensesCents: 500, balanceCents: 26_299 })
+  })
+
+  it('best clients: planned + completed single lessons and packages, largest first', () => {
+    expect(overview.bestClients.month).toEqual([
+      { clientId: B, totalCents: 34_000 },
+      { clientId: A, totalCents: 11_000 },
+    ])
+  })
+
+  it('net hourly: a package lesson is worth price / capacity', () => {
+    // (5000 + 4000 + 3000) cents over 150 minutes = 4800 cents/hour
+    expect(overview.netHourlyCents).toBe(4800)
+  })
+
+  it('unpaid: completed single lessons not paid, per client', () => {
+    expect(overview.unpaidByClient).toEqual([{ clientId: A, sessionCount: 1, totalCents: 5000 }])
+  })
+
+  it('conversions: fixed rows with the Swift golden values', () => {
+    expect(overview.conversions.rows[0]).toEqual({
+      grossCents: 60_000,
+      cashCents: 60_000,
+      whiteCents: 44_226,
+      cardCents: 43_376,
+      stripeCents: 43_301,
+    })
+    expect(overview.conversions.rows).toHaveLength(4)
+  })
+
+  it('anchor moves the period, the reference keeps forecast and unpaid', () => {
+    const april = buildOverview(scenario(), new Date(2026, 4, 15), new Date(2026, 3, 20))
+    expect(april.period.monthStart).toBe('2026-04-01')
+    expect(april.income.monthCents).toBe(0)
+    expect(april.expenses.monthCents).toBe(2000)
+    expect(april.income.forecastCents).toBe(6000)
+    expect(april.unpaidByClient).toHaveLength(1)
+  })
+
+  it('net hourly is null without hours', () => {
+    const empty = scenario()
+    empty.sessions = []
+    expect(buildOverview(empty, new Date(2026, 4, 15)).netHourlyCents).toBeNull()
+  })
+})
+
+describe('overview and payments handlers', () => {
+  beforeEach(() => {
+    signIn()
   })
 
   it('groups completed unpaid single lessons per client, largest first', async () => {
@@ -38,7 +177,51 @@ describe('overview handler', () => {
     }
   })
 
-  it('answers 400 on a malformed reference', async () => {
+  it('answers 400 on a malformed reference or anchor', async () => {
     await expect(getOverview('not-a-day')).rejects.toMatchObject({ status: 400 })
+    await expect(getOverview('2026-05-15', 'nope')).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('settles every unpaid lesson of a client and refreshes the figures', async () => {
+    const today = toLocalDate(new Date())
+    const before = await getOverview(today)
+    const row = before.unpaidByClient[0]
+    if (!row) throw new Error('the seed has no unpaid lesson')
+    const lessons = await listUnpaidLessons(row.clientId)
+    expect(lessons).toHaveLength(row.sessionCount)
+    expect(lessons.reduce((sum, l) => sum + l.priceCents, 0)).toBe(row.totalCents)
+
+    const balance = await settleLessons(
+      row.clientId,
+      lessons.map((l) => l.participantId),
+    )
+    expect(balance.clientId).toBe(row.clientId)
+    expect(await listUnpaidLessons(row.clientId)).toEqual([])
+    const after = await getOverview(today)
+    expect(after.unpaidByClient.map((u) => u.clientId)).not.toContain(row.clientId)
+    // Idempotent: settling already paid rows is accepted.
+    await settleLessons(
+      row.clientId,
+      lessons.map((l) => l.participantId),
+    )
+  })
+
+  it('refuses unknown rows (404), other clients rows (404) and package lessons (400)', async () => {
+    const db = getDb()
+    const client = db.clients[0]
+    const other = db.clients[1]
+    if (!client || !other) throw new Error('seed clients')
+    await expect(settleLessons(client.id, [])).rejects.toMatchObject({ status: 400 })
+    await expect(settleLessons(client.id, ['missing'])).rejects.toMatchObject({ status: 404 })
+    const foreign = db.participants.find((p) => p.clientId === other.id)
+    if (foreign) {
+      await expect(settleLessons(client.id, [foreign.id])).rejects.toMatchObject({ status: 404 })
+    }
+    const covered = db.participants.find((p) => p.packageId !== null)
+    if (covered) {
+      await expect(settleLessons(covered.clientId, [covered.id])).rejects.toMatchObject({
+        status: 400,
+      })
+    }
   })
 })

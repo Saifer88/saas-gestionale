@@ -3,10 +3,13 @@ package com.pirris.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -20,6 +23,7 @@ import com.pirris.model.ClientModel;
 import com.pirris.model.LessonPackageModel;
 import com.pirris.model.SessionParticipantModel;
 import com.pirris.model.TrainingSessionModel;
+import com.pirris.model.enums.SessionStatus;
 import com.pirris.repository.ClientRepository;
 import com.pirris.repository.LessonPackageRepository;
 import com.pirris.repository.SessionParticipantRepository;
@@ -138,6 +142,37 @@ public class PaymentService {
         }
         long closing = opening + entries.stream().mapToLong(StatementDto.Entry::amountCents).sum();
         return new StatementDto(client.id, from, to, opening, closing, entries);
+    }
+
+    /**
+     * Sets {@code paid = true} on the given participant rows of one client (bulk
+     * version of the agenda toggle). Rows must be single lessons (no package) of
+     * COMPLETED sessions: unknown, foreign-studio or other-client ids answer 404,
+     * other rows 400. Already paid rows are left as they are. Returns the new balance.
+     */
+    public ClientBalanceDto settle(UUID clientId, Collection<UUID> participantIds) {
+        ClientModel client = requireClient(clientId);
+        Set<UUID> ids = new HashSet<>(participantIds);
+        Map<UUID, SessionParticipantModel> rows = participants.listByIds(ids).stream()
+                .collect(Collectors.toMap(p -> p.id, Function.identity()));
+        for (UUID id : ids) {
+            SessionParticipantModel row = rows.get(id);
+            if (row == null || !client.id.equals(row.clientId)) {
+                throw NotFoundException.of("SessionParticipant", id);
+            }
+        }
+        Map<UUID, TrainingSessionModel> sessionById = sessions
+                .listByIds(rows.values().stream().map(p -> p.sessionId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(s -> s.id, Function.identity()));
+        for (SessionParticipantModel row : rows.values()) {
+            TrainingSessionModel session = sessionById.get(row.sessionId);
+            if (row.packageId != null || session == null || session.status != SessionStatus.COMPLETED) {
+                throw new BusinessRuleException(
+                        "Si possono saldare solo le lezioni singole completate, non coperte da un pacchetto.");
+            }
+        }
+        rows.values().forEach(row -> row.paid = true);
+        return balance(client.id);
     }
 
     private ClientModel requireClient(UUID id) {

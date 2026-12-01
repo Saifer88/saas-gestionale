@@ -28,7 +28,8 @@ public class OverviewResourceImpl implements OverviewResource {
     StudioTime studioTime;
 
     @Override
-    public OverviewDto overview(LocalDate reference) {
-        return overviewService.overview(reference != null ? reference : studioTime.today());
+    public OverviewDto overview(LocalDate reference, LocalDate anchor) {
+        LocalDate today = reference != null ? reference : studioTime.today();
+        return overviewService.overview(today, anchor != null ? anchor : today);
     }
 }

@@ -13,7 +13,6 @@ import com.pirris.service.AuthService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Path;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Implementation of {@link AuthResource}.
@@ -38,9 +37,8 @@ public class AuthResourceImpl implements AuthResource {
     }
 
     @Override
-    public Response changePassword(ChangePasswordRequest request) {
+    public TokenResponse changePassword(ChangePasswordRequest request) {
         UUID accountId = UUID.fromString(jwt.getSubject());
-        authService.changePassword(accountId, request);
-        return Response.noContent().build();
+        return authService.changePassword(accountId, request);
     }
 }

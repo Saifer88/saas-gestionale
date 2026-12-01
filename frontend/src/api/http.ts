@@ -1,4 +1,4 @@
-import { expireSession, loadSession } from '@/auth/session'
+import { expireSession, loadSession, PASSWORD_CHANGE_REQUIRED, requirePasswordChange } from '@/auth/session'
 import type { ApiError } from './types'
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
@@ -27,6 +27,10 @@ export class ApiRequestError extends Error {
     this.apiError = apiError
   }
 
+  /** Business error code of the backend (`EMAIL_TAKEN`, `LAST_ADMIN`, …), when present. */
+  get code(): string | null {
+    return this.apiError?.code ?? null
+  }
   get details(): string[] {
     return this.apiError?.details ?? []
   }
@@ -121,6 +125,9 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   if (!response.ok) {
     const apiError = await readApiError(response)
     if (response.status === 401 && auth) expireSession()
+    if (response.status === 403 && apiError?.code === PASSWORD_CHANGE_REQUIRED && auth) {
+      requirePasswordChange()
+    }
     throw new ApiRequestError(response.status, apiError, `HTTP ${response.status}`)
   }
 

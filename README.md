@@ -238,8 +238,25 @@ INSERT INTO account (id, studio_id, email, password_hash, display_name, role_raw
          'Admin', 'admin', TRUE, now(), now()
   FROM studio WHERE name = 'Studio Paola';
 ```
-Poi `POST /api/auth/login` con quelle credenziali; gli altri studi/account si creano via
-`/api/admin`.
+Poi `POST /api/auth/login` con quelle credenziali (le colonne `must_change_password`,
+`temp_password_expires_at`, `token_version` hanno default, lo snippet resta valido); gli
+altri studi/account si gestiscono dalla schermata "Utenti e studi" o via API admin
+(solo ruolo `admin`):
+
+- `GET|POST /api/admin/studios`, `GET|PUT /api/admin/studios/{id}`,
+  `POST /api/admin/studios/{id}/deactivate|reactivate` (filtro `status=active|inactive|all`, default `active`);
+- `GET|POST /api/admin/accounts`, `GET|PUT /api/admin/accounts/{id}`,
+  `POST /api/admin/accounts/{id}/deactivate|reactivate|reset-password`
+  (filtri `q`, `status` default `all`, `studioId`, `role`).
+
+Nessuna cancellazione fisica: si disattiva. La password iniziale è temporanea, generata dal
+server, mostrata una sola volta e valida `gestionale.auth.temp-password-hours` (72 h): al
+primo accesso il token vale solo per `POST /api/auth/change-password` (altrove 403
+`PASSWORD_CHANGE_REQUIRED`), che restituisce un nuovo token. Disattivazione di account o
+studio, reset, cambio ruolo/studio e cambio password revocano subito i token esistenti
+(claim `tv` confrontato col DB a ogni richiesta). Un admin non può disattivare, declassare
+o reimpostare sé stesso, e l'ultimo admin attivo non può essere disattivato né declassato.
+Dopo aver aggiornato il codice, ricrea il DB locale con `./dev.sh --reset-db`.
 
 ### CI e flusso di release
 Workflow `.github/workflows/ci.yml`:
@@ -313,8 +330,9 @@ Senza secret il job si salta con un avviso.
 - **Multi-tenant**: ogni *studio* (`studio`) è un tenant isolato. `studio_id` su ogni
   tabella di dominio; l'isolamento è applicativo (repository tenant-aware che filtrano
   e stampano sempre lo studio corrente), con **deny-by-default** senza tenant autenticato.
-- **Auth JWT**: login pubblico, cambio password per l'utente, registrazione studio/account
-  solo per l'admin. Password BCrypt, token RS256.
+- **Auth JWT**: login pubblico, cambio password per l'utente, gestione studi/account
+  (password temporanea, disattivazione, revoca immediata) solo per l'admin. Password BCrypt,
+  token RS256.
 - **Resource orientate alle view** dell'app, non specchio delle tabelle: il contratto
   HTTP rispecchia ciò che ogni schermata chiede.
 - **Contabilità derivata**: nessuna tabella ledger. Saldi e incassi si calcolano dagli

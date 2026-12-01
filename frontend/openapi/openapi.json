@@ -10,6 +10,146 @@
   },
   "components" : {
     "schemas" : {
+      "AdminAccountCreateDto" : {
+        "type" : "object",
+        "properties" : {
+          "studioId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "studioName" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "displayName" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "role" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "displayName" ]
+      },
+      "AdminAccountDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "studioId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "studioName" : {
+            "type" : "string"
+          },
+          "studioActive" : {
+            "type" : "boolean"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "mustChangePassword" : {
+            "type" : "boolean"
+          },
+          "temporaryPasswordExpiresAt" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "createdAt" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          }
+        }
+      },
+      "AdminAccountUpdateDto" : {
+        "type" : "object",
+        "required" : [ "displayName", "email", "role", "studioId" ],
+        "properties" : {
+          "displayName" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "email" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "role" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "studioId" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }
+      },
+      "AdminStudioDraftDto" : {
+        "type" : "object",
+        "required" : [ "name" ],
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "timeZone" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AdminStudioDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "accountCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "activeAccountCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createdAt" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          }
+        }
+      },
+      "BestClients" : {
+        "type" : "object",
+        "properties" : {
+          "month" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClientRanking"
+            }
+          },
+          "year" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClientRanking"
+            }
+          }
+        }
+      },
       "CalendarSlotDto" : {
         "type" : "object",
         "properties" : {
@@ -229,6 +369,18 @@
           }
         }
       },
+      "ClientRanking" : {
+        "type" : "object",
+        "properties" : {
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "totalCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "ClientSummaryDto" : {
         "type" : "object",
         "properties" : {
@@ -253,6 +405,82 @@
           "balanceCents" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "ConversionParams" : {
+        "type" : "object",
+        "properties" : {
+          "rivalsaBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "coefficientBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "inpsRateBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "taxRateBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cardFeeBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cardFeeFixedCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stripeFeeBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stripeFeeFixedCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ConversionRow" : {
+        "type" : "object",
+        "properties" : {
+          "grossCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cashCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "whiteCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cardCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stripeCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "Conversions" : {
+        "type" : "object",
+        "properties" : {
+          "params" : {
+            "$ref" : "#/components/schemas/ConversionParams"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConversionRow"
+            }
           }
         }
       },
@@ -481,6 +709,27 @@
             "type" : "string"
           },
           "amountCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ExpenseCounters" : {
+        "type" : "object",
+        "properties" : {
+          "weekCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "monthCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "yearCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "futureCents" : {
             "type" : "integer",
             "format" : "int64"
           }
@@ -815,6 +1064,17 @@
           }
         }
       },
+      "NetProfit" : {
+        "type" : "object",
+        "properties" : {
+          "month" : {
+            "$ref" : "#/components/schemas/TaxBreakdown"
+          },
+          "year" : {
+            "$ref" : "#/components/schemas/TaxBreakdown"
+          }
+        }
+      },
       "NotificationPreferencesDto" : {
         "type" : "object",
         "required" : [ "lessonStart", "dailySummary" ],
@@ -850,29 +1110,36 @@
       "OverviewDto" : {
         "type" : "object",
         "properties" : {
+          "period" : {
+            "$ref" : "#/components/schemas/Period"
+          },
           "income" : {
             "$ref" : "#/components/schemas/IncomeCounters"
           },
-          "week" : {
-            "$ref" : "#/components/schemas/WeeklyCounters"
+          "expenses" : {
+            "$ref" : "#/components/schemas/ExpenseCounters"
           },
-          "todayAppointments" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/TodayAppointment"
-            }
+          "netProfit" : {
+            "$ref" : "#/components/schemas/NetProfit"
           },
-          "tomorrowAppointments" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/TodayAppointment"
-            }
+          "personal" : {
+            "$ref" : "#/components/schemas/PersonalBalance"
+          },
+          "bestClients" : {
+            "$ref" : "#/components/schemas/BestClients"
           },
           "unpaidByClient" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/UnpaidByClient"
             }
+          },
+          "netHourlyCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "conversions" : {
+            "$ref" : "#/components/schemas/Conversions"
           }
         }
       },
@@ -958,6 +1225,23 @@
         "type" : "string",
         "enum" : [ "CASH", "CARD", "TRANSFER", "OTHER" ]
       },
+      "Period" : {
+        "type" : "object",
+        "properties" : {
+          "anchor" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "weekStart" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "monthStart" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "yearStart" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }
+      },
       "PeriodRow" : {
         "type" : "object",
         "properties" : {
@@ -980,6 +1264,30 @@
             "format" : "int64"
           },
           "netCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "PersonalBalance" : {
+        "type" : "object",
+        "properties" : {
+          "month" : {
+            "$ref" : "#/components/schemas/PersonalPeriod"
+          },
+          "year" : {
+            "$ref" : "#/components/schemas/PersonalPeriod"
+          }
+        }
+      },
+      "PersonalPeriod" : {
+        "type" : "object",
+        "properties" : {
+          "personalExpensesCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "balanceCents" : {
             "type" : "integer",
             "format" : "int64"
           }
@@ -1042,34 +1350,6 @@
             "$ref" : "#/components/schemas/NotificationType"
           }
         }
-      },
-      "RegisterAccountRequest" : {
-        "type" : "object",
-        "properties" : {
-          "studioId" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "studioName" : {
-            "type" : "string"
-          },
-          "email" : {
-            "type" : "string",
-            "pattern" : "\\S"
-          },
-          "password" : {
-            "type" : "string",
-            "pattern" : "\\S",
-            "minLength" : 8
-          },
-          "displayName" : {
-            "type" : "string",
-            "pattern" : "\\S"
-          },
-          "role" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "email", "password", "displayName" ]
       },
       "ReportDto" : {
         "type" : "object",
@@ -1335,6 +1615,21 @@
         "type" : "string",
         "enum" : [ "PROVISIONAL", "PLANNED", "COMPLETED", "CANCELLED", "NO_SHOW" ]
       },
+      "SettleRequest" : {
+        "type" : "object",
+        "required" : [ "participantIds" ],
+        "properties" : {
+          "participantIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid",
+              "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+            },
+            "minItems" : 1
+          }
+        }
+      },
       "Skipped" : {
         "type" : "object",
         "properties" : {
@@ -1374,6 +1669,50 @@
           }
         }
       },
+      "TaxBreakdown" : {
+        "type" : "object",
+        "properties" : {
+          "blackCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "whiteCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rivalsaCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inpsCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "taxCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expensesCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "netCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "TemporaryPasswordDto" : {
+        "type" : "object",
+        "properties" : {
+          "temporaryPassword" : {
+            "type" : "string"
+          },
+          "temporaryPasswordExpiresAt" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          }
+        }
+      },
       "TimeSlot" : {
         "type" : "object",
         "properties" : {
@@ -1388,42 +1727,6 @@
           "minutes" : {
             "type" : "integer",
             "format" : "int64"
-          }
-        }
-      },
-      "TodayAppointment" : {
-        "type" : "object",
-        "properties" : {
-          "sessionId" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "time" : {
-            "$ref" : "#/components/schemas/LocalTime"
-          },
-          "durationMinutes" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "serviceId" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "courseId" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "clientIds" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "format" : "uuid",
-              "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
-            }
-          },
-          "totalPriceCents" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "status" : {
-            "$ref" : "#/components/schemas/SessionStatus"
           }
         }
       },
@@ -1445,6 +1748,9 @@
           },
           "displayName" : {
             "type" : "string"
+          },
+          "mustChangePassword" : {
+            "type" : "boolean"
           }
         }
       },
@@ -1603,19 +1909,6 @@
           }
         }
       },
-      "WeeklyCounters" : {
-        "type" : "object",
-        "properties" : {
-          "bookedClients" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "plannedLessons" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
       "WorkedHours" : {
         "type" : "object",
         "properties" : {
@@ -1641,12 +1934,56 @@
   },
   "paths" : {
     "/api/admin/accounts" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "role",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "studioId",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AdminAccountDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List",
+        "tags" : [ "Admin Account Resource Impl" ]
+      },
       "post" : {
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/RegisterAccountRequest"
+                "$ref" : "#/components/schemas/AdminAccountCreateDto"
               }
             }
           },
@@ -1665,8 +2002,325 @@
             "description" : "Bad Request"
           }
         },
-        "summary" : "Register",
+        "summary" : "Create",
         "tags" : [ "Admin Account Resource Impl" ]
+      }
+    },
+    "/api/admin/accounts/{id}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminAccountUpdateDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminAccountDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Admin Account Resource Impl" ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminAccountDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Get",
+        "tags" : [ "Admin Account Resource Impl" ]
+      }
+    },
+    "/api/admin/accounts/{id}/deactivate" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminAccountDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Deactivate",
+        "tags" : [ "Admin Account Resource Impl" ]
+      }
+    },
+    "/api/admin/accounts/{id}/reactivate" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminAccountDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Reactivate",
+        "tags" : [ "Admin Account Resource Impl" ]
+      }
+    },
+    "/api/admin/accounts/{id}/reset-password" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TemporaryPasswordDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Reset Password",
+        "tags" : [ "Admin Account Resource Impl" ]
+      }
+    },
+    "/api/admin/studios" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AdminStudioDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List",
+        "tags" : [ "Admin Studio Resource Impl" ]
+      },
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminStudioDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Create",
+        "tags" : [ "Admin Studio Resource Impl" ]
+      }
+    },
+    "/api/admin/studios/{id}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminStudioDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminStudioDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Admin Studio Resource Impl" ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminStudioDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Get",
+        "tags" : [ "Admin Studio Resource Impl" ]
+      }
+    },
+    "/api/admin/studios/{id}/deactivate" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminStudioDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Deactivate",
+        "tags" : [ "Admin Studio Resource Impl" ]
+      }
+    },
+    "/api/admin/studios/{id}/reactivate" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminStudioDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Reactivate",
+        "tags" : [ "Admin Studio Resource Impl" ]
       }
     },
     "/api/agenda" : {
@@ -2216,7 +2870,9 @@
             "description" : "OK",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
               }
             }
           },
@@ -2896,6 +3552,12 @@
     "/api/overview" : {
       "get" : {
         "parameters" : [ {
+          "name" : "anchor",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
           "name" : "reference",
           "in" : "query",
           "schema" : {
@@ -3102,6 +3764,45 @@
           }
         },
         "summary" : "Balance",
+        "tags" : [ "Payment Resource Impl" ]
+      }
+    },
+    "/api/payments/clients/{clientId}/settle" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "clientId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SettleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientBalanceDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Settle",
         "tags" : [ "Payment Resource Impl" ]
       }
     },

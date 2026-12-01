@@ -10,22 +10,15 @@
     "package": "Pacchetto",
     "packageLabel": "Nuovo pacchetto"
   },
-  "days": {
+  "period": {
+    "label": "Periodo",
+    "previous": "Mese precedente",
+    "next": "Mese successivo",
     "today": "Oggi",
-    "tomorrow": "Domani",
-    "emptyToday": "Nessun appuntamento oggi.",
-    "emptyTomorrow": "Nessun appuntamento domani.",
-    "count_one": "{{count}} appuntamento",
-    "count_other": "{{count}} appuntamenti"
+    "announce": "Periodo selezionato: {{month}}",
+    "help": "Incassi, spese, utile, bilancio e migliori clienti seguono il mese scelto. Da incassare, previsti e netto paga oraria sono sempre aggiornati a oggi."
   },
-  "appointment": {
-    "unknownClient": "Cliente non disponibile",
-    "noClients": "Nessun partecipante",
-    "participants_one": "{{count}} partecipante",
-    "participants_other": "{{count}} partecipanti",
-    "done": "Terminato",
-    "open": "Apri in agenda"
-  },
+  "unknownClient": "Cliente non disponibile",
   "income": {
     "title": "Incassi",
     "week": "Settimana",
@@ -34,10 +27,67 @@
     "forecast": "Previsti",
     "footer": "Lezioni singole completate e pacchetti acquistati nel periodo. Previsti: lezioni programmate da oggi in poi, senza pacchetto."
   },
-  "week": {
-    "title": "Questa settimana",
-    "lessons": "Lezioni",
-    "clients": "Clienti"
+  "expenses": {
+    "title": "Spese",
+    "week": "Settimana",
+    "month": "Mese",
+    "year": "Anno",
+    "future": "Futuri",
+    "footer": "Spese aziendali, comprese quelle mensili ricorrenti. L'anno arriva a fine mese; Futuri va dal mese successivo al 31 dicembre."
+  },
+  "net": {
+    "title": "Utile netto reale",
+    "month": "Mese",
+    "year": "Anno",
+    "black": "Neri",
+    "white": "Bianchi",
+    "rivalsa": "Rivalsa INPS",
+    "inps": "INPS",
+    "tax": "Imposte",
+    "expenses": "Spese",
+    "net": "Netto",
+    "profit": "Utile",
+    "loss": "Perdita",
+    "footer": "Neri più bianchi al netto di rivalsa INPS, INPS, imposte e spese del periodo."
+  },
+  "personal": {
+    "title": "Spese personali",
+    "month": "Mese",
+    "year": "Anno",
+    "expenses": "Spese personali",
+    "balance": "Bilancio personale",
+    "positive": "Avanzo",
+    "negative": "Disavanzo",
+    "footer": "Bilancio personale: utile netto meno spese personali del periodo."
+  },
+  "hourly": {
+    "title": "Netto paga oraria",
+    "unit": "/ h",
+    "unavailable": "Non disponibile",
+    "help": "Incassato per ora lavorata su tutte le lezioni completate."
+  },
+  "best": {
+    "title": "Migliori clienti",
+    "month": "Mese",
+    "year": "Anno",
+    "empty": "Nessun cliente nel periodo.",
+    "place": "{{rank}}° posto",
+    "footer": "Lezioni singole programmate o completate e pacchetti acquistati nel periodo."
+  },
+  "conversions": {
+    "title": "Conversioni",
+    "show": "Mostra la tabella",
+    "hide": "Nascondi la tabella",
+    "caption": "Importo lordo e relativo netto per modalità di incasso",
+    "gross": "Lordo",
+    "cash": "Contanti",
+    "white": "Bianco",
+    "card": "Carta",
+    "stripe": "Stripe",
+    "customLabel": "Altro importo (€)",
+    "customHint": "Scrivi un importo lordo per convertirlo.",
+    "customRow": "Importo personalizzato",
+    "footer": "Netto per ogni importo lordo: in contanti, bianco (con rivalsa INPS, INPS e imposte), carta e Stripe (bianco meno commissioni)."
   },
   "unpaid": {
     "title": "Da incassare",
@@ -45,6 +95,64 @@
     "lessons_one": "{{count}} lezione",
     "lessons_other": "{{count}} lezioni",
     "countLabel_one": "{{count}} cliente",
-    "countLabel_other": "{{count}} clienti"
+    "countLabel_other": "{{count}} clienti",
+    "client": "Cliente",
+    "amount": "Importo",
+    "actions": "Azioni",
+    "dueLabel": "Da incassare",
+    "settle": {
+      "button": "Salda",
+      "buttonLabel": "Salda {{name}}",
+      "help": "Segna come pagate tutte le lezioni di {{name}}",
+      "title": "Salda {{name}}",
+      "description": "Segna come pagate le lezioni completate elencate. Non viene registrato alcun incasso separato.",
+      "total": "Totale",
+      "confirm": "Conferma",
+      "loading": "Caricamento delle lezioni…",
+      "loadError": "Impossibile caricare le lezioni da incassare.",
+      "empty": "Non ci sono più lezioni da incassare per questo cliente.",
+      "success": "Lezioni segnate come pagate.",
+      "error": "Impossibile segnare le lezioni come pagate.",
+      "lessonOn": "{{service}} del {{date}}",
+      "noService": "Lezione"
+    }
+  },
+  "tip": {
+    "operation": "Operazione",
+    "item": "Voce",
+    "value": "Valore",
+    "operators": {
+      "+": "più",
+      "−": "meno",
+      "×": "per",
+      "=": "uguale"
+    },
+    "title": "Come si calcola: {{name}}",
+    "triggerLabel": "Come si calcola: {{name}}",
+    "gross": "Lordo",
+    "rivalsa": "Rivalsa INPS",
+    "taxable": "Imponibile",
+    "inps": "INPS",
+    "tax": "Imposte",
+    "cardFee": "Spese carta",
+    "stripeFee": "Spese Stripe",
+    "result": "Netto",
+    "formula": {
+      "rivalsa": "Lordo × {{rate}}",
+      "taxable": "(Lordo − Rivalsa INPS) × {{rate}}",
+      "inps": "(Lordo − Rivalsa INPS) × coeff. redditività × {{rate}}",
+      "tax": "(Imponibile − INPS) × {{rate}}",
+      "fee": "Lordo × {{rate}} +",
+      "taxableName": "Coefficiente di redditività"
+    },
+    "net": {
+      "black": "Neri",
+      "white": "Bianchi",
+      "rivalsa": "Rivalsa INPS",
+      "inps": "INPS",
+      "tax": "Imposte",
+      "expenses": "Spese",
+      "result": "Netto"
+    }
   }
 }

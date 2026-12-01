@@ -1,3 +1,4 @@
+import type { AccountRole } from '@/api/types'
 import {
   CalendarDays,
   ClipboardList,
@@ -7,6 +8,7 @@ import {
   LayoutGrid,
   ReceiptText,
   Settings,
+  ShieldCheck,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -24,6 +26,7 @@ export interface Section {
     | 'packages'
     | 'expenses'
     | 'services'
+    | 'admin'
     | 'settings'
   path: string
   icon: LucideIcon
@@ -35,8 +38,11 @@ export interface Section {
     | 'nav.packages'
     | 'nav.expenses'
     | 'nav.services'
+    | 'nav.admin'
     | 'nav.settings'
   group: SectionGroup
+  /** Visible and reachable only for `admin` accounts (the backend enforces it too). */
+  adminOnly?: boolean
 }
 
 /** Order = desktop sidebar order. */
@@ -91,6 +97,14 @@ export const sections: readonly Section[] = [
     group: 'studio',
   },
   {
+    id: 'admin',
+    path: '/utenti',
+    icon: ShieldCheck,
+    labelKey: 'nav.admin',
+    group: 'app',
+    adminOnly: true,
+  },
+  {
     id: 'settings',
     path: '/impostazioni',
     icon: Settings,
@@ -98,6 +112,11 @@ export const sections: readonly Section[] = [
     group: 'app',
   },
 ]
+
+/** The sections an account can see: `adminOnly` ones are hidden from `user` accounts. */
+export function sectionsForRole(role: AccountRole | undefined): readonly Section[] {
+  return sections.filter((section) => !section.adminOnly || role === 'admin')
+}
 
 export const sectionGroups: readonly {
   id: SectionGroup
@@ -148,9 +167,12 @@ export function mobileTabsFor(compact: boolean): readonly MobileTab[] {
   return compact ? [...tabs, MORE_TAB] : tabs
 }
 /** Sections listed by the `/altro` page: every one that is not a tab of the current bar. */
-export function moreSectionsFor(compact: boolean): readonly Section[] {
+export function moreSectionsFor(
+  compact: boolean,
+  role: AccountRole | undefined,
+): readonly Section[] {
   const inBar = new Set(mobileTabsFor(compact).map((tab) => tab.id))
-  return sections.filter((section) => !inBar.has(section.id))
+  return sectionsForRole(role).filter((section) => !inBar.has(section.id))
 }
 /** Landing page after login and for `/` (the Swift app opens on the overview too). */
 export const DEFAULT_PATH = '/panoramica'

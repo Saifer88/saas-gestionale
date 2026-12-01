@@ -1,5 +1,6 @@
 package com.pirris.model;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import com.pirris.model.enums.AccountRole;
@@ -49,4 +50,13 @@ public class AccountModel extends AuditedModel {
 
     @Column(name = "is_active", nullable = false)
     public boolean active = true;
+    /** True while the password is a temporary one handed out by an admin. */
+    @Column(name = "must_change_password", nullable = false)
+    public boolean mustChangePassword = false;
+    /** Deadline of the temporary password; null when the password is the owner's own. */
+    @Column(name = "temp_password_expires_at")
+    public LocalDateTime tempPasswordExpiresAt;
+    /** Claim {@code tv} of the JWT: a token with a different value is revoked. */
+    @Column(name = "token_version", nullable = false)
+    public int tokenVersion = 0;
 }

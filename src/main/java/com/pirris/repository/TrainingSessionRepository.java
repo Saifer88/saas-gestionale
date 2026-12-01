@@ -41,7 +41,12 @@ public class TrainingSessionRepository extends TenantRepository<TrainingSessionM
                 Map.of("status", status, "from", from, "to", to)).list();
     }
 
-    /** Sessions with the given status starting at or after {@code from}, by start time. */
+    /** All sessions of the studio with the given status, by start time. */
+    public List<TrainingSessionModel> listByStatus(SessionStatus status) {
+        return queryForTenant("status = :status", Sort.by("startDate"), Map.of("status", status)).list();
+    }
+
+    /** Sessions of the studio with the given status starting at or after {@code from}. */
     public List<TrainingSessionModel> listByStatusStartingFrom(SessionStatus status, LocalDateTime from) {
         return queryForTenant("status = :status and startDate >= :from",
                 Sort.by("startDate"),

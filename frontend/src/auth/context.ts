@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { TokenResponse } from '@/api/types'
 import type { Session } from './session'
 
 export interface AuthContextValue {
@@ -7,6 +8,8 @@ export interface AuthContextValue {
   signedOut: boolean
   /** Exchanges credentials for a session; rejects with ApiRequestError/NetworkError. */
   login: (email: string, password: string) => Promise<Session>
+  /** Stores the session of a fresh token (after change-password: the old token is revoked). */
+  replaceSession: (token: TokenResponse) => Session
   /** Detaches this device's push subscription (best effort), then clears the session. */
   logout: () => Promise<void>
 }

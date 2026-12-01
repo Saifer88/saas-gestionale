@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn'
 import { PrivacyToggle } from '@/privacy/PrivacyToggle'
 import type { Theme } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
-import { sectionGroups, sections } from './sections'
+import { sectionGroups, sectionsForRole } from './sections'
 
 const nextTheme: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
 const themeIcons = { system: Monitor, light: Sun, dark: Moon } as const
@@ -43,7 +43,7 @@ export function Sidebar() {
               {t(group.labelKey)}
             </p>
             <ul className="space-y-0.5">
-              {sections
+              {sectionsForRole(session?.role)
                 .filter((section) => section.group === group.id)
                 .map((section) => {
                   const Icon = section.icon

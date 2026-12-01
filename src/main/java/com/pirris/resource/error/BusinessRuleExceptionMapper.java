@@ -14,8 +14,8 @@ public class BusinessRuleExceptionMapper implements ExceptionMapper<BusinessRule
     @Override
     public Response toResponse(BusinessRuleException exception) {
         Response.Status status = exception.status();
-        ApiError body = ApiError.of(status.getStatusCode(), status.getReasonPhrase(),
-                exception.getMessage(), null);
+        ApiError body = ApiError.ofCode(status.getStatusCode(), status.getReasonPhrase(),
+                exception.getMessage(), null, exception.code());
         return Response.status(status).entity(body).build();
     }
 }

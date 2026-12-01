@@ -103,3 +103,4 @@ endpoints and the mocks follow the same contract (`./dev.sh --mock`, tests, e2e)
   own-only delete), `POST /api/push/test` (404 unless `PUSH_TEST_ENDPOINT=true`), Web Push sender and
   scheduler (lesson start, daily summary).
 - Panoramica: `GET /api/overview` with `tomorrowAppointments` and `unpaidByClient`.
+- Panoramica: tax parameters are global (`gestionale.overview.tax.*`), not per studio; card/Stripe fee expenses are never created automatically, so Spese and Utile netto omit those fees (Swift creates them).

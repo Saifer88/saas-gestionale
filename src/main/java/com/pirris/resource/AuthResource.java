@@ -12,7 +12,6 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Public authentication endpoints. Implemented by {@link AuthResourceImpl}.
@@ -28,9 +27,9 @@ public interface AuthResource {
     @PermitAll
     TokenResponse login(@Valid LoginRequest request);
 
-    /** Change the authenticated account's own password. Any logged-in role. */
+    /** Change the own password; returns a fresh token (the old one is revoked). Any logged-in role. */
     @POST
     @Path("/change-password")
     @RolesAllowed({ "admin", "user" })
-    Response changePassword(@Valid ChangePasswordRequest request);
+    TokenResponse changePassword(@Valid ChangePasswordRequest request);
 }
