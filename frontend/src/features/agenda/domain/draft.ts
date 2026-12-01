@@ -7,7 +7,8 @@
  * - `participants` is always sent: the list replaces the stored one;
  * - one payment method for every participant (Swift); `black` follows the method on create
  *   (`defaultsToBlack`) and keeps the stored value on edit; `paid` is kept on edit;
- * - a participant with a package keeps the price of the (disabled) price field, like Swift.
+ * - a participant with a package has no price field: `priceCents` 0 is sent and the price is
+ *   not validated.
  */
 import i18n from 'i18next'
 import type {
@@ -252,7 +253,8 @@ export function validateSession(values: SessionFormValues): SessionErrors {
   }
   const prices: Record<string, string> = {}
   for (const participant of values.participants) {
-    if (tryParseMoney(participant.price) === null) prices[participant.key] = MONEY_PARSE_ERROR
+    if (participant.packageId === null && tryParseMoney(participant.price) === null)
+      prices[participant.key] = MONEY_PARSE_ERROR
   }
   if (Object.keys(prices).length) errors.prices = prices
   return errors
@@ -279,7 +281,7 @@ export function toSessionDraftDto(
     invoiceDate: existing?.invoiceDate ?? null,
     participants: values.participants.map((participant) => {
       if (!participant.clientId) throw new RangeError('Participant without client')
-      const priceCents = tryParseMoney(participant.price)
+      const priceCents = participant.packageId === null ? tryParseMoney(participant.price) : 0
       if (priceCents === null) throw new RangeError('Invalid participant price')
       return {
         clientId: participant.clientId,
@@ -287,7 +289,10 @@ export function toSessionDraftDto(
         packageId: participant.packageId,
         paymentMethod: values.paymentMethod,
         paid: participant.paid,
-        black: participant.black ?? defaultsToBlack(values.paymentMethod),
+        black:
+          participant.packageId === null
+            ? (participant.black ?? defaultsToBlack(values.paymentMethod))
+            : false,
       }
     }),
   }

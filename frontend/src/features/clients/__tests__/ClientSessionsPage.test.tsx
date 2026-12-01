@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { getDb } from '@/mocks/db'
 import { seedIds } from '@/mocks/seed'
 import { renderClients } from './helpers'
+import { optionLabels, pickOption } from '@/test/select'
 
 const { clients, sessions } = seedIds
 
@@ -63,9 +64,7 @@ describe('ClientSessionsPage', () => {
     const { router } = renderClients(`/clienti/${clients.beatrice}/appuntamenti`)
     const select = await screen.findByLabelText('Stato')
     expect(
-      within(select)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
+      await optionLabels(user, select),
     ).toEqual([
       'Tutti gli stati',
       'Provvisorio',
@@ -75,7 +74,7 @@ describe('ClientSessionsPage', () => {
       'Assenza',
     ])
 
-    await user.selectOptions(select, 'CANCELLED')
+    await pickOption(user, select, 'CANCELLED')
     await waitFor(() => {
       expect(router.state.location.search).toBe('?stato=CANCELLED')
     })
@@ -84,7 +83,7 @@ describe('ClientSessionsPage', () => {
     })
     for (const row of rowLinks()) expect(row).toHaveTextContent('Annullata')
 
-    await user.selectOptions(select, 'NO_SHOW')
+    await pickOption(user, select, 'NO_SHOW')
     expect(await screen.findByRole('heading', { name: 'Nessun appuntamento' })).toBeInTheDocument()
     expect(screen.getByText('Nessun appuntamento con lo stato «Assenza».')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Mostra tutti gli stati' }))

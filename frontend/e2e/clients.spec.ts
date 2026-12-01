@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, expectNoA11yViolations, isMobile, login, shot, test } from './fixtures'
+import { expect, expectNoA11yViolations, expectSelectValue, isMobile, login, pickOption, shot, test } from './fixtures'
 
 const rows = (page: Page) => page.getByTestId('client-row')
 const row = (page: Page, name: string) => rows(page).filter({ hasText: name })
@@ -58,8 +58,8 @@ test.describe('clienti', () => {
     await editor.getByLabel('Nome', { exact: true }).fill('Martina')
     await editor.getByLabel('Cognome').fill('Rossi')
     await editor.getByLabel('Telefono').fill('+39 320 000 1111')
-    await editor.getByLabel('Servizio preferito').selectOption({ label: 'Pilates' })
-    await expect(editor.getByLabel('Tariffa preferita')).toHaveValue('')
+    await pickOption(editor.getByLabel('Servizio preferito'), { label: 'Pilates' })
+    await expectSelectValue(editor.getByLabel('Tariffa preferita'), '')
     await shot(page, testInfo, 'client-editor')
 
     await editor.getByRole('button', { name: 'Salva' }).click()
@@ -167,10 +167,12 @@ test.describe('clienti', () => {
     const chip = editor.getByTestId('client-combobox-selected')
     await expect(chip).toContainText('Martina Rossi')
     await expect(chip.getByRole('button', { name: /Cambia/ })).toHaveCount(0)
-    await expect(editor.getByLabel('Servizio', { exact: true })).toHaveValue(
+    await expectSelectValue(
+      editor.getByLabel('Servizio', { exact: true }),
       '5e7a1c10-0000-4000-8000-000000000001',
     )
-    await expect(editor.getByLabel('Pacchetto in uso')).toHaveValue(
+    await expectSelectValue(
+      editor.getByLabel('Pacchetto in uso'),
       '9ac00000-0000-4000-8000-000000000002',
     )
     const day = await page.evaluate(() => {
@@ -204,7 +206,7 @@ test.describe('clienti', () => {
     await expect(
       purchase.getByTestId('client-combobox-selected').getByRole('button', { name: /Cambia/ }),
     ).toHaveCount(0)
-    await purchase.getByLabel('Servizio', { exact: true }).selectOption({ label: 'Pilates' })
+    await pickOption(purchase.getByLabel('Servizio', { exact: true }), { label: 'Pilates' })
     await purchase.getByLabel('Prezzo totale del pacchetto (€)').fill('120')
     await shot(page, testInfo, 'client-quick-package')
     await expectNoA11yViolations(page)
@@ -252,7 +254,7 @@ test.describe('clienti', () => {
     await shot(page, testInfo, 'client-sessions')
     await expectNoA11yViolations(page)
 
-    await page.getByLabel('Stato').selectOption({ label: 'Completata' })
+    await pickOption(page.getByLabel('Stato'), { label: 'Completata' })
     await expect(page).toHaveURL(/\?stato=COMPLETED$/)
     await expect(page.getByRole('heading', { name: 'Nessun appuntamento' })).toBeVisible()
     await page.getByRole('button', { name: 'Mostra tutti gli stati' }).click()

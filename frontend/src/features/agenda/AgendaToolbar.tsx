@@ -5,7 +5,7 @@ import type { SessionStatus } from '@/api/types'
 import { SegmentedControl } from '@/components/app/SegmentedControl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NativeSelect } from '@/features/clients/form'
+import { FormSelect } from '@/features/clients/form'
 import { cn } from '@/lib/cn'
 import { AGENDA_PERIODS, type AgendaPeriod } from './domain/period'
 import { AGENDA_FILTER_STATUSES, sessionStatusLabel } from './domain/status'
@@ -116,7 +116,7 @@ export function AgendaFilters({
       <label htmlFor={`${id}-status`} className="sr-only">
         {t('filters.status')}
       </label>
-      <NativeSelect
+      <FormSelect
         id={`${id}-status`}
         value={status ?? ''}
         onChange={(event) => {
@@ -131,7 +131,7 @@ export function AgendaFilters({
             {sessionStatusLabel(value)}
           </option>
         ))}
-      </NativeSelect>
+      </FormSelect>
       {showSearch ? (
         <div className="relative min-w-0 flex-1">
           <Search

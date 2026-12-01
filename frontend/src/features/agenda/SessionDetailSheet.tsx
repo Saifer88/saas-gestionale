@@ -31,8 +31,7 @@ import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { completionProblem } from './domain/completion'
 import { overlapsOf } from './domain/conflicts'
 import { canReschedule, EDIT_LOCKED, sessionStatusLabel } from './domain/status'
-import { AccountingDot, PackagePaidBadge, PaidToggle } from './SessionCard'
-import { directBlack } from './slot'
+import { AccountingLabel, PackagePaidBadge, PaidToggle } from './SessionCard'
 import {
   APPOINTMENT_PARAM,
   MOVE_PARAM,
@@ -208,7 +207,6 @@ function SessionDetailBody({
   const busy = actions.isPending
   const serviceName = lookups.serviceName(session.serviceId)
   const courseName = lookups.courseName(session.courseId)
-  const black = directBlack(session.participants)
 
   const slots = week.data ?? []
   const overlaps = overlapsOf(
@@ -367,7 +365,10 @@ function SessionDetailBody({
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-4 text-sm">
-                      <span className="text-muted-foreground">{t('detail.agreedPrice')}</span>
+                      <span className="flex min-w-0 items-center gap-3">
+                        <AccountingLabel black={participant.black} showLabel />
+                        <span className="text-muted-foreground">{t('detail.agreedPrice')}</span>
+                      </span>
                       <span className="flex items-center gap-2">
                         <MoneyText cents={participant.priceCents} className="font-medium" />
                         <PaidToggle
@@ -385,28 +386,6 @@ function SessionDetailBody({
               )
             })}
           </ul>
-        )}
-        {black !== null && (
-          <div className="flex min-h-12 items-center justify-between gap-4 px-4 py-1">
-            <span className="text-[0.9375rem] text-muted-foreground">
-              {t('detail.rows.accounting')}
-            </span>
-            <span className="flex items-center">
-              <AccountingDot
-                black={black}
-                showLabel
-                disabled={busy}
-                onToggle={() => {
-                  run({
-                    type: 'black',
-                    id: session.id,
-                    participants: session.participants,
-                    black: !black,
-                  })
-                }}
-              />
-            </span>
-          </div>
         )}
       </FormSection>
 

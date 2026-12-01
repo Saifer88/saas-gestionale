@@ -5,6 +5,7 @@ import { getDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
 import { mockClient, renderClients } from './helpers'
+import { optionLabels, pickOption, selectValue } from '@/test/select'
 
 async function openNew() {
   const view = renderClients('/clienti?editor=new', { desktop: true })
@@ -48,9 +49,7 @@ describe('ClientEditor', () => {
     await waitFor(() => {
       expect(service).toBeEnabled()
     })
-    const serviceOptions = within(service)
-      .getAllByRole('option')
-      .map((option) => option.textContent)
+    const serviceOptions = await optionLabels(user, service)
     // The archived "Posturale" is not offered to a new client.
     expect(serviceOptions).toEqual([
       'Nessuno · usa le ultime scelte',
@@ -59,24 +58,23 @@ describe('ClientEditor', () => {
     ])
     expect(within(dialog).queryByLabelText('Tariffa preferita')).not.toBeInTheDocument()
 
-    await user.selectOptions(service, 'Personal training')
+    await pickOption(user, service, 'Personal training')
     const rate = within(dialog).getByLabelText('Tariffa preferita')
-    expect(
-      within(rate)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual([
+    expect(await optionLabels(user, rate)).toEqual([
       'Predefinita del servizio',
       'Singola 60 minuti · 50,00\u00a0€',
       'Singola 45 minuti · 40,00\u00a0€',
     ])
-    await user.selectOptions(rate, seedIds.rates.personal45)
-    expect(rate).toHaveValue(seedIds.rates.personal45)
+    await pickOption(user, rate, seedIds.rates.personal45)
+    expect(selectValue(rate)).toBe(seedIds.rates.personal45)
 
-    await user.selectOptions(service, 'Pilates')
-    expect(within(dialog).getByLabelText('Tariffa preferita')).toHaveValue('')
+    await pickOption(user, service, 'Pilates')
+    const pilatesRate = within(dialog).getByLabelText('Tariffa preferita')
+    expect(selectValue(pilatesRate)).toBe('')
     // Archived Pilates rate ("Promo lancio") is not offered.
-    expect(within(dialog).queryByRole('option', { name: /Promo lancio/ })).not.toBeInTheDocument()
+    expect((await optionLabels(user, pilatesRate)).some((label) => label.includes('Promo lancio'))).toBe(
+      false,
+    )
   })
 
   it('warns about a possible duplicate and saves only after "Salva comunque"', async () => {
@@ -176,15 +174,14 @@ describe('ClientEditor', () => {
   })
 
   it('keeps an archived preferred service, marked as disattivato', async () => {
+    const user = userEvent.setup()
     renderClients(`/clienti/${seedIds.clients.niccolo}?editor=edit`, { desktop: true })
     const dialog = await screen.findByRole('dialog', { name: 'Modifica cliente' })
     const service = await within(dialog).findByLabelText('Servizio preferito')
     await waitFor(() => {
-      expect(service).toHaveValue(seedIds.services.postural)
+      expect(selectValue(service)).toBe(seedIds.services.postural)
     })
-    expect(
-      within(service).getByRole('option', { name: 'Posturale · disattivato' }),
-    ).toBeInTheDocument()
+    expect(await optionLabels(user, service)).toContain('Posturale · disattivato')
   })
 
   it('asks before discarding changes', async () => {

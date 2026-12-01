@@ -33,7 +33,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { Field, FormSection, NativeSelect } from '@/features/clients/form'
+import { Field, FormSection, FormSelect } from '@/features/clients/form'
 import { useAllClients } from '@/features/clients/useClients'
 import { usePackages } from '@/features/packages/usePackages'
 import { byServiceName } from '@/features/services/domain/search'
@@ -693,7 +693,7 @@ function SessionForm({
                   ) : undefined
                 }
               >
-                <NativeSelect
+                <FormSelect
                   id={`${id}-service`}
                   value={values.serviceId ?? ''}
                   onChange={(event) => {
@@ -706,7 +706,7 @@ function SessionForm({
                       {serviceLabel(service, formatAmount)}
                     </option>
                   ))}
-                </NativeSelect>
+                </FormSelect>
               </Field>
               <ParticipantBilling
                 participant={main}
@@ -717,12 +717,13 @@ function SessionForm({
                 rates={rates}
                 packages={packages}
                 start={start}
+                paymentMethod={values.paymentMethod}
                 priceError={errors.prices?.[main.key]}
                 disabled={readOnly}
               />
               {directPayers && (
                 <Field label={t('editor.fields.paymentMethod')} htmlFor={`${id}-method`}>
-                  <NativeSelect
+                  <FormSelect
                     id={`${id}-method`}
                     value={values.paymentMethod}
                     onChange={(event) => {
@@ -737,7 +738,7 @@ function SessionForm({
                         {paymentMethodLabel(method)}
                       </option>
                     ))}
-                  </NativeSelect>
+                  </FormSelect>
                 </Field>
               )}
             </FormSection>
@@ -755,6 +756,7 @@ function SessionForm({
                 rates={rates}
                 packages={packages}
                 start={start}
+                paymentMethod={values.paymentMethod}
                 priceError={errors.prices?.[participant.key]}
                 disabled={readOnly}
                 onChange={(next) => {

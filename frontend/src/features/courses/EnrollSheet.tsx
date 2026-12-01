@@ -9,7 +9,7 @@ import { ClientCombobox } from '@/components/app/ClientCombobox'
 import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Field, FormSection, NativeSelect } from '@/features/clients/form'
+import { Field, FormSection, FormSelect } from '@/features/clients/form'
 import { packageLabel } from '@/features/packages/domain/status'
 import { useAmountFormatter } from '@/privacy/usePrivacy'
 import { cn } from '@/lib/cn'
@@ -253,7 +253,7 @@ function EnrollForm({
             error={errors.package}
             errorId={`${ids.package}-error`}
           >
-            <NativeSelect
+            <FormSelect
               id={ids.package}
               value={packageId ?? ''}
               aria-invalid={!!errors.package}
@@ -268,7 +268,7 @@ function EnrollForm({
                   {packageLabel(pkg, formatAmount)}
                 </option>
               ))}
-            </NativeSelect>
+            </FormSelect>
           </Field>
         )}
       </FormSection>

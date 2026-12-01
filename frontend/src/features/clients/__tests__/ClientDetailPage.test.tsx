@@ -4,6 +4,7 @@ import { addDays, toLocalDate } from '@/lib/dates'
 import { getDb } from '@/mocks/db'
 import { seedIds } from '@/mocks/seed'
 import { mockClient, renderClients } from './helpers'
+import { pickOption, selectValue } from '@/test/select'
 
 const { clients } = seedIds
 
@@ -137,7 +138,7 @@ describe('ClientDetailPage', () => {
     expect(within(chip).queryByRole('button', { name: /Cambia/ })).not.toBeInTheDocument()
     // The proposal (Martina's Personal package) is applied on opening.
     await waitFor(() => {
-      expect(within(dialog).getByLabelText('Servizio')).toHaveValue(seedIds.services.personal)
+      expect(selectValue(within(dialog).getByLabelText('Servizio'))).toBe(seedIds.services.personal)
     })
 
     const day = toLocalDate(addDays(new Date(), 10))
@@ -179,7 +180,7 @@ describe('ClientDetailPage', () => {
     expect(chip).toHaveTextContent('Lorenzo Ricci')
     expect(within(chip).queryByRole('button', { name: /Cambia/ })).not.toBeInTheDocument()
 
-    await user.selectOptions(within(dialog).getByLabelText('Servizio'), 'Personal training')
+    await pickOption(user, within(dialog).getByLabelText('Servizio'), 'Personal training')
     await user.type(within(dialog).getByLabelText('Prezzo totale del pacchetto (€)'), '250')
     await user.click(within(dialog).getByRole('button', { name: 'Registra' }))
     const confirm = await screen.findByRole('alertdialog', {

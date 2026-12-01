@@ -2,9 +2,16 @@
  * Grouped-form building blocks for the client editors (iOS `Form` sections: uppercase
  * header, card, muted footer).
  */
-import { ChevronDown } from 'lucide-react'
-import { useId, type ComponentProps, type ReactNode } from 'react'
+import {
+  Children,
+  isValidElement,
+  useId,
+  type ChangeEvent,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 
@@ -89,25 +96,118 @@ export function SwitchRow({ label, checked, onCheckedChange, className }: Switch
   )
 }
 
-/** Native `<select>`: the platform picker on phones (iOS wheel, Android sheet). */
-export function NativeSelect({ className, children, ...props }: ComponentProps<'select'>) {
+interface SelectOption {
+  value: string
+  label: ReactNode
+  /** Accessible/typeahead text of the item. */
+  text: string
+  disabled: boolean
+}
+
+function nodeText(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(nodeText).join('')
+  if (isValidElement<{ children?: ReactNode }>(node)) return nodeText(node.props.children)
+  return ''
+}
+
+/** The `<option>` children (also inside fragments, arrays and `<optgroup>`), in order. */
+function collectOptions(children: ReactNode): SelectOption[] {
+  const options: SelectOption[] = []
+  Children.forEach(children, (child) => {
+    if (!isValidElement<{ value?: unknown; disabled?: boolean; children?: ReactNode }>(child))
+      return
+    if (child.type === 'option') {
+      const { value, disabled, children: label } = child.props
+      options.push({
+        value: typeof value === 'string' || typeof value === 'number' ? String(value) : nodeText(label),
+        label,
+        text: nodeText(label),
+        disabled: !!disabled,
+      })
+    } else {
+      options.push(...collectOptions(child.props.children))
+    }
+  })
+  return options
+}
+
+/** Radix Select items cannot have the empty value: an enabled `<option value="">` maps to it. */
+const EMPTY = '\u0000empty'
+
+type FormSelectProps = Omit<ComponentProps<'select'>, 'value' | 'defaultValue' | 'multiple'> & {
+  value: string
+}
+
+/**
+ * Single-choice field with the API of a controlled `<select>` (`value`, `onChange` reading
+ * `event.target.value`, `<option>` children), drawn by the app with Radix Select instead of the
+ * browser: the list opens under the field in every browser, desktop mobile emulation included
+ * (the native popup there appears scaled at the top-left of the viewport).
+ *
+ * - `<option value="" disabled>` is the placeholder (shown muted, not selectable);
+ * - an enabled `<option value="">` ("No", "Tutti gli stati") is a normal item;
+ * - `id`, `aria-*`, `disabled` and `title` go on the trigger, so `<label htmlFor>` names it.
+ */
+export function FormSelect({
+  value,
+  onChange,
+  children,
+  className,
+  disabled,
+  name,
+  required,
+  id,
+  ...triggerProps
+}: FormSelectProps) {
+  const options = collectOptions(children)
+  const placeholder = options.find((option) => option.value === '' && option.disabled)
+  const items = options.filter((option) => !(option.value === '' && option.disabled))
+  const hasEmptyItem = items.some((option) => option.value === '')
+  const toRadix = (v: string) => (v === '' ? EMPTY : v)
+  const radixValue = value === '' && !hasEmptyItem ? '' : toRadix(value)
+
   return (
-    <div className="relative">
-      <select
+    <Select
+      value={radixValue}
+      disabled={disabled}
+      name={name}
+      required={required}
+      onValueChange={(next) => {
+        const native = next === EMPTY ? '' : next
+        // Same shape the callers read from a native change event.
+        const target = { value: native, name: name ?? '' }
+        onChange?.({ target, currentTarget: target } as unknown as ChangeEvent<HTMLSelectElement>)
+      }}
+    >
+      <SelectTrigger
+        id={id}
+        // Current value of the field, as a native select's `value` would be (tests, debugging).
+        data-value={value}
+        {...(triggerProps as ComponentProps<typeof SelectTrigger>)}
         className={cn(
-          'h-11 w-full appearance-none rounded-xl border border-input bg-card py-1 pr-10 pl-3.5 text-base shadow-xs transition-[color,border-color,box-shadow] duration-150 outline-none dark:bg-muted',
-          'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
-          'disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive',
+          'h-11 w-full rounded-xl bg-card pr-3.5 pl-3.5 text-base data-[size=default]:h-11 dark:bg-muted dark:hover:bg-muted',
+          'transition-[color,border-color,box-shadow] duration-150 [&>svg]:opacity-100 [&>svg]:text-muted-foreground',
           className,
         )}
-        {...props}
       >
-        {children}
-      </select>
-      <ChevronDown
-        className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-        aria-hidden="true"
-      />
-    </div>
+        <SelectValue placeholder={placeholder?.label} />
+      </SelectTrigger>
+      <SelectContent className="max-h-[min(var(--radix-select-content-available-height),22rem)]">
+        {items.map((option) => (
+          <SelectItem
+            key={option.value === '' ? EMPTY : option.value}
+            value={toRadix(option.value)}
+            textValue={option.text}
+            disabled={option.disabled}
+            data-value={option.value}
+            className="min-h-11 py-2 text-base lg:min-h-9 lg:text-sm"
+          >
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }

@@ -1,8 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
-import { getDb, mutateDb } from '@/mocks/db'
-import { API } from '@/mocks/handlers/utils'
+import { getDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
 import { captureRequests, renderAgenda } from './helpers'
@@ -51,7 +49,7 @@ describe('SessionDetailSheet', () => {
     )
   })
 
-  it('group: paid toggle per direct payer and the Bianco/Nero switch', async () => {
+  it('group: paid toggle per direct payer and the read-only Bianco/Nero label', async () => {
     const user = userEvent.setup()
     const { dialog } = await openDetail(ids.groupToday, 'Pilates')
     expect(within(dialog).getByRole('heading', { name: 'Partecipanti' })).toBeInTheDocument()
@@ -74,48 +72,10 @@ describe('SessionDetailSheet', () => {
     await waitFor(() => {
       expect(paid).toHaveAttribute('aria-pressed', 'true')
     })
-    // Elena pays cash: Nero by default; the chip switches every direct payer to Bianco.
-    const accounting = within(dialog).getByRole('button', { name: 'Contabilità: nero' })
+    // Elena pays cash: Nero by default; read-only label, no toggle.
+    const accounting = within(dialog).getByRole('img', { name: 'Contabilità: nero' })
     expect(accounting).toHaveTextContent('Nero')
-    await user.click(accounting)
-    await waitFor(() => {
-      expect(within(dialog).getByRole('button', { name: 'Contabilità: bianco' })).toHaveTextContent(
-        'Bianco',
-      )
-    })
-  })
-
-  it('Bianco/Nero on a group: a failing participant is named, the others are updated', async () => {
-    const user = userEvent.setup()
-    const elena = getDb().participants.find(
-      (p) => p.sessionId === ids.groupToday && p.clientId === clients.elena,
-    )
-    if (!elena) throw new Error('seed participant missing')
-    mutateDb((db) => {
-      db.participants.push({
-        ...elena,
-        id: '9a710000-0000-4000-8000-0000000000bb',
-        clientId: clients.lorenzo,
-      })
-    })
-    server.use(
-      http.put(`${API}/agenda/sessions/:id/participants/:participantId`, ({ params }) =>
-        params.participantId === elena.id
-          ? HttpResponse.json({ message: 'boom' }, { status: 500 })
-          : undefined,
-      ),
-    )
-    const { dialog } = await openDetail(ids.groupToday, 'Pilates')
-    await user.click(within(dialog).getByRole('button', { name: 'Contabilità: nero' }))
-    expect(
-      await screen.findByText(
-        'Non è stato possibile aggiornare: Elena De Luca. Gli altri partecipanti sono stati aggiornati.',
-      ),
-    ).toBeInTheDocument()
-    expect(getDb().participants.find((p) => p.id === elena.id)?.black).toBe(true)
-    expect(
-      getDb().participants.find((p) => p.id === '9a710000-0000-4000-8000-0000000000bb')?.black,
-    ).toBe(false)
+    expect(within(dialog).queryByRole('button', { name: /Contabilità/ })).not.toBeInTheDocument()
   })
 
   it('COMPLETED: locked, no Modifica nor status actions', async () => {

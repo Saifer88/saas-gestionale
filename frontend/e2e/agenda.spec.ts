@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, expectNoA11yViolations, isMobile, login, shot, test } from './fixtures'
+import { expect, expectNoA11yViolations, expectOptions, expectSelectValue, isMobile, login, pickOption, shot, test } from './fixtures'
 
 /** Seed ids (src/mocks/seed.ts `seedIds`). */
 const ids = {
@@ -220,6 +220,29 @@ test.describe('agenda', () => {
       const accounting = group.getByTestId('accounting-dot')
       await expect(accounting).toHaveAttribute('data-black', 'true')
       await expect(accounting).toHaveAccessibleName('Contabilità: nero')
+      await expect(group.getByRole('button', { name: /Contabilità/ })).toHaveCount(0)
+      // The right-hand icons share one column: same horizontal centre (±1px), and the card
+      // keeps the same inset on the right as the complete circle has on the left.
+      const centreX = async (locator: Locator) => {
+        const box = await locator.boundingBox()
+        if (!box) throw new Error('not rendered')
+        return box.x + box.width / 2
+      }
+      const column = await centreX(paid)
+      for (const icon of [...(await group.getByTestId('package-paid').all())]) {
+        expect(Math.abs((await centreX(icon)) - column)).toBeLessThanOrEqual(1)
+      }
+      const card = await group.boundingBox()
+      const paidBox = await paid.boundingBox()
+      const complete = await group
+        .getByRole('button', { name: 'Segna come completata' })
+        .locator('span')
+        .first()
+        .boundingBox()
+      if (!card || !paidBox || !complete) throw new Error('not rendered')
+      const rightInset = card.x + card.width - (paidBox.x + paidBox.width)
+      const leftInset = complete.x - card.x
+      expect(Math.abs(rightInset - leftInset)).toBeLessThanOrEqual(2)
       await shot(page, testInfo, 'agenda-card-icons')
       await expectNoA11yViolations(page)
       await group.screenshot({
@@ -227,19 +250,19 @@ test.describe('agenda', () => {
       })
       await paid.click()
       await expect(paid).toHaveAttribute('aria-pressed', 'true')
-      await accounting.click()
-      await expect(accounting).toHaveAttribute('data-black', 'false')
-      await expect(accounting).toHaveAccessibleName('Contabilità: bianco')
     } else {
       const lorenzo = session(page, mobile, ids.lorenzoProvisional).getByTestId('block-payment')
       await expect(lorenzo).toContainText(/50,00\s€/)
       await expect(lorenzo.getByRole('img', { name: 'Da pagare' })).toBeVisible()
       await expect(lorenzo.getByRole('img', { name: 'Contabilità: bianco' })).toBeVisible()
+      await session(page, mobile, ids.groupToday).screenshot({
+        path: `${process.env.SCREENSHOT_DIR ?? 'test-results/screenshots'}/${testInfo.project.name}-week-block.png`,
+      })
       await group.click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'Segna come pagato' }).click()
       await session(page, mobile, ids.lorenzoProvisional).click({ button: 'right' })
-      await page.getByRole('menuitem', { name: 'Imposta Nero' }).click()
-      await expect(lorenzo.getByRole('img', { name: 'Contabilità: nero' })).toBeVisible()
+      await expect(page.getByRole('menuitem', { name: /Imposta/ })).toHaveCount(0)
+      await page.keyboard.press('Escape')
       await martina.click({ button: 'right' })
       await expect(page.getByRole('menuitem', { name: 'Apri' })).toBeVisible()
       await expect(page.getByRole('menuitem', { name: /Segna come (non )?pagato/ })).toHaveCount(0)
@@ -251,6 +274,10 @@ test.describe('agenda', () => {
         'true',
       )
       await expect(sheet.getByTestId('package-paid')).toHaveCount(2)
+      await expect(sheet.getByRole('img', { name: 'Contabilità: nero' })).toBeVisible()
+      await expect(sheet.getByRole('button', { name: /Contabilità/ })).toHaveCount(0)
+      await shot(page, testInfo, 'agenda-detail-accounting')
+      await expectNoA11yViolations(page)
     }
   })
 
@@ -307,26 +334,23 @@ test.describe('agenda', () => {
 
     const service = editor.getByLabel('Servizio')
     const pkg = editor.getByLabel('Pacchetto in uso')
-    await expect(service).toHaveValue(ids.personal)
-    await expect(pkg).toHaveValue(ids.martinaPackage)
-    await expect(pkg.locator('option')).toHaveText([
-      'No',
-      /Pacchetto da 10 · 400,00\s€ · 6 residui/,
-    ])
+    await expectSelectValue(service, ids.personal)
+    await expectSelectValue(pkg, ids.martinaPackage)
+    await expectOptions(pkg, ['No', /Pacchetto da 10 · 400,00\s€ · 6 residui/])
     await expect(editor.getByLabel('Data')).toHaveValue(monday)
     await expect(editor.getByLabel('Ora di inizio')).toHaveValue('15:00')
     await shot(page, testInfo, 'agenda-editor')
     await expectNoA11yViolations(page)
 
-    await service.selectOption(ids.pilates)
+    await pickOption(service, { value: ids.pilates })
     await expect(
       editor.getByText('Il pacchetto non è valido per il nuovo servizio: rimosso.'),
     ).toBeVisible()
-    await expect(pkg).toHaveValue('')
-    await expect(pkg.locator('option')).toHaveText(['No'])
+    await expectSelectValue(pkg, '')
+    await expectOptions(pkg, ['No'])
 
-    await service.selectOption(ids.personal)
-    await pkg.selectOption(ids.martinaPackage)
+    await pickOption(service, { value: ids.personal })
+    await pickOption(pkg, { value: ids.martinaPackage })
     await editor.getByRole('button', { name: 'Programma' }).click()
     await expect(editor).toBeHidden()
     const created = page
@@ -345,7 +369,7 @@ test.describe('agenda', () => {
     const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
     await editor.getByRole('combobox', { name: 'Cliente' }).fill('lorenzo')
     await page.getByRole('option', { name: /Lorenzo Ricci/ }).click()
-    await expect(editor.getByLabel('Servizio')).toHaveValue(ids.personal)
+    await expectSelectValue(editor.getByLabel('Servizio'), ids.personal)
     await editor.getByRole('button', { name: 'Aggiungi partecipante' }).click()
     const row = editor.getByTestId('participant-row')
     await expect(row.getByText('Cliente', { exact: true })).toBeVisible()
@@ -364,6 +388,48 @@ test.describe('agenda', () => {
     await expect(group).toHaveAttribute('data-status', 'PLANNED')
   })
 
+  test('group appointment: one Nero and one Bianco direct payer, shown as labels', async ({
+    page,
+  }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, '/agenda')
+    const monday = await localDay(page, { weekday: 8 })
+    await page.getByRole('button', { name: 'Nuovo appuntamento', exact: true }).click()
+    const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
+    await editor.getByRole('combobox', { name: 'Cliente' }).fill('lorenzo')
+    await page.getByRole('option', { name: /Lorenzo Ricci/ }).click()
+    await expectSelectValue(editor.getByLabel('Servizio'), ids.personal)
+    await editor.getByRole('button', { name: 'Aggiungi partecipante' }).click()
+    const row = editor.getByTestId('participant-row')
+    await row.getByRole('combobox', { name: 'Cliente' }).fill('elena')
+    await page.getByRole('option', { name: /Elena De Luca/ }).click()
+    // Cash defaults to Nero for both; Elena is switched to Bianco and keeps it.
+    const accounting = editor.getByTestId('participant-accounting')
+    await expect(accounting).toHaveCount(2)
+    await expect(accounting.first().getByRole('radio', { name: 'Nero' })).toBeChecked()
+    await row.getByRole('radio', { name: 'Bianco' }).click()
+    await expect(row.getByRole('radio', { name: 'Bianco' })).toBeChecked()
+    await editor.getByLabel('Data').fill(monday)
+    await editor.getByLabel('Ora di inizio').fill('16:00')
+    if (mobile) {
+      await accounting.first().scrollIntoViewIfNeeded()
+      await page.screenshot({
+        path: `${process.env.SCREENSHOT_DIR ?? 'test-results/screenshots'}/${testInfo.project.name}-agenda-editor-participants.png`,
+      })
+    }
+    await editor.getByRole('button', { name: 'Programma' }).click()
+    await expect(editor).toBeHidden()
+
+    await page.goto(`/agenda?vista=giorno&data=${monday}`)
+    const group = page
+      .getByTestId(mobile ? 'session-card' : 'session-block')
+      .filter({ hasText: 'Lorenzo Ricci' })
+    await expect(group.getByRole('img', { name: 'Contabilità: nero' })).toHaveCount(1)
+    await expect(group.getByRole('img', { name: 'Contabilità: bianco' })).toHaveCount(1)
+    await expect(group.getByRole('button', { name: /Contabilità/ })).toHaveCount(0)
+    await expectNoA11yViolations(page)
+  })
+
   test('PLANNED on a busy slot: 409 → "Salva come provvisorio"', async ({ page }, testInfo) => {
     const mobile = isMobile(testInfo)
     await login(page, '/agenda')
@@ -372,7 +438,7 @@ test.describe('agenda', () => {
     const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
     await editor.getByRole('combobox', { name: 'Cliente' }).fill('chiara')
     await page.getByRole('option', { name: /Chiara Marino/ }).click()
-    await expect(editor.getByLabel('Servizio')).toHaveValue(ids.personal)
+    await expectSelectValue(editor.getByLabel('Servizio'), ids.personal)
     await expect(editor.getByTestId('editor-conflicts')).toBeVisible()
     await editor.getByRole('button', { name: 'Programma' }).click()
     const alert = page.getByRole('alertdialog', { name: 'Orario non disponibile' })

@@ -21,7 +21,7 @@ import {
   paymentMethodLabel,
 } from '@/features/agenda/domain/payment'
 import { fullName } from '@/features/clients/domain/search'
-import { Field, FormSection, NativeSelect, SwitchRow } from '@/features/clients/form'
+import { Field, FormSection, FormSelect, SwitchRow } from '@/features/clients/form'
 import { useAllClients } from '@/features/clients/useClients'
 import { byServiceName } from '@/features/services/domain/search'
 import { useServices } from '@/features/services/useServices'
@@ -550,7 +550,7 @@ function PackageEditorForm({
                 )
               }
             >
-              <NativeSelect
+              <FormSelect
                 id={ids.serviceId}
                 value={values.serviceId ?? ''}
                 aria-invalid={!!errors.serviceId}
@@ -567,7 +567,7 @@ function PackageEditorForm({
                     {item.name}
                   </option>
                 ))}
-              </NativeSelect>
+              </FormSelect>
             </Field>
           </>
         )}
@@ -729,7 +729,7 @@ function PackageEditorForm({
           />
         </Field>
         <Field label={t('editor.fields.paymentMethod')} htmlFor={ids.method}>
-          <NativeSelect
+          <FormSelect
             id={ids.method}
             value={values.paymentMethod}
             onChange={(event) => {
@@ -742,7 +742,7 @@ function PackageEditorForm({
                 {paymentMethodLabel(method)}
               </option>
             ))}
-          </NativeSelect>
+          </FormSelect>
         </Field>
         <div className="space-y-2 px-4 py-3">
           <p id={ids.accounting} className="text-sm leading-snug font-medium">

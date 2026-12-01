@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, expectNoA11yViolations, isMobile, login, shot, test } from './fixtures'
+import { expect, expectNoA11yViolations, expectOptions, isMobile, login, pickOption, shot, test } from './fixtures'
 
 const rows = (page: Page) => page.getByTestId('package-row')
 const row = (page: Page, name: string) => rows(page).filter({ hasText: name })
@@ -74,12 +74,25 @@ test.describe('pacchetti', () => {
 
     await pickClient(page, editor, 'lorenzo', 'Lorenzo Ricci')
     const service = editor.getByLabel('Servizio')
-    await expect(service.locator('option')).toHaveText([
-      'Seleziona un servizio',
-      'Personal training',
-      'Pilates',
-    ])
-    await service.selectOption({ label: 'Personal training' })
+    await expectOptions(service, ['Personal training', 'Pilates'])
+    // Regression: inside the editor (mobile drawer, desktop dialog) the list opens right under
+    // its field, left-aligned and at least as wide, not at the top-left of the viewport.
+    // Measured before opening: while the list is open the rest of the page is aria-hidden.
+    const field = await service.boundingBox()
+    await service.click()
+    const list = page.getByRole('listbox')
+    await expect(list).toBeVisible()
+    await page.waitForTimeout(250) // entry animation (zoom 0.97 → 1)
+    const popup = await list.boundingBox()
+    if (!field || !popup) throw new Error('not rendered')
+    expect(popup.y).toBeGreaterThanOrEqual(field.y + field.height)
+    expect(popup.y - (field.y + field.height)).toBeLessThanOrEqual(16)
+    expect(Math.abs(popup.x - field.x)).toBeLessThanOrEqual(2)
+    expect(popup.width).toBeGreaterThanOrEqual(field.width - 2)
+    await shot(page, testInfo, 'package-editor-service-open')
+    await page.keyboard.press('Escape')
+    await expect(list).toBeHidden()
+    await pickOption(service, { label: 'Personal training' })
     await expect(editor.getByLabel('Lezioni incluse')).toHaveValue('10')
     await editor.getByLabel('Prezzo totale del pacchetto (€)').fill('350')
     await shot(page, testInfo, 'package-editor')
@@ -102,7 +115,7 @@ test.describe('pacchetti', () => {
     await expect(editor.getByRole('radio', { name: 'A tempo' })).toBeChecked()
     await expect(editor.getByLabel('Lezioni incluse')).toHaveCount(0)
     await pickClient(page, editor, 'chiara', 'Chiara Marino')
-    await editor.getByLabel('Servizio').selectOption({ label: 'Pilates' })
+    await pickOption(editor.getByLabel('Servizio'), { label: 'Pilates' })
     await editor.getByRole('radio', { name: '6 mesi' }).click()
     // Start today + 6 months (clamped to the month end), formatted like the app.
     const expected = await page.evaluate(() => {

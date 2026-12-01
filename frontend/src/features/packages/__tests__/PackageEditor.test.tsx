@@ -5,6 +5,7 @@ import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
 import { addMonthsLocal, formatDay, toLocalDate, todayLocalDate } from '@/lib/dates'
 import { capturePurchases, renderPackages } from './helpers'
+import { optionLabels, pickOption } from '@/test/select'
 
 const MONEY_ERROR =
   'Importo non valido: usare al massimo due decimali, senza separatori delle migliaia.'
@@ -73,11 +74,9 @@ describe('PackageEditor', () => {
     )
 
     const service = within(dialog).getByLabelText('Servizio')
-    const options = within(service)
-      .getAllByRole('option')
-      .map((option) => option.textContent)
-    expect(options).toEqual(['Seleziona un servizio', 'Personal training', 'Pilates'])
-    await user.selectOptions(service, 'Personal training')
+    const options = await optionLabels(user, service)
+    expect(options).toEqual(['Personal training', 'Pilates'])
+    await pickOption(user, service, 'Personal training')
 
     expect(within(dialog).getByLabelText('Lezioni incluse')).toHaveValue('10')
     await user.click(within(dialog).getByRole('button', { name: '5 lezioni' }))
@@ -88,7 +87,7 @@ describe('PackageEditor', () => {
       todayLocalDate(),
     )
     // Card → "Bianco" (the method drives the accounting until touched).
-    await user.selectOptions(within(dialog).getByLabelText('Modalità di pagamento'), 'CARD')
+    await pickOption(user, within(dialog).getByLabelText('Modalità di pagamento'), 'CARD')
     expect(within(dialog).getByRole('radio', { name: 'Bianco' })).toBeChecked()
     await user.type(within(dialog).getByLabelText('Prezzo totale del pacchetto (€)'), '400')
     await user.click(within(dialog).getByRole('button', { name: 'Registra' }))
@@ -134,7 +133,7 @@ describe('PackageEditor', () => {
     expect(within(dialog).getByRole('radio', { name: 'A tempo' })).toBeChecked()
     expect(within(dialog).queryByLabelText('Lezioni incluse')).not.toBeInTheDocument()
     expect(within(dialog).getByLabelText('Data di avvio')).toBeInTheDocument()
-    await user.selectOptions(within(dialog).getByLabelText('Servizio'), 'Pilates')
+    await pickOption(user, within(dialog).getByLabelText('Servizio'), 'Pilates')
     await user.click(within(dialog).getByRole('radio', { name: '3 mesi' }))
     const lastDay = toLocalDate(addMonthsLocal(new Date(), 3))
     expect(within(dialog).getByTestId('time-expiry')).toHaveTextContent(formatDay(lastDay))

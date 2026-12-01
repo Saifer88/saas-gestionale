@@ -5,6 +5,7 @@ import { getDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
 import { renderCourses } from './helpers'
+import { optionLabels, pickOption } from '@/test/select'
 
 const PILATES_COURSE = seedIds.courses.pilates
 
@@ -19,7 +20,7 @@ describe('CourseEditor', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Modifica corso' })
     const service = await within(dialog).findByLabelText('Servizio')
     expect(service).toBeDisabled()
-    expect(service).toHaveDisplayValue('Pilates')
+    expect(service).toHaveTextContent('Pilates')
     expect(
       within(dialog).getByText('Il servizio non si può cambiare finché ci sono iscritti.'),
     ).toBeInTheDocument()
@@ -53,17 +54,13 @@ describe('CourseEditor', () => {
 
     const service = within(dialog).getByLabelText('Servizio')
     // Active services only.
-    expect(
-      within(service)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Seleziona un servizio', 'Personal training', 'Pilates'])
+    expect(await optionLabels(user, service)).toEqual(['Personal training', 'Pilates'])
     await user.type(within(dialog).getByLabelText('Nome del corso'), 'Pilates del venerdì')
     await user.click(within(dialog).getByRole('radio', { name: 'Venerdì' }))
     fireEvent.change(within(dialog).getByLabelText('Ora di inizio'), {
       target: { value: '07:30' },
     })
-    await user.selectOptions(service, 'Pilates')
+    await pickOption(user, service, 'Pilates')
     await user.click(within(dialog).getByRole('button', { name: 'Aumenta la durata' }))
     await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
 

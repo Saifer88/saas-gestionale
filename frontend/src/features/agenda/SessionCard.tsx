@@ -14,7 +14,7 @@ import { MoneyText } from '@/components/app/MoneyText'
 import { cn } from '@/lib/cn'
 import { sessionStatusLabel } from './domain/status'
 import { timeRange } from './format'
-import { directBlack, slotTitle, statusTone } from './slot'
+import { slotTitle, statusTone } from './slot'
 import { slotPeople, useSessionActions, type AgendaLookups } from './useAgenda'
 
 interface SessionCardProps {
@@ -26,8 +26,8 @@ interface SessionCardProps {
 
 /**
  * Mobile session card (Swift `itemRow` + `CalendarSessionRow`): complete button, time and
- * title, participants with what they pay (price + "Pagato" toggle chip, or "Pacchetto ·
- * Pagato" for package users), "Nero"/"Bianco" chip, provisional confirm, conflict warning,
+ * title, participants with what they pay (Nero/Bianco label + price + paid toggle, or the
+ * package icon for package users), provisional confirm, conflict warning,
  * notes. The whole card opens the detail; its controls sit above
  * the stretched open button.
  */
@@ -38,7 +38,6 @@ export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProp
   const title = slotTitle(slot, lookups)
   const time = timeRange(slot.start, slot.end)
   const status = slot.status ?? 'PLANNED'
-  const black = slot.participants ? directBlack(slot.participants) : null
   const busy = actions.isPending
   const completing = actions.pending?.type === 'complete'
   const openDetails = [title, people.map((p) => p.name).join(', '), sessionStatusLabel(status)]
@@ -52,7 +51,8 @@ export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProp
       data-status={status}
       aria-busy={busy || undefined}
       className={cn(
-        'relative flex gap-1 rounded-2xl border py-1.5 pr-1.5 pl-1 shadow-card transition-colors duration-150',
+        // pr-3: the right icons sit 12px from the edge, like the complete circle on the left.
+        'relative flex gap-1 rounded-2xl border py-1.5 pr-3 pl-1 shadow-card transition-colors duration-150',
         statusTone(slot),
         slot.courseId && 'border-l-4 border-l-info-soft',
       )}
@@ -118,12 +118,11 @@ export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProp
                 <span className="truncate">{title}</span>
               </span>
             )}
-            {status !== 'PLANNED' && (
+            {status !== 'PLANNED' && status !== 'COMPLETED' && (
               <span
                 className={cn(
                   'rounded-full px-2 py-0.5 text-xs font-semibold',
                   'bg-card ring-1 ring-inset',
-                  status === 'COMPLETED' && 'text-success ring-success/40',
                   status === 'PROVISIONAL' && 'text-warning ring-warning/45',
                   status === 'NO_SHOW' && 'text-muted-foreground ring-border',
                 )}
@@ -132,22 +131,6 @@ export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProp
               </span>
             )}
           </p>
-          {black !== null && (
-            <span className="-my-2.5 -mr-1 flex shrink-0">
-              <AccountingDot
-                black={black}
-                disabled={busy}
-                onToggle={() => {
-                  void actions.run({
-                    type: 'black',
-                    id: slot.id,
-                    participants: slot.participants ?? [],
-                    black: !black,
-                  })
-                }}
-              />
-            </span>
-          )}
         </div>
         <ul className="mt-1 space-y-0.5">
           {people.map((person) => {
@@ -166,6 +149,7 @@ export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProp
                   <PackagePaidBadge />
                 ) : participant ? (
                   <>
+                    <AccountingLabel black={participant.black} />
                     <MoneyText cents={participant.priceCents} tone="muted" className="text-sm" />
                     <PaidToggle
                       participant={participant}
@@ -265,7 +249,7 @@ export function PaidToggle({
           'grid size-7 place-items-center rounded-full transition-colors duration-150 ease-out motion-reduce:transition-none',
           paid
             ? 'bg-success text-success-foreground'
-            : 'border-2 border-muted-foreground bg-card text-muted-foreground',
+            : 'border-2 border-warning bg-card text-warning',
         )}
       >
         {paid ? (
@@ -309,44 +293,50 @@ export function PackagePaidBadge({ label }: { label?: string }) {
   )
 }
 /**
- * Accounting of the direct payers, icon only: white disc = Bianco, black disc = Nero (the Swift
- * dot); tap switches it. `showLabel` adds the word beside the disc (detail sheet).
+ * Accounting of a direct payer, read-only (it is chosen in the appointment editor). A small
+ * rounded square, never a circle, so it cannot be read as a checkbox/radio: dark "N" = Nero,
+ * light "B" = Bianco (letter + fill + border, never colour alone). `showLabel` adds the word.
  */
-export function AccountingDot({
+export function AccountingLabel({
   black,
-  disabled,
-  onToggle,
   showLabel = false,
+  size = 'md',
+  className,
 }: {
   black: boolean
-  disabled?: boolean
-  onToggle: () => void
   showLabel?: boolean
+  size?: 'md' | 'sm'
+  className?: string
 }) {
   const { t } = useTranslation('agenda')
   return (
-    <button
-      type="button"
+    <span
+      role="img"
       data-testid="accounting-dot"
       data-black={black}
-      disabled={disabled}
       aria-label={black ? t('card.accountingBlack') : t('card.accountingWhite')}
-      title={black ? t('card.accountingHelpBlack') : t('card.accountingHelpWhite')}
-      onClick={onToggle}
-      className={cn(HIT, showLabel ? 'h-11 gap-2 rounded-xl px-2' : 'size-11')}
+      title={black ? t('card.blackLabel') : t('card.whiteLabel')}
+      className={cn('inline-flex shrink-0 items-center gap-1.5', className)}
     >
       <span
         aria-hidden="true"
         className={cn(
-          'size-[1.125rem] shrink-0 rounded-full border-2 transition-colors duration-150 ease-out motion-reduce:transition-none',
-          black ? 'border-white/75 bg-[#111111]' : 'border-[#111111]/70 bg-white',
+          'grid place-items-center border leading-none font-bold',
+          size === 'sm'
+            ? 'size-4 rounded-[0.25rem] text-[0.625rem]'
+            : 'size-5 rounded-[0.3125rem] text-[0.6875rem]',
+          black
+            ? 'border-white/75 bg-[#111111] text-white'
+            : 'border-[#111111]/70 bg-white text-[#111111]',
         )}
-      />
+      >
+        {black ? 'N' : 'B'}
+      </span>
       {showLabel && (
         <span aria-hidden="true" className="text-sm font-medium">
           {black ? t('card.blackLabel') : t('card.whiteLabel')}
         </span>
       )}
-    </button>
+    </span>
   )
 }

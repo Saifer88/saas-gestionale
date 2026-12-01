@@ -9,6 +9,7 @@ import { API } from '@/mocks/handlers/utils'
 import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
 import { captureRequests, renderAgenda } from './helpers'
+import { pickOption } from '@/test/select'
 
 const { sessions: ids, packages, clients, services } = seedIds
 
@@ -54,13 +55,16 @@ describe('AgendaPage — phone day view', () => {
     expect(elenaPaid).toHaveAttribute('aria-pressed', 'false')
     // Giulia and Matteo use a package: paid automatically.
     expect(within(group).getAllByTestId('package-paid')).toHaveLength(2)
-    expect(within(group).getByRole('button', { name: 'Contabilità: nero' })).toHaveAttribute(
+    // Accounting is a read-only label per direct payer (not a button).
+    expect(within(group).getByRole('img', { name: 'Contabilità: nero' })).toHaveAttribute(
       'data-black',
       'true',
     )
+    expect(within(group).getAllByTestId('accounting-dot')).toHaveLength(1)
     expect(
-      within(card(ids.lorenzoProvisional)).getByRole('button', { name: 'Contabilità: bianco' }),
+      within(card(ids.lorenzoProvisional)).getByRole('img', { name: 'Contabilità: bianco' }),
     ).toHaveAttribute('data-black', 'false')
+    expect(within(group).queryByRole('button', { name: /Contabilità/ })).not.toBeInTheDocument()
     // Empty hours offer a quick "+".
     expect(
       screen.getByRole('button', { name: 'Nuovo appuntamento alle 07:00' }),
@@ -85,13 +89,13 @@ describe('AgendaPage — phone day view', () => {
     await waitFor(() => {
       expect(screen.getAllByTestId('session-card').length).toBeGreaterThanOrEqual(4)
     })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Stato' }), 'PROVISIONAL')
+    await pickOption(user, screen.getByRole('combobox', { name: 'Stato' }), 'PROVISIONAL')
     await waitFor(() => {
       expect(screen.getAllByTestId('session-card').map((c) => c.dataset.sessionId)).toEqual([
         ids.lorenzoProvisional,
       ])
     })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Stato' }), '')
+    await pickOption(user, screen.getByRole('combobox', { name: 'Stato' }), '')
     await user.click(screen.getByRole('button', { name: 'Cerca cliente o servizio' }))
     await user.type(screen.getByRole('searchbox', { name: 'Cliente o servizio' }), 'martína')
     await waitFor(() => {
@@ -239,7 +243,7 @@ describe('AgendaPage — desktop week grid', () => {
     })
   })
 
-  it('shows payment badges and offers paid / accounting actions in the context menu', async () => {
+  it('shows payment badges and offers the paid action in the context menu (accounting is read-only)', async () => {
     const user = userEvent.setup()
     renderAgenda('/agenda', { desktop: true })
     const blocks = await screen.findAllByTestId('session-block')
@@ -259,13 +263,8 @@ describe('AgendaPage — desktop week grid', () => {
     })
 
     fireEvent.contextMenu(block(ids.lorenzoProvisional))
-    await user.click(await screen.findByRole('menuitem', { name: 'Imposta Nero' }))
-    await waitFor(() => {
-      const lorenzoParticipant = getDb().participants.find(
-        (p) => p.sessionId === ids.lorenzoProvisional,
-      )
-      expect(lorenzoParticipant?.black).toBe(true)
-    })
+    await screen.findByRole('menuitem', { name: 'Apri' })
+    expect(screen.queryByRole('menuitem', { name: /Imposta/ })).not.toBeInTheDocument()
   })
 
   it('a package-only block has no paid action', async () => {

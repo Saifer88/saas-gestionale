@@ -80,13 +80,13 @@ describe('toSessionDraftDto', () => {
           black: true,
         },
         {
-          // With a package the (disabled) price field is still sent, like Swift.
+          // With a package there is neither price nor accounting: 0 and Bianco are sent.
           clientId: 'c-2',
-          priceCents: 5000,
+          priceCents: 0,
           packageId: 'pkg-2',
           paymentMethod: 'CASH',
           paid: false,
-          black: true,
+          black: false,
         },
       ],
     })
@@ -114,6 +114,30 @@ describe('toSessionDraftDto', () => {
       ['CARD', true, true],
       ['CARD', false, false],
     ])
+  })
+
+  it('per participant: an explicit Bianco/Nero wins over the payment method default', () => {
+    const [first] = values().participants
+    if (!first) throw new Error('fixture')
+    const other = { ...emptyParticipant(), clientId: 'c-3', price: '40,00' }
+    const participants = [{ ...first, black: false }, other]
+    // Cash: the untouched participant follows the method (Nero), the chosen one stays Bianco.
+    expect(
+      toSessionDraftDto(values({ participants }), 'PLANNED').participants?.map((p) => p.black),
+    ).toEqual([false, true])
+    // Card: the default becomes Bianco; an explicit Nero is kept.
+    expect(
+      toSessionDraftDto(
+        values({ paymentMethod: 'CARD', participants: [{ ...first, black: true }, other] }),
+        'PLANNED',
+      ).participants?.map((p) => p.black),
+    ).toEqual([true, false])
+  })
+
+  it('a new participant follows the method until chosen (black: null)', () => {
+    expect(newSessionValues(null, 'c-1', new Date(2025, 2, 12, 9, 0)).participants[0]?.black).toBe(
+      null,
+    )
   })
 })
 

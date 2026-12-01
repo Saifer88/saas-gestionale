@@ -5,6 +5,7 @@ import { getDb, mutateDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
 import { addEmptyCourse, renderCourses } from './helpers'
+import { optionLabels, selectValue } from '@/test/select'
 
 const { clients, packages, services } = seedIds
 
@@ -68,13 +69,11 @@ describe('EnrollSheet', () => {
     await user.type(combobox, 'giulia')
     await user.click(await screen.findByRole('option', { name: /Giulia Esposito/ }))
     const select = within(dialog).getByLabelText('Pacchetto')
-    const labels = within(select)
-      .getAllByRole('option')
-      .map((option) => option.textContent)
+    const labels = await optionLabels(user, select)
     expect(labels).toHaveLength(2)
     expect(labels[0]).toMatch(/^A tempo · fino al /)
     expect(labels[1]).toMatch(/^Pacchetto da 5 · /)
-    expect(select).toHaveValue(packages.giulia)
+    expect(selectValue(select)).toBe(packages.giulia)
 
     await user.click(within(dialog).getByRole('button', { name: 'Iscrivi' }))
     await waitFor(() => {

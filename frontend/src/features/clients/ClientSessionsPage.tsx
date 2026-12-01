@@ -23,7 +23,7 @@ import { cn } from '@/lib/cn'
 import { formatDay, formatLocalDateTime, formatTime, parseLocalDateTime } from '@/lib/dates'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { fullName } from './domain/search'
-import { NativeSelect } from './form'
+import { FormSelect } from './form'
 import { useClient } from './useClients'
 
 const STATUS_PARAM = 'stato'
@@ -277,7 +277,7 @@ export function ClientSessionsPage() {
           <label htmlFor={selectId} className="shrink-0 text-[0.9375rem] font-medium">
             {t('sessions.status')}
           </label>
-          <NativeSelect
+          <FormSelect
             id={selectId}
             value={status ?? ''}
             onChange={(event) => {
@@ -292,7 +292,7 @@ export function ClientSessionsPage() {
                 {sessionStatusLabel(option)}
               </option>
             ))}
-          </NativeSelect>
+          </FormSelect>
         </div>
       </PageHeader>
       <div className="mx-auto max-w-[1200px] px-4 pb-6 lg:px-8">

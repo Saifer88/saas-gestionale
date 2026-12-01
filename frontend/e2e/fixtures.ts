@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test as base, type Page, type TestInfo } from '@playwright/test'
+import { expect, test as base, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -47,3 +47,41 @@ export async function expectNoA11yViolations(page: Page) {
 
 export const test = base
 export { expect }
+
+/*
+ * FormSelect (the app's dropdown, Radix Select): the trigger is a `combobox` button named by
+ * its <label>; the options exist only while the list is open.
+ */
+
+/** The open list of a FormSelect. */
+function openListOf(page: Page) {
+  return page.getByRole('listbox')
+}
+
+/** Asserts the current value of a FormSelect (what `select.value` was). */
+export async function expectSelectValue(trigger: Locator, value: string) {
+  await expect(trigger).toHaveAttribute('data-value', value)
+}
+
+/** Opens the list, checks the option labels in order, closes it with Escape. */
+export async function expectOptions(trigger: Locator, labels: (string | RegExp)[]) {
+  const page = trigger.page()
+  await trigger.click()
+  const list = openListOf(page)
+  await expect(list.getByRole('option')).toHaveText(labels)
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
+}
+
+/** Picks an option by `{ label }` (accessible name) or `{ value }` (like `selectOption`). */
+export async function pickOption(trigger: Locator, choice: { label: string } | { value: string }) {
+  const page = trigger.page()
+  await trigger.click()
+  const list = openListOf(page)
+  const option =
+    'label' in choice
+      ? list.getByRole('option', { name: choice.label, exact: true })
+      : list.locator(`[role="option"][data-value="${choice.value}"]`)
+  await option.click()
+  await expect(list).toBeHidden()
+}

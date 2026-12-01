@@ -31,7 +31,7 @@ import {
 import { findDuplicates } from './domain/duplicates'
 import { rateOptions } from './domain/preferences'
 import { fullName } from './domain/search'
-import { Field, FormSection, NativeSelect, SwitchRow } from './form'
+import { Field, FormSection, FormSelect, SwitchRow } from './form'
 import {
   allClientsQuery,
   fetchAllClients,
@@ -365,7 +365,7 @@ function ClientEditorForm({
         ) : (
           <>
             <Field label={t('editor.fields.preferredService')} htmlFor={ids.service}>
-              <NativeSelect
+              <FormSelect
                 id={ids.service}
                 value={serviceId ?? ''}
                 disabled={!services}
@@ -389,11 +389,11 @@ function ClientEditorForm({
                     {services ? t('editor.serviceUnavailable') : t('common:status.loading')}
                   </option>
                 )}
-              </NativeSelect>
+              </FormSelect>
             </Field>
             {serviceId && (
               <Field label={t('editor.fields.preferredRate')} htmlFor={ids.rate}>
-                <NativeSelect
+                <FormSelect
                   id={ids.rate}
                   value={rateId ?? ''}
                   disabled={!services}
@@ -414,7 +414,7 @@ function ClientEditorForm({
                   {rateId && !rates.some((rate) => rate.id === rateId) && (
                     <option value={rateId}>{t('editor.rateUnavailable')}</option>
                   )}
-                </NativeSelect>
+                </FormSelect>
               </Field>
             )}
             {noActiveServices && (

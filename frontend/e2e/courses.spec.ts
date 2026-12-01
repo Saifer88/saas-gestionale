@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, expectNoA11yViolations, isMobile, login, shot, test } from './fixtures'
+import { expect, expectNoA11yViolations, expectSelectValue, isMobile, login, pickOption, shot, test } from './fixtures'
 
 /** Seed ids (src/mocks/seed.ts `seedIds`). */
 const ids = {
@@ -74,7 +74,7 @@ test.describe('corsi', () => {
     await editor.getByLabel('Nome del corso').fill('Pilates del venerdì')
     await editor.getByRole('radio', { name: 'Venerdì' }).click()
     await editor.getByLabel('Ora di inizio').fill('07:00')
-    await editor.getByLabel('Servizio', { exact: true }).selectOption({ label: 'Pilates' })
+    await pickOption(editor.getByLabel('Servizio', { exact: true }), { label: 'Pilates' })
     await editor.getByLabel('Luogo').fill('Sala piccola')
     await shot(page, testInfo, 'course-editor')
     await expectNoA11yViolations(page)
@@ -100,8 +100,8 @@ test.describe('corsi', () => {
     await page.getByRole('option', { name: /Giulia Esposito/ }).click()
     await expect(enroll.getByTestId('client-combobox-selected')).toContainText('Giulia Esposito')
     const pkg = enroll.getByLabel('Pacchetto')
-    await expect(pkg).toHaveValue(ids.giuliaPackage)
-    await expect(pkg.locator('option:checked')).toHaveText(/^A tempo · fino al /)
+    await expectSelectValue(pkg, ids.giuliaPackage)
+    await expect(pkg).toHaveText(/^A tempo · fino al /)
     await shot(page, testInfo, 'course-enroll')
     await expectNoA11yViolations(page)
     await enroll.getByRole('button', { name: 'Iscrivi' }).click()

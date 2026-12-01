@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   CircleDollarSign,
   Clock,
-  Contrast,
   Dumbbell,
   Euro,
   ExternalLink,
@@ -40,8 +39,9 @@ import {
 } from './domain/layout'
 import { sameDay, touchesDay } from './domain/period'
 import { sessionPayment } from './domain/participantPayment'
-import { directBlack, HATCH, slotTitle, statusTone, useBlockLabel } from './slot'
+import { HATCH, slotTitle, statusTone, useBlockLabel } from './slot'
 import { timeRange } from './format'
+import { AccountingLabel } from './SessionCard'
 import { slotPeople, useSessionActions, type AgendaLookups } from './useAgenda'
 import { targetStart, useDragReschedule, type DragState } from './useDragReschedule'
 
@@ -477,7 +477,6 @@ function SessionBlock({
   const short = (style.height as number) < 44
   const participants = slot.participants ?? []
   const payment = slot.participants ? sessionPayment(participants) : null
-  const black = slot.participants ? directBlack(participants) : null
   const directPayers = participants.filter((p) => p.packageId === null)
   const soleDirect = directPayers.length === 1 ? directPayers[0] : undefined
   const badges = !short && !narrow && payment !== null && participants.length > 0
@@ -567,7 +566,7 @@ function SessionBlock({
                     'grid size-4 place-items-center rounded-full',
                     payment.allPaid
                       ? 'bg-success text-success-foreground'
-                      : 'border-[1.5px] border-muted-foreground text-muted-foreground',
+                      : 'border-[1.5px] border-warning text-warning',
                   )}
                 >
                   {payment.allPaid ? (
@@ -576,17 +575,9 @@ function SessionBlock({
                     <Euro className="size-2.5" strokeWidth={2.5} aria-hidden="true" />
                   )}
                 </span>
-                {black !== null && (
-                  <span
-                    role="img"
-                    aria-label={black ? t('card.accountingBlack') : t('card.accountingWhite')}
-                    data-black={black}
-                    className={cn(
-                      'size-3.5 rounded-full border-[1.5px]',
-                      black ? 'border-white/75 bg-[#111111]' : 'border-[#111111]/70 bg-white',
-                    )}
-                  />
-                )}
+                {directPayers.map((participant) => (
+                  <AccountingLabel key={participant.id} black={participant.black} size="sm" />
+                ))}
               </span>
             )}
             <span className="sr-only">
@@ -638,17 +629,6 @@ function SessionBlock({
             >
               <CircleDollarSign aria-hidden="true" />
               {soleDirect.paid ? t('menu.markUnpaid') : t('menu.markPaid')}
-            </ContextMenuItem>
-          )}
-          {black !== null && (
-            <ContextMenuItem
-              disabled={actions.isPending}
-              onSelect={() => {
-                void actions.run({ type: 'black', id: slot.id, participants, black: !black })
-              }}
-            >
-              <Contrast aria-hidden="true" />
-              {black ? t('menu.setWhite') : t('menu.setBlack')}
             </ContextMenuItem>
           )}
           {canReschedule(status) && (

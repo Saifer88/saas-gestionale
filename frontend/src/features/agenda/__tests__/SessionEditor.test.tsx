@@ -6,6 +6,7 @@ import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
 import { toLocalDate } from '@/lib/dates'
 import { captureRequests, renderAgenda } from './helpers'
+import { optionLabels, pickOption, selectValue } from '@/test/select'
 
 afterEach(() => {
   server.events.removeAllListeners()
@@ -16,10 +17,8 @@ const { clients, services, packages } = seedIds
 const sessionPosts = (requests: ReturnType<typeof captureRequests>) =>
   requests.filter((r) => r.method === 'POST' && r.path === '/api/agenda/sessions')
 
-const optionTexts = (select: HTMLElement) =>
-  within(select)
-    .getAllByRole('option')
-    .map((option) => option.textContent.replace(/\s/g, ' '))
+const optionTexts = async (user: ReturnType<typeof userEvent.setup>, select: HTMLElement) =>
+  (await optionLabels(user, select)).map((label) => label.replace(/\s/g, ' '))
 
 async function openNew(path = '/agenda?appuntamento=new') {
   const user = userEvent.setup()
@@ -59,22 +58,23 @@ describe('SessionEditor', () => {
     )
     const service = await within(dialog).findByLabelText('Servizio')
     await waitFor(() => {
-      expect(service).toHaveValue(services.personal)
+      expect(selectValue(service)).toBe(services.personal)
     })
     const pkg = within(dialog).getByLabelText('Pacchetto in uso')
     // Proposal: Martina's snapshot package, the only Personal package she can use.
     await waitFor(() => {
-      expect(pkg).toHaveValue(packages.martina)
+      expect(selectValue(pkg)).toBe(packages.martina)
     })
-    expect(optionTexts(pkg)).toEqual(['No', 'Pacchetto da 10 · 400,00 € · 6 residui'])
-    expect(within(dialog).getByLabelText('Prezzo concordato (€)')).toBeDisabled()
+    expect(await optionTexts(user, pkg)).toEqual(['No', 'Pacchetto da 10 · 400,00 € · 6 residui'])
+    expect(within(dialog).queryByLabelText('Prezzo concordato (€)')).not.toBeInTheDocument()
+    expect(within(dialog).queryByTestId('participant-accounting')).not.toBeInTheDocument()
 
-    await user.selectOptions(service, services.pilates)
+    await pickOption(user, service, services.pilates)
     expect(
       await within(dialog).findByText('Il pacchetto non è valido per il nuovo servizio: rimosso.'),
     ).toBeInTheDocument()
-    expect(pkg).toHaveValue('')
-    expect(optionTexts(pkg)).toEqual(['No'])
+    expect(selectValue(pkg)).toBe('')
+    expect(await optionTexts(user, pkg)).toEqual(['No'])
     expect(within(dialog).getByLabelText('Prezzo concordato (€)')).toBeEnabled()
   })
 
@@ -88,9 +88,11 @@ describe('SessionEditor', () => {
     )
     const service = await within(dialog).findByLabelText('Servizio')
     await waitFor(() => {
-      expect(service).toHaveValue(services.personal)
+      expect(selectValue(service)).toBe(services.personal)
     })
-    expect(optionTexts(within(dialog).getByLabelText('Pacchetto in uso'))).toEqual(['No'])
+    expect(await optionTexts(user, within(dialog).getByLabelText('Pacchetto in uso'))).toEqual([
+      'No',
+    ])
     expect(
       within(dialog).getByText('Nessun pacchetto utilizzabile per questo servizio e questa data.'),
     ).toBeInTheDocument()
@@ -107,7 +109,7 @@ describe('SessionEditor', () => {
       /Chiara Marino/,
     )
     await waitFor(() => {
-      expect(within(dialog).getByLabelText('Servizio')).toHaveValue(services.personal)
+      expect(selectValue(within(dialog).getByLabelText('Servizio'))).toBe(services.personal)
     })
     // The preset start of the "+" wins over the proposal.
     expect(within(dialog).getByLabelText('Data')).toHaveValue(today)
@@ -157,7 +159,7 @@ describe('SessionEditor', () => {
       /Lorenzo Ricci/,
     )
     await waitFor(() => {
-      expect(within(dialog).getByLabelText('Servizio')).toHaveValue(services.personal)
+      expect(selectValue(within(dialog).getByLabelText('Servizio'))).toBe(services.personal)
     })
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi partecipante' }))
     const row = await within(dialog).findByTestId('participant-row')
@@ -169,7 +171,23 @@ describe('SessionEditor', () => {
     )
     fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2030-01-07' } })
     fireEvent.change(within(dialog).getByLabelText('Ora di inizio'), { target: { value: '16:00' } })
-    await user.selectOptions(within(dialog).getByLabelText('Modalità di pagamento'), 'CARD')
+    // Each direct payer has its own Bianco/Nero choice, defaulting from the method (cash = Nero).
+    const accounting = within(dialog).getAllByTestId('participant-accounting')
+    expect(accounting).toHaveLength(2)
+    for (const group of accounting) {
+      expect(within(group).getByRole('radio', { name: 'Nero' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      )
+    }
+    // Lorenzo is set to Nero explicitly: switching to card keeps it; Elena follows the method.
+    await user.click(within(accounting[0]!).getByRole('radio', { name: 'Bianco' }))
+    await user.click(within(accounting[0]!).getByRole('radio', { name: 'Nero' }))
+    await pickOption(user, within(dialog).getByLabelText('Modalità di pagamento'), 'CARD')
+    expect(within(accounting[1]!).getByRole('radio', { name: 'Bianco' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
     await user.click(within(dialog).getByRole('button', { name: 'Programma' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Nuovo appuntamento' })).not.toBeInTheDocument()
@@ -181,7 +199,7 @@ describe('SessionEditor', () => {
         clientId: clients.lorenzo,
         priceCents: 5000,
         paymentMethod: 'CARD',
-        black: false,
+        black: true,
       }),
       expect.objectContaining({
         clientId: clients.elena,
@@ -203,7 +221,7 @@ describe('SessionEditor', () => {
       /Lorenzo Ricci/,
     )
     await waitFor(() => {
-      expect(within(dialog).getByLabelText('Servizio')).toHaveValue(services.personal)
+      expect(selectValue(within(dialog).getByLabelText('Servizio'))).toBe(services.personal)
     })
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi partecipante' }))
     await user.click(within(dialog).getByRole('button', { name: 'Provvisorio' }))

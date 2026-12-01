@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { Field, FormSection, NativeSelect } from '@/features/clients/form'
+import { Field, FormSection, FormSelect } from '@/features/clients/form'
 import { byServiceName } from '@/features/services/domain/search'
 import { useServices } from '@/features/services/useServices'
 import { cn } from '@/lib/cn'
@@ -353,7 +353,7 @@ function CourseEditorForm({
             )
           }
         >
-          <NativeSelect
+          <FormSelect
             id={ids.serviceId}
             value={values.serviceId ?? ''}
             disabled={serviceLocked}
@@ -371,7 +371,7 @@ function CourseEditorForm({
                 {service.archived ? t('archivedService', { name: service.name }) : service.name}
               </option>
             ))}
-          </NativeSelect>
+          </FormSelect>
         </Field>
         <Field
           label={t('editor.fields.capacity')}

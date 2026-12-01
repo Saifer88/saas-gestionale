@@ -79,8 +79,6 @@
     "paidHelpOff": "{{name}}: segna come pagato.",
     "accountingBlack": "Contabilità: nero",
     "accountingWhite": "Contabilità: bianco",
-    "accountingHelpBlack": "Nero. Tocca per passare a bianco.",
-    "accountingHelpWhite": "Bianco. Tocca per passare a nero.",
     "pending": "Aggiornamento in corso"
   },
   "menu": {
@@ -90,9 +88,7 @@
     "move": "Sposta",
     "delete": "Elimina",
     "markPaid": "Segna come pagato",
-    "markUnpaid": "Segna come non pagato",
-    "setBlack": "Imposta Nero",
-    "setWhite": "Imposta Bianco"
+    "markUnpaid": "Segna come non pagato"
   },
   "totals": {
     "label": "Totali del periodo",
@@ -103,9 +99,6 @@
     "black": "Nero",
     "ratio": "Ripartizione: {{white}} percento bianco, {{black}} percento nero",
     "unavailable": "Importi non disponibili per questo periodo."
-  },
-  "actions": {
-    "blackPartial": "Non è stato possibile aggiornare: {{names}}. Gli altri partecipanti sono stati aggiornati."
   },
   "completion": {
     "expired": "Il pacchetto di {{name}} è scaduto: la lezione non può essere completata.",
@@ -133,8 +126,7 @@
       "durationValue": "{{count}} minuti",
       "service": "Servizio",
       "course": "Corso",
-      "noService": "Nessun servizio",
-      "accounting": "Contabilità"
+      "noService": "Nessun servizio"
     },
     "archivedClient": "{{name}} · archiviato",
     "packageLine": "1 lezione da pacchetto · nessun addebito singolo",
@@ -229,6 +221,7 @@
       "customPrice": "Prezzo personalizzato",
       "price": "Prezzo concordato (€)",
       "paymentMethod": "Modalità di pagamento",
+      "accounting": "Contabilità",
       "day": "Data",
       "time": "Ora di inizio",
       "duration": "Durata",

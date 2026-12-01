@@ -367,7 +367,6 @@ export type SessionAction =
     }
   | { type: 'status'; id: Uuid; status: SessionStatus }
   | { type: 'paid'; id: Uuid; participant: SessionParticipant }
-  | { type: 'black'; id: Uuid; participants: SessionParticipant[]; black: boolean }
   | { type: 'delete'; id: Uuid }
 
 function freshSession(queryClient: QueryClient, id: Uuid) {
@@ -387,7 +386,6 @@ export function useSessionActions(options: { onError?: (message: string) => void
   const queryClient = useQueryClient()
   const lookups = useAgendaLookups()
   const message = useAgendaErrorMessage()
-  const { t } = useTranslation('agenda')
   const mutation = useMutation({
     mutationFn: async (action: SessionAction): Promise<void> => {
       switch (action.type) {
@@ -415,29 +413,6 @@ export function useSessionActions(options: { onError?: (message: string) => void
             paid: !action.participant.paid,
           })
           return
-        case 'black': {
-          // One PUT per participant (no bulk endpoint): keep going after a failure, then tell
-          // the user exactly who was not updated instead of leaving a silent mixed state.
-          const failed: { name: string; error: unknown }[] = []
-          let updated = 0
-          for (const participant of action.participants) {
-            if (participant.packageId !== null) continue
-            try {
-              await updateParticipant(action.id, participant.id, {
-                ...participantDraftOf(participant),
-                black: action.black,
-              })
-              updated += 1
-            } catch (error) {
-              failed.push({ name: lookups.clientName(participant.clientId), error })
-            }
-          }
-          if (failed.length === 0) return
-          if (updated === 0) throw failed[0]?.error
-          throw new PrecheckError(
-            t('actions.blackPartial', { names: failed.map((f) => f.name).join(', ') }),
-          )
-        }
         case 'delete':
           await deleteSession(action.id)
           return

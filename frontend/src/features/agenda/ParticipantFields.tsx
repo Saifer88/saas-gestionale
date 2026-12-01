@@ -1,14 +1,17 @@
 import { UserMinus } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { LessonPackage, LocalDateTime, ServiceRate, Uuid } from '@/api/types'
+import type { LessonPackage, LocalDateTime, PaymentMethod, ServiceRate, Uuid } from '@/api/types'
 import { ClientCombobox } from '@/components/app/ClientCombobox'
+import { SegmentedControl } from '@/components/app/SegmentedControl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Field, FormSection, NativeSelect } from '@/features/clients/form'
+import { Field, FormSection, FormSelect } from '@/features/clients/form'
 import { compatiblePackages, packageLabel } from '@/features/packages/domain/status'
+import { tryParseMoney } from '@/lib/money'
 import { useAmountFormatter } from '@/privacy/usePrivacy'
 import { withPrice, withRate, type ParticipantValues } from './domain/draft'
+import { defaultsToBlack } from './domain/payment'
 
 interface BillingProps {
   participant: ParticipantValues
@@ -19,6 +22,8 @@ interface BillingProps {
   packages: readonly LessonPackage[]
   /** Session start used for the package rules (`null` while the inputs are invalid). */
   start: LocalDateTime | null
+  /** Session payment method: the Bianco/Nero default until the user chooses explicitly. */
+  paymentMethod: PaymentMethod
   priceError?: string
   disabled?: boolean
 }
@@ -35,12 +40,14 @@ export function ParticipantBilling({
   rates,
   packages,
   start,
+  paymentMethod,
   priceError,
   disabled = false,
 }: BillingProps) {
   const { t } = useTranslation('agenda')
   const formatAmount = useAmountFormatter()
   const id = useId()
+  const black = participant.black ?? defaultsToBlack(paymentMethod)
   const options = compatiblePackages({
     packages,
     clientId: participant.clientId,
@@ -61,14 +68,22 @@ export function ParticipantBilling({
         htmlFor={`${id}-package`}
         hint={packageHint ? <span id={`${id}-package-hint`}>{packageHint}</span> : undefined}
       >
-        <NativeSelect
+        <FormSelect
           id={`${id}-package`}
           value={participant.packageId ?? ''}
           disabled={disabled || (!serviceId && !participant.packageId)}
           aria-describedby={packageHint ? `${id}-package-hint` : undefined}
           data-testid="package-select"
           onChange={(event) => {
-            onChange({ ...participant, packageId: event.target.value || null })
+            const packageId = event.target.value || null
+            const next = { ...participant, packageId }
+            // Back to a direct payer: a zero price (package) returns to the rate price.
+            const rate = rates.find((r) => r.id === next.rateId) ?? rates[0]
+            onChange(
+              packageId === null && rate && (tryParseMoney(next.price) ?? 0) === 0
+                ? withRate(next, rate.id, rates)
+                : next,
+            )
           }}
         >
           <option value="">{t('editor.fields.noPackage')}</option>
@@ -77,11 +92,11 @@ export function ParticipantBilling({
               {packageLabel(pkg, formatAmount)}
             </option>
           ))}
-        </NativeSelect>
+        </FormSelect>
       </Field>
       {rates.length > 0 && participant.packageId === null && (
         <Field label={t('editor.fields.rate')} htmlFor={`${id}-rate`}>
-          <NativeSelect
+          <FormSelect
             id={`${id}-rate`}
             value={participant.rateId ?? ''}
             disabled={disabled}
@@ -95,30 +110,50 @@ export function ParticipantBilling({
                 {`${rate.name} · ${formatAmount(rate.priceCents)}`}
               </option>
             ))}
-          </NativeSelect>
+          </FormSelect>
         </Field>
       )}
-      <Field
-        label={t('editor.fields.price')}
-        htmlFor={`${id}-price`}
-        error={priceError}
-        errorId={`${id}-price-error`}
-      >
-        <Input
-          id={`${id}-price`}
-          value={participant.price}
-          inputMode="decimal"
-          autoComplete="off"
-          enterKeyHint="done"
-          className="tabular"
-          disabled={disabled || participant.packageId !== null}
-          aria-invalid={!!priceError}
-          aria-describedby={priceError ? `${id}-price-error` : undefined}
-          onChange={(event) => {
-            onChange(withPrice(participant, event.target.value, rates))
-          }}
-        />
-      </Field>
+      {participant.packageId === null && (
+        <>
+          <Field
+            label={t('editor.fields.price')}
+            htmlFor={`${id}-price`}
+            error={priceError}
+            errorId={`${id}-price-error`}
+          >
+            <Input
+              id={`${id}-price`}
+              value={participant.price}
+              inputMode="decimal"
+              autoComplete="off"
+              enterKeyHint="done"
+              className="tabular"
+              disabled={disabled}
+              aria-invalid={!!priceError}
+              aria-describedby={priceError ? `${id}-price-error` : undefined}
+              onChange={(event) => {
+                onChange(withPrice(participant, event.target.value, rates))
+              }}
+            />
+          </Field>
+          <div className="space-y-2 px-4 py-3" data-testid="participant-accounting">
+            <p id={`${id}-accounting`} className="text-sm leading-snug font-medium">
+              {t('editor.fields.accounting')}
+            </p>
+            <SegmentedControl
+              value={black ? 'black' : 'white'}
+              onValueChange={(choice) => {
+                onChange({ ...participant, black: choice === 'black' })
+              }}
+              options={[
+                { value: 'white', label: t('card.whiteLabel') },
+                { value: 'black', label: t('card.blackLabel') },
+              ]}
+              aria-labelledby={`${id}-accounting`}
+            />
+          </div>
+        </>
+      )}
     </>
   )
 }

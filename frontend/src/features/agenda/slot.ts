@@ -1,6 +1,6 @@
 /** Shared presentation helpers of Agenda slots (cards, grid blocks, month cells). */
 import { useTranslation } from 'react-i18next'
-import type { CalendarSlot, SessionParticipant } from '@/api/types'
+import type { CalendarSlot } from '@/api/types'
 import type { AgendaLookups } from './useAgenda'
 
 /** Hatched background of unavailability (Swift blocks, "Non disponibile"). */
@@ -33,14 +33,4 @@ export function statusTone(slot: CalendarSlot): string {
 /** Title of a session: course name for occurrences, else the service. */
 export function slotTitle(slot: CalendarSlot, lookups: AgendaLookups): string {
   return lookups.courseName(slot.courseId) || lookups.serviceName(slot.serviceId)
-}
-
-/**
- * Accounting of the participants paying directly (no package): `null` when every participant
- * uses a package (Swift hides the dot), `true` when they are all Nero.
- */
-export function directBlack(participants: readonly SessionParticipant[] | undefined) {
-  const direct = (participants ?? []).filter((p) => p.packageId === null)
-  if (direct.length === 0) return null
-  return direct.every((p) => p.black)
 }
