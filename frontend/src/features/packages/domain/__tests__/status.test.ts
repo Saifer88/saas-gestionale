@@ -1,4 +1,5 @@
 import type { LessonPackage } from '@/api/types'
+import { formatCents } from '@/lib/money'
 import {
   compatiblePackages,
   isAvailable,
@@ -8,6 +9,7 @@ import {
   remaining,
 } from '../status'
 
+const format = (cents: number) => formatCents(cents)
 const CLIENT = 'c1e00000-0000-4000-8000-000000000001'
 const OTHER_CLIENT = 'c1e00000-0000-4000-8000-000000000002'
 const PERSONAL = '5e700000-0000-4000-8000-000000000001'
@@ -114,13 +116,13 @@ describe('packageLabel', () => {
   it('formats LESSONS and TIME packages like Swift', () => {
     // Intl puts a no-break space before "€".
     const plain = (text: string) => text.replace(/\s/gu, ' ')
-    expect(plain(packageLabel(pkg()))).toBe('Pacchetto da 10 · 400,00 € · 6 residui')
-    expect(plain(packageLabel(pkg({ usedCredits: 9 })))).toBe(
+    expect(plain(packageLabel(pkg(), format))).toBe('Pacchetto da 10 · 400,00 € · 6 residui')
+    expect(plain(packageLabel(pkg({ usedCredits: 9 }), format))).toBe(
       'Pacchetto da 10 · 400,00 € · 1 residuo',
     )
-    expect(packageLabel(pkg({ kind: 'TIME', expiresOn: '2025-03-12T23:59:59' }))).toBe(
+    expect(packageLabel(pkg({ kind: 'TIME', expiresOn: '2025-03-12T23:59:59' }), format)).toBe(
       'A tempo · fino al 12 marzo 2025',
     )
-    expect(packageLabel(pkg({ kind: 'TIME' }))).toBe('A tempo · senza scadenza')
+    expect(packageLabel(pkg({ kind: 'TIME' }), format)).toBe('A tempo · senza scadenza')
   })
 })

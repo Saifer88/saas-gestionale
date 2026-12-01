@@ -43,6 +43,16 @@ describe('ExpensesPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows the end date of an ended recurring expense', async () => {
+    const rent = mockExpense('Affitto studio')
+    mutateDb((db) => {
+      const target = db.expenses.find((expense) => expense.id === rent.id)
+      if (target) target.endDate = '2025-12-31'
+    })
+    renderExpenses()
+    const recurring = await screen.findByRole('region', { name: 'Ricorrenti mensili' })
+    expect(within(recurring).getByText(/^Dal .* al 31 dicembre 2025$/)).toBeInTheDocument()
+  })
   it('automatic fee rows have no edit or delete controls', async () => {
     renderExpenses()
     await screen.findByRole('region', { name: 'Una tantum' })

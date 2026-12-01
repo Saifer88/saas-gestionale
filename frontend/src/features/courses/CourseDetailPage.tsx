@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { sessionStatusLabel } from '@/features/agenda/domain/status'
 import { SectionCard } from '@/features/clients/ClientSections'
 import { packageLabel } from '@/features/packages/domain/status'
+import { useAmountFormatter } from '@/privacy/usePrivacy'
 import { useLocale } from '@/i18n'
 import { formatLongDay, formatTime, parseLocalDateTime, todayLocalDate } from '@/lib/dates'
 import { useIsDesktop } from '@/lib/useMediaQuery'
@@ -160,6 +161,7 @@ function ParticipantRow({
   removing: boolean
 }) {
   const { t } = useTranslation('courses')
+  const formatAmount = useAmountFormatter()
   const lookups = useCourseLookups()
   const [now] = useState(() => new Date())
   const name = lookups.clientName(participant.clientId)
@@ -179,7 +181,7 @@ function ParticipantRow({
             to={`/pacchetti/${encodeURIComponent(pkg.id)}`}
             className="tabular block truncate text-sm text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:underline"
           >
-            {packageLabel(pkg)}
+            {packageLabel(pkg, formatAmount)}
           </Link>
         ) : (
           lookups.packages.isSuccess && (

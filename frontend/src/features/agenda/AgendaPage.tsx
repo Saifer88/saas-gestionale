@@ -1,4 +1,4 @@
-import { AlertTriangle, Ban, CalendarDays, Ellipsis, Plus } from 'lucide-react'
+import { AlertTriangle, Ban, CalendarDays, EllipsisVertical, Plus } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -247,7 +247,7 @@ export function AgendaPage() {
                     aria-label={t('moreActions')}
                     title={t('moreActions')}
                   >
-                    <Ellipsis className="size-6" aria-hidden="true" />
+                    <EllipsisVertical className="size-6" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-52">

@@ -27,6 +27,7 @@ export function expenseToDraft(expense: Expense): ExpenseDraft {
     kind: expense.kind,
     sourceKey: expense.sourceKey,
     personal: expense.personal,
+    endDate: expense.endDate,
   }
 }
 

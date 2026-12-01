@@ -8,7 +8,9 @@ import com.pirris.dto.expense.ExpenseDraftDto;
 import com.pirris.dto.expense.ExpenseDto;
 import com.pirris.mapper.ExpenseMapper;
 import com.pirris.model.ExpenseModel;
+import com.pirris.model.enums.ExpenseKind;
 import com.pirris.repository.ExpenseRepository;
+import com.pirris.resource.error.BusinessRuleException;
 import com.pirris.resource.error.NotFoundException;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -47,8 +49,12 @@ public class ExpenseService {
     /** Creates an expense from the draft. */
     @Transactional
     public ExpenseDto create(ExpenseDraftDto draft) {
+        checkEndDate(draft);
         ExpenseModel expense = new ExpenseModel();
         mapper.applyDraft(expense, draft);
+        if (expense.kind != ExpenseKind.RECURRING) {
+            expense.endDate = null;
+        }
         expenses.persistForTenant(expense);
         return mapper.toDto(expense);
     }
@@ -56,7 +62,11 @@ public class ExpenseService {
     @Transactional
     public ExpenseDto update(UUID id, ExpenseDraftDto draft) {
         ExpenseModel expense = requireExpense(id);
+        checkEndDate(draft);
         mapper.applyDraft(expense, draft);
+        if (expense.kind != ExpenseKind.RECURRING) {
+            expense.endDate = null;
+        }
         return mapper.toDto(expense);
     }
     /** Deletes an expense (physical: the table has no archived flag); 404 when not in the studio. */
@@ -66,6 +76,15 @@ public class ExpenseService {
             throw NotFoundException.of("Expense", id);
         }
     }
+    /** A recurring expense cannot end before its first occurrence day (400); ignored for other kinds. */
+    private static void checkEndDate(ExpenseDraftDto draft) {
+        if (draft.kind() == ExpenseKind.RECURRING
+                && draft.endDate() != null
+                && draft.endDate().isBefore(draft.date().toLocalDate())) {
+            throw new BusinessRuleException("La data di fine non può precedere la data di inizio.");
+        }
+    }
+
     private ExpenseModel requireExpense(UUID id) {
         return expenses.findByIdForTenant(id)
                 .orElseThrow(() -> NotFoundException.of("Expense", id));

@@ -1,0 +1,27 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Work package C: frontend items 1, 3 and the frontend part of 5. Depends on FEAT-001 (OpenAPI snapshot). Order inside: contract, mocks+domain, Spese UI, agenda chips, e2e+docs.",
+  "status": "completed",
+  "steps": [
+    "Read plan.md steps 6-10 at /Users/pirrima001/coding/personal/saas-gestionale/.agents/tasks/frontend-fixes-1/plan.md",
+    "Regenerate frontend/openapi/openapi.json and src/api/schema.d.ts (commands in context.json); update types.ts (Expense/ExpenseDraft endDate) and expenseToDraft",
+    "Mock handlers/expenses.ts validate+toExpense, seed expense() endDate null; totals.ts recurringOccurrences honors endDate (occurrence = first of month, counted when <= endDate); extend totals.test.ts and mocks handlers test",
+    "ExpenseEditor: 'Fine' row (Mai | Fino al + date) for RECURRING, validation end>=start, submit endDate; ExpenseRow shows the end; expenses.json strings; ExpenseEditor/ExpensesPage tests",
+    "Agenda: new domain/participantPayment.ts (+test); SessionCard labeled chips Pagato/Da pagare, Nero/Bianco, package participants 'Pacchetto - Pagato' non-interactive; SessionDetailSheet same; WeekGrid SessionBlock read-only badges + context menu items (mark paid when exactly one direct participant, set Nero/Bianco); agenda.json strings; unit tests",
+    "e2e: expenses.spec.ts (end date flow) and agenda.spec.ts (visible chips, toggles, package participant, desktop context menu); keep aria-label 'Pagato: <name>' and testid accounting-dot; update README",
+    "Run the full gate and the full e2e"
+  ],
+  "acceptance_criteria": [
+    "Spese editor lets a recurring expense have 'Mai' or an end date; totals stop counting after the end date; 'Mai' counts up to the current month as before",
+    "Agenda cards and detail show per participant price and paid state; package users show automatic paid; Pagato/Nero toggles visible with text; desktop block has badges and context menu actions",
+    "Types come from the regenerated OpenAPI"
+  ],
+  "verification": [
+    "cd frontend && npm run lint && npm run typecheck && npm test && npm run check:gaps && npm run build",
+    "cd frontend && npm run test:e2e",
+    "./mvnw test (repo root)"
+  ],
+  "blocked_reason": null,
+  "findings": "DONE. Contract: snapshot regenerated (./mvnw -q -DskipTests package -Dquarkus.smallrye-openapi.store-schema-directory=$PWD/frontend/openapi; rm openapi.yaml; npm run gen:api): ExpenseDto/ExpenseDraftDto gain endDate (LocalDate). types.ts: Expense = Wire<ExpenseDto, 'endDate'> (endDate: LocalDate | null), ExpenseDraft.endDate: LocalDate | null; expenseToDraft copies it. Mocks: validate() rejects a non YYYY-MM-DD endDate (400), toExpense stores endDate only for RECURRING; seed expenses endDate null (totals unchanged). totals.ts: recurringOccurrences stops when the first-of-month cursor > endDate 23:59:59 (end 15 Mar counts 1 Mar, not 1 Apr; end before start = 0; null = as before). Spese UI: for RECURRING a 'Fine' segmented control 'Mai | Fino al' + date input labelled 'Data di fine' (default = start day); validation 'La data di fine non può essere precedente alla data di inizio.'; submit sends endDate null for Mai/ONE_TIME; row line 'Dal {{day}} al {{end}}'; footers mention the optional end. Agenda: domain/participantPayment.ts (participantPayment: paid = packageId !== null || paid, price 0 for package; sessionPayment for blocks). SessionCard: per participant name + price + 'Pagato' toggle chip (direct) or non-interactive 'Pacchetto · Pagato' badge (testid package-paid); accounting chip with visible 'Nero'/'Bianco' (testid accounting-dot, data-black, aria-label kept) moved under the participants; right column only for provisional confirm. Detail sheet: same chips, package rows show link + 'Pagato (con pacchetto)'. WeekGrid block (not short/narrow): read-only badges direct total, 'Pagato'/'Da pagare', 'Nero'/'Bianco' (testid block-payment); context menu 'Segna come pagato/non pagato' (exactly one direct payer) and 'Imposta Nero/Bianco' (directBlack !== null). README: Agenda payments + Spese end date paragraphs. DECISION (deviation from plan text): the interactive paid chip always shows 'Pagato' with an empty/checked box (aria-pressed for state) instead of switching to 'Da pagare', because axe label-content-name-mismatch (WCAG 2.5.3, serious) fails when visible text 'Da pagare' is not in the required aria-label 'Pagato: <name>'; 'Da pagare' is used only on the read-only desktop badge. Package badge and desktop paid badge use solid bg-success/text-success-foreground (bg-success/10 + text-success failed color-contrast). e2e note: Playwright trims expected strings, so not.toContainText(' al ') matched 'Dal'; regex / al \\d/ used. No new BACKEND_GAPS entry (no new mock-only behavior). Dev H2 file data/ must be deleted by the user (changeSet 012 edited in place by FEAT-001); not deleted here. No git state changes. RESULTS: npm run lint EXIT 0; npm run typecheck EXIT 0; npm test 60 files / 499 tests passed; npm run check:gaps EXIT 0; npm run build EXIT 0; npm run test:e2e 186 passed (4 projects; first run had 22 failures from the a11y/contrast and ' al ' issues above, all fixed); ./mvnw test 101 tests, 0 failures, BUILD SUCCESS."
+}

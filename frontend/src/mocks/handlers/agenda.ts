@@ -121,7 +121,10 @@ function applySessionDraft(session: MockSession, draft: Partial<SessionDraft>) {
  * `AgendaMapper.applyParticipantDraft`: null `packageId` clears, null `paymentMethod` keeps;
  * `priceCents`/`paid`/`black` are Java primitives (absent → 0/false).
  */
-function applyParticipantDraft(participant: MockParticipant, draft: Partial<SessionParticipantDraft>) {
+function applyParticipantDraft(
+  participant: MockParticipant,
+  draft: Partial<SessionParticipantDraft>,
+) {
   participant.clientId = draft.clientId ?? participant.clientId
   participant.priceCents = draft.priceCents ?? 0
   participant.packageId = draft.packageId ?? null
@@ -130,7 +133,10 @@ function applyParticipantDraft(participant: MockParticipant, draft: Partial<Sess
   participant.black = draft.black ?? false
 }
 
-function newParticipant(sessionId: string, draft: Partial<SessionParticipantDraft>): MockParticipant {
+function newParticipant(
+  sessionId: string,
+  draft: Partial<SessionParticipantDraft>,
+): MockParticipant {
   const participant: MockParticipant = {
     id: uuid(),
     sessionId,
@@ -154,7 +160,11 @@ function checkReferences(db: MockDb, draft: Partial<SessionDraft>) {
   }
 }
 
-function insertParticipants(db: MockDb, sessionId: string, drafts: SessionParticipantDraft[] | undefined) {
+function insertParticipants(
+  db: MockDb,
+  sessionId: string,
+  drafts: SessionParticipantDraft[] | undefined,
+) {
   for (const draft of drafts ?? []) db.participants.push(newParticipant(sessionId, draft))
 }
 
@@ -401,24 +411,27 @@ export const agendaHandlers = [
     return result instanceof Response ? result : HttpResponse.json(result, { status: 201 })
   }),
 
-  http.put(`${API}/agenda/sessions/:id/participants/:participantId`, async ({ request, params }) => {
-    await latency()
-    const unauthorized = requireAuth(request)
-    if (unauthorized) return unauthorized
-    const draft = await jsonBody<SessionParticipantDraft>(request)
-    const invalid = validateParticipant('updateParticipant.draft', draft)
-    if (invalid) return invalid
-    const result = transact((db) => {
-      const session = requireSession(db, params.id)
-      const participant = requireParticipant(db, session.id, params.participantId)
-      checkParticipantRefs(db, draft, session.startDate)
-      applyParticipantDraft(participant, draft)
-      checkPackageServices(db, session)
-      enforceCompletion(db, session)
-      return { ...participant }
-    })
-    return result instanceof Response ? result : HttpResponse.json(result)
-  }),
+  http.put(
+    `${API}/agenda/sessions/:id/participants/:participantId`,
+    async ({ request, params }) => {
+      await latency()
+      const unauthorized = requireAuth(request)
+      if (unauthorized) return unauthorized
+      const draft = await jsonBody<SessionParticipantDraft>(request)
+      const invalid = validateParticipant('updateParticipant.draft', draft)
+      if (invalid) return invalid
+      const result = transact((db) => {
+        const session = requireSession(db, params.id)
+        const participant = requireParticipant(db, session.id, params.participantId)
+        checkParticipantRefs(db, draft, session.startDate)
+        applyParticipantDraft(participant, draft)
+        checkPackageServices(db, session)
+        enforceCompletion(db, session)
+        return { ...participant }
+      })
+      return result instanceof Response ? result : HttpResponse.json(result)
+    },
+  ),
 
   http.delete(
     `${API}/agenda/sessions/:id/participants/:participantId`,
@@ -525,7 +538,7 @@ export const agendaGapHandlers = [
         const start = wall(session.startDate)
         if (start < from || start >= to) return false
         if (courseId && session.courseId !== courseId) return false
-        if (status && session.status !== (status)) return false
+        if (status && session.status !== status) return false
         if (!clientId && !packageId) return true
         return db.participants.some(
           (p) =>

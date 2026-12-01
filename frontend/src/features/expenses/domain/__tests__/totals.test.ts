@@ -72,6 +72,46 @@ describe('recurringOccurrences', () => {
   })
 })
 
+describe('recurringOccurrences with endDate', () => {
+  const withEnd = (date: string, endDate: string | null): ExpenseLike => ({
+    ...recurring(date, 100),
+    endDate,
+  })
+  it('no end date counts like before', () => {
+    expect(recurringOccurrences(withEnd('2025-01-10T00:00:00', null), year.from, year.to)).toBe(5)
+  })
+  it('an end mid-month counts that month and not the next', () => {
+    const e = withEnd('2025-01-10T00:00:00', '2025-03-15')
+    expect(recurringOccurrences(e, year.from, year.to)).toBe(3)
+  })
+  it('an end on the first of the month counts that month', () => {
+    const e = withEnd('2025-01-10T00:00:00', '2025-03-01')
+    expect(recurringOccurrences(e, year.from, year.to)).toBe(3)
+  })
+  it('an end before the start month counts 0', () => {
+    const e = withEnd('2025-03-10T00:00:00', '2025-02-20')
+    expect(recurringOccurrences(e, year.from, year.to)).toBe(0)
+  })
+  it('an end inside the window truncates month and year totals', () => {
+    const e = withEnd('2024-01-10T00:00:00', '2025-02-10')
+    expect(recurringOccurrences(e, month.from, month.to)).toBe(0)
+    expect(recurringOccurrences(e, year.from, year.to)).toBe(2)
+  })
+  it('an end after now equals "mai"', () => {
+    const e = withEnd('2025-01-10T00:00:00', '2030-12-31')
+    expect(recurringOccurrences(e, year.from, year.to)).toBe(5)
+  })
+  it('summarize honors an ended personal recurring expense', () => {
+    const e: ExpenseLike = {
+      ...recurring('2025-01-01T00:00:00', 1500, true),
+      endDate: '2025-03-31',
+    }
+    expect(summarize([e], now)).toEqual({
+      business: { month: 0, year: 0 },
+      personal: { month: 0, year: 1500 * 3 },
+    })
+  })
+})
 describe('total / totalPersonal', () => {
   const expenses: ExpenseLike[] = [
     recurring('2024-01-10T00:00:00', 65000), // business, 5 months this year

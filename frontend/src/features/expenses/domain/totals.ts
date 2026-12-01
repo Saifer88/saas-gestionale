@@ -4,7 +4,8 @@
  *
  * - ONE_TIME expenses count when `from ≤ date < to`.
  * - RECURRING expenses count once for every first-of-month inside `[from, to)`, starting
- *   from the first day of the month of their `date`.
+ *   from the first day of the month of their `date`, and (when `endDate` is set) only while
+ *   that first-of-month is `<= endDate`. No `endDate` ("mai") counts up to the window end.
  * - Personal expenses are excluded from the business total ({@link total}) and summed apart
  *   ({@link totalPersonal}).
  *
@@ -13,7 +14,9 @@
 import type { Expense } from '@/api/types'
 import { parseLocalDateTime } from '@/lib/dates'
 
-export type ExpenseLike = Pick<Expense, 'date' | 'amountCents' | 'kind' | 'personal'>
+export type ExpenseLike = Pick<Expense, 'date' | 'amountCents' | 'kind' | 'personal'> & {
+  endDate?: string | null
+}
 
 /** Half-open interval `[from, to)`. */
 export interface DateWindow {
@@ -43,15 +46,22 @@ export function yearToDateWindow(now: Date = new Date()): DateWindow {
  * First-of-month occurrences of a recurring expense inside `[from, to)`, never before the
  * month of the expense date.
  */
-export function recurringOccurrences(expense: Pick<Expense, 'date'>, from: Date, to: Date): number {
+export function recurringOccurrences(
+  expense: Pick<Expense, 'date'> & { endDate?: string | null },
+  from: Date,
+  to: Date,
+): number {
   if (to <= from) return 0
   const date = parseLocalDateTime(expense.date)
   if (!date) return 0
   const expenseMonth = monthStart(date)
   const fromMonth = monthStart(from)
   let cursor = expenseMonth > fromMonth ? expenseMonth : fromMonth
+  const end = expense.endDate
+    ? parseLocalDateTime(`${expense.endDate.slice(0, 10)}T23:59:59`)
+    : null
   let count = 0
-  while (cursor < to) {
+  while (cursor < to && (!end || cursor <= end)) {
     if (cursor >= from) count += 1
     cursor = addMonths(cursor, 1)
   }

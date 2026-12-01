@@ -182,7 +182,13 @@ class AgendaWriteTest {
                 .then().statusCode(200)
                 .body("id", hasItem(id))
                 .body("find { it.id == '%s' }.status".formatted(id), is("COMPLETED"))
-                .body("find { it.id == '%s' }.clientIds".formatted(id), hasItem(clientId));
+                .body("find { it.id == '%s' }.clientIds".formatted(id), hasItem(clientId))
+                // The calendar carries each participant's price and flags (no per-session fetch).
+                .body("find { it.id == '%s' }.participants.size()".formatted(id), is(1))
+                .body("find { it.id == '%s' }.participants[0].clientId".formatted(id), is(clientId))
+                .body("find { it.id == '%s' }.participants[0].priceCents".formatted(id), is(3500))
+                .body("find { it.id == '%s' }.participants[0].paid".formatted(id), is(false))
+                .body("find { it.id == '%s' }.participants[0].black".formatted(id), is(false));
         given().when().get("/api/agenda/sessions/{id}", id)
                 .then().statusCode(200)
                 .body("participants[0].paymentMethod", is("CARD"));

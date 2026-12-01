@@ -11,9 +11,8 @@ test.describe('servizi', () => {
   test('list: cards, rates, archived switch, screenshot and axe', async ({ page }, testInfo) => {
     await login(page, '/servizi')
     await expect(page.getByRole('heading', { level: 1, name: 'Servizi e tariffe' })).toBeVisible()
-    // Mobile: Servizi is reached through "Altro", which stays the current tab.
     const current = isMobile(testInfo)
-      ? page.getByTestId('bottom-tab-bar').getByRole('link', { name: 'Altro' })
+      ? page.getByTestId('bottom-tab-bar').getByRole('link', { name: 'Servizi' })
       : page.getByTestId('sidebar').getByRole('link', { name: 'Servizi' })
     await expect(current).toHaveAttribute('aria-current', 'page')
     await expect(cards(page)).toHaveCount(2)

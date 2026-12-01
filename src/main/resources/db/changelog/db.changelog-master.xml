@@ -551,6 +551,7 @@
             <column name="source_key" type="VARCHAR(255)" defaultValue="">
                 <constraints nullable="false"/>
             </column>
+            <column name="end_date" type="DATE"/>
             <column name="is_personal" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="false"/>
             </column>

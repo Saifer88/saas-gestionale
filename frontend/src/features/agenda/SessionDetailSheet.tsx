@@ -31,7 +31,7 @@ import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { completionProblem } from './domain/completion'
 import { overlapsOf } from './domain/conflicts'
 import { canReschedule, EDIT_LOCKED, sessionStatusLabel } from './domain/status'
-import { AccountingDot, PaidToggle } from './SessionCard'
+import { AccountingDot, PackagePaidBadge, PaidToggle } from './SessionCard'
 import { directBlack } from './slot'
 import {
   APPOINTMENT_PARAM,
@@ -356,21 +356,23 @@ function SessionDetailBody({
                     <ChevronRight className="size-4 text-muted-foreground/70" aria-hidden="true" />
                   </Link>
                   {participant.packageId ? (
-                    <Link
-                      to={`/pacchetti/${encodeURIComponent(participant.packageId)}`}
-                      className="block text-sm text-link underline-offset-4 outline-none hover:underline focus-visible:underline"
-                    >
-                      {t('detail.packageLine')}
-                    </Link>
+                    <div className="flex items-center justify-between gap-4 text-sm">
+                      <Link
+                        to={`/pacchetti/${encodeURIComponent(participant.packageId)}`}
+                        className="min-w-0 text-link underline-offset-4 outline-none hover:underline focus-visible:underline"
+                      >
+                        {t('detail.packageLine')}
+                      </Link>
+                      <PackagePaidBadge label={t('detail.packagePaid')} />
+                    </div>
                   ) : (
                     <div className="flex items-center justify-between gap-4 text-sm">
                       <span className="text-muted-foreground">{t('detail.agreedPrice')}</span>
-                      <span className="flex items-center gap-1">
+                      <span className="flex items-center gap-2">
                         <MoneyText cents={participant.priceCents} className="font-medium" />
                         <PaidToggle
                           participant={participant}
                           name={name}
-                          compact
                           disabled={busy}
                           onToggle={() => {
                             run({ type: 'paid', id: session.id, participant })
@@ -389,10 +391,10 @@ function SessionDetailBody({
             <span className="text-[0.9375rem] text-muted-foreground">
               {t('detail.rows.accounting')}
             </span>
-            <span className="flex items-center gap-1 text-[0.9375rem]">
-              {black ? t('common:accounting.black') : t('common:accounting.white')}
+            <span className="flex items-center">
               <AccountingDot
                 black={black}
+                showLabel
                 disabled={busy}
                 onToggle={() => {
                   run({

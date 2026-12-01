@@ -121,13 +121,16 @@ public class AgendaService {
 
         List<TrainingSessionModel> inRange = sessions.listNotCancelledBetween(start, end);
         List<UUID> sessionIds = inRange.stream().map(s -> s.id).toList();
-        Map<UUID, List<UUID>> clientIdsBySession = participants.listBySessions(sessionIds).stream()
-                .collect(Collectors.groupingBy(p -> p.sessionId,
-                        Collectors.mapping(p -> p.clientId, Collectors.toList())));
-
+        Map<UUID, List<SessionParticipantModel>> participantsBySession = participants.listBySessions(sessionIds)
+                .stream()
+                .collect(Collectors.groupingBy(p -> p.sessionId));
         List<CalendarSlotDto> slots = new ArrayList<>();
         for (TrainingSessionModel session : inRange) {
-            slots.add(mapper.sessionSlot(session, clientIdsBySession.getOrDefault(session.id, List.of())));
+            List<SessionParticipantModel> sessionParticipants =
+                    participantsBySession.getOrDefault(session.id, List.of());
+            slots.add(mapper.sessionSlot(session,
+                    sessionParticipants.stream().map(p -> p.clientId).toList(),
+                    mapper.toParticipantDtos(sessionParticipants)));
         }
         for (UnavailabilityModel block : unavailabilities.listOverlapping(start, end)) {
             slots.add(mapper.unavailabilitySlot(block));

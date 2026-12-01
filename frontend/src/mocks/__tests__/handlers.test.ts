@@ -128,6 +128,7 @@ describe('expense handlers', () => {
     kind: 'ONE_TIME',
     sourceKey: '',
     personal: false,
+    endDate: null,
     ...overrides,
   })
 
@@ -167,6 +168,21 @@ describe('expense handlers', () => {
       'create.draft.amountCents: must be greater than or equal to 0',
       'create.draft.name: must not be blank',
     ])
+  })
+
+  it('stores endDate only for recurring expenses and validates its format', async () => {
+    const recurring = await createExpense(
+      expenseDraft({ kind: 'RECURRING', endDate: '2025-12-31' }),
+    )
+    expect(recurring.endDate).toBe('2025-12-31')
+    const oneTime = await createExpense(expenseDraft({ endDate: '2025-12-31' }))
+    expect(oneTime.endDate).toBeNull()
+    const cleared = await updateExpense(recurring.id, expenseDraft({ kind: 'RECURRING' }))
+    expect(cleared.endDate).toBeNull()
+    const error = (await createExpense(expenseDraft({ endDate: 'domani' })).catch(
+      (e: unknown) => e,
+    )) as ApiRequestError
+    expect(error.status).toBe(400)
   })
 
   it('refuses to delete automatic fees', async () => {

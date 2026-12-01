@@ -1,0 +1,29 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Work package A: optional endDate (null = never) on recurring expenses in the backend. Runs first; FEAT-003 consumes the OpenAPI contract. Independent of FEAT-002.",
+  "status": "completed",
+  "steps": [
+    "Read plan.md steps 1-2 at /Users/pirrima001/coding/personal/saas-gestionale/.agents/tasks/frontend-fixes-1/plan.md",
+    "Edit changeSet 012-create-table-expense in src/main/resources/db/changelog/db.changelog-master.xml: add nullable column end_date DATE",
+    "ExpenseModel: @Column(name=\"end_date\") public LocalDate endDate",
+    "ExpenseDraftDto and ExpenseDto: append LocalDate endDate (nullable). Fix any 'new ExpenseDraftDto(' / 'new ExpenseDto(' call sites (grep)",
+    "ExpenseMapper.applyDraft: add @Mapping(target=\"endDate\", nullValuePropertyMappingStrategy=NullValuePropertyMappingStrategy.SET_TO_NULL)",
+    "ExpenseService.create/update: after applyDraft set endDate=null when kind != RECURRING",
+    "ExpenseWriteTest: add tests (create with endDate echoes and persists; omitted -> null; PUT null clears; ONE_TIME stores null)",
+    "ReportService stays unchanged (recurring is not expanded there)"
+  ],
+  "acceptance_criteria": [
+    "POST/PUT /api/expenses accept and return endDate",
+    "null endDate can clear a previously set one",
+    "ONE_TIME never keeps an endDate",
+    "All backend tests pass"
+  ],
+  "verification": [
+    "./mvnw -q clean compile",
+    "./mvnw test -Dtest=ExpenseWriteTest",
+    "./mvnw test"
+  ],
+  "blocked_reason": null,
+  "findings": "Added nullable end_date DATE to changeSet 012 (edited in place), ExpenseModel.endDate, endDate as last component of ExpenseDraftDto/ExpenseDto, per-property SET_TO_NULL in ExpenseMapper.applyDraft, ExpenseService create/update null endDate when kind != RECURRING. 4 new tests in ExpenseWriteTest (echo/persist, omitted->null, PUT null clears, ONE_TIME stores null). No other call sites of the DTO constructors. ReportService unchanged. Results: ./mvnw -q clean compile OK; ./mvnw test -Dtest=ExpenseWriteTest 11 tests pass; ./mvnw test 101 tests pass, BUILD SUCCESS. USER ACTION: dev H2 file data/ must be deleted by the user (changeSet 012 edited in place, Liquibase checksum will fail); not deleted. No git commands run."
+}

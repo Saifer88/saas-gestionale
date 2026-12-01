@@ -167,7 +167,10 @@ describe('sessions', () => {
 
   it('validates the draft like Bean Validation', async () => {
     const error = await failure(
-      createSession({ ...draft({ durationMinutes: 0 }), participants: [participant({ priceCents: -1 })] }),
+      createSession({
+        ...draft({ durationMinutes: 0 }),
+        participants: [participant({ priceCents: -1 })],
+      }),
     )
     expect(error.status).toBe(400)
     expect(error.details).toEqual([
@@ -177,16 +180,24 @@ describe('sessions', () => {
   })
 
   it('consumes package credits only on completion, not on booking', async () => {
-    expect(await getPackage(packages.martina)).toMatchObject({ usedCredits: 4, remainingCredits: 6 })
+    expect(await getPackage(packages.martina)).toMatchObject({
+      usedCredits: 4,
+      remainingCredits: 6,
+    })
     await createSession(
       draft({
-        participants: [participant({ clientId: clients.martina, packageId: packages.martina, priceCents: 0 })],
+        participants: [
+          participant({ clientId: clients.martina, packageId: packages.martina, priceCents: 0 }),
+        ],
       }),
     )
     expect((await getPackage(packages.martina)).usedCredits).toBe(4)
     const completed = await completeSession(sessions.martinaToday)
     expect(completed.status).toBe('COMPLETED')
-    expect(await getPackage(packages.martina)).toMatchObject({ usedCredits: 5, remainingCredits: 5 })
+    expect(await getPackage(packages.martina)).toMatchObject({
+      usedCredits: 5,
+      remainingCredits: 5,
+    })
     // Completing with a package generates no charge.
     expect((await getClient(clients.martina)).balanceCents).toBe(10000)
   })
@@ -200,7 +211,9 @@ describe('sessions', () => {
     )
     expect(mismatch.status).toBe(400)
     expect(mismatch.message).toBe('Il pacchetto non è valido per il servizio della sessione.')
-    const noService = await failure(createSession(draft({ serviceId: null, participants: withPackage })))
+    const noService = await failure(
+      createSession(draft({ serviceId: null, participants: withPackage })),
+    )
     expect(noService.message).toBe('Il pacchetto non è valido per il servizio della sessione.')
     // Nothing was persisted (transactional).
     const day = toLocalDate(addDays(new Date(), 20))
@@ -239,7 +252,9 @@ describe('sessions', () => {
     const overlap = await failure(createSession(draft({ startDate: at(0, '09:30') })))
     expect(overlap.status).toBe(409)
     expect(overlap.message).toBe("Sovrapposizione con un'altra sessione pianificata.")
-    const provisional = await createSession(draft({ startDate: at(0, '09:30'), status: 'PROVISIONAL' }))
+    const provisional = await createSession(
+      draft({ startDate: at(0, '09:30'), status: 'PROVISIONAL' }),
+    )
     expect(provisional.status).toBe('PROVISIONAL')
     // Back-to-back is fine (half-open intervals).
     await expect(createSession(draft({ startDate: at(0, '10:00') }))).resolves.toMatchObject({
@@ -257,7 +272,9 @@ describe('sessions', () => {
     const past = (await listSessions({ packageId: packages.martina, status: 'COMPLETED' }))[0]
     expect(past).toBeDefined()
     const session = past!
-    const forbidden = await failure(updateSession(session.id, draftOf(session, { status: 'CANCELLED' })))
+    const forbidden = await failure(
+      updateSession(session.id, draftOf(session, { status: 'CANCELLED' })),
+    )
     expect(forbidden.status).toBe(400)
     expect(forbidden.message).toBe('Transizione di stato non consentita: COMPLETED → CANCELLED.')
     const reopened = await updateSession(session.id, draftOf(session, { status: 'PLANNED' }))
@@ -283,7 +300,11 @@ describe('sessions', () => {
     await completeSession(sessions.lorenzoProvisional)
     const after = await getClient(clients.lorenzo)
     expect(after.balanceCents).toBe(3000)
-    expect(after.history[0]).toMatchObject({ type: 'lesson', description: 'Lezione', amountCents: 5000 })
+    expect(after.history[0]).toMatchObject({
+      type: 'lesson',
+      description: 'Lezione',
+      amountCents: 5000,
+    })
     expect(after.history).toHaveLength(before.history.length + 1)
   })
 
@@ -293,9 +314,13 @@ describe('sessions', () => {
       durationMinutes: 45,
     })
     expect(moved).toMatchObject({ startDate: at(0, '09:00'), durationMinutes: 45 })
-    const busy = await failure(rescheduleSession(sessions.chiaraPlanned, { startDate: at(0, '09:15') }))
+    const busy = await failure(
+      rescheduleSession(sessions.chiaraPlanned, { startDate: at(0, '09:15') }),
+    )
     expect(busy.status).toBe(409)
-    const done = await failure(rescheduleSession(sessions.sofiaCompleted, { startDate: at(20, '09:00') }))
+    const done = await failure(
+      rescheduleSession(sessions.sofiaCompleted, { startDate: at(20, '09:00') }),
+    )
     expect(done.message).toBe('Solo una sessione pianificata o provvisoria può essere spostata.')
   })
 

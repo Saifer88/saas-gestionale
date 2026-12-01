@@ -26,7 +26,11 @@ function useDateLine(expense: Expense) {
   const { t } = useTranslation('expenses')
   const locale = useLocale()
   const day = formatDay(expense.date, locale)
-  return expense.kind === 'RECURRING' ? t('list.since', { day }) : day
+  if (expense.kind !== 'RECURRING') return day
+  if (expense.endDate) {
+    return t('list.sinceUntil', { day, end: formatDay(expense.endDate, locale) })
+  }
+  return t('list.since', { day })
 }
 
 /**
@@ -90,6 +94,7 @@ function ManualRow({ expense, onEdit, onDelete }: ExpenseRowProps) {
               </span>
               <MoneyText
                 cents={expense.amountCents}
+                peek={false}
                 className="shrink-0 text-right text-[0.9375rem] font-medium"
               />
             </button>

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { PrivacyToggle } from '@/privacy/PrivacyToggle'
+import { MoreNavButton } from './MoreNavButton'
 
 interface PageHeaderProps {
   title: string
@@ -15,6 +17,8 @@ interface PageHeaderProps {
   media?: ReactNode
   /** `id` of the large `<h1>` (for `aria-labelledby`). */
   titleId?: string
+  /** Hide the mobile "Altro" menu button (shown on pages without a back button). */
+  hideMoreButton?: boolean
   className?: string
 }
 
@@ -30,6 +34,7 @@ export function PageHeader({
   children,
   media,
   titleId,
+  hideMoreButton = false,
   className,
 }: PageHeaderProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -71,7 +76,12 @@ export function PageHeader({
           >
             {title}
           </p>
-          <div className="flex min-w-11 items-center justify-end gap-1">{actions}</div>
+          <div className="flex min-w-11 items-center justify-end gap-1">
+            {actions}
+            {/* < lg: on every page, also those with a back button (no Menu button there). */}
+            <PrivacyToggle className="lg:hidden" />
+            {!leading && !hideMoreButton && <MoreNavButton />}
+          </div>
         </div>
       </div>
       <div className="mx-auto max-w-[1200px] px-4 pt-1 pb-4 lg:px-8 lg:pt-2">

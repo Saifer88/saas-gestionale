@@ -5,7 +5,7 @@ import type { LessonPackage } from '@/api/types'
 import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDay } from '@/lib/dates'
-import { formatCents } from '@/lib/money'
+import { useAmountFormatter } from '@/privacy/usePrivacy'
 import { isExhausted, isExpiredAt, remaining } from './domain/status'
 
 /** Marks detail entries opened from the list, so "back" can pop instead of pushing. */
@@ -94,6 +94,7 @@ export function PackageRow({
 }: PackageRowProps) {
   const { t } = useTranslation('packages')
   const locale = useLocale()
+  const formatAmount = useAmountFormatter()
   const expired = isExpiredAt(pkg, now)
   return (
     <li className="group">
@@ -123,7 +124,7 @@ export function PackageRow({
             <p className="tabular truncate text-[0.8125rem] text-muted-foreground">
               {t('row.purchase', {
                 date: formatDay(pkg.purchasedOn, locale),
-                price: formatCents(pkg.priceCents, locale),
+                price: formatAmount(pkg.priceCents),
               })}
             </p>
             <p

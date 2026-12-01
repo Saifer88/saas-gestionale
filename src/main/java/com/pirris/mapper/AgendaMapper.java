@@ -60,9 +60,11 @@ public interface AgendaMapper {
     @Mapping(target = "serviceId", source = "session.serviceId")
     @Mapping(target = "courseId", source = "session.courseId")
     @Mapping(target = "clientIds", source = "clientIds")
+    @Mapping(target = "participants", source = "participants")
     @Mapping(target = "reason", ignore = true)
     @Mapping(target = "notes", source = "session.notes")
-    CalendarSlotDto sessionSlot(TrainingSessionModel session, List<UUID> clientIds);
+    CalendarSlotDto sessionSlot(TrainingSessionModel session, List<UUID> clientIds,
+            List<SessionParticipantDto> participants);
 
     /** Calendar block of an unavailability; no session fields, no clients. */
     @Mapping(target = "type", constant = "UNAVAILABILITY")
@@ -72,6 +74,7 @@ public interface AgendaMapper {
     @Mapping(target = "serviceId", ignore = true)
     @Mapping(target = "courseId", ignore = true)
     @Mapping(target = "clientIds", expression = "java(java.util.List.of())")
+    @Mapping(target = "participants", expression = "java(java.util.List.of())")
     CalendarSlotDto unavailabilitySlot(UnavailabilityModel unavailability);
 
     // ---- draft -> entity (writes) ----

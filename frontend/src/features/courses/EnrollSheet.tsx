@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Field, FormSection, NativeSelect } from '@/features/clients/form'
 import { packageLabel } from '@/features/packages/domain/status'
+import { useAmountFormatter } from '@/privacy/usePrivacy'
 import { cn } from '@/lib/cn'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
@@ -152,6 +153,7 @@ function EnrollForm({
   onSubmit,
 }: EnrollFormProps) {
   const { t } = useTranslation('courses')
+  const formatAmount = useAmountFormatter()
   const id = useId()
   const ids = { client: `${id}-client`, package: `${id}-package` }
   const lookups = useCourseLookups()
@@ -263,7 +265,7 @@ function EnrollForm({
             >
               {options.map((pkg) => (
                 <option key={pkg.id} value={pkg.id}>
-                  {packageLabel(pkg)}
+                  {packageLabel(pkg, formatAmount)}
                 </option>
               ))}
             </NativeSelect>

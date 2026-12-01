@@ -21,7 +21,7 @@ import type {
   TrainingService,
   Uuid,
 } from '@/api/types'
-import { formatCents, editableMoney, MONEY_PARSE_ERROR, tryParseMoney } from '@/lib/money'
+import { editableMoney, MONEY_PARSE_ERROR, tryParseMoney } from '@/lib/money'
 import { activeRates } from '@/features/services/domain/draft'
 import { combineDateTime, formatLocalDateTime, parseLocalDate, parseTime } from '@/lib/dates'
 import { DEFAULT_PAYMENT_METHOD, defaultsToBlack } from './payment'
@@ -120,17 +120,15 @@ export function sessionToValues(
   services: readonly TrainingService[],
 ): SessionFormValues {
   const options = rateOptions(services, session.serviceId)
-  const participants = session.participants.map(
-    (p): ParticipantValues => ({
-      key: participantKey(),
-      clientId: p.clientId,
-      packageId: p.packageId,
-      rateId: options.find((rate) => rate.priceCents === p.priceCents)?.id ?? null,
-      price: editableMoney(p.priceCents),
-      paid: p.paid,
-      black: p.black,
-    }),
-  )
+  const participants = session.participants.map((p): ParticipantValues => ({
+    key: participantKey(),
+    clientId: p.clientId,
+    packageId: p.packageId,
+    rateId: options.find((rate) => rate.priceCents === p.priceCents)?.id ?? null,
+    price: editableMoney(p.priceCents),
+    paid: p.paid,
+    black: p.black,
+  }))
   return {
     participants: participants.length ? participants : [emptyParticipant()],
     serviceId: session.serviceId,
@@ -209,13 +207,16 @@ export function dropIncompatiblePackages(
  * Swift service picker label: "Personal training · 50,00 €" or a range "40,00 € – 50,00 €";
  * " · disattivato" for an archived service. Just the name without rates.
  */
-export function serviceLabel(service: TrainingService): string {
+export function serviceLabel(
+  service: TrainingService,
+  formatAmount: (cents: number) => string,
+): string {
   const prices = activeRates(service).map((rate) => rate.priceCents)
   let label = service.name
   if (prices.length) {
     const low = Math.min(...prices)
     const high = Math.max(...prices)
-    label += ` · ${low === high ? formatCents(low) : `${formatCents(low)} – ${formatCents(high)}`}`
+    label += ` · ${low === high ? formatAmount(low) : `${formatAmount(low)} – ${formatAmount(high)}`}`
   }
   return service.archived ? `${label}${i18n.t('agenda:editor.serviceArchived')}` : label
 }
@@ -231,10 +232,7 @@ export interface SessionErrors {
 
 export function hasSessionErrors(errors: SessionErrors): boolean {
   return (
-    !!errors.form ||
-    !!errors.day ||
-    !!errors.time ||
-    Object.keys(errors.prices ?? {}).length > 0
+    !!errors.form || !!errors.day || !!errors.time || Object.keys(errors.prices ?? {}).length > 0
   )
 }
 
@@ -247,7 +245,8 @@ export function validateSession(values: SessionFormValues): SessionErrors {
   } else if (others.some((participant) => !participant.clientId)) {
     errors.form = i18n.t('agenda:editor.validation.participantClient')
   }
-  if (!parseLocalDate(values.day)) errors.day = i18n.t('agenda:unavailability.validation.invalidDate')
+  if (!parseLocalDate(values.day))
+    errors.day = i18n.t('agenda:unavailability.validation.invalidDate')
   if (parseTime(values.time) === null) {
     errors.time = i18n.t('agenda:unavailability.validation.invalidTime')
   }

@@ -1,0 +1,11 @@
+{
+  "task_id": "task-frontend-fixes-1",
+  "task_description": "Backend end date for recurring expenses (item 5), frontend dropdown position and 3-dot ambiguity (items 2,4), agenda paid/black chips and per-participant payment (items 1,3), Spese editor end date (item 5 frontend). Full detail and decisions in /Users/pirrima001/coding/personal/saas-gestionale/.agents/tasks/frontend-fixes-1/plan.md",
+  "status": "pending",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003"
+  ],
+  "blocked_reason": null
+}

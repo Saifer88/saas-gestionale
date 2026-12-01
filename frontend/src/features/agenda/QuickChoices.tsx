@@ -62,7 +62,14 @@ export function QuickChoices({
             const target = days.find((item) => toLocalDate(item) === value)
             if (!target) return
             onChange(
-              startOnDay(target, start ?? `${value}T09:00:00`, durationMinutes, busy, excludingId, now),
+              startOnDay(
+                target,
+                start ?? `${value}T09:00:00`,
+                durationMinutes,
+                busy,
+                excludingId,
+                now,
+              ),
             )
           }}
         />

@@ -62,6 +62,21 @@ In alternativa, con `./mvnw quarkus:dev` attivo:
 `curl -s 'http://localhost:8080/q/openapi?format=json' > openapi/openapi.json`.
 `src/api/types.ts` dà nomi brevi ai tipi generati e dichiara a mano i tipi dei gap.
 
+## Modalità privacy (importi nascosti)
+
+Il pulsante occhio ("Nascondi importi", `aria-pressed`) nasconde ogni importo: nell'header sotto `lg`,
+nella sidebar da `lg`, e come interruttore in Impostazioni. La preferenza è per dispositivo
+(`localStorage` `gestionale.hideAmounts`, sincronizzata tra schede, non cancellata dal logout).
+Regole per chi scrive UI:
+
+- gli importi in JSX si rendono **solo** con `<MoneyText>` (da nascosti non mettono il valore nel DOM;
+  `peek={false}` dentro link/button);
+- gli importi in stringhe (opzioni di select, testi i18n, dialog, toast) passano da `useAmountFormatter()`;
+- `formatCents` è vietato fuori da `MoneyText`/`privacy/usePrivacy.ts`. Il guard è un test unit
+  (`src/privacy/__tests__/guard.test.ts`, eseguito da `npm test`) che fallisce anche su
+  `Intl.NumberFormat` valuta, `toLocaleString`, `€` nel codice e chiavi i18n con parametri importo non
+  rivisti.
+
 ## Architettura
 
 ```
@@ -94,6 +109,11 @@ Sotto `lg` la barra in basso ha 5 tab: Agenda, Clienti, Corsi, Pacchetti, Altro 
 Spese, Servizi, Impostazioni). Sopra `lg` la sidebar elenca tutte le aree. La pagina
 iniziale resta `/clienti` (`DEFAULT_PATH`).
 
+Un'icona, un significato: il tab «Altro» usa i tre puntini orizzontali (`Ellipsis`, con
+etichetta); il pulsante nell'header (< `lg`, nascosto se «Altro» è già un tab) usa
+l'hamburger (`Menu`, nome accessibile «Menu») e apre `/altro`; i menu di azioni di una
+schermata (es. Agenda) usano i tre puntini verticali (`EllipsisVertical`).
+
 | Route                                 | Pagina                           | Parametri URL                                                                                                                                                                                          |
 | ------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/agenda`                             | Agenda giorno / settimana / mese | `vista=giorno\|settimana\|mese`, `data=YYYY-MM-DD`, `stato`, `q`; sheet `sessione=<id>`, `appuntamento=new\|<id>` (+ `inizio=YYYY-MM-DDTHH:mm`, `cliente`), `sposta=<id>`, `indisponibilita=new\|<id>` |
@@ -104,6 +124,20 @@ iniziale resta `/clienti` (`DEFAULT_PATH`).
 | `/spese`, `/servizi`, `/impostazioni` | Fase 1                           | sheet `spesa`, `servizio`                                                                                                                                                                              |
 
 Clienti, Pacchetti e Corsi sopra `lg` sono master–detail (elenco 360px a sinistra).
+
+**Agenda, pagamenti**: per ogni partecipante la card (mobile) e il dettaglio mostrano quanto
+paga. Chi paga la lezione vede prezzo e chip «Pagato» (toggle con casella vuota/spuntata, nome accessibile
+«Pagato: <nome>»); chi usa un pacchetto vede «Pacchetto · Pagato», automatico e non
+modificabile (derivato da `packageId`, mai scritto come `paid`). La contabilità dei paganti
+diretti è un chip «Nero» / «Bianco» (`data-testid="accounting-dot"`). Sulla griglia desktop
+il blocco mostra badge in sola lettura (prezzo, Pagato/Da pagare, Nero/Bianco) e il menu
+contestuale offre «Segna come pagato/non pagato» (con un solo pagante diretto) e «Imposta
+Nero/Bianco». Con il backend reale `CalendarSlotDto` non ha `participants` (GAP): restano i
+soli nomi.
+
+**Spese ricorrenti, fine**: una spesa ricorrente ha «Fine: Mai | Fino al» (`endDate`,
+`null` = mai). Conta il primo di ogni mese da «Attiva dal» fino a `endDate` compreso; con
+«Mai» conta fino al mese corrente. La data di fine non può precedere l'inizio.
 
 **Deep link**: `/agenda?vista=giorno&data=<giorno>&sessione=<id>` apre il giorno con il
 dettaglio della sessione. Lo usano i link da pacchetti, corsi e storico cliente, il toast

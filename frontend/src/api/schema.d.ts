@@ -2163,6 +2163,7 @@ export interface components {
             serviceId?: components["schemas"]["UUID"];
             courseId?: components["schemas"]["UUID"];
             clientIds?: string[];
+            participants?: components["schemas"]["SessionParticipantDto"][];
             reason?: string;
             notes?: string;
         };
@@ -2316,6 +2317,7 @@ export interface components {
             kind: components["schemas"]["ExpenseKind"];
             sourceKey?: string;
             personal?: boolean;
+            endDate?: components["schemas"]["LocalDate"];
         };
         ExpenseDto: {
             id?: components["schemas"]["UUID"];
@@ -2326,6 +2328,7 @@ export interface components {
             kind?: components["schemas"]["ExpenseKind"];
             sourceKey?: string;
             personal?: boolean;
+            endDate?: components["schemas"]["LocalDate"];
         };
         /** @enum {string} */
         ExpenseKind: "ONE_TIME" | "RECURRING";

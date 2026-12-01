@@ -5,6 +5,11 @@
     "theme": "Tema",
     "themeHint": "Con «Sistema» l'app segue la modalità chiara o scura del dispositivo."
   },
+  "privacy": {
+    "title": "Privacy",
+    "label": "Nascondi importi",
+    "hint": "Sostituisce tutti gli importi con •••• € in ogni schermata. Vale solo su questo dispositivo. Tocca un importo nascosto per vederlo per 5 secondi."
+  },
   "language": {
     "title": "Lingua",
     "label": "Lingua dell'app",

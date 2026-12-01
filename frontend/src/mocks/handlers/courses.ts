@@ -248,8 +248,10 @@ export const courseHandlers = [
     if (!from || !to) return apiError(400, 'Bad Request', 'Corpo della richiesta non valido.')
     const result = transact((db): CourseOccurrences => {
       const course = requireCourse(db, params.id)
-      if (to.getTime() < from.getTime()) throw badRequest("La fine deve essere successiva all'inizio.")
-      if (to.getTime() > addDays(from, 26 * 7).getTime()) throw badRequest('Intervallo massimo 26 settimane.')
+      if (to.getTime() < from.getTime())
+        throw badRequest("La fine deve essere successiva all'inizio.")
+      if (to.getTime() > addDays(from, 26 * 7).getTime())
+        throw badRequest('Intervallo massimo 26 settimane.')
       if (!course.active) throw badRequest('Il corso non è attivo.')
       const enrolled = activeEnrollments(db, course.id)
       const created: CourseOccurrences['created'] = []

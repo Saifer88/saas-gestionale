@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Work package B: frontend item 2 (Select popover opens under its trigger) and item 4 (one icon per meaning: header nav button = Menu, Agenda overflow = EllipsisVertical, compact tab 'Altro' keeps Ellipsis). Independent of FEAT-001 and FEAT-003; must preserve the uncommitted MoreNavButton/5-tab work.",
+  "status": "completed",
+  "steps": [
+    "Read plan.md steps 3-5 at /Users/pirrima001/coding/personal/saas-gestionale/.agents/tasks/frontend-fixes-1/plan.md",
+    "select.tsx: SelectContent default position='popper', sideOffset 6, align 'start'; drop fixed h-[var(--radix-select-trigger-height)] from the popper Viewport",
+    "MoreNavButton.tsx: Menu icon, aria-label t('nav.menu'); add nav.menu 'Menu' to frontend/src/i18n/locales/it/common.json",
+    "AgendaPage.tsx: Ellipsis -> EllipsisVertical for the 'Altre azioni' trigger",
+    "Update README (~line 93) and affected tests (i18n test if it enumerates keys)",
+    "e2e: shell.spec.ts name/behavior of more-nav-button; select-position test (language select in Impostazioni, mobile + desktop projects): listbox box starts at or below the trigger bottom and inside the viewport"
+  ],
+  "acceptance_criteria": [
+    "Opening the language select shows the list directly under the trigger",
+    "Header nav button has the Menu icon and accessible name 'Menu' and still opens /altro; Agenda overflow uses the vertical kebab; compact tab keeps the horizontal ellipsis"
+  ],
+  "verification": [
+    "cd frontend && npm run lint && npm run typecheck && npm test",
+    "cd frontend && npx playwright test e2e/shell.spec.ts e2e/notifications.spec.ts e2e/courses.spec.ts"
+  ],
+  "blocked_reason": null,
+  "findings": "Files changed: frontend/src/components/ui/select.tsx (SelectContent defaults position='popper', align='start', new sideOffset=6 passed to Radix; popper Viewport no longer has the fixed trigger height, keeps w-full + min-w trigger width); frontend/src/components/app/MoreNavButton.tsx (Menu icon, aria-label t('nav.menu'), doc comment explains the icon convention; existing uncommitted compact/5-tab logic untouched); frontend/src/i18n/locales/it/common.json (nav.menu = 'Menu'; nav.more 'Altro' kept for the tab and /altro title); frontend/src/features/agenda/AgendaPage.tsx (Ellipsis -> EllipsisVertical); frontend/src/app/sections.ts unchanged (tab keeps Ellipsis); frontend/README.md (paragraph on the icon convention after the bottom-bar description); frontend/e2e/shell.spec.ts (mobile asserts a link with accessible name 'Menu' before opening /altro; desktop/320px absence checks already existed); frontend/e2e/notifications.spec.ts (new top-level test 'language select opens its list under the trigger', runs in all 4 projects: listbox top >= trigger bottom - 1, inside viewport horizontally, left edge within 8px of trigger). No i18n test enumerates keys, so none changed; courses.spec.ts uses only the testid, unchanged. Decisions: no jsdom unit test for Select (jsdom has no layout, position covered by e2e). E2E notes: with the select open Radix aria-hides the rest of the page, so the trigger is held via elementHandle and measured after opening (the click also scrolls the mobile page, so measuring before the click is stale). Command results: npm run lint PASS, npm run typecheck PASS (rerun on final code). npm test: 478/480 on the first run; the 2 failures were 5s timeouts in SessionEditor 'group appointment with 2 participants' and AnamnesisEditor 'saves a new version' while load average was ~70 from parallel workflow steps. Neither component uses Select or the changed icons, and a rerun of both files passed 14/14. Playwright shell+notifications+courses: 54 passed, 0 failed (40.8s) across mobile/desktop x light/dark. Earlier e2e runs failed only in the new test (first because of the aria-hidden trigger lookup, then because of the stale pre-scroll measurement), and both were fixed in the test. No dev/preview server left running (port 4173 free). No git commands run."
+}

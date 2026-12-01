@@ -291,7 +291,13 @@ describe('participantDefaults', () => {
       }).packageId,
     ).toBeNull()
     expect(
-      participantDefaults({ client, service: personal, packages: [pkg()], at, updatePackage: false }),
+      participantDefaults({
+        client,
+        service: personal,
+        packages: [pkg()],
+        at,
+        updatePackage: false,
+      }),
     ).not.toHaveProperty('packageId')
   })
 

@@ -7,12 +7,13 @@
     "personal": "Spese personali",
     "month": "Mese",
     "year": "Anno",
-    "footer": "Le spese ricorrenti mensili sono considerate il primo giorno di ogni mese. Le spese personali sono escluse dai riepiloghi economici."
+    "footer": "Le spese ricorrenti mensili sono considerate il primo giorno di ogni mese, fino alla data di fine se indicata. Le spese personali sono escluse dai riepiloghi economici."
   },
   "list": {
     "recurring": "Ricorrenti mensili",
     "oneTime": "Una tantum",
     "since": "Dal {{day}}",
+    "sinceUntil": "Dal {{day}} al {{end}}",
     "personal": "Spesa personale",
     "emptyTitle": "Nessuna spesa",
     "emptyBody": "Aggiungi una spesa con il pulsante in alto.",
@@ -44,21 +45,28 @@
       "kind": "Tipo",
       "date": "Data spesa",
       "activeFrom": "Attiva dal",
+      "end": "Fine",
+      "endDate": "Data di fine",
       "personal": "Spesa personale"
     },
     "kinds": {
       "ONE_TIME": "Una tantum",
       "RECURRING": "Ricorrente mensile"
     },
+    "end": {
+      "never": "Mai",
+      "until": "Fino al"
+    },
     "footers": {
       "ONE_TIME": "Spesa singola registrata nella data indicata.",
-      "RECURRING": "Sarà considerata il primo giorno di ogni mese, a partire dal mese indicato.",
+      "RECURRING": "Sarà considerata il primo giorno di ogni mese, a partire dal mese indicato e fino alla data di fine, se presente.",
       "personal": "Le spese personali sono escluse dai riepiloghi economici (spese, EBIT, netto)."
     },
     "validation": {
       "missingName": "Inserire il nome della spesa.",
       "invalidAmount": "Importo non valido: usare al massimo due decimali, senza separatori delle migliaia.",
-      "invalidDate": "Inserire una data valida."
+      "invalidDate": "Inserire una data valida.",
+      "endBeforeStart": "La data di fine non può essere precedente alla data di inizio."
     },
     "amountPlaceholder": "0,00",
     "saveFailedTitle": "Salvataggio non riuscito",

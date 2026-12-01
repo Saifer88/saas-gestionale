@@ -26,8 +26,9 @@ interface SessionCardProps {
 
 /**
  * Mobile session card (Swift `itemRow` + `CalendarSessionRow`): complete button, time and
- * title, participants with paid toggle and price or package icon, accounting dot, provisional
- * confirm, conflict warning, notes. The whole card opens the detail; its controls sit above
+ * title, participants with what they pay (price + "Pagato" toggle chip, or "Pacchetto ·
+ * Pagato" for package users), "Nero"/"Bianco" chip, provisional confirm, conflict warning,
+ * notes. The whole card opens the detail; its controls sit above
  * the stretched open button.
  */
 export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProps) {
@@ -99,55 +100,60 @@ export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProp
       </div>
 
       <div className="min-w-0 flex-1 py-1.5">
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <button
-            type="button"
-            onClick={onOpen}
-            className="tabular text-[0.9375rem] font-semibold outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring"
-          >
-            {time}
-            <span className="sr-only"> · {openDetails}</span>
-          </button>
-          {title && (
-            <span className="flex min-w-0 items-center gap-1 truncate text-sm text-muted-foreground">
-              {slot.courseId && (
-                <Dumbbell className="size-3.5 shrink-0 text-info-soft" aria-hidden="true" />
-              )}
-              <span className="truncate">{title}</span>
-            </span>
-          )}
-          {status !== 'PLANNED' && (
-            <span
-              className={cn(
-                'rounded-full px-2 py-0.5 text-xs font-semibold',
-                'bg-card ring-1 ring-inset',
-                status === 'COMPLETED' && 'text-success ring-success/40',
-                status === 'PROVISIONAL' && 'text-warning ring-warning/45',
-                status === 'NO_SHOW' && 'text-muted-foreground ring-border',
-              )}
+        <div className="flex items-start gap-1">
+          <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <button
+              type="button"
+              onClick={onOpen}
+              className="tabular text-[0.9375rem] font-semibold outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
-              {sessionStatusLabel(status)}
+              {time}
+              <span className="sr-only"> · {openDetails}</span>
+            </button>
+            {title && (
+              <span className="flex min-w-0 items-center gap-1 truncate text-sm text-muted-foreground">
+                {slot.courseId && (
+                  <Dumbbell className="size-3.5 shrink-0 text-info-soft" aria-hidden="true" />
+                )}
+                <span className="truncate">{title}</span>
+              </span>
+            )}
+            {status !== 'PLANNED' && (
+              <span
+                className={cn(
+                  'rounded-full px-2 py-0.5 text-xs font-semibold',
+                  'bg-card ring-1 ring-inset',
+                  status === 'COMPLETED' && 'text-success ring-success/40',
+                  status === 'PROVISIONAL' && 'text-warning ring-warning/45',
+                  status === 'NO_SHOW' && 'text-muted-foreground ring-border',
+                )}
+              >
+                {sessionStatusLabel(status)}
+              </span>
+            )}
+          </p>
+          {black !== null && (
+            <span className="-my-2.5 -mr-1 flex shrink-0">
+              <AccountingDot
+                black={black}
+                disabled={busy}
+                onToggle={() => {
+                  void actions.run({
+                    type: 'black',
+                    id: slot.id,
+                    participants: slot.participants ?? [],
+                    black: !black,
+                  })
+                }}
+              />
             </span>
           )}
-        </p>
+        </div>
         <ul className="mt-1 space-y-0.5">
           {people.map((person) => {
             const participant = person.participant
-            const direct = participant !== null && participant.packageId === null
             return (
-              <li key={person.clientId} className="flex min-h-8 items-center gap-1.5">
-                {direct ? (
-                  <PaidToggle
-                    participant={participant}
-                    name={person.name}
-                    disabled={busy}
-                    onToggle={() => {
-                      void actions.run({ type: 'paid', id: slot.id, participant })
-                    }}
-                  />
-                ) : (
-                  <span className="w-1 shrink-0" aria-hidden="true" />
-                )}
+              <li key={person.clientId} className="flex min-h-9 items-center gap-2">
                 <span
                   className={cn(
                     'min-w-0 flex-1 truncate text-[0.9375rem] font-medium',
@@ -157,13 +163,19 @@ export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProp
                   {person.name}
                 </span>
                 {participant?.packageId ? (
-                  <Layers
-                    className="size-4 shrink-0 text-muted-foreground"
-                    role="img"
-                    aria-label={t('card.package')}
-                  />
+                  <PackagePaidBadge />
                 ) : participant ? (
-                  <MoneyText cents={participant.priceCents} tone="muted" className="text-sm" />
+                  <>
+                    <MoneyText cents={participant.priceCents} tone="muted" className="text-sm" />
+                    <PaidToggle
+                      participant={participant}
+                      name={person.name}
+                      disabled={busy}
+                      onToggle={() => {
+                        void actions.run({ type: 'paid', id: slot.id, participant })
+                      }}
+                    />
+                  </>
                 ) : null}
               </li>
             )
@@ -191,22 +203,8 @@ export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProp
         )}
       </div>
 
-      <div className="flex w-11 shrink-0 flex-col items-center">
-        {black !== null && (
-          <AccountingDot
-            black={black}
-            disabled={busy}
-            onToggle={() => {
-              void actions.run({
-                type: 'black',
-                id: slot.id,
-                participants: slot.participants ?? [],
-                black: !black,
-              })
-            }}
-          />
-        )}
-        {status === 'PROVISIONAL' && (
+      {status === 'PROVISIONAL' && (
+        <div className="flex w-11 shrink-0 flex-col items-center">
           <button
             type="button"
             disabled={busy}
@@ -221,24 +219,33 @@ export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProp
               <CalendarCheck className="size-4" aria-hidden="true" />
             </span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </article>
   )
 }
 
+/**
+ * Icon controls: a 44px hit area (`before:` overlay, no layout cost) around a small visual.
+ * Shape changes with the state (never colour alone); the accessible name is on the button.
+ */
+const HIT =
+  'pressable relative z-10 grid shrink-0 place-items-center rounded-full outline-none before:absolute before:-inset-2 before:content-[""] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
+/**
+ * Paid toggle of a direct payer, icon only: outlined circle with a euro sign when unpaid,
+ * solid green circle with a check when paid. Name "Pagato: <name>" (WCAG 2.5.3), state in
+ * `aria-pressed`.
+ */
 export function PaidToggle({
   participant,
   name,
   disabled,
   onToggle,
-  compact = false,
 }: {
   participant: SessionParticipant
   name: string
   disabled?: boolean
   onToggle: () => void
-  compact?: boolean
 }) {
   const { t } = useTranslation('agenda')
   const paid = participant.paid
@@ -250,33 +257,71 @@ export function PaidToggle({
       title={paid ? t('card.paidHelpOn', { name }) : t('card.paidHelpOff', { name })}
       disabled={disabled}
       onClick={onToggle}
-      className={cn(
-        'pressable relative z-10 -my-1.5 grid shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
-        compact ? 'size-11 -my-2.5 -mr-2' : 'size-11 -ml-1',
-      )}
+      className={cn(HIT, 'size-7')}
     >
       <span
+        aria-hidden="true"
         className={cn(
-          'grid size-7 place-items-center rounded-full transition-colors duration-150',
+          'grid size-7 place-items-center rounded-full transition-colors duration-150 ease-out motion-reduce:transition-none',
           paid
             ? 'bg-success text-success-foreground'
-            : 'bg-background text-muted-foreground ring-1 ring-input',
+            : 'border-2 border-muted-foreground bg-card text-muted-foreground',
         )}
       >
-        <Euro className="size-3.5" strokeWidth={2.5} aria-hidden="true" />
+        {paid ? (
+          <Check className="size-4" strokeWidth={3} />
+        ) : (
+          <Euro className="size-4" strokeWidth={2.25} />
+        )}
       </span>
     </button>
   )
 }
-
+/**
+ * Package user: paid automatically by the package, nothing to toggle. Icon only
+ * (`role="img"` "Pagato con pacchetto"); `label` adds a visible text beside it (detail sheet).
+ */
+export function PackagePaidBadge({ label }: { label?: string }) {
+  const { t } = useTranslation('agenda')
+  const circle = (
+    <span
+      {...(label
+        ? { 'aria-hidden': true }
+        : { role: 'img', 'aria-label': t('card.packagePaidIcon') })}
+      className="grid size-7 shrink-0 place-items-center rounded-full bg-success/15 text-success"
+    >
+      <Layers className="size-4" strokeWidth={2.25} aria-hidden="true" />
+    </span>
+  )
+  return label ? (
+    <span
+      data-testid="package-paid"
+      title={t('card.package')}
+      className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-success"
+    >
+      {circle}
+      {label}
+    </span>
+  ) : (
+    <span data-testid="package-paid" title={t('card.package')} className="inline-flex shrink-0">
+      {circle}
+    </span>
+  )
+}
+/**
+ * Accounting of the direct payers, icon only: white disc = Bianco, black disc = Nero (the Swift
+ * dot); tap switches it. `showLabel` adds the word beside the disc (detail sheet).
+ */
 export function AccountingDot({
   black,
   disabled,
   onToggle,
+  showLabel = false,
 }: {
   black: boolean
   disabled?: boolean
   onToggle: () => void
+  showLabel?: boolean
 }) {
   const { t } = useTranslation('agenda')
   return (
@@ -288,14 +333,20 @@ export function AccountingDot({
       aria-label={black ? t('card.accountingBlack') : t('card.accountingWhite')}
       title={black ? t('card.accountingHelpBlack') : t('card.accountingHelpWhite')}
       onClick={onToggle}
-      className="pressable relative z-10 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      className={cn(HIT, showLabel ? 'h-11 gap-2 rounded-xl px-2' : 'size-11')}
     >
       <span
+        aria-hidden="true"
         className={cn(
-          'size-4 rounded-full border-[1.5px] border-muted-foreground transition-colors duration-150',
-          black ? 'bg-[#111111]' : 'bg-white',
+          'size-[1.125rem] shrink-0 rounded-full border-2 transition-colors duration-150 ease-out motion-reduce:transition-none',
+          black ? 'border-white/75 bg-[#111111]' : 'border-[#111111]/70 bg-white',
         )}
       />
+      {showLabel && (
+        <span aria-hidden="true" className="text-sm font-medium">
+          {black ? t('card.blackLabel') : t('card.whiteLabel')}
+        </span>
+      )}
     </button>
   )
 }

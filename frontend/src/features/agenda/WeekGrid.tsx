@@ -2,9 +2,13 @@ import {
   AlertTriangle,
   Ban,
   CalendarCheck,
+  Check,
   CheckCircle2,
+  CircleDollarSign,
   Clock,
+  Contrast,
   Dumbbell,
+  Euro,
   ExternalLink,
   GripVertical,
   Layers,
@@ -16,6 +20,7 @@ import { useEffect, useState, type CSSProperties, type PointerEvent } from 'reac
 import { useTranslation } from 'react-i18next'
 import type { CalendarSlot, Uuid } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
+import { MoneyText } from '@/components/app/MoneyText'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -34,7 +39,8 @@ import {
   type HourBounds,
 } from './domain/layout'
 import { sameDay, touchesDay } from './domain/period'
-import { HATCH, slotTitle, statusTone, useBlockLabel } from './slot'
+import { sessionPayment } from './domain/participantPayment'
+import { directBlack, HATCH, slotTitle, statusTone, useBlockLabel } from './slot'
 import { timeRange } from './format'
 import { slotPeople, useSessionActions, type AgendaLookups } from './useAgenda'
 import { targetStart, useDragReschedule, type DragState } from './useDragReschedule'
@@ -428,8 +434,10 @@ function BlockButton({
 }
 
 /**
- * Compact grid block: time, names, status icons. Click opens the detail; right click (or the
- * context-menu key) offers Apri / Completa / Conferma / Sposta / Elimina.
+ * Compact grid block: time, names, status icons and (when tall enough) read-only payment
+ * badges: direct price, "Pagato"/"Da pagare", "Nero"/"Bianco". Click opens the detail; right
+ * click (or the context-menu key) offers Apri / Completa / Conferma / Segna come pagato
+ * (exactly one direct payer) / Imposta Nero-Bianco / Sposta / Elimina.
  */
 function SessionBlock({
   slot,
@@ -467,6 +475,12 @@ function SessionBlock({
   const time = timeRange(slot.start, slot.end)
   const usesPackage = (slot.participants ?? []).some((p) => p.packageId !== null)
   const short = (style.height as number) < 44
+  const participants = slot.participants ?? []
+  const payment = slot.participants ? sessionPayment(participants) : null
+  const black = slot.participants ? directBlack(participants) : null
+  const directPayers = participants.filter((p) => p.packageId === null)
+  const soleDirect = directPayers.length === 1 ? directPayers[0] : undefined
+  const badges = !short && !narrow && payment !== null && participants.length > 0
   const label = [time, title, names, sessionStatusLabel(status), conflict ? t('card.conflict') : '']
     .filter(Boolean)
     .join(' · ')
@@ -476,10 +490,7 @@ function SessionBlock({
 
   return (
     <div
-      className={cn(
-        'group absolute z-10 transition-opacity duration-150',
-        dragged && 'opacity-40',
-      )}
+      className={cn('group absolute z-10 transition-opacity duration-150', dragged && 'opacity-40')}
       style={style}
     >
       <ContextMenu>
@@ -538,6 +549,46 @@ function SessionBlock({
                 {title}
               </span>
             )}
+            {badges && (
+              <span
+                data-testid="block-payment"
+                className="mt-0.5 flex flex-wrap items-center gap-1"
+              >
+                <span className="sr-only"> · </span>
+                {payment.hasDirect && (
+                  <MoneyText cents={payment.directCents} peek={false} className="font-medium" />
+                )}
+                <span
+                  role="img"
+                  aria-label={payment.allPaid ? t('card.paidLabel') : t('card.unpaidLabel')}
+                  data-testid="block-paid"
+                  data-paid={payment.allPaid}
+                  className={cn(
+                    'grid size-4 place-items-center rounded-full',
+                    payment.allPaid
+                      ? 'bg-success text-success-foreground'
+                      : 'border-[1.5px] border-muted-foreground text-muted-foreground',
+                  )}
+                >
+                  {payment.allPaid ? (
+                    <Check className="size-2.5" strokeWidth={3.5} aria-hidden="true" />
+                  ) : (
+                    <Euro className="size-2.5" strokeWidth={2.5} aria-hidden="true" />
+                  )}
+                </span>
+                {black !== null && (
+                  <span
+                    role="img"
+                    aria-label={black ? t('card.accountingBlack') : t('card.accountingWhite')}
+                    data-black={black}
+                    className={cn(
+                      'size-3.5 rounded-full border-[1.5px]',
+                      black ? 'border-white/75 bg-[#111111]' : 'border-[#111111]/70 bg-white',
+                    )}
+                  />
+                )}
+              </span>
+            )}
             <span className="sr-only">
               {' · '}
               {[sessionStatusLabel(status), conflict ? t('card.conflict') : '']
@@ -576,6 +627,28 @@ function SessionBlock({
             >
               <CalendarCheck aria-hidden="true" />
               {t('menu.confirm')}
+            </ContextMenuItem>
+          )}
+          {soleDirect && (
+            <ContextMenuItem
+              disabled={actions.isPending}
+              onSelect={() => {
+                void actions.run({ type: 'paid', id: slot.id, participant: soleDirect })
+              }}
+            >
+              <CircleDollarSign aria-hidden="true" />
+              {soleDirect.paid ? t('menu.markUnpaid') : t('menu.markPaid')}
+            </ContextMenuItem>
+          )}
+          {black !== null && (
+            <ContextMenuItem
+              disabled={actions.isPending}
+              onSelect={() => {
+                void actions.run({ type: 'black', id: slot.id, participants, black: !black })
+              }}
+            >
+              <Contrast aria-hidden="true" />
+              {black ? t('menu.setWhite') : t('menu.setBlack')}
             </ContextMenuItem>
           )}
           {canReschedule(status) && (

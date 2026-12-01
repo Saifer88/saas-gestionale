@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, FormSection, NativeSelect } from '@/features/clients/form'
 import { compatiblePackages, packageLabel } from '@/features/packages/domain/status'
-import { formatCents } from '@/lib/money'
+import { useAmountFormatter } from '@/privacy/usePrivacy'
 import { withPrice, withRate, type ParticipantValues } from './domain/draft'
 
 interface BillingProps {
@@ -39,6 +39,7 @@ export function ParticipantBilling({
   disabled = false,
 }: BillingProps) {
   const { t } = useTranslation('agenda')
+  const formatAmount = useAmountFormatter()
   const id = useId()
   const options = compatiblePackages({
     packages,
@@ -73,7 +74,7 @@ export function ParticipantBilling({
           <option value="">{t('editor.fields.noPackage')}</option>
           {options.map((pkg) => (
             <option key={pkg.id} value={pkg.id}>
-              {packageLabel(pkg)}
+              {packageLabel(pkg, formatAmount)}
             </option>
           ))}
         </NativeSelect>
@@ -91,7 +92,7 @@ export function ParticipantBilling({
             <option value="">{t('editor.fields.customPrice')}</option>
             {rates.map((rate) => (
               <option key={rate.id} value={rate.id}>
-                {`${rate.name} · ${formatCents(rate.priceCents)}`}
+                {`${rate.name} · ${formatAmount(rate.priceCents)}`}
               </option>
             ))}
           </NativeSelect>

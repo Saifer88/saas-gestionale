@@ -54,7 +54,10 @@ export interface Snapshot {
 }
 
 /** The client's "previous appointment" snapshot, `null` when the backend has none. */
-export function snapshotOf(client: Preferences, packages: readonly LessonPackage[]): Snapshot | null {
+export function snapshotOf(
+  client: Preferences,
+  packages: readonly LessonPackage[],
+): Snapshot | null {
   const time = parseTime(client.preferredTime)
   if (
     time === null &&
@@ -116,7 +119,13 @@ function roundedNow(now: Date): LocalDateTime {
 
 function at(day: Date, minutes: number): LocalDateTime {
   return formatLocalDateTime(
-    new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60),
+    new Date(
+      day.getFullYear(),
+      day.getMonth(),
+      day.getDate(),
+      Math.floor(minutes / 60),
+      minutes % 60,
+    ),
   )
 }
 
@@ -141,7 +150,8 @@ export function proposeAppointment({
   let price = rate?.priceCents ?? 0
   const notices: string[] = []
 
-  if (client.preferredServiceId !== null && !configured) notices.push(notice('preferredServiceInactive'))
+  if (client.preferredServiceId !== null && !configured)
+    notices.push(notice('preferredServiceInactive'))
   if (configured) {
     if (client.preferredRateId !== null) {
       const preferred = options.find((option) => option.id === client.preferredRateId)
@@ -165,9 +175,7 @@ export function proposeAppointment({
   }
 
   const durationMinutes =
-    (sameService ? previous.durationMinutes : null) ??
-    service?.durationMinutes ??
-    FALLBACK_DURATION
+    (sameService ? previous.durationMinutes : null) ?? service?.durationMinutes ?? FALLBACK_DURATION
 
   let start: LocalDateTime
   if (presetStart) {
@@ -262,9 +270,12 @@ export function participantDefaults({
     result.packageId =
       id &&
       client &&
-      compatiblePackages({ packages, clientId: client.id, serviceId: service?.id ?? null, at: start }).some(
-        (pkg) => pkg.id === id,
-      )
+      compatiblePackages({
+        packages,
+        clientId: client.id,
+        serviceId: service?.id ?? null,
+        at: start,
+      }).some((pkg) => pkg.id === id)
         ? id
         : null
   }

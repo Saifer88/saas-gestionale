@@ -5,6 +5,7 @@ import { createQueryClient } from '@/api/queryClient'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { PrivacyProvider } from '@/privacy/PrivacyProvider'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 import { createAppRouter } from './router'
 
@@ -14,14 +15,16 @@ export function App() {
 
   return (
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <TooltipProvider delayDuration={400} skipDelayDuration={200}>
-            <RouterProvider router={router} />
-            <Toaster position="top-center" closeButton={false} />
-          </TooltipProvider>
-        </AuthProvider>
-      </QueryClientProvider>
+      <PrivacyProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <TooltipProvider delayDuration={400} skipDelayDuration={200}>
+              <RouterProvider router={router} />
+              <Toaster position="top-center" closeButton={false} />
+            </TooltipProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </PrivacyProvider>
     </ThemeProvider>
   )
 }

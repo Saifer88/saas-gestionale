@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MoneyText } from '@/components/app/MoneyText'
 import { cn } from '@/lib/cn'
+import { useAmountsHidden } from '@/privacy/usePrivacy'
 import { whitePercent, type AccountingTotals } from './domain/totals'
 
 interface PeriodTotalsProps {
@@ -18,10 +19,26 @@ interface PeriodTotalsProps {
   className?: string
 }
 
-/** Swift `percentageBar`: white/black share of the total, empty when the total is 0. */
+/**
+ * Swift `percentageBar`: white/black share of the total, empty when the total is 0. While amounts
+ * are hidden the proportion would leak magnitudes: a neutral, decorative bar keeps the layout.
+ */
 function RatioBar({ totals, className }: { totals: AccountingTotals; className?: string }) {
   const { t } = useTranslation('agenda')
+  const hidden = useAmountsHidden()
   const white = whitePercent(totals)
+  if (hidden) {
+    return (
+      <div
+        aria-hidden="true"
+        data-testid="totals-ratio-hidden"
+        className={cn(
+          'h-2 rounded-full bg-muted ring-1 ring-muted-foreground/50 ring-inset',
+          className,
+        )}
+      />
+    )
+  }
   return (
     <div
       role="img"
@@ -137,9 +154,12 @@ export function PeriodTotals({
         <span className="flex items-baseline gap-1.5">
           <span className="text-sm font-medium text-muted-foreground">{t('totals.total')}</span>
           {available ? (
-            <MoneyText cents={totals.total} className="font-semibold" />
+            <MoneyText cents={totals.total} peek={false} className="font-semibold" />
           ) : (
-            <span className="font-semibold text-muted-foreground" aria-label={t('totals.unavailable')}>
+            <span
+              className="font-semibold text-muted-foreground"
+              aria-label={t('totals.unavailable')}
+            >
               –
             </span>
           )}

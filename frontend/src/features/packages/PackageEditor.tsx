@@ -28,7 +28,8 @@ import { useServices } from '@/features/services/useServices'
 import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDay } from '@/lib/dates'
-import { formatCents, tryParseMoney } from '@/lib/money'
+import { tryParseMoney } from '@/lib/money'
+import { useAmountFormatter } from '@/privacy/usePrivacy'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import {
@@ -93,6 +94,7 @@ export function PackageEditor({ clientId: fixedClientId, onSaved }: PackageEdito
   const { t } = useTranslation(['packages', 'common'])
   const isDesktop = useIsDesktop()
   const sheet = useSearchParamSheet(PACKAGE_PARAM)
+  const formatAmount = useAmountFormatter()
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -285,7 +287,7 @@ export function PackageEditor({ clientId: fixedClientId, onSaved }: PackageEdito
         }}
         title={t('editor.confirmIncome.title')}
         description={t('editor.confirmIncome.body', {
-          price: formatCents(confirmCents ?? 0),
+          price: formatAmount(confirmCents ?? 0),
         })}
         confirmLabel={t('editor.confirmIncome.confirm')}
         onConfirm={() => {

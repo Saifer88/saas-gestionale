@@ -7,9 +7,11 @@ import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { PageHeader } from '@/components/app/PageHeader'
 import { SegmentedControl } from '@/components/app/SegmentedControl'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { InstallCard } from '@/features/pwa/InstallCard'
 import { LanguageSelect } from '@/i18n/LanguageSelect'
+import { usePrivacy } from '@/privacy/usePrivacy'
 import type { Theme } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
 import { ChangePasswordForm } from './ChangePasswordForm'
@@ -52,7 +54,15 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme()
   const { session, logout } = useAuth()
   const [confirmLogout, setConfirmLogout] = useState(false)
-  const ids = { theme: useId(), themeHint: useId(), language: useId(), languageHint: useId() }
+  const ids = {
+    theme: useId(),
+    themeHint: useId(),
+    language: useId(),
+    languageHint: useId(),
+    privacy: useId(),
+    privacyHint: useId(),
+  }
+  const { hidden, setHidden } = usePrivacy()
 
   const themeOptions = [
     { value: 'system', label: t('common:theme.system'), icon: Monitor },
@@ -107,6 +117,23 @@ export function SettingsPage() {
             </p>
           </SettingsSection>
 
+          <SettingsSection title={t('privacy.title')} className="order-2 lg:order-none">
+            <div className="flex items-center justify-between gap-4">
+              <label htmlFor={ids.privacy} className="text-[0.9375rem] font-medium">
+                {t('privacy.label')}
+              </label>
+              <Switch
+                id={ids.privacy}
+                size="lg"
+                checked={hidden}
+                aria-describedby={ids.privacyHint}
+                onCheckedChange={setHidden}
+              />
+            </div>
+            <p id={ids.privacyHint} className="mt-3 text-sm text-muted-foreground">
+              {t('privacy.hint')}
+            </p>
+          </SettingsSection>
           <SettingsSection title={t('language.title')} className="order-3 lg:order-none">
             <label htmlFor={ids.language} className="mb-3 block text-[0.9375rem] font-medium">
               {t('language.label')}

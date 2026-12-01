@@ -39,7 +39,14 @@ import { usePackages } from '@/features/packages/usePackages'
 import { byServiceName } from '@/features/services/domain/search'
 import { useServices } from '@/features/services/useServices'
 import { useLocale } from '@/i18n'
-import { addDays, combineDateTime, formatDateTime, parseLocalDate, startOfWeekMonday } from '@/lib/dates'
+import { useAmountFormatter } from '@/privacy/usePrivacy'
+import {
+  addDays,
+  combineDateTime,
+  formatDateTime,
+  parseLocalDate,
+  startOfWeekMonday,
+} from '@/lib/dates'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import {
   dropIncompatiblePackages,
@@ -187,7 +194,10 @@ export function SessionEditor({ clientId: fixedClientId, onSaved }: SessionEdito
   }
 
   const ready =
-    clients.isSuccess && services.isSuccess && packages.isSuccess && (!editing || existing.isSuccess)
+    clients.isSuccess &&
+    services.isSuccess &&
+    packages.isSuccess &&
+    (!editing || existing.isSuccess)
   const loadFailed =
     clients.isError || services.isError || packages.isError || (editing && existing.isError)
 
@@ -332,6 +342,7 @@ function SessionForm({
 }: SessionFormProps) {
   const { t } = useTranslation(['agenda', 'common'])
   const locale = useLocale()
+  const formatAmount = useAmountFormatter()
   const queryClient = useQueryClient()
   const id = useId()
   const editing = !!stored
@@ -581,7 +592,6 @@ function SessionForm({
     onSubmit(values, status)
   }
 
-
   const directPayers = values.participants.some((p) => p.packageId === null)
   const end = start ? plusMinutesLocal(start, values.durationMinutes) : null
   const banner = errors.form ?? submitError
@@ -590,12 +600,7 @@ function SessionForm({
   }, [banner])
 
   return (
-    <form
-      id={FORM_ID}
-      noValidate
-      onSubmit={handleSubmit}
-      className="space-y-6"
-    >
+    <form id={FORM_ID} noValidate onSubmit={handleSubmit} className="space-y-6">
       {/*
         Default button of the form (first submit button in tree order): Enter in a field
         submits as "Programma" (Swift default action), not as the first footer button.
@@ -629,7 +634,10 @@ function SessionForm({
       </FormSection>
 
       {!main?.clientId ? (
-        <p className="px-1 text-[0.9375rem] text-muted-foreground" data-testid="select-client-first">
+        <p
+          className="px-1 text-[0.9375rem] text-muted-foreground"
+          data-testid="select-client-first"
+        >
           {t('editor.selectClientFirst')}
         </p>
       ) : (
@@ -695,7 +703,7 @@ function SessionForm({
                   <option value="">{t('editor.fields.servicePlaceholder')}</option>
                   {selectableServices.map((service) => (
                     <option key={service.id} value={service.id}>
-                      {serviceLabel(service)}
+                      {serviceLabel(service, formatAmount)}
                     </option>
                   ))}
                 </NativeSelect>

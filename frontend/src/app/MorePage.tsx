@@ -2,8 +2,8 @@ import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router'
 import { PageHeader } from '@/components/app/PageHeader'
-import { useIsDesktop } from '@/lib/useMediaQuery'
-import { DEFAULT_PATH, moreSections } from './sections'
+import { useIsDesktop, useMediaQuery } from '@/lib/useMediaQuery'
+import { COMPACT_TABS_QUERY, DEFAULT_PATH, moreSectionsFor } from './sections'
 
 /**
  * `/altro` (mobile "Altro" tab): the sections that do not fit the tab bar. On ≥ lg the
@@ -12,11 +12,12 @@ import { DEFAULT_PATH, moreSections } from './sections'
 export function MorePage() {
   const { t } = useTranslation()
   const isDesktop = useIsDesktop()
+  const moreSections = moreSectionsFor(useMediaQuery(COMPACT_TABS_QUERY))
   if (isDesktop) return <Navigate to={DEFAULT_PATH} replace />
 
   return (
     <>
-      <PageHeader title={t('more.title')} subtitle={t('more.subtitle')} />
+      <PageHeader title={t('more.title')} subtitle={t('more.subtitle')} hideMoreButton />
       <div className="mx-auto max-w-[1200px] px-4 lg:px-8">
         <ul className="overflow-hidden rounded-2xl border bg-card" data-testid="more-list">
           {moreSections.map((section) => {

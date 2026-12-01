@@ -222,7 +222,10 @@ describe('course handlers', () => {
     )
     expect(tooLong.message).toBe('Intervallo massimo 26 settimane.')
     const backwards = await failure(
-      generateOccurrences(courses.pilates, { from: today(), to: toLocalDate(addDays(new Date(), -1)) }),
+      generateOccurrences(courses.pilates, {
+        from: today(),
+        to: toLocalDate(addDays(new Date(), -1)),
+      }),
     )
     expect(backwards.message).toBe("La fine deve essere successiva all'inizio.")
     const inactive = await failure(

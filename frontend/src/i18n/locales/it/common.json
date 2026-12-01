@@ -13,6 +13,7 @@
     "services": "Servizi",
     "settings": "Impostazioni",
     "more": "Altro",
+    "menu": "Menu",
     "groups": {
       "studio": "Il tuo studio",
       "app": "Applicazione"
@@ -61,6 +62,11 @@
     "light": "Chiaro",
     "dark": "Scuro",
     "toggle": "Cambia tema (attuale: {{theme}})"
+  },
+  "privacy": {
+    "toggle": "Nascondi importi",
+    "hiddenAmount": "Importo nascosto",
+    "peekHint": "Tocca per mostrare l'importo per 5 secondi"
   },
   "language": {
     "label": "Lingua",

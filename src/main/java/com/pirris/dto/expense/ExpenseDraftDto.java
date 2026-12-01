@@ -1,5 +1,6 @@
 package com.pirris.dto.expense;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.pirris.model.enums.ExpenseKind;
@@ -15,5 +16,6 @@ public record ExpenseDraftDto(
         @PositiveOrZero long amountCents,
         @NotNull ExpenseKind kind,
         String sourceKey,
-        boolean personal) {
+        boolean personal,
+        LocalDate endDate) {
 }

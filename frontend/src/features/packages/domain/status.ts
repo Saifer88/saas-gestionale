@@ -7,7 +7,6 @@
 import i18n from 'i18next'
 import type { LessonPackage, LocalDateTime, Uuid } from '@/api/types'
 import { formatDay, parseLocalDateTime, toLocalDate } from '@/lib/dates'
-import { formatCents } from '@/lib/money'
 
 type Instant = LocalDateTime | Date
 
@@ -93,7 +92,7 @@ export function compatiblePackages({
  * Picker label (Swift `SessionPackageChoices.label` adapted):
  * "Pacchetto da 10 · 400,00 € · 6 residui" / "A tempo · fino al 12 marzo 2025".
  */
-export function packageLabel(pkg: LessonPackage): string {
+export function packageLabel(pkg: LessonPackage, formatAmount: (cents: number) => string): string {
   if (pkg.kind === 'TIME') {
     return pkg.expiresOn
       ? i18n.t('packages:label.timeUntil', { date: formatDay(pkg.expiresOn) })
@@ -101,7 +100,7 @@ export function packageLabel(pkg: LessonPackage): string {
   }
   return i18n.t('packages:label.lessons', {
     capacity: pkg.capacity,
-    price: formatCents(pkg.priceCents),
+    price: formatAmount(pkg.priceCents),
     count: remaining(pkg) ?? 0,
   })
 }

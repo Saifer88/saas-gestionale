@@ -69,6 +69,12 @@
     "confirmProvisional": "Conferma appuntamento provvisorio",
     "confirmProvisionalHelp": "Conferma l'appuntamento provvisorio (lo rende programmato).",
     "paid": "Pagato: {{name}}",
+    "paidLabel": "Pagato",
+    "unpaidLabel": "Da pagare",
+    "packagePaid": "Pacchetto · Pagato",
+    "packagePaidIcon": "Pagato con pacchetto",
+    "blackLabel": "Nero",
+    "whiteLabel": "Bianco",
     "paidHelpOn": "{{name}}: segnato come pagato. Tocca per annullare.",
     "paidHelpOff": "{{name}}: segna come pagato.",
     "accountingBlack": "Contabilità: nero",
@@ -82,7 +88,11 @@
     "complete": "Completa",
     "confirm": "Conferma",
     "move": "Sposta",
-    "delete": "Elimina"
+    "delete": "Elimina",
+    "markPaid": "Segna come pagato",
+    "markUnpaid": "Segna come non pagato",
+    "setBlack": "Imposta Nero",
+    "setWhite": "Imposta Bianco"
   },
   "totals": {
     "label": "Totali del periodo",
@@ -129,6 +139,7 @@
     "archivedClient": "{{name}} · archiviato",
     "packageLine": "1 lezione da pacchetto · nessun addebito singolo",
     "agreedPrice": "Prezzo concordato",
+    "packagePaid": "Pagato (con pacchetto)",
     "conflictSession": "{{service}} · {{date}}",
     "conflictBlock": "Indisponibilità: {{reason}}",
     "conflictsFooter": "Segnalazione aggiornata in base ai dati presenti nell'archivio, anche dopo aggiornamenti da altri dispositivi.",

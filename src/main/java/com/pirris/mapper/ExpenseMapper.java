@@ -32,6 +32,7 @@ public interface ExpenseMapper {
      * preserving the entity's non-null defaults.
      */
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "endDate", nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "studioId", ignore = true)
     @Mapping(target = "createdAt", ignore = true)

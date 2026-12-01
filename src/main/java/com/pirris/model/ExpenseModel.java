@@ -1,5 +1,6 @@
 package com.pirris.model;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.pirris.model.enums.ExpenseKind;
@@ -37,6 +38,9 @@ public class ExpenseModel extends TenantModel {
     @Column(name = "source_key", nullable = false)
     public String sourceKey = "";
 
+    /** Last day of a recurring expense; null = never ends. */
+    @Column(name = "end_date")
+    public LocalDate endDate;
     @Column(name = "is_personal", nullable = false)
     public boolean personal = false;
 }

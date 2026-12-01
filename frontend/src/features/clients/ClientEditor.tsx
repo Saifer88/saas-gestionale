@@ -15,9 +15,9 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { useLocale } from '@/i18n'
+import { useAmountFormatter } from '@/privacy/usePrivacy'
 import { cn } from '@/lib/cn'
 import { todayLocalDate } from '@/lib/dates'
-import { formatCents } from '@/lib/money'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import {
@@ -231,6 +231,7 @@ function ClientEditorForm({
   onSubmit,
 }: ClientEditorFormProps) {
   const { t } = useTranslation(['clients', 'common'])
+  const formatAmount = useAmountFormatter()
   const locale = useLocale()
   const id = useId()
   const ids = {
@@ -406,7 +407,7 @@ function ClientEditorForm({
                     <option key={rate.id} value={rate.id}>
                       {t('editor.rateOption', {
                         name: rate.name,
-                        price: formatCents(rate.priceCents, locale),
+                        price: formatAmount(rate.priceCents),
                       })}
                     </option>
                   ))}

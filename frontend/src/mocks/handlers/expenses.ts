@@ -35,6 +35,10 @@ function validate(prefix: string, draft: Partial<ExpenseDraft>) {
         ? 'must be greater than or equal to 0'
         : undefined,
     kind: draft.kind == null || !KINDS.includes(draft.kind) ? NOT_NULL : undefined,
+    endDate:
+      draft.endDate == null || /^\d{4}-\d{2}-\d{2}$/.test(draft.endDate)
+        ? undefined
+        : 'must be a valid date',
   })
 }
 
@@ -47,6 +51,7 @@ function toExpense(id: string, draft: Partial<ExpenseDraft>): Expense {
     kind: draft.kind ?? 'ONE_TIME',
     sourceKey: draft.sourceKey ?? '',
     personal: draft.personal ?? false,
+    endDate: draft.kind === 'RECURRING' ? (draft.endDate ?? null) : null,
   }
 }
 

@@ -56,7 +56,13 @@ describe('SessionDetailSheet', () => {
     const { dialog } = await openDetail(ids.groupToday, 'Pilates')
     expect(within(dialog).getByRole('heading', { name: 'Partecipanti' })).toBeInTheDocument()
     expect(within(dialog).getAllByRole('link', { name: /lezione da pacchetto/ })).toHaveLength(2)
+    // Package users: automatic "Pagato", no toggle.
+    const packagePaid = within(dialog).getAllByTestId('package-paid')
+    expect(packagePaid).toHaveLength(2)
+    expect(packagePaid[0]).toHaveTextContent('Pagato (con pacchetto)')
+    expect(within(dialog).getAllByRole('button', { name: /^Pagato:/ })).toHaveLength(1)
     const paid = within(dialog).getByRole('button', { name: 'Pagato: Elena De Luca' })
+    expect(paid).toHaveAttribute('aria-pressed', 'false')
     await user.click(paid)
     await waitFor(() => {
       expect(
@@ -65,12 +71,17 @@ describe('SessionDetailSheet', () => {
         )?.paid,
       ).toBe(true)
     })
-    // Elena pays cash: Nero by default; the dot switches every direct payer to Bianco.
-    await user.click(within(dialog).getByRole('button', { name: 'Contabilità: nero' }))
     await waitFor(() => {
-      expect(
-        within(dialog).getByRole('button', { name: 'Contabilità: bianco' }),
-      ).toBeInTheDocument()
+      expect(paid).toHaveAttribute('aria-pressed', 'true')
+    })
+    // Elena pays cash: Nero by default; the chip switches every direct payer to Bianco.
+    const accounting = within(dialog).getByRole('button', { name: 'Contabilità: nero' })
+    expect(accounting).toHaveTextContent('Nero')
+    await user.click(accounting)
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Contabilità: bianco' })).toHaveTextContent(
+        'Bianco',
+      )
     })
   })
 

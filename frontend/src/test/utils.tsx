@@ -7,6 +7,7 @@ import { saveSession, sessionFromToken, type Session } from '@/auth/session'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { fakeJwt, MOCK_STUDIO_ID } from '@/mocks/handlers/auth'
+import { PrivacyProvider } from '@/privacy/PrivacyProvider'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 
 export function createTestQueryClient() {
@@ -31,14 +32,16 @@ export function signIn(expiresInSeconds = 3600): Session {
 export function Providers({ children, client }: { children: ReactNode; client?: QueryClient }) {
   return (
     <ThemeProvider>
-      <QueryClientProvider client={client ?? createTestQueryClient()}>
-        <AuthProvider>
-          <TooltipProvider>
-            {children}
-            <Toaster />
-          </TooltipProvider>
-        </AuthProvider>
-      </QueryClientProvider>
+      <PrivacyProvider>
+        <QueryClientProvider client={client ?? createTestQueryClient()}>
+          <AuthProvider>
+            <TooltipProvider>
+              {children}
+              <Toaster />
+            </TooltipProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </PrivacyProvider>
     </ThemeProvider>
   )
 }

@@ -1,5 +1,5 @@
 import type { LessonPackage, SessionDetail, TrainingService } from '@/api/types'
-import { MONEY_PARSE_ERROR } from '@/lib/money'
+import { formatCents, MONEY_PARSE_ERROR } from '@/lib/money'
 import {
   dropIncompatiblePackages,
   emptyParticipant,
@@ -141,7 +141,11 @@ describe('validateSession', () => {
     const [first, second] = values().participants
     if (!first || !second) throw new Error('fixture')
     const errors = validateSession(
-      values({ day: '2025-02-30', time: '25:00', participants: [{ ...first, price: '12,345' }, second] }),
+      values({
+        day: '2025-02-30',
+        time: '25:00',
+        participants: [{ ...first, price: '12,345' }, second],
+      }),
     )
     expect(errors.prices).toEqual({ [first.key]: MONEY_PARSE_ERROR })
     expect(errors.day).toBe('Inserisci una data valida.')
@@ -202,9 +206,9 @@ describe('rate and price (Swift)', () => {
   })
 
   it('a new appointment keeps the preset start', () => {
-    expect(newSessionValues('2025-03-12T15:00:00', 'c-1', new Date(2025, 2, 1, 8, 2))).toMatchObject(
-      { day: '2025-03-12', time: '15:00', serviceId: null },
-    )
+    expect(
+      newSessionValues('2025-03-12T15:00:00', 'c-1', new Date(2025, 2, 1, 8, 2)),
+    ).toMatchObject({ day: '2025-03-12', time: '15:00', serviceId: null })
     expect(newSessionValues(null, null, new Date(2025, 2, 1, 8, 2))).toMatchObject({
       day: '2025-03-01',
       time: '08:05',
@@ -224,14 +228,13 @@ describe('dropIncompatiblePackages / serviceLabel', () => {
   })
 
   it('labels a service with its price range and the archived suffix', () => {
-    expect(serviceLabel(personal).replace(/\s/g, ' ')).toBe(
+    expect(serviceLabel(personal, (cents) => formatCents(cents)).replace(/\s/g, ' ')).toBe(
       'Personal training · 40,00 € – 50,00 €',
     )
     expect(
-      serviceLabel({ ...personal, archived: true, rates: personal.rates.slice(0, 1) }).replace(
-        /\s/g,
-        ' ',
-      ),
+      serviceLabel({ ...personal, archived: true, rates: personal.rates.slice(0, 1) }, (cents) =>
+        formatCents(cents),
+      ).replace(/\s/g, ' '),
     ).toBe('Personal training · 50,00 € · disattivato')
   })
 })

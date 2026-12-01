@@ -77,7 +77,7 @@ describe('ExpenseEditor', () => {
     expect(within(dialog).queryByLabelText('Data spesa')).not.toBeInTheDocument()
     expect(
       within(dialog).getByText(
-        'Sarà considerata il primo giorno di ogni mese, a partire dal mese indicato.',
+        'Sarà considerata il primo giorno di ogni mese, a partire dal mese indicato e fino alla data di fine, se presente.',
       ),
     ).toBeInTheDocument()
 
@@ -123,6 +123,71 @@ describe('ExpenseEditor', () => {
     })
   })
 
+  describe('end date', () => {
+    async function fillRecurring() {
+      const user = userEvent.setup()
+      const { dialog } = await openNew()
+      await user.type(within(dialog).getByLabelText('Nome della spesa'), 'Cloud')
+      await user.type(within(dialog).getByLabelText('Importo (€)'), '10')
+      await user.click(within(dialog).getByRole('radio', { name: 'Ricorrente mensile' }))
+      return { user, dialog }
+    }
+    it('hides the end row for one-time expenses', async () => {
+      await openNew()
+      expect(screen.queryByRole('radio', { name: 'Mai' })).not.toBeInTheDocument()
+    })
+    it('"Mai" is the default and sends endDate null', async () => {
+      const { user, dialog } = await fillRecurring()
+      expect(within(dialog).getByRole('radio', { name: 'Mai' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      )
+      expect(within(dialog).queryByLabelText('Data di fine')).not.toBeInTheDocument()
+      await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
+      await waitForClosed()
+      expect(mockExpense('Cloud')).toMatchObject({ kind: 'RECURRING', endDate: null })
+    })
+    it('"Fino al" sends the chosen date', async () => {
+      const { user, dialog } = await fillRecurring()
+      await user.click(within(dialog).getByRole('radio', { name: 'Fino al' }))
+      const end = within(dialog).getByLabelText('Data di fine')
+      expect(end).toHaveValue(todayLocalDate())
+      await user.clear(end)
+      await user.type(end, '2099-12-31')
+      await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
+      await waitForClosed()
+      expect(mockExpense('Cloud').endDate).toBe('2099-12-31')
+    })
+    it('blocks an end before the start', async () => {
+      const { user, dialog } = await fillRecurring()
+      await user.click(within(dialog).getByRole('radio', { name: 'Fino al' }))
+      const end = within(dialog).getByLabelText('Data di fine')
+      await user.clear(end)
+      await user.type(end, '2000-01-01')
+      await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
+      expect(
+        await within(dialog).findByText(
+          'La data di fine non può essere precedente alla data di inizio.',
+        ),
+      ).toBeInTheDocument()
+      expect(getDb().expenses.some((e) => e.name === 'Cloud')).toBe(false)
+    })
+    it('editing an ended expense and choosing "Mai" sends null', async () => {
+      const user = userEvent.setup()
+      const software = mockExpense('Software gestionale')
+      mutateDb((db) => {
+        const target = db.expenses.find((expense) => expense.id === software.id)
+        if (target) target.endDate = '2099-01-31'
+      })
+      renderExpenses(`/spese?spesa=${software.id}`)
+      const dialog = await screen.findByRole('dialog', { name: 'Spesa' })
+      expect(await within(dialog).findByLabelText('Data di fine')).toHaveValue('2099-01-31')
+      await user.click(within(dialog).getByRole('radio', { name: 'Mai' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
+      await waitForClosed()
+      expect(mockExpense('Software gestionale').endDate).toBeNull()
+    })
+  })
   it('does not open automatic fees', async () => {
     const fee = mockExpense('Commissione pagamento con carta')
     renderExpenses(`/spese?spesa=${fee.id}`)

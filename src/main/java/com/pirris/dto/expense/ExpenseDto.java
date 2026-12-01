@@ -1,5 +1,6 @@
 package com.pirris.dto.expense;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -13,5 +14,6 @@ public record ExpenseDto(
         long amountCents,
         ExpenseKind kind,
         String sourceKey,
-        boolean personal) {
+        boolean personal,
+        LocalDate endDate) {
 }

@@ -29,11 +29,17 @@ async function addExpense(
     amount,
     recurring = false,
     personal = false,
+    start,
+    endDate,
   }: {
     name: string
     amount: string
     recurring?: boolean
     personal?: boolean
+    /** `YYYY-MM-DD` start ("Attiva dal" / "Data spesa"); default today. */
+    start?: string
+    /** Recurring only: `YYYY-MM-DD` end ("Fino al"); default "Mai". */
+    endDate?: string
   },
 ) {
   await page.getByRole('button', { name: 'Nuova spesa' }).click()
@@ -42,6 +48,11 @@ async function addExpense(
   await editor.getByLabel('Nome della spesa').fill(name)
   await editor.getByLabel('Importo (€)').fill(amount)
   if (recurring) await editor.getByRole('radio', { name: 'Ricorrente mensile' }).click()
+  if (start) await editor.getByLabel(recurring ? 'Attiva dal' : 'Data spesa').fill(start)
+  if (recurring && endDate) {
+    await editor.getByRole('radio', { name: 'Fino al' }).click()
+    await editor.getByLabel('Data di fine').fill(endDate)
+  }
   if (personal) await editor.getByRole('switch', { name: 'Spesa personale' }).click()
   await editor.getByRole('button', { name: 'Salva' }).click()
   await expect(editor).toBeHidden()
@@ -108,6 +119,58 @@ test.describe('spese', () => {
         personalMonth: before.personalMonth + 800,
         personalYear: before.personalYear + 800,
       })
+  })
+
+  test('recurring with an end date: stops counting after it; back to "Mai"', async ({ page }) => {
+    await login(page, '/spese')
+    await expect(rows(page)).toHaveCount(16)
+    const before = await totals(page)
+    // Previous month only: first and last day of last month (browser time zone).
+    const [start, end] = await page.evaluate(() => {
+      const now = new Date()
+      const pad = (n: number) => String(n).padStart(2, '0')
+      const fmt = (d: Date) =>
+        `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+      return [
+        fmt(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
+        fmt(new Date(now.getFullYear(), now.getMonth(), 0)),
+      ]
+    })
+    const editorOf = () => sheet(page, 'Nuova spesa')
+    await page.getByRole('button', { name: 'Nuova spesa' }).click()
+    await editorOf().getByRole('radio', { name: 'Ricorrente mensile' }).click()
+    await expect(editorOf().getByRole('radio', { name: 'Mai' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    // End before start is refused.
+    await editorOf().getByLabel('Nome della spesa').fill('Licenza scaduta')
+    await editorOf().getByLabel('Importo (€)').fill('10')
+    await editorOf().getByLabel('Attiva dal').fill(start)
+    await editorOf().getByRole('radio', { name: 'Fino al' }).click()
+    await editorOf().getByLabel('Data di fine').fill('2000-01-01')
+    await editorOf().getByRole('button', { name: 'Salva' }).click()
+    await expect(
+      editorOf().getByText('La data di fine non può essere precedente alla data di inizio.'),
+    ).toBeVisible()
+    await editorOf().getByLabel('Data di fine').fill(end)
+    await editorOf().getByRole('button', { name: 'Salva' }).click()
+    await expect(editorOf()).toBeHidden()
+    await expect(row(page, 'Licenza scaduta')).toContainText(/Dal .* al /)
+    // Ended last month: nothing this month.
+    await expect.poll(async () => (await totals(page)).businessMonth).toBe(before.businessMonth)
+
+    await row(page, 'Licenza scaduta').getByRole('button').first().click()
+    const editor = sheet(page, 'Spesa')
+    await expect(editor.getByLabel('Data di fine')).toHaveValue(end)
+    await editor.getByRole('radio', { name: 'Mai' }).click()
+    await editor.getByRole('button', { name: 'Salva' }).click()
+    await expect(editor).toBeHidden()
+    await expect(row(page, 'Licenza scaduta')).not.toContainText(/ al \d/)
+    // "Mai": counted up to the current month again.
+    await expect
+      .poll(async () => (await totals(page)).businessMonth)
+      .toBe(before.businessMonth + 1000)
   })
 
   test('edit an expense', async ({ page }) => {

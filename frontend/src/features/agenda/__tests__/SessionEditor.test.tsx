@@ -51,7 +51,12 @@ describe('SessionEditor', () => {
 
   it("offers only the client's packages of the session service; a new service drops it", async () => {
     const { user, dialog } = await openNew()
-    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'martina', /Martina Rossi/)
+    await pickClient(
+      user,
+      await within(dialog).findByRole('combobox', { name: 'Cliente' }),
+      'martina',
+      /Martina Rossi/,
+    )
     const service = await within(dialog).findByLabelText('Servizio')
     await waitFor(() => {
       expect(service).toHaveValue(services.personal)
@@ -75,7 +80,12 @@ describe('SessionEditor', () => {
 
   it('never offers exhausted packages (Andrea) or packages of other clients', async () => {
     const { user, dialog } = await openNew()
-    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'andrea', /Andrea Bruno/)
+    await pickClient(
+      user,
+      await within(dialog).findByRole('combobox', { name: 'Cliente' }),
+      'andrea',
+      /Andrea Bruno/,
+    )
     const service = await within(dialog).findByLabelText('Servizio')
     await waitFor(() => {
       expect(service).toHaveValue(services.personal)
@@ -90,7 +100,12 @@ describe('SessionEditor', () => {
     const requests = captureRequests()
     const today = toLocalDate(new Date())
     const { user, dialog } = await openNew(`/agenda?appuntamento=new&inizio=${today}T09:00`)
-    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'chiara', /Chiara Marino/)
+    await pickClient(
+      user,
+      await within(dialog).findByRole('combobox', { name: 'Cliente' }),
+      'chiara',
+      /Chiara Marino/,
+    )
     await waitFor(() => {
       expect(within(dialog).getByLabelText('Servizio')).toHaveValue(services.personal)
     })
@@ -135,13 +150,23 @@ describe('SessionEditor', () => {
   it('group appointment with 2 participants', async () => {
     const requests = captureRequests()
     const { user, dialog } = await openNew()
-    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'lorenzo', /Lorenzo Ricci/)
+    await pickClient(
+      user,
+      await within(dialog).findByRole('combobox', { name: 'Cliente' }),
+      'lorenzo',
+      /Lorenzo Ricci/,
+    )
     await waitFor(() => {
       expect(within(dialog).getByLabelText('Servizio')).toHaveValue(services.personal)
     })
     await user.click(within(dialog).getByRole('button', { name: 'Aggiungi partecipante' }))
     const row = await within(dialog).findByTestId('participant-row')
-    await pickClient(user, within(row).getByRole('combobox', { name: 'Cliente' }), 'elena', /Elena De Luca/)
+    await pickClient(
+      user,
+      within(row).getByRole('combobox', { name: 'Cliente' }),
+      'elena',
+      /Elena De Luca/,
+    )
     fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2030-01-07' } })
     fireEvent.change(within(dialog).getByLabelText('Ora di inizio'), { target: { value: '16:00' } })
     await user.selectOptions(within(dialog).getByLabelText('Modalità di pagamento'), 'CARD')
@@ -171,7 +196,12 @@ describe('SessionEditor', () => {
   it('an empty participant row is rejected with the Swift message', async () => {
     const requests = captureRequests()
     const { user, dialog } = await openNew()
-    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'lorenzo', /Lorenzo Ricci/)
+    await pickClient(
+      user,
+      await within(dialog).findByRole('combobox', { name: 'Cliente' }),
+      'lorenzo',
+      /Lorenzo Ricci/,
+    )
     await waitFor(() => {
       expect(within(dialog).getByLabelText('Servizio')).toHaveValue(services.personal)
     })
@@ -189,7 +219,9 @@ describe('SessionEditor', () => {
     renderAgenda(`/agenda?appuntamento=${seedIds.sessions.sofiaCompleted}`, { desktop: true })
     const dialog = await screen.findByRole('dialog', { name: 'Appuntamento' })
     expect(
-      await within(dialog).findByText('Appuntamento chiuso: per modificarlo, riportalo prima a programmata dal dettaglio.'),
+      await within(dialog).findByText(
+        'Appuntamento chiuso: per modificarlo, riportalo prima a programmata dal dettaglio.',
+      ),
     ).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: 'Programma' })).not.toBeInTheDocument()
     expect(within(dialog).getByLabelText('Servizio')).toBeDisabled()

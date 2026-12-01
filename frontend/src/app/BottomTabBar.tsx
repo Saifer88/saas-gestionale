@@ -1,16 +1,19 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 import { cn } from '@/lib/cn'
-import { activeMobileTabIndex, mobileTabs } from './sections'
+import { useMediaQuery } from '@/lib/useMediaQuery'
+import { activeMobileTabIndex, COMPACT_TABS_QUERY, mobileTabsFor } from './sections'
 
 /**
  * Mobile/tablet navigation (< lg): 56px + safe area, sliding indicator on the active tab.
- * Five tabs; "Altro" is current for the sections it lists (Spese, Servizi, Impostazioni).
+ * Agenda, Clienti, Pacchetti, Spese, Servizi. On very narrow screens (< 340px) the first four
+ * plus "Altro"; the other sections are always reachable from the header menu button.
  */
 export function BottomTabBar() {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const active = activeMobileTabIndex(pathname)
+  const mobileTabs = mobileTabsFor(useMediaQuery(COMPACT_TABS_QUERY))
+  const active = activeMobileTabIndex(mobileTabs, pathname)
 
   return (
     <nav

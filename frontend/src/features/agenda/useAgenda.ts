@@ -207,8 +207,8 @@ export async function fetchBusySlots(
   days: readonly Date[],
 ): Promise<CalendarSlot[]> {
   const weeks = await Promise.all(
-    [...new Set(days.map((day) => calendarQueryOf('settimana', day).reference))].map(
-      (reference) => queryClient.query(weekCalendarQuery(parseLocalDate(reference) ?? new Date())),
+    [...new Set(days.map((day) => calendarQueryOf('settimana', day).reference))].map((reference) =>
+      queryClient.query(weekCalendarQuery(parseLocalDate(reference) ?? new Date())),
     ),
   )
   const seen = new Set<string>()

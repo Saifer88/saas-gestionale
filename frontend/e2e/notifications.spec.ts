@@ -47,6 +47,27 @@ function mockSubscriptions(page: Page) {
   })
 }
 
+test('language select opens its list under the trigger', async ({ page }) => {
+  await login(page, '/impostazioni')
+  const trigger = page.getByRole('combobox', { name: "Lingua dell'app" })
+  // Keep a handle: once open, Radix hides the rest of the page from the accessibility tree,
+  // and the click may scroll the page, so the trigger is measured after opening.
+  const handle = await trigger.elementHandle()
+  await trigger.click()
+  const list = page.getByRole('listbox')
+  await expect(list).toBeVisible()
+  // Let the open animation settle before measuring.
+  await page.waitForTimeout(400)
+  const t = await handle.boundingBox()
+  const l = await list.boundingBox()
+  const viewport = page.viewportSize()
+  if (!t || !l || !viewport) throw new Error('missing bounding boxes')
+  expect(l.y).toBeGreaterThanOrEqual(t.y + t.height - 1)
+  expect(l.x).toBeGreaterThanOrEqual(0)
+  expect(l.x + l.width).toBeLessThanOrEqual(viewport.width + 1)
+  expect(Math.abs(l.x - t.x)).toBeLessThanOrEqual(8)
+})
+
 test.describe('notification settings', () => {
   test.beforeEach(async ({ context, page }) => {
     await context.grantPermissions(['notifications'], { origin: 'http://localhost:4173' })

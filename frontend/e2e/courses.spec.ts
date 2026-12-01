@@ -9,14 +9,24 @@ const ids = {
 const rows = (page: Page) => page.getByTestId('course-row')
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name })
 
-/** Main navigation link to a section: bottom tab bar (phone) or sidebar (desktop). */
-function navLink(page: Page, mobile: boolean, name: string) {
-  return (mobile ? page.getByTestId('bottom-tab-bar') : page.getByTestId('sidebar')).getByRole(
-    'link',
-    { name },
-  )
+/**
+ * Back to the course list. Corsi is not a tab on phones: from a detail page the header's back
+ * button ("Corsi") leads there; from other pages the header menu opens the "Altro" page.
+ */
+async function openCourses(page: Page, mobile: boolean) {
+  if (mobile) {
+    const back = page.getByRole('button', { name: 'Corsi' })
+    if (await back.isVisible()) {
+      await back.click()
+    } else {
+      await page.getByTestId('more-nav-button').click()
+      await expect(page).toHaveURL(/\/altro$/)
+      await page.getByTestId('more-list').getByRole('link', { name: 'Corsi' }).click()
+    }
+  } else {
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Corsi' }).click()
+  }
 }
-
 test.describe('corsi', () => {
   test('list and detail: schedule, enrollments, next lessons; screenshots and axe', async ({
     page,
@@ -24,7 +34,11 @@ test.describe('corsi', () => {
     const mobile = isMobile(testInfo)
     await login(page, '/corsi')
     await expect(page.getByRole('heading', { level: 1, name: 'Corsi' })).toBeVisible()
-    await expect(navLink(page, mobile, 'Corsi')).toHaveAttribute('aria-current', 'page')
+    if (!mobile) {
+      await expect(
+        page.getByTestId('sidebar').getByRole('link', { name: 'Corsi' }),
+      ).toHaveAttribute('aria-current', 'page')
+    }
     await expect(rows(page)).toHaveCount(1)
     const pilates = rows(page).filter({ hasText: 'Pilates di gruppo' })
     await expect(pilates).toContainText('Martedì · 19:00 · 60 min')
@@ -148,7 +162,7 @@ test.describe('corsi', () => {
     await expect(page.getByRole('button', { name: 'Riattiva corso' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Iscrivi cliente' })).toBeDisabled()
 
-    await navLink(page, mobile, 'Corsi').click()
+    await openCourses(page, mobile)
     await expect(page).toHaveURL(/\/corsi$/)
     await expect(rows(page)).toHaveCount(1)
     await expect(rows(page).filter({ hasText: 'Pilates del venerdì' })).toHaveCount(0)

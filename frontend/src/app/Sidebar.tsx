@@ -8,6 +8,7 @@ import { Logo, Wordmark } from '@/components/app/Logo'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
+import { PrivacyToggle } from '@/privacy/PrivacyToggle'
 import type { Theme } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
 import { sectionGroups, sections } from './sections'
@@ -72,6 +73,7 @@ export function Sidebar() {
       </nav>
 
       <div className="pb-safe border-t p-3">
+        <PrivacyToggle variant="row" className="mb-1" />
         <div className="flex items-center gap-2.5 rounded-xl px-2 py-2">
           <span
             aria-hidden="true"

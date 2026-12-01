@@ -200,9 +200,7 @@ interface ClientSeed {
 
 function client(now: Date, seed: ClientSeed): MockClient {
   const joined = daysAgo(now, seed.joinedDaysAgo, 0)
-  const legacyHistory = (seed.history ?? [])
-    .slice()
-    .sort((a, b) => b.date.localeCompare(a.date))
+  const legacyHistory = (seed.history ?? []).slice().sort((a, b) => b.date.localeCompare(a.date))
   return {
     id: seed.id,
     firstName: seed.firstName,
@@ -512,6 +510,7 @@ function expense(
     kind: options.kind ?? 'ONE_TIME',
     sourceKey: options.sourceKey ?? '',
     personal: options.personal ?? false,
+    endDate: null,
   }
 }
 
@@ -833,8 +832,12 @@ function business(now: Date): Business {
   state.unavailabilities.push(
     {
       id: seedIds.unavailabilities.medical,
-      startDate: ldt(new Date(wednesday.getFullYear(), wednesday.getMonth(), wednesday.getDate(), 14)),
-      endDate: ldt(new Date(wednesday.getFullYear(), wednesday.getMonth(), wednesday.getDate(), 16)),
+      startDate: ldt(
+        new Date(wednesday.getFullYear(), wednesday.getMonth(), wednesday.getDate(), 14),
+      ),
+      endDate: ldt(
+        new Date(wednesday.getFullYear(), wednesday.getMonth(), wednesday.getDate(), 16),
+      ),
       reason: 'Visita medica',
       allDay: false,
       notes: '',
@@ -924,7 +927,10 @@ function business(now: Date): Business {
             (pkg.expiresOn === null || pkg.expiresOn >= ldt(start))
           )
         })
-        .map((enrollment) => ({ clientId: enrollment.clientId, packageId: enrollment.packageId ?? undefined }))
+        .map((enrollment) => ({
+          clientId: enrollment.clientId,
+          packageId: enrollment.packageId ?? undefined,
+        }))
       addSession(nextSessionId(), start, course.durationMinutes, course.serviceId, status, people, {
         courseId: course.id,
       })

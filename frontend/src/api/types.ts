@@ -72,11 +72,16 @@ export type ClientStatusFilter = 'active' | 'archived' | 'all'
 
 export type ExpenseKind = Schemas['ExpenseKind']
 
-export type Expense = Wire<Schemas['ExpenseDto']>
+/** `endDate`: last day a recurring expense counts; `null` = "mai" (always up to today). */
+export type Expense = Wire<Schemas['ExpenseDto'], 'endDate'>
 
-export type ExpenseDraft = Omit<Schemas['ExpenseDraftDto'], 'amountCents' | 'personal'> & {
+export type ExpenseDraft = Omit<
+  Schemas['ExpenseDraftDto'],
+  'amountCents' | 'personal' | 'endDate'
+> & {
   amountCents: number
   personal: boolean
+  endDate: LocalDate | null
 }
 
 // ---- Service catalogue ----
@@ -168,12 +173,12 @@ export type UnavailabilityDraft = Required<Schemas['UnavailabilityDraftDto']>
  */
 export type CalendarSlot = Omit<
   Wire<Schemas['CalendarSlotDto'], 'status' | 'serviceId' | 'courseId' | 'reason' | 'notes'>,
-  'clientIds'
+  'clientIds' | 'participants'
 > & {
   clientIds: Uuid[]
   /**
-   * GAP: participants of a session slot (price, package, paid, black). Absent from the real
-   * backend: the UI falls back to `clientIds` (names only).
+   * Participants of a session slot (price, package, paid, black); empty for an unavailability.
+   * Optional so the UI still degrades to `clientIds` (names only) if a response omits it.
    */
   participants?: SessionParticipant[]
 }

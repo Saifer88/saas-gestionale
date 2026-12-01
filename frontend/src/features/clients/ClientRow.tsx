@@ -62,6 +62,7 @@ export function ClientRow({ client, to, selected = false, viewTransition }: Clie
             <span className="flex shrink-0 flex-col items-end gap-0.5">
               <MoneyText
                 cents={client.balanceCents}
+                peek={false}
                 tone="warning"
                 className="text-[0.9375rem] font-semibold"
               />

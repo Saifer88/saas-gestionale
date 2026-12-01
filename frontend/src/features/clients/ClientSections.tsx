@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDateTime, formatDay } from '@/lib/dates'
-import { formatCents } from '@/lib/money'
+import { useAmountFormatter } from '@/privacy/usePrivacy'
 import { BalanceSummary } from './BalanceSummary'
 import { swiftSecondsToDate, type AnamnesisVersion } from './domain/anamnesis'
 import { rateOptions } from './domain/preferences'
@@ -143,6 +143,7 @@ export function InfoSection({
   services: UseQueryResult<TrainingService[]>
 }) {
   const { t } = useTranslation('clients')
+  const formatAmount = useAmountFormatter()
   const locale = useLocale()
   const serviceId = client.preferredServiceId
 
@@ -177,7 +178,7 @@ export function InfoSection({
               : rate
                 ? t('editor.rateOption', {
                     name: rate.name,
-                    price: formatCents(rate.priceCents, locale),
+                    price: formatAmount(rate.priceCents),
                   })
                 : t('detail.unavailable')}
         </InfoRow>

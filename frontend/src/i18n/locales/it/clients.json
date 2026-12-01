@@ -15,7 +15,6 @@
     "count": "Clienti visualizzati: {{n}}",
     "archived": "Archiviato",
     "due": "Da saldare",
-    "dueLabel": "Da saldare {{amount}}",
     "emptyTitle": "La tua anagrafica inizia qui",
     "emptyBody": "Aggiungi un cliente per conservare recapiti e note organizzative.",
     "noResultsTitle": "Nessun cliente trovato",

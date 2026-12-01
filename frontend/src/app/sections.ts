@@ -12,7 +12,7 @@ import {
 
 export type SectionGroup = 'studio' | 'app'
 
-export type MobileTabId = 'agenda' | 'clients' | 'courses' | 'packages' | 'more'
+export type MobileTabId = Section['id'] | 'more'
 
 export interface Section {
   id: 'agenda' | 'clients' | 'courses' | 'packages' | 'expenses' | 'services' | 'settings'
@@ -27,8 +27,6 @@ export interface Section {
     | 'nav.services'
     | 'nav.settings'
   group: SectionGroup
-  /** The bottom tab (< lg) that is current while this section is open. */
-  mobileTab: MobileTabId
 }
 
 /** Order = desktop sidebar order. */
@@ -39,7 +37,6 @@ export const sections: readonly Section[] = [
     icon: CalendarDays,
     labelKey: 'nav.agenda',
     group: 'studio',
-    mobileTab: 'agenda',
   },
   {
     id: 'clients',
@@ -47,7 +44,6 @@ export const sections: readonly Section[] = [
     icon: Users,
     labelKey: 'nav.clients',
     group: 'studio',
-    mobileTab: 'clients',
   },
   {
     id: 'courses',
@@ -55,7 +51,6 @@ export const sections: readonly Section[] = [
     icon: Dumbbell,
     labelKey: 'nav.courses',
     group: 'studio',
-    mobileTab: 'courses',
   },
   {
     id: 'packages',
@@ -63,7 +58,6 @@ export const sections: readonly Section[] = [
     icon: Layers,
     labelKey: 'nav.packages',
     group: 'studio',
-    mobileTab: 'packages',
   },
   {
     id: 'expenses',
@@ -71,7 +65,6 @@ export const sections: readonly Section[] = [
     icon: ReceiptText,
     labelKey: 'nav.expenses',
     group: 'studio',
-    mobileTab: 'more',
   },
   {
     id: 'services',
@@ -79,7 +72,6 @@ export const sections: readonly Section[] = [
     icon: ClipboardList,
     labelKey: 'nav.services',
     group: 'studio',
-    mobileTab: 'more',
   },
   {
     id: 'settings',
@@ -87,7 +79,6 @@ export const sections: readonly Section[] = [
     icon: Settings,
     labelKey: 'nav.settings',
     group: 'app',
-    mobileTab: 'more',
   },
 ]
 
@@ -100,34 +91,45 @@ export const sectionGroups: readonly {
 ]
 
 export const MORE_PATH = '/altro'
-
+/** Below this width the five tabs no longer fit: the bar keeps four and "Altro" takes the rest. */
+export const COMPACT_TABS_QUERY = '(max-width: 339.98px)'
 export interface MobileTab {
   id: MobileTabId
   path: string
   icon: LucideIcon
   labelKey: Section['labelKey'] | 'nav.more'
 }
-
+/** Bottom bar order (< lg): the sections shown as tabs, in this order. */
+const TAB_SECTION_IDS: readonly Section['id'][] = [
+  'agenda',
+  'clients',
+  'packages',
+  'expenses',
+  'services',
+]
+/** Tabs kept when the five do not fit (the first four). */
+const COMPACT_TAB_COUNT = 4
+const MORE_TAB: MobileTab = { id: 'more', path: MORE_PATH, icon: Ellipsis, labelKey: 'nav.more' }
 const sectionTab = (id: Section['id']): MobileTab => {
   const section = sections.find((candidate) => candidate.id === id)
   if (!section) throw new Error(`Unknown section ${id}`)
-  return { id: section.mobileTab, path: section.path, icon: section.icon, labelKey: section.labelKey }
+  return { id: section.id, path: section.path, icon: section.icon, labelKey: section.labelKey }
 }
-
-/** Bottom tab bar (< lg): four sections plus "Altro", which lists the remaining ones. */
-export const mobileTabs: readonly MobileTab[] = [
-  sectionTab('agenda'),
-  sectionTab('clients'),
-  sectionTab('courses'),
-  sectionTab('packages'),
-  { id: 'more', path: MORE_PATH, icon: Ellipsis, labelKey: 'nav.more' },
-]
-
-/** Sections reached through "Altro" on mobile. */
-export const moreSections: readonly Section[] = sections.filter(
-  (section) => section.mobileTab === 'more',
-)
-
+/**
+ * Bottom tab bar (< lg). Normally Agenda, Clienti, Pacchetti, Spese, Servizi; when they do not
+ * fit (`compact`) the first four plus "Altro". The other sections are reached through
+ * {@link moreSectionsFor}.
+ */
+export function mobileTabsFor(compact: boolean): readonly MobileTab[] {
+  const ids = compact ? TAB_SECTION_IDS.slice(0, COMPACT_TAB_COUNT) : TAB_SECTION_IDS
+  const tabs = ids.map(sectionTab)
+  return compact ? [...tabs, MORE_TAB] : tabs
+}
+/** Sections listed by the `/altro` page: every one that is not a tab of the current bar. */
+export function moreSectionsFor(compact: boolean): readonly Section[] {
+  const inBar = new Set(mobileTabsFor(compact).map((tab) => tab.id))
+  return sections.filter((section) => !inBar.has(section.id))
+}
 export const DEFAULT_PATH = '/clienti'
 
 const owns = (path: string, pathname: string) =>
@@ -138,9 +140,11 @@ export function activeSectionIndex(pathname: string): number {
   return sections.findIndex((section) => owns(section.path, pathname))
 }
 
-/** Index of the bottom tab owning `pathname` (`/servizi` → Altro), or -1. */
-export function activeMobileTabIndex(pathname: string): number {
-  if (owns(MORE_PATH, pathname)) return mobileTabs.findIndex((tab) => tab.id === 'more')
+/** Index in `tabs` of the tab owning `pathname`, or -1 (e.g. `/corsi`, `/altro` without "Altro"). */
+export function activeMobileTabIndex(tabs: readonly MobileTab[], pathname: string): number {
   const section = sections[activeSectionIndex(pathname)]
-  return section ? mobileTabs.findIndex((tab) => tab.id === section.mobileTab) : -1
+  const owner = tabs.findIndex((tab) => tab.id === section?.id)
+  if (owner >= 0) return owner
+  // A section listed under "Altro" keeps that tab current (compact bar only).
+  return tabs.findIndex((tab) => tab.id === 'more')
 }

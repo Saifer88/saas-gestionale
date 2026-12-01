@@ -28,13 +28,24 @@ interface ExpenseFormValues {
   /** `YYYY-MM-DD` */
   day: string
   personal: boolean
+  /** Recurring only: `never` ("mai") or an explicit last day. */
+  endMode: 'never' | 'date'
+  /** `YYYY-MM-DD`, meaningful when `endMode` is `date`. */
+  endDay: string
 }
-
-type FieldErrors = Partial<Record<'name' | 'amount' | 'day', string>>
+type FieldErrors = Partial<Record<'name' | 'amount' | 'day' | 'endDay', string>>
 
 function initialValues(expense: Expense | undefined): ExpenseFormValues {
   if (!expense) {
-    return { name: '', amount: '', kind: 'ONE_TIME', day: todayLocalDate(), personal: false }
+    return {
+      name: '',
+      amount: '',
+      kind: 'ONE_TIME',
+      day: todayLocalDate(),
+      personal: false,
+      endMode: 'never',
+      endDay: '',
+    }
   }
   return {
     name: expense.name,
@@ -42,6 +53,8 @@ function initialValues(expense: Expense | undefined): ExpenseFormValues {
     kind: expense.kind,
     day: expense.date.slice(0, 10),
     personal: expense.personal,
+    endMode: expense.endDate ? 'date' : 'never',
+    endDay: expense.endDate ?? '',
   }
 }
 
@@ -170,6 +183,9 @@ function ExpenseEditorForm({
     kind: `${id}-kind`,
     day: `${id}-day`,
     dayError: `${id}-day-error`,
+    end: `${id}-end`,
+    endDay: `${id}-end-day`,
+    endDayError: `${id}-end-day-error`,
     footer: `${id}-footer`,
   }
   const [initial] = useState(() => initialValues(expense))
@@ -178,6 +194,7 @@ function ExpenseEditorForm({
   const nameRef = useRef<HTMLInputElement>(null)
   const amountRef = useRef<HTMLInputElement>(null)
   const dayRef = useRef<HTMLInputElement>(null)
+  const endDayRef = useRef<HTMLInputElement>(null)
 
   const dirty = (Object.keys(initial) as (keyof ExpenseFormValues)[]).some(
     (key) => initial[key] !== values[key],
@@ -188,7 +205,7 @@ function ExpenseEditorForm({
 
   const set = <K extends keyof ExpenseFormValues>(key: K, value: ExpenseFormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }))
-    if (key === 'name' || key === 'amount' || key === 'day') {
+    if (key === 'name' || key === 'amount' || key === 'day' || key === 'endDay') {
       setErrors((prev) => ({ ...prev, [key]: undefined }))
     }
   }
@@ -196,10 +213,20 @@ function ExpenseEditorForm({
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
     const amountCents = tryParseMoney(values.amount)
+    const hasEnd = values.kind === 'RECURRING' && values.endMode === 'date'
+    const endParsed = hasEnd ? parseLocalDate(values.endDay) : null
+    const startParsed = parseLocalDate(values.day)
     const next: FieldErrors = {
       name: values.name.trim() ? undefined : t('editor.validation.missingName'),
       amount: amountCents === null ? t('editor.validation.invalidAmount') : undefined,
-      day: parseLocalDate(values.day) ? undefined : t('editor.validation.invalidDate'),
+      day: startParsed ? undefined : t('editor.validation.invalidDate'),
+      endDay: !hasEnd
+        ? undefined
+        : !endParsed
+          ? t('editor.validation.invalidDate')
+          : startParsed && endParsed < startParsed
+            ? t('editor.validation.endBeforeStart')
+            : undefined,
     }
     setErrors(next)
     if (next.name) {
@@ -214,6 +241,10 @@ function ExpenseEditorForm({
       dayRef.current?.focus()
       return
     }
+    if (next.endDay) {
+      endDayRef.current?.focus()
+      return
+    }
     onSubmit({
       name: values.name.trim(),
       amountCents,
@@ -221,6 +252,7 @@ function ExpenseEditorForm({
       date: `${values.day}T${timeOf(expense)}`,
       personal: values.personal,
       sourceKey: expense?.sourceKey ?? '',
+      endDate: values.kind === 'RECURRING' && values.endMode === 'date' ? values.endDay : null,
     })
   }
 
@@ -229,6 +261,10 @@ function ExpenseEditorForm({
     { value: 'RECURRING', label: t('editor.kinds.RECURRING') },
   ] as const satisfies readonly { value: ExpenseKind; label: string }[]
 
+  const endOptions = [
+    { value: 'never', label: t('editor.end.never') },
+    { value: 'date', label: t('editor.end.until') },
+  ] as const satisfies readonly { value: ExpenseFormValues['endMode']; label: string }[]
   return (
     <form id={FORM_ID} noValidate onSubmit={handleSubmit} className="space-y-6">
       {submitError && (
@@ -332,6 +368,49 @@ function ExpenseEditorForm({
             }}
           />
         </Field>
+        {values.kind === 'RECURRING' && (
+          <>
+            <div className="space-y-2 px-4 py-3">
+              <p id={ids.end} className="text-sm leading-snug font-medium">
+                {t('editor.fields.end')}
+              </p>
+              <SegmentedControl
+                value={values.endMode}
+                onValueChange={(endMode) => {
+                  setValues((prev) => ({
+                    ...prev,
+                    endMode,
+                    endDay: endMode === 'date' && !prev.endDay ? prev.day : prev.endDay,
+                  }))
+                  setErrors((prev) => ({ ...prev, endDay: undefined }))
+                }}
+                options={endOptions}
+                aria-labelledby={ids.end}
+              />
+            </div>
+            {values.endMode === 'date' && (
+              <Field
+                label={t('editor.fields.endDate')}
+                htmlFor={ids.endDay}
+                error={errors.endDay}
+                errorId={ids.endDayError}
+              >
+                <Input
+                  ref={endDayRef}
+                  id={ids.endDay}
+                  type="date"
+                  value={values.endDay}
+                  required
+                  aria-invalid={!!errors.endDay}
+                  aria-describedby={errors.endDay ? ids.endDayError : undefined}
+                  onChange={(event) => {
+                    set('endDay', event.target.value)
+                  }}
+                />
+              </Field>
+            )}
+          </>
+        )}
         <SwitchRow
           label={t('editor.fields.personal')}
           checked={values.personal}

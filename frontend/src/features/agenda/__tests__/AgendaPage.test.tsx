@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import type { CalendarView } from '@/api/types'
@@ -34,9 +34,10 @@ describe('AgendaPage — phone day view', () => {
     const martina = card(ids.martinaToday)
     expect(martina).toHaveTextContent('09:00 – 10:00')
     expect(martina).toHaveTextContent('Martina Rossi')
-    expect(within(martina).getByRole('img', { name: 'Lezione da pacchetto' })).toBeInTheDocument()
-    // Package only: no accounting dot, no paid toggle.
+    // Package only: automatic "Pagato", no accounting chip, no paid toggle.
+    expect(within(martina).getByRole('img', { name: 'Pagato con pacchetto' })).toBeInTheDocument()
     expect(within(martina).queryByTestId('accounting-dot')).not.toBeInTheDocument()
+    expect(within(martina).queryByRole('button', { name: /Pagato/ })).not.toBeInTheDocument()
 
     const lorenzo = card(ids.lorenzoProvisional)
     expect(lorenzo).toHaveAttribute('data-status', 'PROVISIONAL')
@@ -49,10 +50,17 @@ describe('AgendaPage — phone day view', () => {
     expect(group).toHaveTextContent('Elena De Luca')
     expect(group).toHaveTextContent(/15,00\s€/)
     expect(group).toHaveTextContent('Portare gli elastici nuovi.')
-    expect(within(group).getByRole('button', { name: 'Pagato: Elena De Luca' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
+    const elenaPaid = within(group).getByRole('button', { name: 'Pagato: Elena De Luca' })
+    expect(elenaPaid).toHaveAttribute('aria-pressed', 'false')
+    // Giulia and Matteo use a package: paid automatically.
+    expect(within(group).getAllByTestId('package-paid')).toHaveLength(2)
+    expect(within(group).getByRole('button', { name: 'Contabilità: nero' })).toHaveAttribute(
+      'data-black',
+      'true',
     )
+    expect(
+      within(card(ids.lorenzoProvisional)).getByRole('button', { name: 'Contabilità: bianco' }),
+    ).toHaveAttribute('data-black', 'false')
     // Empty hours offer a quick "+".
     expect(
       screen.getByRole('button', { name: 'Nuovo appuntamento alle 07:00' }),
@@ -145,6 +153,9 @@ describe('AgendaPage — phone day view', () => {
         within(card(ids.groupToday)).getByRole('button', { name: 'Pagato: Elena De Luca' }),
       ).toHaveAttribute('aria-pressed', 'true')
     })
+    expect(
+      getDb().participants.filter((p) => p.sessionId === ids.groupToday && p.paid),
+    ).toHaveLength(1)
     await user.click(
       within(card(ids.lorenzoProvisional)).getByRole('button', {
         name: 'Conferma appuntamento provvisorio',
@@ -226,5 +237,45 @@ describe('AgendaPage — desktop week grid', () => {
         saturday,
       ])
     })
+  })
+
+  it('shows payment badges and offers paid / accounting actions in the context menu', async () => {
+    const user = userEvent.setup()
+    renderAgenda('/agenda', { desktop: true })
+    const blocks = await screen.findAllByTestId('session-block')
+    const block = (id: string) => blocks.find((b) => b.dataset.sessionId === id)!
+    const lorenzo = within(block(ids.lorenzoProvisional)).getByTestId('block-payment')
+    expect(lorenzo).toHaveTextContent(/50,00\s€/)
+    expect(within(lorenzo).getByRole('img', { name: 'Da pagare' })).toBeInTheDocument()
+    expect(within(lorenzo).getByRole('img', { name: 'Contabilità: bianco' })).toBeInTheDocument()
+
+    fireEvent.contextMenu(block(ids.groupToday))
+    await user.click(await screen.findByRole('menuitem', { name: 'Segna come pagato' }))
+    await waitFor(() => {
+      const elena = getDb().participants.find(
+        (p) => p.sessionId === ids.groupToday && p.packageId === null,
+      )
+      expect(elena?.paid).toBe(true)
+    })
+
+    fireEvent.contextMenu(block(ids.lorenzoProvisional))
+    await user.click(await screen.findByRole('menuitem', { name: 'Imposta Nero' }))
+    await waitFor(() => {
+      const lorenzoParticipant = getDb().participants.find(
+        (p) => p.sessionId === ids.lorenzoProvisional,
+      )
+      expect(lorenzoParticipant?.black).toBe(true)
+    })
+  })
+
+  it('a package-only block has no paid action', async () => {
+    renderAgenda('/agenda', { desktop: true })
+    const blocks = await screen.findAllByTestId('session-block')
+    fireEvent.contextMenu(blocks.find((b) => b.dataset.sessionId === ids.martinaToday)!)
+    expect(await screen.findByRole('menuitem', { name: 'Apri' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('menuitem', { name: /Segna come (non )?pagato/ }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Imposta/ })).not.toBeInTheDocument()
   })
 })

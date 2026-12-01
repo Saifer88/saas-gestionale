@@ -277,7 +277,10 @@ export function enforceCompletion(db: MockDb, session: MockSession): void {
     if (isExpired(pkg, session.startDate)) {
       throw badRequest(`Il pacchetto del partecipante ${clientId} è scaduto.`)
     }
-    if (pkg.kind === 'LESSONS' && usedCredits(db, packageId, session.id) + group.length > pkg.capacity) {
+    if (
+      pkg.kind === 'LESSONS' &&
+      usedCredits(db, packageId, session.id) + group.length > pkg.capacity
+    ) {
       throw badRequest(`Il pacchetto del partecipante ${clientId} non ha crediti residui.`)
     }
   }

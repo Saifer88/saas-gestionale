@@ -202,6 +202,58 @@ test.describe('agenda', () => {
     }
   })
 
+  test('payment chips: price, Pagato toggle, Nero/Bianco, package paid automatically', async ({
+    page,
+  }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, '/agenda?vista=giorno')
+    const group = session(page, mobile, ids.groupToday)
+    const martina = session(page, mobile, ids.martinaToday)
+    if (mobile) {
+      await expect(group).toContainText(/15,00\s€/)
+      const paid = group.getByRole('button', { name: 'Pagato: Elena De Luca' })
+      await expect(paid).toHaveText('')
+      await expect(paid).toHaveAttribute('aria-pressed', 'false')
+      await expect(group.getByTestId('package-paid')).toHaveCount(2)
+      await expect(martina.getByRole('img', { name: 'Pagato con pacchetto' })).toBeVisible()
+      await expect(martina.getByRole('button', { name: /^Pagato:/ })).toHaveCount(0)
+      const accounting = group.getByTestId('accounting-dot')
+      await expect(accounting).toHaveAttribute('data-black', 'true')
+      await expect(accounting).toHaveAccessibleName('Contabilità: nero')
+      await shot(page, testInfo, 'agenda-card-icons')
+      await expectNoA11yViolations(page)
+      await group.screenshot({
+        path: `${process.env.SCREENSHOT_DIR ?? 'test-results/screenshots'}/${testInfo.project.name}-session-card-icons.png`,
+      })
+      await paid.click()
+      await expect(paid).toHaveAttribute('aria-pressed', 'true')
+      await accounting.click()
+      await expect(accounting).toHaveAttribute('data-black', 'false')
+      await expect(accounting).toHaveAccessibleName('Contabilità: bianco')
+    } else {
+      const lorenzo = session(page, mobile, ids.lorenzoProvisional).getByTestId('block-payment')
+      await expect(lorenzo).toContainText(/50,00\s€/)
+      await expect(lorenzo.getByRole('img', { name: 'Da pagare' })).toBeVisible()
+      await expect(lorenzo.getByRole('img', { name: 'Contabilità: bianco' })).toBeVisible()
+      await group.click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Segna come pagato' }).click()
+      await session(page, mobile, ids.lorenzoProvisional).click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Imposta Nero' }).click()
+      await expect(lorenzo.getByRole('img', { name: 'Contabilità: nero' })).toBeVisible()
+      await martina.click({ button: 'right' })
+      await expect(page.getByRole('menuitem', { name: 'Apri' })).toBeVisible()
+      await expect(page.getByRole('menuitem', { name: /Segna come (non )?pagato/ })).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await group.click()
+      const sheet = page.getByRole('dialog', { name: 'Pilates' })
+      await expect(sheet.getByRole('button', { name: 'Pagato: Elena De Luca' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      await expect(sheet.getByTestId('package-paid')).toHaveCount(2)
+    }
+  })
+
   test('create and delete an unavailability; screenshot and axe', async ({ page }, testInfo) => {
     const mobile = isMobile(testInfo)
     await login(page, '/agenda?vista=giorno')
@@ -257,7 +309,10 @@ test.describe('agenda', () => {
     const pkg = editor.getByLabel('Pacchetto in uso')
     await expect(service).toHaveValue(ids.personal)
     await expect(pkg).toHaveValue(ids.martinaPackage)
-    await expect(pkg.locator('option')).toHaveText(['No', /Pacchetto da 10 · 400,00\s€ · 6 residui/])
+    await expect(pkg.locator('option')).toHaveText([
+      'No',
+      /Pacchetto da 10 · 400,00\s€ · 6 residui/,
+    ])
     await expect(editor.getByLabel('Data')).toHaveValue(monday)
     await expect(editor.getByLabel('Ora di inizio')).toHaveValue('15:00')
     await shot(page, testInfo, 'agenda-editor')

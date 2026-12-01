@@ -2,6 +2,7 @@ package com.pirris.resource;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -34,6 +35,12 @@ class ExpenseWriteTest {
         return """
                 {"name":"%s","date":"2025-03-01T10:00:00","amountCents":%d,"kind":"%s","sourceKey":"k","personal":true}
                 """.formatted(name, amountCents, kind);
+    }
+
+    private static String draft(String name, long amountCents, String kind, String endDate) {
+        return """
+                {"name":"%s","date":"2025-03-01T10:00:00","amountCents":%d,"kind":"%s","sourceKey":"k","personal":true,"endDate":%s}
+                """.formatted(name, amountCents, kind, endDate == null ? "null" : "\"" + endDate + "\"");
     }
 
     private static String create(String body) {
@@ -104,6 +111,77 @@ class ExpenseWriteTest {
         given().when().get("/api/expenses/{id}", id)
                 .then().statusCode(200)
                 .body("name", is("Palestra bis"));
+    }
+
+    @Test
+    void recurringCreateEchoesAndPersistsEndDate() {
+        String id = create(draft("Abbonamento", 900, "RECURRING", "2025-12-31"));
+        given().when().get("/api/expenses/{id}", id)
+                .then().statusCode(200)
+                .body("endDate", is("2025-12-31"));
+    }
+
+    @Test
+    void draftWithoutEndDateReturnsNull() {
+        given().contentType(ContentType.JSON).body(draft("Senza fine", 900, "RECURRING"))
+                .when().post("/api/expenses")
+                .then().statusCode(201)
+                .body("endDate", nullValue());
+    }
+
+    @Test
+    void putWithNullEndDateClearsIt() {
+        String id = create(draft("Con fine", 900, "RECURRING", "2025-12-31"));
+        given().contentType(ContentType.JSON).body(draft("Con fine", 900, "RECURRING", null))
+                .when().put("/api/expenses/{id}", id)
+                .then().statusCode(200)
+                .body("endDate", nullValue());
+        given().when().get("/api/expenses/{id}", id)
+                .then().statusCode(200)
+                .body("endDate", nullValue());
+    }
+
+    @Test
+    void oneTimeNeverKeepsEndDate() {
+        given().contentType(ContentType.JSON).body(draft("Una tantum", 900, "ONE_TIME", "2025-12-31"))
+                .when().post("/api/expenses")
+                .then().statusCode(201)
+                .body("endDate", nullValue());
+        String id = create(draft("Ricorrente", 900, "RECURRING", "2025-12-31"));
+        given().contentType(ContentType.JSON).body(draft("Ricorrente", 900, "ONE_TIME", "2025-12-31"))
+                .when().put("/api/expenses/{id}", id)
+                .then().statusCode(200)
+                .body("endDate", nullValue());
+    }
+
+    @Test
+    void recurringEndBeforeStartIs400OnCreateAndUpdate() {
+        given().contentType(ContentType.JSON).body(draft("Abbonamento", 900, "RECURRING", "2025-02-28"))
+                .when().post("/api/expenses")
+                .then().statusCode(400);
+        String id = create(draft("Abbonamento", 900, "RECURRING", null));
+        given().contentType(ContentType.JSON).body(draft("Abbonamento", 900, "RECURRING", "2025-02-28"))
+                .when().put("/api/expenses/{id}", id)
+                .then().statusCode(400);
+        given().when().get("/api/expenses/{id}", id)
+                .then().statusCode(200)
+                .body("endDate", nullValue());
+    }
+
+    @Test
+    void recurringEndOnStartDayIsAllowed() {
+        String id = create(draft("Abbonamento", 900, "RECURRING", "2025-03-01"));
+        given().when().get("/api/expenses/{id}", id)
+                .then().statusCode(200)
+                .body("endDate", is("2025-03-01"));
+    }
+
+    @Test
+    void oneTimeIgnoresAnyEndDate() {
+        String id = create(draft("Una tantum", 900, "ONE_TIME", "2025-02-28"));
+        given().when().get("/api/expenses/{id}", id)
+                .then().statusCode(200)
+                .body("endDate", nullValue());
     }
 
     @Test
