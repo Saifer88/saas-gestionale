@@ -430,9 +430,20 @@ export function clientBalance(db: MockDb, client: MockClient): number {
 export function clientDetail(db: MockDb, client: MockClient): ClientDetail {
   const { legacyHistory: _legacy, ...rest } = client
   const history = clientHistory(db, client)
+  const completed = new Set(db.sessions.filter((s) => s.status === 'COMPLETED').map((s) => s.id))
+  const unpaid = db.participants.filter(
+    (p) =>
+      p.clientId === client.id &&
+      completed.has(p.sessionId) &&
+      p.packageId === null &&
+      !p.paid &&
+      p.priceCents > 0,
+  )
   return {
     ...rest,
+    revision: client.revision ?? 0,
     balanceCents: history.reduce((sum, e) => sum + e.amountCents, 0),
+    unpaidLessonCount: new Set(unpaid.map((p) => p.sessionId)).size,
     history,
   }
 }

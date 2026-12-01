@@ -2,7 +2,7 @@ import { AlertTriangle, Download, FileText, Paperclip, Trash2, X } from 'lucide-
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { NetworkError } from '@/api/http'
+import { isApiRequestError, NetworkError } from '@/api/http'
 import type { ClientDetail } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
@@ -16,10 +16,13 @@ import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import {
   ANAMNESIS_FIELD_KEYS,
+  anamnesisDraft,
+  AnamnesisRequestTooLargeError,
   attachmentBlob,
   AttachmentTooLargeError,
   base64ByteLength,
   dateToSwiftSeconds,
+  exceedsAnamnesisRequestLimit,
   fieldKind,
   fileToAttachment,
   getValue,
@@ -105,10 +108,14 @@ export function AnamnesisEditor({ client }: { client: ClientDetail }) {
   const [snapshot, setSnapshot] = useState<{
     session: number
     version: AnamnesisVersion | null
+    client: ClientDetail
+    history: AnamnesisVersion[]
   } | null>(null)
   if (sheet.isOpen && snapshot?.session !== sheet.session) {
     setSnapshot({
       session: sheet.session,
+      client,
+      history: versions,
       version:
         sheet.value === 'new'
           ? newVersion()
@@ -119,15 +126,16 @@ export function AnamnesisEditor({ client }: { client: ClientDetail }) {
   }
 
   const version = snapshot?.version ?? null
-  const existsInHistory = !!version && versions.some((item) => item.id === version.id)
+  const existsInHistory = !!version && !!snapshot?.history.some((item) => item.id === version.id)
 
   const persist = (
     update: (current: AnamnesisVersion[]) => AnamnesisVersion[],
     successMessage: string,
   ) => {
+    if (!snapshot) return
     setError(null)
     save.mutate(
-      { client, update },
+      { client: snapshot.client, update },
       {
         onSuccess: () => {
           setDirty(false)
@@ -135,9 +143,20 @@ export function AnamnesisEditor({ client }: { client: ClientDetail }) {
           sheet.close()
         },
         onError: (cause) => {
-          setError(
-            cause instanceof NetworkError ? t('common:errors.network') : t('common:errors.generic'),
-          )
+          if (
+            cause instanceof AnamnesisRequestTooLargeError ||
+            (isApiRequestError(cause) && cause.status === 413)
+          ) {
+            setError(t('anamnesis.requestTooLarge'))
+          } else if (isApiRequestError(cause) && cause.code === 'STALE_CLIENT') {
+            setError(t('staleClient'))
+          } else {
+            setError(
+              cause instanceof NetworkError
+                ? t('common:errors.network')
+                : t('common:errors.generic'),
+            )
+          }
         },
       },
     )
@@ -166,13 +185,22 @@ export function AnamnesisEditor({ client }: { client: ClientDetail }) {
         )
       }
     >
-      {version ? (
+      {version && snapshot ? (
         <AnamnesisForm
-          key={snapshot?.session}
+          key={snapshot.session}
           initial={version}
           existsInHistory={existsInHistory}
           error={error}
           busy={save.isPending}
+          exceedsRequestLimit={(next) =>
+            exceedsAnamnesisRequestLimit(
+              anamnesisDraft(
+                snapshot.client.revision,
+                snapshot.history,
+                upsertVersion(snapshot.history, next),
+              ),
+            )
+          }
           onDirtyChange={setDirty}
           onSave={(next) => {
             persist((current) => upsertVersion(current, next), t('anamnesis.saved'))
@@ -196,6 +224,7 @@ interface AnamnesisFormProps {
   existsInHistory: boolean
   error: string | null
   busy: boolean
+  exceedsRequestLimit: (version: AnamnesisVersion) => boolean
   onDirtyChange: (dirty: boolean) => void
   onSave: (version: AnamnesisVersion) => void
   onDelete: () => void
@@ -206,6 +235,7 @@ function AnamnesisForm({
   existsInHistory,
   error,
   busy,
+  exceedsRequestLimit,
   onDirtyChange,
   onSave,
   onDelete,
@@ -219,6 +249,7 @@ function AnamnesisForm({
   const [texts, setTexts] = useState(() => textsOf(initial))
   const [attachments, setAttachments] = useState(initial.attachments)
   const [fileErrors, setFileErrors] = useState<string[]>([])
+  const [readingFiles, setReadingFiles] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const current = buildVersion(initial, { date, title, texts, attachments })
@@ -244,12 +275,20 @@ function AnamnesisForm({
   }
 
   const addFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return
+    if (!files || files.length === 0 || readingFiles) return
+    setReadingFiles(true)
     const added: AnamnesisAttachment[] = []
     const errors: string[] = []
     for (const file of Array.from(files)) {
       try {
-        added.push(await fileToAttachment(file))
+        const attachment = await fileToAttachment(file)
+        if (
+          exceedsRequestLimit({ ...current, attachments: [...attachments, ...added, attachment] })
+        ) {
+          errors.push(t('anamnesis.requestTooLargeNamed', { name: file.name }))
+          continue
+        }
+        added.push(attachment)
       } catch (cause) {
         errors.push(
           cause instanceof AttachmentTooLargeError
@@ -260,6 +299,7 @@ function AnamnesisForm({
     }
     setFileErrors(errors)
     if (added.length) setAttachments((previous) => [...previous, ...added])
+    setReadingFiles(false)
   }
 
   const legacy = legacyNote(initial)
@@ -272,7 +312,11 @@ function AnamnesisForm({
       className="space-y-7"
       onSubmit={(event) => {
         event.preventDefault()
-        if (!busy) onSave(current)
+        if (readingFiles) {
+          setFileErrors([t('anamnesis.filesLoading')])
+        } else if (!busy) {
+          onSave(current)
+        }
       }}
     >
       {error && (
@@ -394,6 +438,7 @@ function AnamnesisForm({
                   size="icon"
                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                   aria-label={t('anamnesis.remove', { name: attachment.fileName })}
+                  disabled={readingFiles}
                   onClick={() => {
                     setAttachments((previous) =>
                       previous.filter((file) => file.id !== attachment.id),
@@ -411,6 +456,7 @@ function AnamnesisForm({
             ref={fileInput}
             type="file"
             multiple
+            disabled={readingFiles}
             className="sr-only"
             tabIndex={-1}
             aria-hidden="true"
@@ -426,6 +472,7 @@ function AnamnesisForm({
             type="button"
             variant="ghost"
             className="px-2 text-link"
+            disabled={readingFiles}
             onClick={() => fileInput.current?.click()}
           >
             <Paperclip aria-hidden="true" />

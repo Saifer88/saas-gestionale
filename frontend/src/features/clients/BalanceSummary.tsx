@@ -18,10 +18,11 @@ function isHistoryType(value: string): value is HistoryType {
 interface BalanceSummaryProps {
   balanceCents: number
   history: HistoryEntry[]
+  unpaidLessonCount: number
 }
 
 /** Derived balance (“Da saldare” / “Credito cliente” / “Saldo in pari”) and its movements. */
-export function BalanceSummary({ balanceCents, history }: BalanceSummaryProps) {
+export function BalanceSummary({ balanceCents, history, unpaidLessonCount }: BalanceSummaryProps) {
   const { t } = useTranslation('clients')
   const locale = useLocale()
   const [expanded, setExpanded] = useState(false)
@@ -35,7 +36,14 @@ export function BalanceSummary({ balanceCents, history }: BalanceSummaryProps) {
         className="flex items-baseline justify-between gap-4 rounded-xl bg-muted px-4 py-3"
         data-testid="client-balance"
       >
-        <span className="text-[0.9375rem] font-medium">{t(`detail.balance.${kind}`)}</span>
+        <div>
+          <p className="text-[0.9375rem] font-medium">{t(`detail.balance.${kind}`)}</p>
+          {unpaidLessonCount > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {t('detail.balance.unpaidLessons', { count: unpaidLessonCount })}
+            </p>
+          )}
+        </div>
         <MoneyText
           cents={balanceCents}
           absolute

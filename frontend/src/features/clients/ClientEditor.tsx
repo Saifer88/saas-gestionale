@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { ApiRequestError, NetworkError } from '@/api/http'
-import type { ClientSummary, TrainingService } from '@/api/types'
+import type { ClientDetail, ClientSummary, TrainingService } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
 import { Button } from '@/components/ui/button'
@@ -45,11 +45,13 @@ const FORM_ID = 'client-editor-form'
 
 /** Error text for a failed save. */
 function useSaveErrorMessage() {
-  const { t } = useTranslation('common')
+  const { t } = useTranslation(['clients', 'common'])
   return (error: unknown): string => {
-    if (error instanceof NetworkError) return t('errors.network')
-    if (error instanceof ApiRequestError && error.status === 404) return t('errors.unavailable')
-    return t('errors.generic')
+    if (error instanceof NetworkError) return t('common:errors.network')
+    if (error instanceof ApiRequestError && error.status === 404)
+      return t('common:errors.unavailable')
+    if (error instanceof ApiRequestError && error.code === 'STALE_CLIENT') return t('staleClient')
+    return t('common:errors.generic')
   }
 }
 
@@ -91,7 +93,13 @@ export function ClientEditor() {
   }
 
   const editingId = mode === 'edit' ? (clientId ?? null) : null
-  const ready = mode === 'new' || detail.isSuccess
+  const [snapshot, setSnapshot] = useState<{ session: number; client: ClientDetail } | null>(null)
+  const initialClient =
+    snapshot?.session === sheet.session && snapshot.client.id === editingId ? snapshot.client : null
+  if (open && editingId && !initialClient && detail.data) {
+    setSnapshot({ session: sheet.session, client: detail.data })
+  }
+  const ready = mode === 'new' || initialClient !== null
 
   const submit = async (values: ClientFormValues, allowDuplicate = false) => {
     setBusy(true)
@@ -110,7 +118,7 @@ export function ClientEditor() {
           return
         }
       }
-      const saved = await save.mutateAsync({ id: editingId, draft: toDraftDto(values) })
+      const saved = await save.mutateAsync({ client: initialClient, draft: toDraftDto(values) })
       setDirty(false)
       if (editingId) {
         toast.success(t('editor.saved'))
@@ -130,7 +138,7 @@ export function ClientEditor() {
   }
 
   let content
-  if (mode === 'edit' && detail.isError) {
+  if (mode === 'edit' && !initialClient && detail.isError) {
     content = (
       <p role="alert" className="flex items-start gap-2 text-[0.9375rem] text-destructive">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -150,7 +158,7 @@ export function ClientEditor() {
     content = (
       <ClientEditorForm
         key={`${mode}-${sheet.session}`}
-        initial={mode === 'edit' && detail.data ? detailToDraft(detail.data) : emptyDraft()}
+        initial={initialClient ? detailToDraft(initialClient) : emptyDraft()}
         services={services.data}
         servicesError={services.isError}
         submitError={submitError}

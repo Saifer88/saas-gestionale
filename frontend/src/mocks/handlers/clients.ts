@@ -1,10 +1,12 @@
 import { http, HttpResponse } from 'msw'
 import type { ClientDraft, ClientStatusFilter } from '@/api/types'
+import { parseAnamnesis } from '@/features/clients/domain/anamnesis'
 import { key, phone } from '@/lib/text'
 import { getDb, mutateDb, type MockClient } from '../db'
 import { clientDetail, clientSummary } from '../derive'
 import {
   API,
+  apiError,
   isBlank,
   jsonBody,
   latency,
@@ -18,6 +20,11 @@ import {
 } from './utils'
 
 const NOT_FOUND = 'Cliente non trovato'
+
+interface AnamnesisWriteVersion {
+  id: string
+  attachments: { id: string; data?: unknown }[]
+}
 
 /** Balance and history are derived like `AccountService` (see `derive.ts`). */
 const toSummary = (client: MockClient) => clientSummary(getDb(), client)
@@ -82,6 +89,15 @@ function applyDraft(client: MockClient, draft: Partial<ClientDraft>) {
 
 function find(id: unknown): MockClient | undefined {
   return getDb().clients.find((client) => client.id === id)
+}
+
+function touch(client: MockClient) {
+  client.updatedAt = nowLocal()
+  client.revision = (client.revision ?? 0) + 1
+}
+
+function staleClient() {
+  return apiError(409, 'Conflict', 'La scheda cliente è stata modificata.', [], 'STALE_CLIENT')
 }
 
 export const clientHandlers = [
@@ -156,7 +172,50 @@ export const clientHandlers = [
     if (invalid) return invalid
     const client = find(params.id)
     if (!client) return notFound(NOT_FOUND)
-    mutateDb(() => applyDraft(client, draft))
+    const revision = new URL(request.url).searchParams.get('revision')
+    if (revision !== null && Number(revision) !== (client.revision ?? 0)) return staleClient()
+    mutateDb(() => {
+      applyDraft(client, draft)
+      touch(client)
+    })
+    return HttpResponse.json(toDetail(client))
+  }),
+
+  http.put(`${API}/clients/:id/anamnesis`, async ({ request, params }) => {
+    await latency()
+    const unauthorized = requireAuth(request)
+    if (unauthorized) return unauthorized
+    const draft = await jsonBody<{ revision: number; anamnesis: string }>(request)
+    const client = find(params.id)
+    if (!client) return notFound(NOT_FOUND)
+    if (draft.revision !== (client.revision ?? 0)) return staleClient()
+    let restored = ''
+    try {
+      if (draft.anamnesis !== '') {
+        if (typeof draft.anamnesis !== 'string') throw new Error('Missing anamnesis')
+        const history = JSON.parse(draft.anamnesis) as AnamnesisWriteVersion[]
+        const original = parseAnamnesis(client.anamnesis)
+        for (const version of history) {
+          const previous = original.find((v) => v.id === version.id.toUpperCase())
+          for (const file of version.attachments) {
+            if (typeof file.data === 'string') continue
+            const retained = previous?.attachments.find((f) => f.id === file.id.toUpperCase())
+            if (!retained || file.data !== undefined)
+              throw new Error('Invalid attachment reference')
+            file.data = retained.data
+          }
+        }
+        restored = JSON.stringify(history)
+      }
+    } catch {
+      return apiError(400, 'Bad Request', 'Anamnesi o riferimenti agli allegati non validi.')
+    }
+    mutateDb(() => {
+      if (client.anamnesis !== restored) {
+        client.anamnesis = restored
+        touch(client)
+      }
+    })
     return HttpResponse.json(toDetail(client))
   }),
 
@@ -168,7 +227,7 @@ export const clientHandlers = [
     if (!client) return notFound(NOT_FOUND)
     mutateDb(() => {
       client.archived = true
-      client.updatedAt = nowLocal()
+      touch(client)
     })
     return noContent()
   }),
@@ -181,7 +240,7 @@ export const clientHandlers = [
     if (!client) return notFound(NOT_FOUND)
     mutateDb(() => {
       client.archived = false
-      client.updatedAt = nowLocal()
+      touch(client)
     })
     return noContent()
   }),

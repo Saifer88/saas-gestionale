@@ -1,5 +1,6 @@
 package com.pirris.resource;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.is;
@@ -7,9 +8,12 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.util.Map;
+
 import com.pirris.support.Api;
 
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -115,6 +119,75 @@ class ClientWriteTest {
                 .body("preferredRateId", is(rateId));
         api.req().when().get("/api/clients/{id}", other).then().statusCode(200)
                 .body("preferredTime", nullValue());
+    }
+
+    @Test
+    void staleAnamnesisAndProfileWritesCannotOverwriteNewerChanges() {
+        Api api = Api.newStudio();
+        String id = api.client("Versione", "Cliente");
+        int revision = api.req().get("/api/clients/{id}", id).then().statusCode(200).extract().path("revision");
+        int nextRevision = api.json("""
+                {"firstName":"Versione","lastName":"Cliente","phone":"12345"}""")
+                .queryParam("revision", revision).put("/api/clients/{id}", id)
+                .then().statusCode(200).extract().path("revision");
+
+        api.req().contentType(ContentType.JSON)
+                .body(Map.of("revision", revision, "anamnesis", "[]"))
+                .put("/api/clients/{id}/anamnesis", id)
+                .then().statusCode(409).body("code", is("STALE_CLIENT"));
+
+        api.req().contentType(ContentType.JSON)
+                .body(Map.of("revision", nextRevision, "anamnesis", "[]"))
+                .put("/api/clients/{id}/anamnesis", id)
+                .then().statusCode(200).body("phone", is("12345")).body("anamnesis", is("[]"));
+
+        api.json("""
+                {"firstName":"Versione","lastName":"Cliente","phone":"67890"}""")
+                .queryParam("revision", nextRevision).put("/api/clients/{id}", id)
+                .then().statusCode(409).body("code", is("STALE_CLIENT"));
+    }
+
+    @Test
+    void editsTextWithoutResendingAttachmentBytesAndPreservesLegacyReads() {
+        Api api = Api.newStudio();
+        String history = """
+                [{"id":"93CA3F10-2124-44C7-B8EC-C98405A27843","date":430,"title":"Prima visita","values":{},
+                  "attachments":[{"id":"241F326E-A43D-4484-93E6-58C369FD2857","fileName":"referto.pdf",
+                  "contentType":"com.adobe.pdf","data":"AQID"}]}]""";
+        var client = api.req().contentType(ContentType.JSON)
+                .body(Map.of("firstName", "Allegato", "lastName", "Cliente", "anamnesis", history))
+                .post("/api/clients").then().statusCode(201).extract();
+        String id = client.path("id");
+        int revision = client.path("revision");
+        String edit = history.replace("Prima visita", "Seconda visita").replace(",\"data\":\"AQID\"", "");
+        var newDraft = Map.of("revision", revision, "anamnesis", edit);
+
+        Api.newStudio().req().contentType(ContentType.JSON).body(newDraft)
+                .put("/api/clients/{id}/anamnesis", id).then().statusCode(404);
+        api.req().contentType(ContentType.JSON).body(Map.of("revision", revision, "anamnesis",
+                edit.replace("241F326E", "55555555")))
+                .put("/api/clients/{id}/anamnesis", id).then().statusCode(400);
+        api.req().contentType(ContentType.JSON).body(newDraft)
+                .put("/api/clients/{id}/anamnesis", id).then().statusCode(200)
+                .body("revision", is(revision + 1));
+        api.req().get("/api/clients/{id}", id).then().statusCode(200)
+                .body("anamnesis", containsString("Seconda visita"))
+                .body("anamnesis", containsString("\"data\":\"AQID\""));
+    }
+
+    @Test
+    void acceptsOneAttachmentAtTheWebFileLimit() {
+        Api api = Api.newStudio();
+        String id = api.client("File", "Grande");
+        int revision = api.req().get("/api/clients/{id}", id).then().statusCode(200).extract().path("revision");
+        String data = "AAAA".repeat((25 * 1024 * 1024) / 3) + "AA==";
+        String history = """
+                [{"id":"93CA3F10-2124-44C7-B8EC-C98405A27843","date":430,"title":"","values":{},
+                  "attachments":[{"id":"241F326E-A43D-4484-93E6-58C369FD2857","fileName":"referto.pdf",
+                  "contentType":"application/pdf","data":"%s"}]}]""".formatted(data);
+        api.req().contentType(ContentType.JSON)
+                .body(Map.of("revision", revision, "anamnesis", history))
+                .put("/api/clients/{id}/anamnesis", id).then().statusCode(200);
     }
 
     @Test

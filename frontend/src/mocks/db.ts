@@ -31,7 +31,11 @@ export const MOCK_DB_STORAGE_KEY = 'gestionale.mockdb.v2'
  * A client as stored: `balanceCents` and `history` are derived by the clients handler from
  * `legacyHistory` (the phase-1 static entries) plus sessions and packages.
  */
-export type MockClient = Omit<ClientDetail, 'balanceCents' | 'history'> & {
+export type MockClient = Omit<
+  ClientDetail,
+  'balanceCents' | 'history' | 'revision' | 'unpaidLessonCount'
+> & {
+  revision?: number
   createdAt: string
   updatedAt: string
   legacyHistory: HistoryEntry[]

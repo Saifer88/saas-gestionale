@@ -315,7 +315,11 @@ export function BalanceSection({ client }: { client: ClientDetail }) {
       tone="text-warning"
       testId="client-section-balance"
     >
-      <BalanceSummary balanceCents={client.balanceCents} history={client.history} />
+      <BalanceSummary
+        balanceCents={client.balanceCents}
+        history={client.history}
+        unpaidLessonCount={client.unpaidLessonCount}
+      />
       <Divider />
       <nav aria-label={t('detail.accountLinks.label')} className="-mx-2">
         <ul>

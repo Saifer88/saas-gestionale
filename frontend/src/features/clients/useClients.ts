@@ -7,12 +7,19 @@ import {
   getClient,
   listClients,
   restoreClient,
+  updateAnamnesis,
   updateClient,
 } from '@/api/clients'
+import { isApiRequestError } from '@/api/http'
 import { listServices, serviceKeys } from '@/api/services'
 import type { ClientDetail, ClientDraftBody, ClientSummary, Uuid } from '@/api/types'
-import { parseAnamnesis, serializeAnamnesis, type AnamnesisVersion } from './domain/anamnesis'
-import { detailToDraft, normalizeDraft, toDraftDto } from './domain/draft'
+import {
+  anamnesisDraft,
+  AnamnesisRequestTooLargeError,
+  exceedsAnamnesisRequestLimit,
+  parseAnamnesis,
+  type AnamnesisVersion,
+} from './domain/anamnesis'
 import type { ClientFilter } from './domain/search'
 
 /**
@@ -59,18 +66,23 @@ function storeDetail(queryClient: QueryClient, client: ClientDetail) {
 export function useSaveClient() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, draft }: { id: Uuid | null; draft: ClientDraftBody }) =>
-      id ? updateClient(id, draft) : createClient(draft),
+    mutationFn: ({ client, draft }: { client: ClientDetail | null; draft: ClientDraftBody }) => {
+      if (!client) return createClient(draft)
+      const { anamnesis: _anamnesis, ...profile } = draft
+      return updateClient(client.id, profile, client.revision)
+    },
     onSuccess: (client) => {
       storeDetail(queryClient, client)
+    },
+    onError: (error, { client }) => {
+      if (client && isApiRequestError(error) && error.code === 'STALE_CLIENT') {
+        void queryClient.invalidateQueries({ queryKey: clientKeys.detail(client.id) })
+      }
     },
   })
 }
 
-/**
- * Rewrites the anamnesis history of a client: Swift `AnamnesisEditor.persist`. Starts from
- * the freshest cached detail and PUTs the full draft (`detailToDraft`) with the new JSON.
- */
+/** Saves the snapshot the user edited, not any newer detail arriving in the cache. */
 export function useSaveAnamnesis() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -81,13 +93,18 @@ export function useSaveAnamnesis() {
       client: ClientDetail
       update: (versions: AnamnesisVersion[]) => AnamnesisVersion[]
     }) => {
-      const latest = queryClient.getQueryData<ClientDetail>(clientKeys.detail(client.id)) ?? client
-      const anamnesis = serializeAnamnesis(update(parseAnamnesis(latest.anamnesis)))
-      const draft = normalizeDraft({ ...detailToDraft(latest), anamnesis })
-      return updateClient(latest.id, toDraftDto(draft))
+      const original = parseAnamnesis(client.anamnesis)
+      const draft = anamnesisDraft(client.revision, original, update(original))
+      if (exceedsAnamnesisRequestLimit(draft)) throw new AnamnesisRequestTooLargeError()
+      return updateAnamnesis(client.id, draft)
     },
     onSuccess: (client) => {
       storeDetail(queryClient, client)
+    },
+    onError: (error, { client }) => {
+      if (isApiRequestError(error) && error.code === 'STALE_CLIENT') {
+        void queryClient.invalidateQueries({ queryKey: clientKeys.detail(client.id) })
+      }
     },
   })
 }

@@ -10,6 +10,7 @@ interface PeriodTotalsProps {
   totals: AccountingTotals
   /** False when the amounts can't be computed (sessions without participants): not shown. */
   available?: boolean
+  summaryState?: 'loading' | 'error' | 'ready'
   /** Visible sessions. */
   count: number
   /** PLANNED + COMPLETED minutes. */
@@ -42,7 +43,9 @@ function RatioBar({ totals, className }: { totals: AccountingTotals; className?:
   return (
     <div
       role="img"
-      aria-label={t('totals.ratio', { white, black: 100 - white })}
+      aria-label={
+        totals.total > 0 ? t('totals.ratio', { white, black: 100 - white }) : t('totals.noRatio')
+      }
       data-testid="totals-ratio"
       className={cn(
         'flex h-2 overflow-hidden rounded-full ring-1 ring-muted-foreground/50 ring-inset',
@@ -99,6 +102,7 @@ function TotalsRows({ totals }: { totals: AccountingTotals }) {
 export function PeriodTotals({
   totals,
   available = true,
+  summaryState = 'ready',
   count,
   minutes,
   variant,
@@ -107,6 +111,23 @@ export function PeriodTotals({
   const { t } = useTranslation('agenda')
   const id = useId()
   const [open, setOpen] = useState(false)
+  if (summaryState !== 'ready') {
+    return (
+      <section
+        aria-label={t('totals.label')}
+        data-testid="period-totals"
+        className={cn(
+          'text-sm text-muted-foreground',
+          variant === 'panel' ? 'w-60 shrink-0 text-right' : 'rounded-2xl border px-4 py-3',
+          className,
+        )}
+      >
+        <p role="status">
+          {t(summaryState === 'error' ? 'totals.summaryUnavailable' : 'totals.summaryLoading')}
+        </p>
+      </section>
+    )
+  }
   const summary = t('totals.summary', {
     count,
     hours: Math.floor(minutes / 60),

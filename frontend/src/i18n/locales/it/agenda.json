@@ -98,7 +98,10 @@
     "white": "Bianco",
     "black": "Nero",
     "ratio": "Ripartizione: {{white}} percento bianco, {{black}} percento nero",
-    "unavailable": "Importi non disponibili per questo periodo."
+    "unavailable": "Importi non disponibili per questo periodo.",
+    "summaryLoading": "Caricamento riepilogo…",
+    "summaryUnavailable": "Riepilogo non disponibile.",
+    "noRatio": "Nessun importo da ripartire."
   },
   "completion": {
     "expired": "Il pacchetto di {{name}} è scaduto: la lezione non può essere completata.",

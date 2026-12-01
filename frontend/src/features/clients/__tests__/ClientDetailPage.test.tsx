@@ -42,7 +42,8 @@ describe('ClientDetailPage', () => {
     expect(anamnesis).toHaveTextContent('Buona mobilità generale')
 
     const balance = screen.getByTestId('client-section-balance')
-    expect(within(balance).getByTestId('client-balance')).toHaveTextContent(/Da saldare100,00\s€/)
+    expect(within(balance).getByTestId('client-balance')).toHaveTextContent(/Da saldare.*100,00\s€/)
+    expect(within(balance).getByText('2 lezioni non pagate')).toBeVisible()
     expect(balance).toHaveTextContent('Pacchetto 10 lezioni')
     expect(balance).toHaveTextContent(/-400,00\s€/)
     expect(balance).toHaveTextContent(/\+50,00\s€/)

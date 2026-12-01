@@ -1269,7 +1269,9 @@ export interface paths {
         /** Update */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    revision?: number;
+                };
                 header?: never;
                 path: {
                     id: components["schemas"]["UUID"];
@@ -1324,6 +1326,55 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/{id}/anamnesis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Anamnesis */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnamnesisDraftDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientDetailDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2975,6 +3026,11 @@ export interface components {
             activeAccountCount?: number;
             createdAt?: components["schemas"]["LocalDateTime"];
         };
+        AnamnesisDraftDto: {
+            /** Format: int64 */
+            revision: number;
+            anamnesis: string;
+        };
         BestClients: {
             month?: components["schemas"]["ClientRanking"][];
             year?: components["schemas"]["ClientRanking"][];
@@ -3034,9 +3090,13 @@ export interface components {
             archived?: boolean;
             /** Format: int64 */
             balanceCents?: number;
+            /** Format: int32 */
+            unpaidLessonCount?: number;
             history?: components["schemas"]["HistoryEntry"][];
             createdAt?: components["schemas"]["LocalDateTime"];
             updatedAt?: components["schemas"]["LocalDateTime"];
+            /** Format: int64 */
+            revision?: number;
         };
         ClientDraftDto: {
             firstName: string;

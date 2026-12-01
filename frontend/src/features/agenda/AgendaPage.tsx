@@ -74,6 +74,7 @@ export function AgendaPage() {
   const { period, date, status, query } = params
   const calendar = useCalendar(period, date)
   const lookups = useAgendaLookups()
+  const summaryReady = calendar.isSuccess && !calendar.isPlaceholderData
   const openSheet = useOpenAgendaSheet()
 
   const view = useMemo(() => {
@@ -203,7 +204,8 @@ export function AgendaPage() {
   const totals = (
     <PeriodTotals
       totals={view.totals}
-      available={view.totalsAvailable}
+      summaryState={calendar.isError ? 'error' : summaryReady ? 'ready' : 'loading'}
+      available={view.totalsAvailable && lookups.packagesReady}
       count={view.sessions.length}
       minutes={view.minutes}
       variant={isDesktop ? 'panel' : 'card'}

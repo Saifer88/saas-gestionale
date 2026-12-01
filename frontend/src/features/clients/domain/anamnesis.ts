@@ -19,6 +19,7 @@ export const LEGACY_NOTE_KEY = '_legacyNote'
 
 /** Swift attachment limit (`loadAttachment`). */
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+const MAX_ANAMNESIS_REQUEST_BYTES = 40 * 1024 * 1024
 
 export type AnamnesisFieldKind = 'integer' | 'boolean' | 'shortText' | 'longText'
 
@@ -316,38 +317,62 @@ function encodeString(value: string): string {
   return JSON.stringify(value).replaceAll('/', '\\/')
 }
 
-function encode(value: unknown): string {
-  if (typeof value === 'string') return encodeString(value)
+function encode(value: unknown, escapeSlash = true): string {
+  const string = escapeSlash ? encodeString : JSON.stringify
+  if (typeof value === 'string') return string(value)
   if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '0'
-  if (Array.isArray(value)) return `[${value.map(encode).join(',')}]`
+  if (Array.isArray(value)) return `[${value.map((item) => encode(item, escapeSlash)).join(',')}]`
   if (isRecord(value)) {
     const keys = Object.keys(value).sort(compareSwiftKeys)
-    return `{${keys.map((k) => `${encodeString(k)}:${encode(value[k])}`).join(',')}}`
+    return `{${keys.map((k) => `${string(k)}:${encode(value[k], escapeSlash)}`).join(',')}}`
   }
   return 'null'
 }
 
 /** Swift `serialized()`: drops versions with no values and no attachments; `""` when empty. */
-export function serializeAnamnesis(versions: readonly AnamnesisVersion[]): string {
+export function serializeAnamnesis(
+  versions: readonly AnamnesisVersion[],
+  storedFiles?: ReadonlySet<string>,
+): string {
   const nonEmpty = versions.filter(
     (version) => Object.keys(version.values).length > 0 || version.attachments.length > 0,
   )
   if (nonEmpty.length === 0) return ''
-  return encode(
-    nonEmpty.map((version) => ({
-      attachments: version.attachments.map((file) => ({
-        contentType: file.contentType,
-        data: file.data,
-        fileName: file.fileName,
-        id: file.id,
-      })),
-      date: version.date,
-      id: version.id,
-      title: version.title,
-      values: version.values,
+  const payload = nonEmpty.map((version) => ({
+    attachments: version.attachments.map((file) => ({
+      contentType: file.contentType,
+      ...(storedFiles?.has(`${version.id}/${file.id}`) ? {} : { data: file.data }),
+      fileName: file.fileName,
+      id: file.id,
     })),
+    date: version.date,
+    id: version.id,
+    title: version.title,
+    values: version.values,
+  }))
+  return encode(payload, !storedFiles)
+}
+
+export function anamnesisDraft(
+  revision: number,
+  original: readonly AnamnesisVersion[],
+  versions: readonly AnamnesisVersion[],
+) {
+  const storedFiles = new Set(
+    original.flatMap((version) => version.attachments.map((file) => `${version.id}/${file.id}`)),
+  )
+  return { revision, anamnesis: serializeAnamnesis(versions, storedFiles) }
+}
+
+export function exceedsAnamnesisRequestLimit(draft: ReturnType<typeof anamnesisDraft>): boolean {
+  const json = JSON.stringify(draft)
+  return (
+    json.length > MAX_ANAMNESIS_REQUEST_BYTES ||
+    new TextEncoder().encode(json).byteLength > MAX_ANAMNESIS_REQUEST_BYTES
   )
 }
+
+export class AnamnesisRequestTooLargeError extends Error {}
 
 // ---- attachments ----
 

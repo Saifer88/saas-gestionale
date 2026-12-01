@@ -29,7 +29,8 @@ public interface ClientMapper {
 
     ClientSummaryDto toSummary(ClientModel client, long balanceCents);
 
-    ClientDetailDto toDetail(ClientModel client, long balanceCents, List<ClientDetailDto.HistoryEntry> history);
+    ClientDetailDto toDetail(ClientModel client, long balanceCents, int unpaidLessonCount,
+            List<ClientDetailDto.HistoryEntry> history);
 
     // ---- draft -> entity (writes) ----
 
@@ -46,6 +47,7 @@ public interface ClientMapper {
     @Mapping(target = "studioId", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "revision", ignore = true)
     @Mapping(target = "joinedOn", ignore = true)
     @Mapping(target = "archived", ignore = true)
     @Mapping(target = "preferredServiceId", source = "preferredServiceId",

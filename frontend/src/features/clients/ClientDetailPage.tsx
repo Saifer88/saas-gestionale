@@ -143,7 +143,10 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
   const setArchived = useSetArchived()
   const saveAnamnesis = useSaveAnamnesis()
   const [confirmArchive, setConfirmArchive] = useState(false)
-  const [deleting, setDeleting] = useState<AnamnesisVersion | null>(null)
+  const [deleting, setDeleting] = useState<{
+    client: ClientDetail
+    version: AnamnesisVersion
+  } | null>(null)
   const versions = useMemo(() => parseAnamnesis(client.anamnesis), [client.anamnesis])
   const name = fullName(client)
 
@@ -167,7 +170,7 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
     )
   }
 
-  const deleteVersion = (version: AnamnesisVersion) => {
+  const deleteVersion = ({ client, version }: NonNullable<typeof deleting>) => {
     saveAnamnesis.mutate(
       { client, update: (current) => removeVersion(current, version.id) },
       {
@@ -179,7 +182,9 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
             description:
               error instanceof NetworkError
                 ? t('common:errors.network')
-                : t('common:errors.generic'),
+                : isApiRequestError(error) && error.code === 'STALE_CLIENT'
+                  ? t('staleClient')
+                  : t('common:errors.generic'),
           })
         },
       },
@@ -288,7 +293,7 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
             onNew={() => {
               anamnesisSheet.open('new')
             }}
-            onDelete={setDeleting}
+            onDelete={(version) => setDeleting({ client, version })}
           />
           <BalanceSection client={client} />
         </div>

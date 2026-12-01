@@ -166,6 +166,8 @@ describe('draft ↔ HTTP', () => {
     archived: false,
     balanceCents: 0,
     history: [],
+    revision: 0,
+    unpaidLessonCount: 0,
   } satisfies ClientDetail
 
   it('maps a detail to form values (joinedOn as a date)', () => {

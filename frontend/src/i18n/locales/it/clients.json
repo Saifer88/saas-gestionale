@@ -120,6 +120,8 @@
       "due": "Da saldare",
       "credit": "Credito cliente",
       "even": "Saldo in pari",
+      "unpaidLessons_one": "{{count}} lezione non pagata",
+      "unpaidLessons_other": "{{count}} lezioni non pagate",
       "history": "Movimenti",
       "noHistory": "Nessun movimento registrato.",
       "showAll": "Mostra tutti ({{n}})",
@@ -158,6 +160,7 @@
       "sessions": "Storico appuntamenti"
     }
   },
+  "staleClient": "La scheda cliente è stata modificata. Copia le modifiche che vuoi conservare, poi chiudi e riapri la scheda prima di salvare.",
   "anamnesis": {
     "title": "Anamnesi",
     "description": "Versione della scheda anamnesi: le versioni precedenti restano nello storico.",
@@ -186,12 +189,15 @@
     "versionTitle": "Titolo (facoltativo)",
     "addFile": "Aggiungi file",
     "noAttachments": "Nessun allegato.",
-    "attachmentsHint": "Massimo 25 MB per file.",
+    "attachmentsHint": "Massimo 25 MB per file. Se aggiungi molti file, salvali in più passaggi.",
     "download": "Scarica {{name}}",
     "remove": "Rimuovi {{name}}",
     "fileTooLarge": "Il file supera il limite di 25 MB.",
     "fileTooLargeNamed": "{{name}}: il file supera il limite di 25 MB.",
     "fileReadError": "{{name}}: impossibile leggere il file.",
+    "requestTooLargeNamed": "{{name}} non aggiunto: supererebbe il limite di invio. Salva prima i file già selezionati, poi aggiungilo.",
+    "requestTooLarge": "Il salvataggio supera il limite di invio. Rimuovi uno dei nuovi allegati e aggiungilo dopo aver salvato.",
+    "filesLoading": "Attendi che finisca la lettura dei file prima di salvare.",
     "fields": {
       "height": "Altezza",
       "reference": "Referenza",

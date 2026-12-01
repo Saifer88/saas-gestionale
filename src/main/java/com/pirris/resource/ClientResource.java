@@ -7,6 +7,7 @@ import org.jboss.resteasy.reactive.RestPath;
 import org.jboss.resteasy.reactive.RestQuery;
 
 import com.pirris.dto.ClientDraftDto;
+import com.pirris.dto.client.AnamnesisDraftDto;
 import com.pirris.dto.client.ClientDetailDto;
 import com.pirris.dto.client.ClientSummaryDto;
 
@@ -51,10 +52,15 @@ public interface ClientResource {
     @POST
     Response create(@Valid ClientDraftDto draft);
 
-    /** Updates an existing client from the draft. */
+    /** Updates an existing client; web editors send the revision they opened. */
     @PUT
     @Path("/{id}")
-    ClientDetailDto update(@RestPath UUID id, @Valid ClientDraftDto draft);
+    ClientDetailDto update(@RestPath UUID id, @RestQuery("revision") Long revision, @Valid ClientDraftDto draft);
+
+    /** Updates only the medical history; rejects a stale revision with 409. */
+    @PUT
+    @Path("/{id}/anamnesis")
+    ClientDetailDto updateAnamnesis(@RestPath UUID id, @Valid AnamnesisDraftDto draft);
 
     /** Archives a client (soft delete); responds 204. */
     @DELETE

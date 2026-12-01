@@ -1,11 +1,13 @@
 import i18n from '@/i18n'
 import {
   ANAMNESIS_FIELD_KEYS,
+  anamnesisDraft,
   attachmentBlob,
   AttachmentTooLargeError,
   base64ByteLength,
   compareSwiftKeys,
   dateToSwiftSeconds,
+  exceedsAnamnesisRequestLimit,
   fieldKind,
   fileToAttachment,
   getValue,
@@ -24,6 +26,24 @@ import {
 import swiftFixture from './fixtures/swift-anamnesis.json?raw'
 
 const NOW = new Date('2025-06-01T10:00:00Z')
+
+it('allows a 25 MiB attachment, rejects oversized batches and omits retained bytes', () => {
+  const version = newVersion(NOW)
+  const large = {
+    id: '241F326E-A43D-4484-93E6-58C369FD2857',
+    fileName: 'referto.pdf',
+    contentType: 'application/pdf',
+    data: '/'.repeat(4 * Math.ceil(MAX_ATTACHMENT_BYTES / 3)),
+  }
+  const first = { ...version, attachments: [large] }
+  const both = { ...first, attachments: [large, { ...large, id: version.id }] }
+  expect(exceedsAnamnesisRequestLimit(anamnesisDraft(0, [], [first]))).toBe(false)
+  expect(exceedsAnamnesisRequestLimit(anamnesisDraft(0, [], [both]))).toBe(true)
+  expect(exceedsAnamnesisRequestLimit(anamnesisDraft(1, [first], [both]))).toBe(false)
+  expect(anamnesisDraft(2, [both], [{ ...both, title: 'Nota corretta' }]).anamnesis).not.toContain(
+    '"data"',
+  )
+})
 
 describe('Anamnesis fields', () => {
   it('has the 32 Swift keys in order with their kinds and labels', () => {

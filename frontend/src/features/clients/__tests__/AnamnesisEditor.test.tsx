@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { getClient, updateClient } from '@/api/clients'
 import { seedIds } from '@/mocks/seed'
 import { MAX_ATTACHMENT_BYTES, parseAnamnesis } from '../domain/anamnesis'
 import { mockClient, renderClients } from './helpers'
@@ -138,5 +139,27 @@ describe('AnamnesisEditor', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Anamnesi' })
     expect(within(dialog).getByText('Nota precedente (testo libero)')).toBeInTheDocument()
     expect(dialog).toHaveTextContent('Mal di schiena ricorrente')
+  })
+
+  it('keeps a stale draft open without overwriting the newer profile', async () => {
+    const user = userEvent.setup()
+    renderClients(`/clienti/${clients.chiara}?anamnesi=new`, { desktop: true })
+    const dialog = await screen.findByRole('dialog', { name: 'Anamnesi' })
+    await user.type(within(dialog).getByLabelText('Altezza'), '170')
+    const client = await getClient(clients.chiara)
+    await updateClient(
+      client.id,
+      {
+        firstName: client.firstName,
+        lastName: client.lastName,
+        phone: '12345',
+      },
+      client.revision,
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
+
+    expect(await within(dialog).findByText(/La scheda cliente è stata modificata/)).toBeVisible()
+    expect(within(dialog).getByLabelText('Altezza')).toHaveValue('170')
+    expect(mockClient(client.id)).toMatchObject({ phone: '12345', anamnesis: '' })
   })
 })

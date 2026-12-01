@@ -37,9 +37,21 @@ export function createClient(draft: ClientDraft | ClientDraftBody): Promise<Clie
 /** `PUT /api/clients/{id}`. */
 export function updateClient(
   id: Uuid,
-  draft: ClientDraft | ClientDraftBody,
+  draft: ClientDraft | (Omit<ClientDraftBody, 'anamnesis'> & Pick<ClientDraft, 'anamnesis'>),
+  revision?: number,
 ): Promise<ClientDetail> {
   return apiFetch<ClientDetail>(`/clients/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: draft,
+    query: { revision },
+  })
+}
+
+export function updateAnamnesis(
+  id: Uuid,
+  draft: { revision: number; anamnesis: string },
+): Promise<ClientDetail> {
+  return apiFetch<ClientDetail>(`/clients/${encodeURIComponent(id)}/anamnesis`, {
     method: 'PUT',
     body: draft,
   })

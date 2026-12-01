@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.pirris.dto.client.AnamnesisDraftDto;
 import com.pirris.dto.ClientDraftDto;
 import com.pirris.dto.client.ClientDetailDto;
 import com.pirris.dto.client.ClientStatusFilter;
@@ -20,6 +21,7 @@ import com.pirris.resource.error.NotFoundException;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.transaction.Transactional;
 
 /**
@@ -43,6 +45,9 @@ public class ClientService {
 
     @Inject
     AccountService account;
+
+    @Inject
+    AnamnesisAttachments attachments;
 
     @Inject
     TrainingServiceRepository services;
@@ -92,14 +97,43 @@ public class ClientService {
      * 404 when not in the studio.
      */
     @Transactional
-    public ClientDetailDto update(UUID id, ClientDraftDto draft) {
+    public ClientDetailDto update(UUID id, Long revision, ClientDraftDto draft) {
         ClientModel client = requireClient(id);
+        checkRevision(client, revision);
         checkPreferences(draft);
         mapper.applyDraft(client, draft);
         if (draft.joinedOn() != null) {
             client.joinedOn = draft.joinedOn();
         }
+        return flushDetail(client);
+    }
+
+    @Transactional
+    public ClientDetailDto updateAnamnesis(UUID id, AnamnesisDraftDto draft) {
+        ClientModel client = requireClient(id);
+        checkRevision(client, draft.revision());
+        client.anamnesis = attachments.restore(client.anamnesis, draft.anamnesis());
+        return flushDetail(client);
+    }
+
+    private static void checkRevision(ClientModel client, Long revision) {
+        if (revision != null && revision.longValue() != client.revision) {
+            throw staleClient();
+        }
+    }
+
+    private ClientDetailDto flushDetail(ClientModel client) {
+        try {
+            clients.flush();
+        } catch (OptimisticLockException conflict) {
+            throw staleClient();
+        }
         return toDetail(client);
+    }
+
+    private static BusinessRuleException staleClient() {
+        return BusinessRuleException.conflict("STALE_CLIENT",
+                "La scheda cliente è stata modificata. Riaprila prima di salvare.");
     }
 
     /** Archives a client (soft delete); 404 when not in the studio. */
@@ -122,7 +156,8 @@ public class ClientService {
     }
 
     private ClientDetailDto toDetail(ClientModel client) {
-        return mapper.toDetail(client, account.balance(client.id), account.history(client.id));
+        var outstanding = account.outstanding(client.id);
+        return mapper.toDetail(client, outstanding.balanceCents(), outstanding.lessonCount(), account.history(client.id));
     }
 
     /** The preferred service/rate must belong to the studio, and the rate to the service. */

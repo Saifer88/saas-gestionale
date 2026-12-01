@@ -259,6 +259,7 @@ export function useAgendaLookups() {
     }
     return {
       packages: packages.data ?? [],
+      packagesReady: packages.isSuccess,
       client: (id: Uuid) => clientMap.get(id),
       clientName,
       /** For UUID → name in server messages (`undefined` when unknown). */
@@ -269,7 +270,7 @@ export function useAgendaLookups() {
       serviceName: (id: Uuid | null) => (id ? (serviceMap.get(id)?.name ?? '') : ''),
       courseName: (id: Uuid | null) => (id ? (courseMap.get(id)?.name ?? '') : ''),
     }
-  }, [clients.data, services.data, courses.data, packages.data, t])
+  }, [clients.data, services.data, courses.data, packages.data, packages.isSuccess, t])
 }
 
 export type AgendaLookups = ReturnType<typeof useAgendaLookups>

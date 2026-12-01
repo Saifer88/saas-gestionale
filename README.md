@@ -44,9 +44,10 @@ Al primo avvio crea l'account `admin@example.com` / `admin` (personalizzabile co
 `config/vapid/vapid.env` (git-ignored), esportata a Quarkus insieme a
 `PUSH_TEST_ENDPOINT=true`. Ctrl-C ferma entrambi.
 
-Lo schema Liquibase non è ancora rilasciato ed è un unico changelog iniziale: quando
-cambia (es. nuove colonne in una `createTable`), il DB H2 locale esistente va ricreato
-con `./dev.sh --reset-db` (altrimenti Liquibase segnala un errore di checksum).
+Le nuove migrazioni Liquibase si aggiungono come change set, senza modificare quelli già
+applicati. La revisione delle schede cliente è una colonna aggiuntiva, inizializzata a
+zero anche per i record esistenti: non richiede un reset del DB. Distribuire il backend
+prima della PWA per rendere disponibile il nuovo endpoint dell'anamnesi.
 
 ### Test
 ```bash

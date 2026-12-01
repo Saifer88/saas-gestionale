@@ -169,6 +169,7 @@ class AccountBalanceTest {
 
         List<Map<String, Object>> history = given().when().get("/api/clients/{id}", clientId)
                 .then().statusCode(200)
+                .body("unpaidLessonCount", is(1))
                 .body("history.type", contains("lesson_payment", "lesson", "lesson", "package_payment", "package"))
                 .body("history.date", contains("2034-01-12T10:00:00", "2034-01-12T10:00:00",
                         "2034-01-10T10:00:00", "2034-01-05T09:00:00", "2034-01-05T09:00:00"))

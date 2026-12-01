@@ -883,4 +883,14 @@
             <column name="target_id"/>
         </createIndex>
     </changeSet>
+    <changeSet id="client-optimistic-revision" author="gestionale">
+        <addColumn tableName="client">
+            <column name="revision" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="client" columnName="revision"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

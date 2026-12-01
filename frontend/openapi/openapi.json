@@ -133,6 +133,20 @@
           }
         }
       },
+      "AnamnesisDraftDto" : {
+        "type" : "object",
+        "required" : [ "revision", "anamnesis" ],
+        "properties" : {
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "anamnesis" : {
+            "type" : "string"
+          }
+        }
+      },
       "BestClients" : {
         "type" : "object",
         "properties" : {
@@ -308,6 +322,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "unpaidLessonCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "history" : {
             "type" : "array",
             "items" : {
@@ -319,6 +337,10 @@
           },
           "updatedAt" : {
             "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -2985,6 +3007,13 @@
           "schema" : {
             "$ref" : "#/components/schemas/UUID"
           }
+        }, {
+          "name" : "revision",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -3058,6 +3087,45 @@
           }
         },
         "summary" : "Archive",
+        "tags" : [ "Client Resource Impl" ]
+      }
+    },
+    "/api/clients/{id}/anamnesis" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnamnesisDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientDetailDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update Anamnesis",
         "tags" : [ "Client Resource Impl" ]
       }
     },

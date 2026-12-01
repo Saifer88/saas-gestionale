@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.pirris.dto.ClientDraftDto;
+import com.pirris.dto.client.AnamnesisDraftDto;
 import com.pirris.dto.client.ClientDetailDto;
 import com.pirris.dto.client.ClientStatusFilter;
 import com.pirris.dto.client.ClientSummaryDto;
@@ -47,8 +48,13 @@ public class ClientResourceImpl implements ClientResource {
     }
 
     @Override
-    public ClientDetailDto update(UUID id, ClientDraftDto draft) {
-        return clientService.update(id, draft);
+    public ClientDetailDto update(UUID id, Long revision, ClientDraftDto draft) {
+        return clientService.update(id, revision, draft);
+    }
+
+    @Override
+    public ClientDetailDto updateAnamnesis(UUID id, AnamnesisDraftDto draft) {
+        return clientService.updateAnamnesis(id, draft);
     }
 
     @Override

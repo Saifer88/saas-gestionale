@@ -58,6 +58,14 @@ public class AccountService {
                 .sum();
     }
 
+    record Outstanding(long balanceCents, int lessonCount) {}
+
+    Outstanding outstanding(UUID clientId) {
+        var lessons = participants.listCompletedSingleLessons(clientId, false);
+        return new Outstanding(lessons.stream().mapToLong(p -> p.priceCents).sum(),
+                (int) lessons.stream().filter(p -> p.priceCents > 0).map(p -> p.sessionId).distinct().count());
+    }
+
     /** Outstanding balance per client for the whole studio, from one query; clients with nothing owed are absent. */
     public Map<UUID, Long> balances() {
         return participants.listCompletedSingleLessons(null, false).stream()

@@ -11,6 +11,7 @@ import org.hibernate.type.SqlTypes;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import jakarta.validation.constraints.NotBlank;
 
 /**
@@ -20,6 +21,10 @@ import jakarta.validation.constraints.NotBlank;
 @Entity
 @Table(name = "client")
 public class ClientModel extends TenantModel {
+
+    @Version
+    @Column(name = "revision", nullable = false)
+    public long revision;
 
     @NotBlank
     @Column(name = "first_name", nullable = false)
