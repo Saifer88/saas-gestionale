@@ -1,0 +1,141 @@
+{
+  "appName": "Gestionale Paola",
+  "appShortName": "Gestionale",
+  "wordmark": "Paola",
+  "wordmarkSub": "Gestionale",
+  "nav": {
+    "main": "Navigazione principale",
+    "agenda": "Agenda",
+    "clients": "Clienti",
+    "courses": "Corsi",
+    "packages": "Pacchetti",
+    "expenses": "Spese",
+    "services": "Servizi",
+    "settings": "Impostazioni",
+    "more": "Altro",
+    "groups": {
+      "studio": "Il tuo studio",
+      "app": "Applicazione"
+    }
+  },
+  "actions": {
+    "close": "Chiudi",
+    "cancel": "Annulla",
+    "save": "Salva",
+    "saving": "Salvataggio…",
+    "confirm": "Conferma",
+    "back": "Indietro",
+    "retry": "Riprova",
+    "edit": "Modifica",
+    "delete": "Elimina",
+    "add": "Aggiungi",
+    "logout": "Esci",
+    "reload": "Ricarica",
+    "goHome": "Torna all'inizio",
+    "skipToContent": "Vai al contenuto"
+  },
+  "dirty": {
+    "title": "Annullare le modifiche?",
+    "description": "Le modifiche non salvate andranno perse.",
+    "discard": "Annulla modifiche",
+    "keepEditing": "Continua a modificare"
+  },
+  "status": {
+    "loading": "Caricamento…",
+    "offline": "Sei offline: i dati non possono essere caricati né salvati finché la connessione non torna."
+  },
+  "errors": {
+    "generic": "Si è verificato un errore. Riprova.",
+    "network": "Impossibile contattare il server. Controlla la connessione.",
+    "sessionExpired": "Sessione scaduta",
+    "sessionExpiredBody": "Accedi di nuovo per continuare.",
+    "unavailable": "Elemento non disponibile",
+    "notFoundTitle": "Pagina non trovata",
+    "notFoundBody": "L'indirizzo aperto non corrisponde a nessuna sezione.",
+    "routeTitle": "Qualcosa è andato storto",
+    "routeBody": "La schermata non è stata caricata correttamente."
+  },
+  "theme": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Chiaro",
+    "dark": "Scuro",
+    "toggle": "Cambia tema (attuale: {{theme}})"
+  },
+  "language": {
+    "label": "Lingua",
+    "it": "Italiano"
+  },
+  "placeholder": {
+    "title": "In arrivo",
+    "body": "Questa sezione è in preparazione."
+  },
+  "pwa": {
+    "updateTitle": "Nuova versione disponibile",
+    "updateBody": "Aggiorna per usare l'ultima versione dell'app.",
+    "update": "Aggiorna"
+  },
+  "more": {
+    "title": "Altro",
+    "subtitle": "Le altre sezioni dello studio e dell'app."
+  },
+  "paymentMethods": {
+    "CASH": "Contanti",
+    "CARD": "Carta",
+    "TRANSFER": "Bonifico",
+    "OTHER": "Altro"
+  },
+  "sessionStatus": {
+    "PROVISIONAL": "Provvisorio",
+    "PLANNED": "Programmata",
+    "COMPLETED": "Completata",
+    "CANCELLED": "Annullata",
+    "NO_SHOW": "Assenza"
+  },
+  "packageKinds": {
+    "LESSONS": "A lezioni",
+    "TIME": "A tempo"
+  },
+  "accounting": {
+    "white": "Bianco",
+    "black": "Nero"
+  },
+  "weekdays": {
+    "1": "Lunedì",
+    "2": "Martedì",
+    "3": "Mercoledì",
+    "4": "Giovedì",
+    "5": "Venerdì",
+    "6": "Sabato",
+    "7": "Domenica"
+  },
+  "weekdaysShort": {
+    "1": "Lun",
+    "2": "Mar",
+    "3": "Mer",
+    "4": "Gio",
+    "5": "Ven",
+    "6": "Sab",
+    "7": "Dom"
+  },
+  "weekdaysNarrow": {
+    "1": "L",
+    "2": "M",
+    "3": "M",
+    "4": "G",
+    "5": "V",
+    "6": "S",
+    "7": "D"
+  },
+  "clientPicker": {
+    "label": "Cliente",
+    "placeholder": "Cerca per nome, email o telefono",
+    "empty": "Nessun cliente trovato",
+    "change": "Cambia",
+    "changeLabel": "Cambia cliente (attuale: {{name}})",
+    "archived": "Archiviato",
+    "loading": "Caricamento clienti…",
+    "results_one": "{{count}} cliente",
+    "results_other": "{{count}} clienti"
+  }
+}

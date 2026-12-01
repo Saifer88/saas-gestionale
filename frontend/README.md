@@ -1,0 +1,213 @@
+# Gestionale Paola — frontend
+
+PWA mobile-first (con layout desktop dedicato) che porta sul browser le funzioni dell'app
+SwiftUI `paola_gestionale`. Parla con il backend Quarkus della root del repository
+(`/api`, JWT bearer). Fase 1: login, Impostazioni (tema, lingua, account, notifiche,
+installazione), Clienti, Spese, Servizi. Fase 2: Agenda, Pacchetti, Corsi, storico
+appuntamenti del cliente e azioni rapide dalla scheda cliente.
+
+Stack: Vite 7 + React 19 + TypeScript strict, Tailwind CSS v4 + shadcn/ui (Radix),
+TanStack Query 5, React Router 7 (library mode), react-hook-form + zod, i18next,
+date-fns, sonner, vaul, vite-plugin-pwa (`injectManifest`, service worker `src/sw.ts`).
+Test: Vitest + Testing Library + msw/node; e2e Playwright (Chromium) + axe.
+
+## Avvio
+
+Node ≥ 22 (CI e immagine usano Node 24).
+
+```bash
+cd frontend
+npm ci
+npm run dev           # http://localhost:5173, tutto simulato (mock in-page)
+npm run dev:backend   # backend reale su :8080 (./mvnw quarkus:dev nella root) via proxy Vite
+```
+
+In modalità mock il login accetta qualsiasi email e password non vuota (pulsante
+"Usa credenziali demo"). Con `dev:backend` servono le credenziali di un account reale
+(vedi "Primo admin" nel README della root); gli endpoint che il backend non ha ancora
+restano simulati.
+
+## Script
+
+| Script                                        | Cosa fa                                                                                                                                                                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                                 | Dev server con mock e latenza simulata (`.env.development`)                                                                                                                                                                |
+| `npm run dev:backend`                         | Dev server contro Quarkus su `:8080`, mock solo per i gap (`.env.backend`)                                                                                                                                                 |
+| `npm run build`                               | Build di produzione, mock esclusi dal bundle (`tsc -b && vite build`)                                                                                                                                                      |
+| `npm run build:mock` / `npm run preview:mock` | Build di produzione con mock, servita su `:4173` (e2e, prove PWA)                                                                                                                                                          |
+| `npm run lint` / `npm run typecheck`          | ESLint (typescript-eslint strict, jsx-a11y) / `tsc -b`                                                                                                                                                                     |
+| `npm test`                                    | Vitest una volta (`npm run test:watch` in watch)                                                                                                                                                                           |
+| `npm run test:e2e`                            | Playwright su 4 progetti: `mobile-light`, `mobile-dark`, `desktop-light`, `desktop-dark`. Avvia da solo `build:mock` + `preview:mock`. `SCREENSHOT_DIR=<dir>` salva gli screenshot lì (default `test-results/screenshots`) |
+| `npm run check:gaps`                          | Fallisce se un endpoint simulato non è nello snapshot OpenAPI né in `BACKEND_GAPS.md`                                                                                                                                      |
+| `npm run gen:api`                             | Rigenera `src/api/schema.d.ts` da `openapi/openapi.json`                                                                                                                                                                   |
+| `npm run gen:icons`                           | Rigenera le icone PWA in `public/` da `public/logo.svg`                                                                                                                                                                    |
+| `npm run format`                              | Prettier                                                                                                                                                                                                                   |
+
+La prima volta, per gli e2e: `node_modules/.bin/playwright install chromium`.
+Playwright non gira in CI (solo lint, typecheck, unit test, `check:gaps`, build): lancialo
+in locale prima di un merge che tocca la UI.
+
+### Rigenerare i tipi API
+
+Lo snapshot `openapi/openapi.json` viene dal backend, senza modifiche al codice Java:
+
+```bash
+cd ..   # root del repository
+./mvnw -q -DskipTests package -Dquarkus.smallrye-openapi.store-schema-directory=$PWD/frontend/openapi
+rm -f frontend/openapi/openapi.yaml
+cd frontend && npm run gen:api
+```
+
+In alternativa, con `./mvnw quarkus:dev` attivo:
+`curl -s 'http://localhost:8080/q/openapi?format=json' > openapi/openapi.json`.
+`src/api/types.ts` dà nomi brevi ai tipi generati e dichiara a mano i tipi dei gap.
+
+## Architettura
+
+```
+frontend/
+├── openapi/openapi.json      # snapshot del contratto backend (generato)
+├── public/                   # logo, icone PWA, theme-init.js (tema prima del paint)
+├── nginx/                    # configurazione del container (template + header di sicurezza)
+├── scripts/check-gaps.mjs
+├── e2e/                      # Playwright: fixtures (login, screenshot, axe) + spec per area
+└── src/
+    ├── main.tsx              # bootstrap: i18n, tema, query client, router, service worker
+    ├── sw.ts                 # service worker: precache, fallback di navigazione, push
+    ├── app/                  # router, shell (Sidebar ≥ lg, BottomTabBar < lg), sections.ts
+    ├── auth/                 # sessione (localStorage), AuthProvider, RequireAuth, LoginPage
+    ├── theme/                # ThemeProvider (system | light | dark)
+    ├── i18n/                 # i18next, resources.ts, locales/<lingua>/<namespace>.json
+    ├── api/                  # http.ts (apiFetch, errori, mock in-page), moduli per area, query keys
+    ├── mocks/                # db in memoria + seed + handler MSW per area
+    ├── lib/                  # money (centesimi), text (normalizzazione Swift), dates, hook
+    ├── components/ui/        # shadcn/ui
+    ├── components/app/       # componenti dell'app (PageHeader, ResponsiveSheet, MoneyText, …)
+    └── features/<area>/      # agenda, clients, courses, expenses, packages, services,
+        │                     # settings, notifications, pwa
+        └── domain/           # logica pura portata dallo Swift, con test
+```
+
+### Aree, route e sheet
+
+Sotto `lg` la barra in basso ha 5 tab: Agenda, Clienti, Corsi, Pacchetti, Altro (`/altro`:
+Spese, Servizi, Impostazioni). Sopra `lg` la sidebar elenca tutte le aree. La pagina
+iniziale resta `/clienti` (`DEFAULT_PATH`).
+
+| Route                                 | Pagina                           | Parametri URL                                                                                                                                                                                          |
+| ------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/agenda`                             | Agenda giorno / settimana / mese | `vista=giorno\|settimana\|mese`, `data=YYYY-MM-DD`, `stato`, `q`; sheet `sessione=<id>`, `appuntamento=new\|<id>` (+ `inizio=YYYY-MM-DDTHH:mm`, `cliente`), `sposta=<id>`, `indisponibilita=new\|<id>` |
+| `/clienti`, `/clienti/:id`            | Elenco e scheda cliente          | `filtro`; sheet `editor`, `anamnesi`, `appuntamento=new` e `pacchetto=new` (azioni rapide, cliente fisso)                                                                                              |
+| `/clienti/:id/appuntamenti`           | Storico appuntamenti del cliente | `stato` (tutti gli stati, anche Annullata)                                                                                                                                                             |
+| `/pacchetti`, `/pacchetti/:id`        | Elenco e dettaglio pacchetto     | `cliente`, `disponibili=1`; sheet `pacchetto=new` (+ `tipo=lezioni\|tempo`) o `pacchetto=edit`                                                                                                         |
+| `/corsi`, `/corsi/:id`                | Elenco e dettaglio corso         | `inattivi=1`; sheet `corso=new\|edit`, `iscrizione=new`, `genera=1`                                                                                                                                    |
+| `/spese`, `/servizi`, `/impostazioni` | Fase 1                           | sheet `spesa`, `servizio`                                                                                                                                                                              |
+
+Clienti, Pacchetti e Corsi sopra `lg` sono master–detail (elenco 360px a sinistra).
+
+**Deep link**: `/agenda?vista=giorno&data=<giorno>&sessione=<id>` apre il giorno con il
+dettaglio della sessione. Lo usano i link da pacchetti, corsi e storico cliente, il toast
+"Apri in agenda" dopo un appuntamento creato dalla scheda cliente e le notifiche push
+(`url` del payload, vedi "PWA e notifiche push").
+
+Convenzioni:
+
+- Importi sempre in centesimi interi; `formatCents`/`parseMoney` replicano `Money` dello Swift.
+- Date: `LocalDate` `YYYY-MM-DD`, `LocalDateTime` `YYYY-MM-DDTHH:mm:ss` in ora locale.
+- Gli editor sono indirizzati dall'URL (`?editor=`, `?anamnesi=`, `?spesa=`, `?servizio=`,
+  `?appuntamento=`, `?pacchetto=`, … vedi la tabella sopra): il tasto indietro li chiude.
+  Sotto `lg` (1024px) sono drawer, sopra dialog.
+- `SessionEditor` e `PackageEditor` leggono solo i propri parametri: si montano su qualsiasi
+  route (props `clientId` per fissare il cliente, `onSaved` per il toast).
+- Le scritture di agenda, pacchetti e corsi cambiano dati derivati altrove (saldo, crediti,
+  etichette): invalidano tutto con `invalidateBusinessData` (`src/api/invalidate.ts`).
+- Nessuna stringa nei componenti: tutto passa da i18n con chiavi tipizzate.
+- Nessuna chiamata dati senza TanStack Query; le mutazioni invalidano le query dell'area.
+
+## Mock
+
+Non c'è un service worker di mock: l'unico service worker è quello della PWA. In modalità
+mock `src/api/http.ts` passa ogni `Request` agli handler MSW (`getResponse`) nella pagina e,
+se nessuno risponde, la manda in rete. Il codice dei mock è caricato con un `import()`
+dinamico solo quando `VITE_API_MOCKS=true`, quindi `npm run build` non lo contiene.
+
+- `src/mocks/db.ts`: stato in memoria salvato in `sessionStorage` (`gestionale.mockdb.v2`; la
+  chiave cambia quando cambia la forma del db, così un vecchio stato non viene riletto);
+  si azzera chiudendo la scheda.
+- `src/mocks/seed.ts`: clienti, servizi, spese, pacchetti, sessioni (questa settimana e la
+  prossima, con gruppo, provvisorie, assenza, annullata e una sovrapposizione), indisponibilità
+  e due corsi con le lezioni generate, tutti con date relative a oggi.
+- `src/mocks/derive.ts`: la contabilità derivata come nel backend: crediti dei pacchetti
+  (`PackageService`), saldo e movimenti del cliente (`AccountService`, più i movimenti storici
+  del seed), sovrapposizioni, transizioni di stato, controlli di completamento.
+- `src/mocks/handlers/<area>.ts`: un handler per endpoint (clienti, spese, servizi, agenda,
+  pacchetti, corsi, notifiche, push), con la stessa validazione (400 `ApiError`), gli stessi
+  messaggi e gli stessi 404/409 del backend.
+- `src/mocks/index.ts`: `handlers` (tutti) e `gapHandlers` (solo gli endpoint che il backend
+  non ha: restano attivi anche con `dev:backend`).
+- Vitest usa gli stessi handler con `msw/node` (`src/mocks/node.ts`).
+
+Tutto ciò che il backend non offre ancora è in [`BACKEND_GAPS.md`](BACKEND_GAPS.md).
+Aggiungendo un handler per un endpoint nuovo, documentalo lì (`npm run check:gaps` lo verifica).
+
+## Aggiungere una lingua
+
+1. Copia `src/i18n/locales/it/` in `src/i18n/locales/<lng>/` e traduci i valori (stesse chiavi).
+2. In `src/i18n/resources.ts` importa i nuovi file, aggiungi `<lng>: { common, auth, … }` a
+   `resources` e la voce in `intlLocales` (es. `en: 'en-GB'`): formattazione di importi e date
+   segue questo locale.
+3. Aggiungi `language.<lng>` (nome della lingua per il selettore) in `common.json` di ogni lingua.
+
+`supportedLngs`, il selettore in Impostazioni e la persistenza (`gestionale.lang`, `<html lang>`)
+derivano da `resources`. Le chiavi sono tipizzate sull'italiano: una chiave mancante o scritta
+male fa fallire `npm run typecheck`.
+
+## Aggiungere un tipo di notifica
+
+1. `src/api/types.ts`: aggiungi il campo a `NotificationPreferences` (es. `packageEnding: { enabled: boolean; … }`).
+2. `src/features/notifications/types.ts`: aggiungi la voce a `notificationTypes` (chiave, icona,
+   opzione `leadTime` o `time`) e il default in `defaultNotificationPreferences`.
+3. `src/i18n/locales/<lng>/settings.json`: `notifications.types.<chiave>.{title,description,option}`.
+4. Mock (`src/mocks/handlers/notifications.ts`) e `BACKEND_GAPS.md`: default e validazione del
+   nuovo campo; lato backend servono la preferenza e il job che invia la push.
+
+Ogni tipo ha il suo interruttore: tutte le notifiche si disattivano singolarmente, e
+l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload push è
+`{type, title, body, url, tag}` e non contiene nomi né dati personali.
+
+## PWA e notifiche push
+
+- Manifest e icone da `vite-plugin-pwa` (`vite.config.ts`, `pwa-assets.config.ts`); il
+  service worker precarica shell, font e icone. Le API non sono mai in cache (app solo online).
+- Aggiornamenti: `registerType: 'prompt'`, un toast "Nuova versione disponibile" con "Aggiorna".
+- Android/desktop Chromium: "Installa app" in Impostazioni usa `beforeinstallprompt`.
+- iOS/iPadOS (Safari 16.4+): le push funzionano **solo** con l'app aggiunta alla schermata Home
+  (Condividi → Aggiungi alla schermata Home) e aperta da lì; nel browser Impostazioni mostra
+  le istruzioni al posto dell'interruttore.
+- Il permesso di notifica si chiede solo dopo un tocco dell'utente. Se è negato, Impostazioni
+  spiega come riattivarlo dal browser.
+- La chiave VAPID dei mock è usa e getta (la privata non esiste): la notifica di prova
+  ("Invia notifica di prova", solo con i mock) chiede il payload a `POST /api/push/test` e la
+  mostra in locale con `registration.showNotification`. Il suo `url` porta nell'Agenda:
+  `/agenda?vista=giorno&data=<oggi>&sessione=<id>` (prossima lezione programmata di oggi) per
+  "Inizio lezione", `/agenda?vista=giorno&data=<oggi>` per il riepilogo. Al tocco il service
+  worker apre o mette a fuoco la finestra e ci naviga (solo percorsi dello stesso sito).
+  Le push reali richiedono le parti backend elencate in `BACKEND_GAPS.md`.
+- Le push richiedono HTTPS (o `localhost`).
+
+## Container
+
+`Dockerfile` multi-stage: build con `node:24-alpine`, runtime `nginxinc/nginx-unprivileged`
+(utente non root, porta 8080). nginx serve la build, fa da fallback SPA su `index.html` e
+inoltra `/api/` a `API_UPSTREAM` (default `app:8080`), risolto a ogni richiesta tramite il
+DNS di Docker: il container parte anche senza backend (le API rispondono 502). `GET /healthz`
+risponde 200. Cache: `/assets/*` immutabili per un anno; `index.html`, `sw.js`, manifest e il
+resto `no-cache`. Header: CSP `'self'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`.
+
+```bash
+# dalla root del repository
+docker build --platform linux/amd64 -t saas-gestionale-frontend:local frontend
+.github/scripts/frontend-smoke.sh saas-gestionale-frontend:local
+```
+
+Deploy (servizio `web` dello stack Portainer) e CI sono descritti nel README della root.

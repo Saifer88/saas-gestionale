@@ -1,0 +1,7 @@
+{
+  "task_id": "task-frontend-phase2",
+  "task_description": "Frontend phase 2 of Gestionale Paola in frontend/: Pacchetti, Agenda (day/week/month, sessions, participants, completion, rescheduling, unavailability, conflicts) and Corsi (templates, enrollments, occurrence generation) with Swift parity against mocks, plus the client-detail cross-links left out in phase 1, mock push payloads deep-linking into the Agenda, BACKEND_GAPS.md, e2e on 4 projects with axe, screenshots and a final report.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005", "FEAT-006"],
+  "blocked_reason": null
+}

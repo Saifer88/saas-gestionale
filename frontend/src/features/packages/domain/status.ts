@@ -1,0 +1,107 @@
+/**
+ * Package state derived from the backend counters: expiry, residual credits, which packages a
+ * session participant may use. Ports of Swift `SessionPackageChoices`
+ * (paola_gestionale/Sources/PaolaApp/BusinessViews/AdditionalParticipantEditor.swift), adapted
+ * to the package service rule (a package pays only for sessions of its own service).
+ */
+import i18n from 'i18next'
+import type { LessonPackage, LocalDateTime, Uuid } from '@/api/types'
+import { formatDay, parseLocalDateTime, toLocalDate } from '@/lib/dates'
+import { formatCents } from '@/lib/money'
+
+type Instant = LocalDateTime | Date
+
+function time(value: Instant): number {
+  const date = typeof value === 'string' ? parseLocalDateTime(value) : value
+  return date ? date.getTime() : Number.NaN
+}
+
+function day(value: Instant): string {
+  const date = typeof value === 'string' ? parseLocalDateTime(value) : value
+  return date ? toLocalDate(date) : ''
+}
+
+/**
+ * `true` when the package cannot be used at `at` (backend `expiresOn < at`). The UI always
+ * stores the Swift "Ultimo giorno utilizzabile" as `<day>T23:59:59`, so the last day is
+ * included; a bare day (`"YYYY-MM-DD"`, midnight) asks "is it still usable on that day?".
+ */
+export function isExpiredAt(pkg: Pick<LessonPackage, 'expiresOn'>, at: Instant): boolean {
+  return pkg.expiresOn !== null && time(pkg.expiresOn) < time(at)
+}
+
+/** Residual lessons of a LESSONS package (negative = overdraft), `null` for TIME packages. */
+export function remaining(
+  pkg: Pick<LessonPackage, 'kind' | 'capacity' | 'usedCredits'>,
+): number | null {
+  return pkg.kind === 'LESSONS' ? pkg.capacity - pkg.usedCredits : null
+}
+
+/** `true` for a LESSONS package with no residual lesson. */
+export function isExhausted(
+  pkg: Pick<LessonPackage, 'kind' | 'capacity' | 'usedCredits'>,
+): boolean {
+  const left = remaining(pkg)
+  return left !== null && left <= 0
+}
+
+/** Swift "Solo pacchetti con lezioni disponibili": not expired at `at` and not exhausted. */
+export function isAvailable(pkg: LessonPackage, at: Instant = new Date()): boolean {
+  return !isExpiredAt(pkg, at) && !isExhausted(pkg)
+}
+
+export interface CompatiblePackagesInput {
+  packages: readonly LessonPackage[]
+  clientId: Uuid | null
+  /** The session (or course) service: `null` → no package can be used. */
+  serviceId: Uuid | null
+  /** Session start. */
+  at: Instant
+  /** The package already chosen (edit): always listed for the same client. */
+  selectedId?: Uuid | null
+}
+
+/**
+ * Packages a participant may use: same client, same service as the session, purchased on or
+ * before the session day, not expired at the start (last day included), LESSONS with residual
+ * credits. The selected package stays listed. Oldest purchase first (Swift).
+ */
+export function compatiblePackages({
+  packages,
+  clientId,
+  serviceId,
+  at,
+  selectedId = null,
+}: CompatiblePackagesInput): LessonPackage[] {
+  if (!clientId) return []
+  return packages
+    .filter((pkg) => {
+      if (pkg.clientId !== clientId) return false
+      if (selectedId && pkg.id === selectedId) return true
+      return (
+        serviceId !== null &&
+        pkg.serviceId === serviceId &&
+        day(pkg.purchasedOn) <= day(at) &&
+        !isExpiredAt(pkg, at) &&
+        !isExhausted(pkg)
+      )
+    })
+    .sort((a, b) => time(a.purchasedOn) - time(b.purchasedOn))
+}
+
+/**
+ * Picker label (Swift `SessionPackageChoices.label` adapted):
+ * "Pacchetto da 10 · 400,00 € · 6 residui" / "A tempo · fino al 12 marzo 2025".
+ */
+export function packageLabel(pkg: LessonPackage): string {
+  if (pkg.kind === 'TIME') {
+    return pkg.expiresOn
+      ? i18n.t('packages:label.timeUntil', { date: formatDay(pkg.expiresOn) })
+      : i18n.t('packages:label.timeOpen')
+  }
+  return i18n.t('packages:label.lessons', {
+    capacity: pkg.capacity,
+    price: formatCents(pkg.priceCents),
+    count: remaining(pkg) ?? 0,
+  })
+}

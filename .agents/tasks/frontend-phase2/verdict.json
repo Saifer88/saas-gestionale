@@ -1,0 +1,9 @@
+{
+  "verdict": "APPROVED",
+  "findings": [
+    "Edit of CANCELLED/NO_SHOW sessions (confirmed, non-blocking): SessionDetailSheet offers 'Modifica' for every non-COMPLETED status. In the editor, 'Provvisorio' gets a backend 400 'Transizione di stato non consentita' and 'Programma' silently reopens the session as PLANNED. Hide 'Modifica' for those states (the 'Riporta a programmata' action already exists), or keep the stored status and hide 'Provvisorio'.",
+    "Totals without CalendarSlotDto.participants (likely, non-blocking): on the real backend accountingTotals counts only package purchases and presents them as the period total. PeriodTotals should hide the amounts or mark them unavailable when slots lack participants.",
+    "Non-atomic Bianco/Nero toggle (confirmed, minor): the card dot sends one PUT per direct-paying participant in sequence, so a failure midway leaves a mixed state. Report the partial failure in the toast, or note it next to the concurrency gap in BACKEND_GAPS.md."
+  ],
+  "reviewDoc": "/Users/pirrima001/coding/personal/saas-gestionale/.agents/tasks/frontend-phase2/final-review.md"
+}

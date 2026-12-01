@@ -6,11 +6,14 @@
 # environment variables per stack (see stack.env.example):
 #   - IMAGE_TAG: "master" for dev, "X.Y.Z" for prod
 #   - APP_PORT:  a distinct host port per stack (e.g. 8081 dev, 8080 prod)
+#   - WEB_PORT:  host port of the web frontend, distinct per stack (e.g. 8089 dev, 8088 prod)
 #   - POSTGRES_PASSWORD, CORS_ORIGINS, JWT_PRIVATE_KEY, JWT_PUBLIC_KEY:
 #     different values per environment
 # Portainer prefixes volumes and networks with the stack name, so dev and prod
-# stay isolated on the same host. Only the app port is published; the reverse
-# proxy / HTTPS is managed outside this project.
+# stay isolated on the same host. The "web" service (PWA + nginx) serves the
+# frontend and proxies /api to "app" on the stack network: point the external
+# reverse proxy / HTTPS (managed outside this project) at WEB_PORT. APP_PORT
+# stays published for direct API access.
 # =========================================================================
 
 services:
@@ -45,6 +48,16 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required}
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?JWT_PRIVATE_KEY is required}
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?JWT_PUBLIC_KEY is required}
+
+  web:
+    image: ghcr.io/saifer88/saas-gestionale-frontend:${IMAGE_TAG:?IMAGE_TAG is required (master for dev, X.Y.Z for prod)}
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "${WEB_PORT:-8088}:8080"
+    environment:
+      API_UPSTREAM: app:8080
 
   backup:
     image: prodrigestivill/postgres-backup-local:16

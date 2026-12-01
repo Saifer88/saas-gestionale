@@ -72,8 +72,13 @@ class SchemaMappingTest {
         client.persist();
         UUID clientId = client.id;
 
+        TrainingServiceModel service = new TrainingServiceModel();
+        service.name = "Pilates";
+        service.studioId = STUDIO;
+        service.persist();
         LessonPackageModel pkg = new LessonPackageModel();
         pkg.clientId = clientId;
+        pkg.serviceId = service.id;
         pkg.purchasedOn = LocalDateTime.now();
         pkg.capacity = 10;
         pkg.paymentMethod = PaymentMethod.CARD;
@@ -100,6 +105,7 @@ class SchemaMappingTest {
         LessonPackageModel reloadedPkg = LessonPackageModel.findById(pkg.id);
         assertEquals(PaymentMethod.CARD, reloadedPkg.paymentMethod);
         assertEquals(PackageKind.TIME, reloadedPkg.kind);
+        assertEquals(service.id, reloadedPkg.serviceId);
 
         SessionParticipantModel reloadedPart = SessionParticipantModel.findById(part.id);
         assertEquals(PaymentMethod.TRANSFER, reloadedPart.paymentMethod);

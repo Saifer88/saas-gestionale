@@ -1,0 +1,100 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { seedIds } from '@/mocks/seed'
+import { renderPackages } from './helpers'
+
+function rows() {
+  return screen.getAllByTestId('package-row')
+}
+
+function rowOf(name: string) {
+  const row = rows().find((item) => item.textContent.includes(name))
+  if (!row) throw new Error(`row ${name} not found`)
+  return row
+}
+
+describe('PackagesListPane', () => {
+  it('lists every package, newest purchase first, with residue, expiry and badges', async () => {
+    renderPackages('/pacchetti')
+    await screen.findAllByTestId('package-row')
+    expect(rows().map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Sofia Gallo',
+      'Matteo Conti',
+      'Federica Mancini',
+      'Giulia Esposito',
+      'Martina Rossi',
+      'Andrea Bruno',
+      'Niccolò Zanardelli',
+    ])
+    const martina = rowOf('Martina Rossi')
+    expect(martina).toHaveTextContent('6/10 residue')
+    expect(martina).toHaveTextContent('Personal training')
+    expect(martina).toHaveTextContent(/Acquisto .+ · 400,00\s€/)
+    expect(martina).toHaveTextContent('Senza scadenza')
+    expect(within(martina).queryByText('Esaurito')).not.toBeInTheDocument()
+
+    const andrea = rowOf('Andrea Bruno')
+    expect(andrea).toHaveTextContent('0/5 residue')
+    expect(within(andrea).getByText('Esaurito')).toBeInTheDocument()
+
+    const niccolo = rowOf('Niccolò Zanardelli')
+    expect(within(niccolo).getByText('Scaduto')).toBeInTheDocument()
+    expect(niccolo).toHaveTextContent(/Scadenza: .+ \(compresa\)/)
+    expect(niccolo).toHaveTextContent('Posturale · archiviato')
+
+    expect(rowOf('Giulia Esposito')).toHaveTextContent('A tempo')
+    expect(rowOf('Federica Mancini')).toHaveTextContent('9/10 residue')
+    expect(screen.getByText('7 pacchetti')).toBeInTheDocument()
+  })
+
+  it('"Solo pacchetti con lezioni disponibili" hides exhausted and expired packages', async () => {
+    const user = userEvent.setup()
+    const { router } = renderPackages('/pacchetti')
+    await screen.findAllByTestId('package-row')
+    await user.click(screen.getByRole('switch', { name: 'Solo pacchetti con lezioni disponibili' }))
+    expect(rows()).toHaveLength(5)
+    const names = rows().map((row) => row.querySelector('p')?.textContent)
+    expect(names).not.toContain('Andrea Bruno')
+    expect(names).not.toContain('Niccolò Zanardelli')
+    expect(router.state.location.search).toBe('?disponibili=1')
+    expect(rowOf('Martina Rossi')).toHaveAttribute(
+      'href',
+      `/pacchetti/${seedIds.packages.martina}?disponibili=1`,
+    )
+  })
+
+  it('filters by client and clears back to "Tutti i clienti"', async () => {
+    const user = userEvent.setup()
+    const { router } = renderPackages('/pacchetti')
+    await screen.findAllByTestId('package-row')
+    const client = screen.getByRole('combobox', { name: 'Cliente' })
+    expect(client).toHaveAttribute('placeholder', 'Tutti i clienti')
+    await user.type(client, 'andrea')
+    await user.click(await screen.findByRole('option', { name: /Andrea Bruno/ }))
+    expect(rows()).toHaveLength(1)
+    expect(router.state.location.search).toBe(`?cliente=${seedIds.clients.andrea}`)
+    // The filter can also hide everything: Swift empty state.
+    await user.click(screen.getByRole('switch', { name: 'Solo pacchetti con lezioni disponibili' }))
+    expect(screen.getByRole('heading', { name: 'Nessun pacchetto' })).toBeInTheDocument()
+    expect(
+      screen.getByText('Assegna un pacchetto oppure modifica il filtro per consultare lo storico.'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('switch', { name: 'Solo pacchetti con lezioni disponibili' }))
+    await user.click(screen.getByRole('button', { name: 'Mostra i pacchetti di tutti i clienti' }))
+    expect(rows()).toHaveLength(7)
+    expect(router.state.location.search).toBe('')
+  })
+
+  it('opens the purchase editor of the chosen kind from the header menu', async () => {
+    const user = userEvent.setup()
+    const { router } = renderPackages('/pacchetti')
+    await screen.findAllByTestId('package-row')
+    await user.click(screen.getAllByRole('button', { name: 'Assegna pacchetto' })[0]!)
+    await user.click(await screen.findByRole('menuitem', { name: 'Pacchetto a tempo' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Assegna pacchetto' })
+    await waitFor(() => {
+      expect(within(dialog).getByRole('radio', { name: 'A tempo' })).toBeChecked()
+    })
+    expect(router.state.location.search).toBe('?pacchetto=new&tipo=tempo')
+  })
+})

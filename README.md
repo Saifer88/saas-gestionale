@@ -33,6 +33,15 @@ mkdir -p config/jwt \
 API su `http://localhost:8080/api`. Swagger UI su `http://localhost:8080/q/swagger-ui`
 (solo in dev/test: nell'immagine di produzione è disattivata).
 
+### Backend + frontend insieme
+```bash
+./dev.sh             # Quarkus dev + Vite su http://localhost:5173 (proxy /api → :8080)
+./dev.sh --reset-db  # come sopra, ricreando il DB H2 locale (./data)
+./dev.sh --mock      # solo frontend, tutto simulato
+```
+Al primo avvio crea l'account `admin@example.com` / `admin` (personalizzabile con
+`DEV_EMAIL` / `DEV_PASSWORD`). Ctrl-C ferma entrambi.
+
 ### Test
 ```bash
 ./mvnw test
@@ -47,15 +56,51 @@ Lo schema è gestito da **Liquibase** (eseguito automaticamente all'avvio in dev
 
 ---
 
+## 📱 Frontend
+
+PWA in `frontend/` (React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui, Vite, vite-plugin-pwa):
+mobile-first con layout desktop dedicato, tema chiaro/scuro, i18n (oggi solo italiano),
+notifiche push configurabili. Le funzioni che il backend non ha ancora sono simulate da mock
+in-page ed elencate in [`frontend/BACKEND_GAPS.md`](frontend/BACKEND_GAPS.md).
+Dettagli (architettura, mock, lingue, notifiche, PWA): [`frontend/README.md`](frontend/README.md).
+
+```bash
+cd frontend
+npm ci
+npm run dev           # http://localhost:5173 con mock, nessun backend necessario
+npm run dev:backend   # contro ./mvnw quarkus:dev su :8080 (proxy Vite su /api)
+```
+
+| Script | Cosa fa |
+|--------|---------|
+| `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
+| `npm test` | Unit e component test (Vitest) |
+| `npm run check:gaps` | Ogni endpoint simulato è nello snapshot OpenAPI o in `BACKEND_GAPS.md` |
+| `npm run build` | Build di produzione (senza mock) |
+| `npm run test:e2e` | Playwright (Chromium, mobile/desktop × chiaro/scuro), solo in locale; la prima volta `node_modules/.bin/playwright install chromium` |
+| `npm run gen:api` | Rigenera `src/api/schema.d.ts` da `openapi/openapi.json` |
+
+Lo snapshot OpenAPI si aggiorna dalla root, poi si rigenerano i tipi:
+```bash
+./mvnw -q -DskipTests package -Dquarkus.smallrye-openapi.store-schema-directory=$PWD/frontend/openapi
+rm -f frontend/openapi/openapi.yaml && (cd frontend && npm run gen:api)
+```
+
+---
+
 ## 🐳 Docker & CI/CD
 
 Ambienti:
 - **Locale**: JVM in dev mode (`quarkus dev`), H2. Nessun container.
 - **Dev e prod**: stack Docker su Portainer CE (stesso host amd64), immagine **nativa**
-  da GHCR `ghcr.io/saifer88/saas-gestionale` + PostgreSQL in un container accanto.
+  da GHCR `ghcr.io/saifer88/saas-gestionale` + PostgreSQL in un container accanto, più
+  il frontend `ghcr.io/saifer88/saas-gestionale-frontend` (nginx con la PWA, inoltra `/api`
+  all'app nella rete dello stack).
 
 Il deploy è manuale in Portainer: la CI costruisce e pubblica solo le immagini.
-Reverse proxy/HTTPS sono esterni al progetto; lo stack pubblica solo la porta dell'app.
+Reverse proxy/HTTPS sono esterni al progetto; lo stack pubblica la porta del frontend
+(`WEB_PORT`, quella da puntare dal reverse proxy) e quella dell'app (`APP_PORT`, accesso
+diretto alle API).
 
 ### Build dell'immagine in locale (opzionale)
 Non serve GraalVM: l'eseguibile nativo è compilato nel builder Mandrel (multi-stage).
@@ -64,6 +109,12 @@ docker build -f src/main/docker/Dockerfile.native-multistage --platform linux/am
 ```
 L'immagine è solo linux/amd64: su Apple Silicon la build gira in emulazione ed è molto
 lenta. Il percorso normale è la CI.
+
+Frontend (build Node + nginx, pochi minuti) e relativo smoke test:
+```bash
+docker build --platform linux/amd64 -t saas-gestionale-frontend:local frontend
+.github/scripts/frontend-smoke.sh saas-gestionale-frontend:local
+```
 
 ### Chiavi JWT per gli stack
 Ogni ambiente (dev, prod) ha la **sua** coppia di chiavi. Generale fuori dal repo:
@@ -88,6 +139,7 @@ Template unico per dev e prod: `deploy/portainer/stack.yml`; esempio in
 |-----------|:---:|---------|-------------|
 | `IMAGE_TAG` | sì | — | `master` per dev, `X.Y.Z` per prod |
 | `APP_PORT` | no | `8080` | Porta host dell'app (diversa per ogni stack) |
+| `WEB_PORT` | no | `8088` | Porta host del frontend (diversa per ogni stack); il reverse proxy punta qui |
 | `POSTGRES_DB` | no | `gestionale` | Nome database |
 | `POSTGRES_USER` | no | `gestionale` | Utente database |
 | `POSTGRES_PASSWORD` | sì | — | Password database |
@@ -103,9 +155,9 @@ L'app riceve `DB_URL`/`DB_USER`/`DB_PASSWORD` dallo stack (derivati dalle `POSTG
 e parte solo quando il db è healthy: Liquibase migra lo schema all'avvio.
 
 ### Deploy in Portainer CE
-1. Dopo il primo push su GHCR rendi pubblico il package (GitHub → Packages →
-   `saas-gestionale` → Package settings → Change visibility → Public), oppure aggiungi
-   le credenziali GHCR nei registry di Portainer.
+1. Dopo il primo push su GHCR rendi pubblici i package (GitHub → Packages →
+   `saas-gestionale` e `saas-gestionale-frontend` → Package settings → Change visibility →
+   Public), oppure aggiungi le credenziali GHCR nei registry di Portainer.
 2. **Stacks → Add stack → Web editor**: incolla `deploy/portainer/stack.yml`.
 3. In **Environment variables** imposta le variabili (o carica un file `.env` ricavato da
    `stack.env.example`). Usa un nome di stack diverso per dev e prod
@@ -114,6 +166,12 @@ e parte solo quando il db è healthy: Liquibase migra lo schema all'avvio.
 
 Aggiornare: dev segue il tag mobile `master`, quindi nello stack usa **Update the stack**
 con *Re-pull image*. Per prod cambia `IMAGE_TAG` alla nuova versione e aggiorna.
+`IMAGE_TAG` vale per app e frontend, che escono sempre con gli stessi tag.
+
+Il reverse proxy esterno (HTTPS) punta a `WEB_PORT`: il browser carica app e API dallo
+stesso origin, quindi il CORS non entra in gioco (`CORS_ORIGINS` resta obbligatoria per
+l'app). nginx accetta body fino a 40 MB su `/api` (allegati dell'anamnesi); se il reverse
+proxy ha un limite più basso, alzalo.
 
 ### Primo admin
 Il primo account si crea da SQL, dalla console del container `db`
@@ -142,9 +200,15 @@ Workflow `.github/workflows/ci.yml`:
 | Push su `master` | test → build nativa → smoke test → push | `master` (mobile) + `sha-<7 caratteri>` |
 | Tag `vX.Y.Z` | test → build nativa → smoke test → push | `X.Y.Z` + `X.Y` (nessun `latest`) |
 | Push su `release/**` | test | — |
+| Pull request e ogni push | frontend (lint, typecheck, unit test, `check:gaps`, build) | — |
+| Push su `master` | frontend → frontend-image (build nginx → smoke test → push) | `saas-gestionale-frontend:master` + `sha-<7 caratteri>` |
+| Tag `vX.Y.Z` | frontend → frontend-image (build nginx → smoke test → push) | `saas-gestionale-frontend:X.Y.Z` + `X.Y` |
 
 Lo smoke test (`.github/scripts/native-smoke.sh`) avvia l'immagine contro PostgreSQL 16
 con chiavi JWT da env e verifica health, login, `GET /api/overview` e Swagger UI spenta (404).
+Lo smoke test del frontend (`.github/scripts/frontend-smoke.sh`) avvia nginx senza backend e
+verifica `/healthz`, fallback SPA, header di cache e sicurezza, manifest e `/api` → 502.
+Gli e2e Playwright del frontend non girano in CI: si lanciano in locale (`npm run test:e2e`).
 
 Flusso:
 - `master` è il branch "dev", sempre funzionante: ogni push produce l'immagine `master`
@@ -174,8 +238,9 @@ docker exec <stack>-backup-1 cat /backups/last/gestionale-latest.sql.gz \
 
 ### Cleanup GHCR
 Workflow `.github/workflows/ghcr-cleanup.yml`, settimanale (lunedì 03:00 UTC) o manuale
-(con opzione *dry-run*). Cancella le immagini `sha-*` più vecchie di 30 giorni tenendo
-le 10 più recenti, e le versioni senza tag. Non tocca mai `master` né i tag di versione.
+(con opzione *dry-run*). Per i package `saas-gestionale` e `saas-gestionale-frontend`
+cancella le immagini `sha-*` più vecchie di 30 giorni tenendo le 10 più recenti, e le
+versioni senza tag. Non tocca mai `master` né i tag di versione.
 Richiede il secret di repository `GHCR_CLEANUP_TOKEN`: un PAT *classic* con scope
 `read:packages` e `delete:packages` (il `GITHUB_TOKEN` non supporta i filtri per tag).
 Senza secret il job si salta con un avviso.
@@ -233,6 +298,7 @@ erDiagram
     TRAINING_SERVICE ||--o{ CLIENT : "servizio preferito"
     TRAINING_SERVICE ||--o{ TRAINING_SESSION : "categorizza"
     TRAINING_SERVICE ||--o{ COURSE : "fornisce servizio"
+    TRAINING_SERVICE ||--o{ LESSON_PACKAGE : "pagato dal pacchetto"
     SERVICE_RATE ||--o{ CLIENT : "tariffa preferita"
     CLIENT ||--o{ LESSON_PACKAGE : "acquista"
     CLIENT ||--o{ SESSION_PARTICIPANT : "partecipa"
@@ -251,7 +317,7 @@ erDiagram
 | 2 | `service_rate` | Tariffe e durate per servizio |
 | 3 | `client` | Anagrafica, codice fiscale, anamnesi, preferenze di appuntamento integrate |
 | 4 | `training_session` | Appuntamenti; occorrenza di corso se `course_id` è valorizzato |
-| 5 | `lesson_package` | Pacchetti a lezioni o a tempo |
+| 5 | `lesson_package` | Pacchetti a lezioni o a tempo, legati a un servizio (`service_id`) |
 | 6 | `session_participant` | Partecipanti: prezzo, pacchetto, pagato, bianco/nero |
 | 7 | `unavailability` | Blocchi calendario del trainer |
 | 8 | `invoice` | Fatture clienti |
@@ -265,5 +331,8 @@ erDiagram
   pacchetto da `lesson_package`; le spese da `expense`. Incassi automatici solo in due
   casi (acquisto pacchetto, lezione singola non coperta da pacchetto).
 - **Crediti pacchetto**: residui = `capacity − (partecipanti con quel pacchetto e sessione completata)`.
+- **Servizio del pacchetto**: ogni pacchetto ha un servizio obbligatorio (`service_id`) e paga
+  solo sessioni con lo stesso servizio (sessione senza servizio → nessun pacchetto). Un
+  pacchetto già acquistato resta usabile anche se il suo servizio viene archiviato.
 - Ogni foreign key ha un indice dedicato; indici composti su `training_session`
   (calendario), `client` (ricerca/archiviati), `unavailability` (collisioni).

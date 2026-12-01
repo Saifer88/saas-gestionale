@@ -1,0 +1,3119 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "contact" : {
+      "name" : "Gestionale Paola"
+    },
+    "description" : "Backend REST API for the Gestionale Paola training management SaaS.",
+    "title" : "Gestionale Paola API",
+    "version" : "1.0.0"
+  },
+  "components" : {
+    "schemas" : {
+      "CalendarSlotDto" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "$ref" : "#/components/schemas/CalendarSlotType"
+          },
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "start" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "end" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "allDay" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/SessionStatus"
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "courseId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "clientIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid",
+              "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+            }
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "notes" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CalendarSlotType" : {
+        "type" : "string",
+        "enum" : [ "SESSION", "UNAVAILABILITY" ]
+      },
+      "CalendarView" : {
+        "type" : "string",
+        "enum" : [ "DAY", "WEEK", "MONTH" ]
+      },
+      "ChangePasswordRequest" : {
+        "type" : "object",
+        "required" : [ "currentPassword", "newPassword" ],
+        "properties" : {
+          "currentPassword" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "newPassword" : {
+            "type" : "string",
+            "pattern" : "\\S",
+            "minLength" : 8
+          }
+        }
+      },
+      "ClientBalanceDto" : {
+        "type" : "object",
+        "properties" : {
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "chargesCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "paymentsCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "balanceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ClientDetailDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "firstName" : {
+            "type" : "string"
+          },
+          "lastName" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "taxCode" : {
+            "type" : "string"
+          },
+          "billingAddress" : {
+            "type" : "string"
+          },
+          "birthDate" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "anamnesis" : {
+            "type" : "string"
+          },
+          "physicalAnalysis" : {
+            "type" : "string"
+          },
+          "preferredServiceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "preferredRateId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "preferredPackageId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "preferredTime" : {
+            "$ref" : "#/components/schemas/LocalTime"
+          },
+          "preferredDurationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "preferredPriceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "joinedOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "archived" : {
+            "type" : "boolean"
+          },
+          "balanceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "history" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HistoryEntry"
+            }
+          }
+        }
+      },
+      "ClientDraftDto" : {
+        "type" : "object",
+        "required" : [ "firstName", "lastName" ],
+        "properties" : {
+          "firstName" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "lastName" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "taxCode" : {
+            "type" : "string"
+          },
+          "billingAddress" : {
+            "type" : "string"
+          },
+          "birthDate" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "anamnesis" : {
+            "type" : "string"
+          },
+          "physicalAnalysis" : {
+            "type" : "string"
+          },
+          "preferredServiceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "preferredRateId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "joinedOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          }
+        }
+      },
+      "ClientSummaryDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "firstName" : {
+            "type" : "string"
+          },
+          "lastName" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "archived" : {
+            "type" : "boolean"
+          },
+          "balanceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "CourseDetailDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "weekday" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startTime" : {
+            "$ref" : "#/components/schemas/LocalTime"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxCapacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "participants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CourseParticipantDto"
+            }
+          }
+        }
+      },
+      "CourseDraftDto" : {
+        "type" : "object",
+        "required" : [ "name", "weekday", "startTime" ],
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "weekday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 7,
+            "minimum" : 1
+          },
+          "startTime" : {
+            "$ref" : "#/components/schemas/LocalTime"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0
+          },
+          "maxCapacity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "notes" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CourseEnrollmentDraftDto" : {
+        "type" : "object",
+        "required" : [ "clientId", "packageId" ],
+        "properties" : {
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "packageId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "joinedOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "notes" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CourseOccurrencesDto" : {
+        "type" : "object",
+        "properties" : {
+          "courseId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "created" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Created"
+            }
+          },
+          "skipped" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Skipped"
+            }
+          }
+        }
+      },
+      "CourseParticipantDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "courseId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "joinedOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "packageId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "notes" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CourseSummaryDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "weekday" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startTime" : {
+            "$ref" : "#/components/schemas/LocalTime"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxCapacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "active" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "Created" : {
+        "type" : "object",
+        "properties" : {
+          "sessionId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "startDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          }
+        }
+      },
+      "Entry" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "amountCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ExpenseDraftDto" : {
+        "type" : "object",
+        "required" : [ "name", "date", "kind" ],
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "date" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "amountCents" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/ExpenseKind"
+          },
+          "sourceKey" : {
+            "type" : "string"
+          },
+          "personal" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ExpenseDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "date" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "amountCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/ExpenseKind"
+          },
+          "sourceKey" : {
+            "type" : "string"
+          },
+          "personal" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ExpenseKind" : {
+        "type" : "string",
+        "enum" : [ "ONE_TIME", "RECURRING" ]
+      },
+      "ForfettarioDto" : {
+        "type" : "object",
+        "properties" : {
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "revenueCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "blackCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "coefficientBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "taxableCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inpsRateBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "inpsCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "taxRateBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "taxCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "revenueThresholdCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "thresholdRemainingCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "thresholdExceeded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "FreeSlotDto" : {
+        "type" : "object",
+        "properties" : {
+          "start" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "end" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          }
+        }
+      },
+      "HistoryEntry" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "amountCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "IncomeByMethod" : {
+        "type" : "object",
+        "properties" : {
+          "totalCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "byMethod" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MethodAmount"
+            }
+          },
+          "unpaidCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "blackCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "IncomeCounters" : {
+        "type" : "object",
+        "properties" : {
+          "weekCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "monthCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "yearCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "forecastCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "IncomeVsExpenses" : {
+        "type" : "object",
+        "properties" : {
+          "periods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PeriodRow"
+            }
+          },
+          "totals" : {
+            "$ref" : "#/components/schemas/PeriodRow"
+          }
+        }
+      },
+      "LessonPackageDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "purchasedOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "expiresOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "$ref" : "#/components/schemas/PaymentMethod"
+          },
+          "invoiceDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "black" : {
+            "type" : "boolean"
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/PackageKind"
+          },
+          "usedCredits" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "remainingCredits" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "LocalDate" : {
+        "type" : "string",
+        "format" : "date",
+        "examples" : [ "2022-03-10" ]
+      },
+      "LocalDateTime" : {
+        "type" : "string",
+        "format" : "date-time",
+        "examples" : [ "2022-03-10T12:15:50" ]
+      },
+      "LocalTime" : {
+        "type" : "string",
+        "format" : "local-time",
+        "examples" : [ "13:45:30.123456789" ],
+        "externalDocs" : {
+          "description" : "As defined by 'partial-time' in RFC3339",
+          "url" : "https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6"
+        }
+      },
+      "LoginRequest" : {
+        "type" : "object",
+        "required" : [ "email", "password" ],
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "password" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          }
+        }
+      },
+      "MethodAmount" : {
+        "type" : "object",
+        "properties" : {
+          "method" : {
+            "$ref" : "#/components/schemas/PaymentMethod"
+          },
+          "amountCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OccurrenceGenerationDraftDto" : {
+        "type" : "object",
+        "required" : [ "from", "to" ],
+        "properties" : {
+          "from" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "to" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }
+      },
+      "OccurrenceSkipReason" : {
+        "type" : "string",
+        "enum" : [ "ALREADY_EXISTS", "OVERLAP", "UNAVAILABLE" ]
+      },
+      "OverviewDto" : {
+        "type" : "object",
+        "properties" : {
+          "income" : {
+            "$ref" : "#/components/schemas/IncomeCounters"
+          },
+          "week" : {
+            "$ref" : "#/components/schemas/WeeklyCounters"
+          },
+          "todayAppointments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TodayAppointment"
+            }
+          }
+        }
+      },
+      "PackageKind" : {
+        "type" : "string",
+        "enum" : [ "LESSONS", "TIME" ]
+      },
+      "PackagePurchaseDraftDto" : {
+        "type" : "object",
+        "required" : [ "clientId", "serviceId", "paymentMethod", "kind" ],
+        "properties" : {
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "purchasedOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0
+          },
+          "expiresOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "$ref" : "#/components/schemas/PaymentMethod"
+          },
+          "invoiceDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "black" : {
+            "type" : "boolean"
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/PackageKind"
+          }
+        }
+      },
+      "PaymentMethod" : {
+        "type" : "string",
+        "enum" : [ "CASH", "CARD", "TRANSFER", "OTHER" ]
+      },
+      "PeriodRow" : {
+        "type" : "object",
+        "properties" : {
+          "periodStart" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "periodEnd" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "incomeCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "businessExpensesCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "personalExpensesCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "netCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RegisterAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "studioId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "studioName" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "password" : {
+            "type" : "string",
+            "pattern" : "\\S",
+            "minLength" : 8
+          },
+          "displayName" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "role" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "password", "displayName" ]
+      },
+      "ReportDto" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "to" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "granularity" : {
+            "$ref" : "#/components/schemas/ReportGranularity"
+          },
+          "income" : {
+            "$ref" : "#/components/schemas/IncomeByMethod"
+          },
+          "hours" : {
+            "$ref" : "#/components/schemas/WorkedHours"
+          },
+          "timeSlots" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TimeSlot"
+            }
+          },
+          "averageHourlyRateCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "incomeVsExpenses" : {
+            "$ref" : "#/components/schemas/IncomeVsExpenses"
+          }
+        }
+      },
+      "ReportGranularity" : {
+        "type" : "string",
+        "enum" : [ "WEEK", "MONTH" ]
+      },
+      "RescheduleDraftDto" : {
+        "type" : "object",
+        "required" : [ "startDate" ],
+        "properties" : {
+          "startDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0
+          }
+        }
+      },
+      "ServiceRateDraftDto" : {
+        "type" : "object",
+        "required" : [ "name" ],
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0
+          }
+        }
+      },
+      "ServiceRateDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "archived" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SessionDetailDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "startDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "courseId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/SessionStatus"
+          },
+          "invoiceDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "participants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SessionParticipantDto"
+            }
+          }
+        }
+      },
+      "SessionDraftDto" : {
+        "type" : "object",
+        "required" : [ "startDate" ],
+        "properties" : {
+          "startDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "courseId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/SessionStatus"
+          },
+          "invoiceDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "participants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SessionParticipantDraftDto"
+            }
+          }
+        }
+      },
+      "SessionParticipantDraftDto" : {
+        "type" : "object",
+        "required" : [ "clientId" ],
+        "properties" : {
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "packageId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "paymentMethod" : {
+            "$ref" : "#/components/schemas/PaymentMethod"
+          },
+          "paid" : {
+            "type" : "boolean"
+          },
+          "black" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SessionParticipantDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "sessionId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "packageId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "paymentMethod" : {
+            "$ref" : "#/components/schemas/PaymentMethod"
+          },
+          "paid" : {
+            "type" : "boolean"
+          },
+          "black" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SessionStatus" : {
+        "type" : "string",
+        "enum" : [ "PROVISIONAL", "PLANNED", "COMPLETED", "CANCELLED", "NO_SHOW" ]
+      },
+      "Skipped" : {
+        "type" : "object",
+        "properties" : {
+          "startDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "reason" : {
+            "$ref" : "#/components/schemas/OccurrenceSkipReason"
+          }
+        }
+      },
+      "StatementDto" : {
+        "type" : "object",
+        "properties" : {
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "from" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "to" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "openingBalanceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "closingBalanceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Entry"
+            }
+          }
+        }
+      },
+      "TimeSlot" : {
+        "type" : "object",
+        "properties" : {
+          "hour" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sessions" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "TodayAppointment" : {
+        "type" : "object",
+        "properties" : {
+          "sessionId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "time" : {
+            "$ref" : "#/components/schemas/LocalTime"
+          },
+          "clientIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid",
+              "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+            }
+          },
+          "totalPriceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/SessionStatus"
+          }
+        }
+      },
+      "TokenResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "expiresInSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "studioId" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "displayName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TrainingServiceDraftDto" : {
+        "type" : "object",
+        "required" : [ "name" ],
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0
+          },
+          "colorHex" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TrainingServiceDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "colorHex" : {
+            "type" : "string"
+          },
+          "archived" : {
+            "type" : "boolean"
+          },
+          "rates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceRateDto"
+            }
+          }
+        }
+      },
+      "UUID" : {
+        "type" : "string",
+        "format" : "uuid",
+        "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+      },
+      "UnavailabilityDraftDto" : {
+        "type" : "object",
+        "required" : [ "startDate", "endDate" ],
+        "properties" : {
+          "startDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "endDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "allDay" : {
+            "type" : "boolean"
+          },
+          "notes" : {
+            "type" : "string"
+          }
+        }
+      },
+      "UnavailabilityDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "startDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "endDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "allDay" : {
+            "type" : "boolean"
+          },
+          "notes" : {
+            "type" : "string"
+          }
+        }
+      },
+      "UnpaidLessonDto" : {
+        "type" : "object",
+        "properties" : {
+          "participantId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "sessionId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "startDate" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "WeeklyCounters" : {
+        "type" : "object",
+        "properties" : {
+          "bookedClients" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "plannedLessons" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "WorkedHours" : {
+        "type" : "object",
+        "properties" : {
+          "sessions" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "SecurityScheme" : {
+        "type" : "http",
+        "scheme" : "bearer",
+        "bearerFormat" : "JWT",
+        "description" : "Authentication"
+      }
+    }
+  },
+  "paths" : {
+    "/api/admin/accounts" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Register",
+        "tags" : [ "Admin Account Resource Impl" ]
+      }
+    },
+    "/api/agenda" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "reference",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
+          "name" : "view",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/CalendarView"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CalendarSlotDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Calendar",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/free-slots" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "date",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
+          "name" : "durationMinutes",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FreeSlotDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Free Slots",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/sessions" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SessionDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Create Session",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/sessions/{id}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SessionDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update Session",
+        "tags" : [ "Agenda Resource Impl" ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Session Detail",
+        "tags" : [ "Agenda Resource Impl" ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Delete Session",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/sessions/{id}/complete" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Complete Session",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/sessions/{id}/participants" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SessionParticipantDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Add Participant",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/sessions/{id}/participants/{participantId}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "participantId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SessionParticipantDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionParticipantDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update Participant",
+        "tags" : [ "Agenda Resource Impl" ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "participantId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Remove Participant",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/sessions/{id}/reschedule" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RescheduleDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionDetailDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Reschedule Session",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/unavailabilities" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UnavailabilityDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Create Unavailability",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/unavailabilities/{id}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UnavailabilityDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnavailabilityDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update Unavailability",
+        "tags" : [ "Agenda Resource Impl" ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnavailabilityDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Unavailability Detail",
+        "tags" : [ "Agenda Resource Impl" ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Delete Unavailability",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/auth/change-password" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Change Password",
+        "tags" : [ "Auth Resource Impl" ]
+      }
+    },
+    "/api/auth/login" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Login",
+        "tags" : [ "Auth Resource Impl" ]
+      }
+    },
+    "/api/clients" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ClientSummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List",
+        "tags" : [ "Client Resource Impl" ]
+      },
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ClientDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Create",
+        "tags" : [ "Client Resource Impl" ]
+      }
+    },
+    "/api/clients/{id}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ClientDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientDetailDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Client Resource Impl" ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Detail",
+        "tags" : [ "Client Resource Impl" ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Archive",
+        "tags" : [ "Client Resource Impl" ]
+      }
+    },
+    "/api/clients/{id}/restore" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Restore",
+        "tags" : [ "Client Resource Impl" ]
+      }
+    },
+    "/api/courses" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "includeInactive",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CourseSummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List",
+        "tags" : [ "Course Resource Impl" ]
+      },
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CourseDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Create",
+        "tags" : [ "Course Resource Impl" ]
+      }
+    },
+    "/api/courses/{id}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CourseDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CourseDetailDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Course Resource Impl" ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CourseDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Detail",
+        "tags" : [ "Course Resource Impl" ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Deactivate",
+        "tags" : [ "Course Resource Impl" ]
+      }
+    },
+    "/api/courses/{id}/occurrences" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OccurrenceGenerationDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CourseOccurrencesDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Generate Occurrences",
+        "tags" : [ "Course Resource Impl" ]
+      }
+    },
+    "/api/courses/{id}/participants" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CourseEnrollmentDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Enroll",
+        "tags" : [ "Course Resource Impl" ]
+      }
+    },
+    "/api/courses/{id}/participants/{participantId}" : {
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "participantId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Unenroll",
+        "tags" : [ "Course Resource Impl" ]
+      }
+    },
+    "/api/courses/{id}/restore" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Activate",
+        "tags" : [ "Course Resource Impl" ]
+      }
+    },
+    "/api/expenses" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ExpenseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List",
+        "tags" : [ "Expense Resource Impl" ]
+      },
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExpenseDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Create",
+        "tags" : [ "Expense Resource Impl" ]
+      }
+    },
+    "/api/expenses/{id}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExpenseDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExpenseDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Expense Resource Impl" ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExpenseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Detail",
+        "tags" : [ "Expense Resource Impl" ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Delete",
+        "tags" : [ "Expense Resource Impl" ]
+      }
+    },
+    "/api/overview" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "reference",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Overview",
+        "tags" : [ "Overview Resource Impl" ]
+      }
+    },
+    "/api/packages" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PackagePurchaseDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Purchase",
+        "tags" : [ "Lesson Package Resource Impl" ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "clientId",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/LessonPackageDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List",
+        "tags" : [ "Lesson Package Resource Impl" ]
+      }
+    },
+    "/api/packages/{id}" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LessonPackageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Detail",
+        "tags" : [ "Lesson Package Resource Impl" ]
+      }
+    },
+    "/api/payments/balances" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ClientBalanceDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Balances",
+        "tags" : [ "Payment Resource Impl" ]
+      }
+    },
+    "/api/payments/clients/{clientId}/balance" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "clientId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ClientBalanceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Balance",
+        "tags" : [ "Payment Resource Impl" ]
+      }
+    },
+    "/api/payments/clients/{clientId}/statement" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "clientId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StatementDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Statement",
+        "tags" : [ "Payment Resource Impl" ]
+      }
+    },
+    "/api/payments/clients/{clientId}/unpaid" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "clientId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/UnpaidLessonDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Unpaid Lessons",
+        "tags" : [ "Payment Resource Impl" ]
+      }
+    },
+    "/api/report" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
+          "name" : "granularity",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/ReportGranularity"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Report",
+        "tags" : [ "Report Resource Impl" ]
+      }
+    },
+    "/api/report/forfettario" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "year",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ForfettarioDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Forfettario",
+        "tags" : [ "Report Resource Impl" ]
+      }
+    },
+    "/api/services" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "includeArchived",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TrainingServiceDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List",
+        "tags" : [ "Service Catalog Resource Impl" ]
+      },
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TrainingServiceDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Create",
+        "tags" : [ "Service Catalog Resource Impl" ]
+      }
+    },
+    "/api/services/{id}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TrainingServiceDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TrainingServiceDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Service Catalog Resource Impl" ]
+      },
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TrainingServiceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Detail",
+        "tags" : [ "Service Catalog Resource Impl" ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Archive",
+        "tags" : [ "Service Catalog Resource Impl" ]
+      }
+    },
+    "/api/services/{id}/rates" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ServiceRateDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Add Rate",
+        "tags" : [ "Service Catalog Resource Impl" ]
+      }
+    },
+    "/api/services/{id}/rates/{rateId}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "rateId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ServiceRateDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ServiceRateDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update Rate",
+        "tags" : [ "Service Catalog Resource Impl" ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "rateId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Archive Rate",
+        "tags" : [ "Service Catalog Resource Impl" ]
+      }
+    },
+    "/api/services/{id}/rates/{rateId}/restore" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "rateId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Restore Rate",
+        "tags" : [ "Service Catalog Resource Impl" ]
+      }
+    },
+    "/api/services/{id}/restore" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Restore",
+        "tags" : [ "Service Catalog Resource Impl" ]
+      }
+    }
+  },
+  "servers" : [ {
+    "url" : "http://localhost:8080",
+    "description" : "Auto generated value"
+  }, {
+    "url" : "http://0.0.0.0:8080",
+    "description" : "Auto generated value"
+  } ]
+}

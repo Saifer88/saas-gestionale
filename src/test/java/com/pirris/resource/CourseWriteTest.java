@@ -54,8 +54,18 @@ class CourseWriteTest {
                 """.formatted(clientId, packageId == null ? "null" : "\"" + packageId + "\"");
     }
 
+    private static String serviceId;
+
+    /** One training service shared by this class's courses and packages. */
+    private static String service() {
+        if (serviceId == null) {
+            serviceId = createService("Corsi service");
+        }
+        return serviceId;
+    }
+
     private static String createCourse(String name, int maxCapacity) {
-        return given().contentType(ContentType.JSON).body(courseDraft(name, 2, maxCapacity, null))
+        return given().contentType(ContentType.JSON).body(courseDraft(name, 2, maxCapacity, service()))
                 .when().post("/api/courses")
                 .then().statusCode(201)
                 .extract().path("id");
@@ -82,10 +92,14 @@ class CourseWriteTest {
     }
 
     private static String createPackage(String clientId) {
+        return createPackage(clientId, service());
+    }
+
+    private static String createPackage(String clientId, String packageServiceId) {
         return given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME"}
-                        """.formatted(clientId))
+                        {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME"}
+                        """.formatted(clientId, packageServiceId))
                 .when().post("/api/packages")
                 .then().statusCode(201)
                 .extract().path("id");
@@ -116,6 +130,7 @@ class CourseWriteTest {
             LessonPackageModel lessonPackage = new LessonPackageModel();
             lessonPackage.studioId = studio;
             lessonPackage.clientId = client.id;
+            lessonPackage.serviceId = service.id;
             lessonPackage.purchasedOn = LocalDateTime.now();
             lessonPackage.persist();
             CourseModel course = new CourseModel();
@@ -218,8 +233,8 @@ class CourseWriteTest {
         String clientId = createClient("Pacchetto");
         String packageId = given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME"}
-                        """.formatted(clientId))
+                        {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME"}
+                        """.formatted(clientId, service()))
                 .when().post("/api/packages")
                 .then().statusCode(201)
                 .extract().path("id");
@@ -289,11 +304,11 @@ class CourseWriteTest {
         String courseId = createCourse("Ridotto", 5);
         enroll(courseId, createClient("Uno"));
         enroll(courseId, createClient("Due"));
-        given().contentType(ContentType.JSON).body(courseDraft("Ridotto", 2, 1, null))
+        given().contentType(ContentType.JSON).body(courseDraft("Ridotto", 2, 1, service()))
                 .when().put("/api/courses/{id}", courseId)
                 .then().statusCode(400)
                 .body("error", is("Bad Request"));
-        given().contentType(ContentType.JSON).body(courseDraft("Ridotto", 2, 2, null))
+        given().contentType(ContentType.JSON).body(courseDraft("Ridotto", 2, 2, service()))
                 .when().put("/api/courses/{id}", courseId)
                 .then().statusCode(200)
                 .body("maxCapacity", is(2));
@@ -306,8 +321,8 @@ class CourseWriteTest {
         String other = createClient("Altro");
         String packageId = given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME"}
-                        """.formatted(owner))
+                        {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME"}
+                        """.formatted(owner, service()))
                 .when().post("/api/packages")
                 .then().statusCode(201)
                 .extract().path("id");
@@ -331,6 +346,58 @@ class CourseWriteTest {
         given().when().get("/api/courses/{id}", courseId)
                 .then().statusCode(200)
                 .body("participants.size()", is(0));
+    }
+
+    @Test
+    void packageOfAnotherServiceIs400() {
+        String courseId = createCourse("Servizio diverso", 10);
+        String clientId = createClient("AltroServizio");
+        String otherPackage = createPackage(clientId, createService("Altro servizio corsi"));
+        given().contentType(ContentType.JSON).body(enrollmentDraft(clientId, otherPackage))
+                .when().post("/api/courses/{id}/participants", courseId)
+                .then().statusCode(400)
+                .body("message", is("Il pacchetto non è valido per il servizio della sessione."));
+        String noService = given().contentType(ContentType.JSON).body(courseDraft("Senza servizio", 2, 10, null))
+                .when().post("/api/courses")
+                .then().statusCode(201)
+                .extract().path("id");
+        given().contentType(ContentType.JSON).body(enrollmentDraft(clientId, createPackage(clientId)))
+                .when().post("/api/courses/{id}/participants", noService)
+                .then().statusCode(400)
+                .body("message", is("Il pacchetto non è valido per il servizio della sessione."));
+        given().when().get("/api/courses/{id}", courseId)
+                .then().statusCode(200)
+                .body("participants.size()", is(0));
+        given().when().get("/api/courses/{id}", noService)
+                .then().statusCode(200)
+                .body("participants.size()", is(0));
+    }
+
+    @Test
+    void serviceChangeWithEnrolledPackagesIs400() {
+        String courseId = createCourse("Cambio servizio", 10);
+        String participantId = enroll(courseId, createClient("Vincolato"));
+        String otherService = createService("Nuovo servizio corsi");
+        given().contentType(ContentType.JSON).body(courseDraft("Cambio servizio", 2, 10, otherService))
+                .when().put("/api/courses/{id}", courseId)
+                .then().statusCode(400)
+                .body("message", is("Il pacchetto non è valido per il servizio della sessione."));
+        given().contentType(ContentType.JSON).body(courseDraft("Cambio servizio", 2, 10, null))
+                .when().put("/api/courses/{id}", courseId)
+                .then().statusCode(400);
+        given().when().get("/api/courses/{id}", courseId)
+                .then().statusCode(200)
+                .body("serviceId", is(service()));
+        given().contentType(ContentType.JSON).body(courseDraft("Stesso servizio", 3, 10, service()))
+                .when().put("/api/courses/{id}", courseId)
+                .then().statusCode(200)
+                .body("name", is("Stesso servizio"));
+        given().when().delete("/api/courses/{id}/participants/{participantId}", courseId, participantId)
+                .then().statusCode(204);
+        given().contentType(ContentType.JSON).body(courseDraft("Cambio servizio", 2, 10, otherService))
+                .when().put("/api/courses/{id}", courseId)
+                .then().statusCode(200)
+                .body("serviceId", is(otherService));
     }
 
     @Test

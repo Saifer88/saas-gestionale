@@ -10,6 +10,7 @@ import java.util.UUID;
 import com.pirris.model.ClientModel;
 import com.pirris.model.LessonPackageModel;
 import com.pirris.model.SessionParticipantModel;
+import com.pirris.model.TrainingServiceModel;
 import com.pirris.model.TrainingSessionModel;
 import com.pirris.model.enums.SessionStatus;
 
@@ -45,12 +46,27 @@ class PackageCreditsTest {
                 .extract().path("id");
     }
 
+    private static String serviceId;
+
+    /** One training service shared by this class's packages and sessions. */
+    private static String service() {
+        if (serviceId == null) {
+            serviceId = given().contentType(ContentType.JSON)
+                    .body("{\"name\":\"Crediti service\",\"durationMinutes\":60}")
+                    .when().post("/api/services")
+                    .then().statusCode(201)
+                    .extract().path("id");
+        }
+        return serviceId;
+    }
+
     private static String createPackage(String clientId, int capacity, String expiresOn) {
         return given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","priceCents":9000,"capacity":%d,"expiresOn":%s,
+                        {"clientId":"%s","serviceId":"%s","priceCents":9000,"capacity":%d,"expiresOn":%s,
                          "paymentMethod":"CARD","kind":"LESSONS"}
-                        """.formatted(clientId, capacity, expiresOn == null ? "null" : "\"" + expiresOn + "\""))
+                        """.formatted(clientId, service(), capacity,
+                        expiresOn == null ? "null" : "\"" + expiresOn + "\""))
                 .when().post("/api/packages")
                 .then().statusCode(201)
                 .extract().path("id");
@@ -64,8 +80,9 @@ class PackageCreditsTest {
 
     private static String sessionDraft(String startDate, String status, String participantsJson) {
         return """
-                {"startDate":"%s","durationMinutes":60,"notes":"n","status":"%s","participants":%s}
-                """.formatted(startDate, status, participantsJson == null ? "null" : participantsJson);
+                {"startDate":"%s","durationMinutes":60,"serviceId":"%s","notes":"n","status":"%s",
+                 "participants":%s}
+                """.formatted(startDate, service(), status, participantsJson == null ? "null" : participantsJson);
     }
 
     private static void postSession(String startDate, String status, String participantsJson, int expected) {
@@ -157,9 +174,14 @@ class PackageCreditsTest {
             client.lastName = "Client";
             client.joinedOn = LocalDateTime.now();
             client.persist();
+            TrainingServiceModel service = new TrainingServiceModel();
+            service.studioId = studio;
+            service.name = "Foreign service";
+            service.persist();
             LessonPackageModel lessonPackage = new LessonPackageModel();
             lessonPackage.studioId = studio;
             lessonPackage.clientId = client.id;
+            lessonPackage.serviceId = service.id;
             lessonPackage.purchasedOn = LocalDateTime.now();
             lessonPackage.persist();
             TrainingSessionModel session = new TrainingSessionModel();

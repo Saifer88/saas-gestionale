@@ -38,7 +38,8 @@ import jakarta.transaction.Transactional;
  * <p>Completion check: a COMPLETED session must not carry a package expired at
  * the session start, and a LESSONS package must keep enough credits for this
  * session's participants (400 naming the participant's client). TIME packages
- * are checked for expiry only.</p>
+ * are checked for expiry only. Every package must also match the session
+ * service ({@link #checkPackageServices}).</p>
  */
 @ApplicationScoped
 public class SessionService {
@@ -88,6 +89,7 @@ public class SessionService {
         if (session.status != SessionStatus.COMPLETED) {
             return;
         }
+        checkPackageServices(session);
         Map<UUID, List<SessionParticipantModel>> byPackage = new TreeMap<>();
         for (SessionParticipantModel participant : participants.listBySession(session.id)) {
             if (participant.packageId != null) {
@@ -165,6 +167,23 @@ public class SessionService {
                 throw new BusinessRuleException(
                         "Il pacchetto del partecipante " + participant.clientId + " è scaduto.");
             }
+        }
+    }
+
+    /**
+     * Rejects (400) the session when any of its current participants carries a
+     * package of a service other than the session's (a session without a
+     * service cannot use packages). Called after every write that can change the
+     * session service or its participants.
+     */
+    public void checkPackageServices(TrainingSessionModel session) {
+        for (SessionParticipantModel participant : participants.listBySession(session.id)) {
+            if (participant.packageId == null) {
+                continue;
+            }
+            LessonPackageModel lessonPackage = packages.findByIdForTenant(participant.packageId)
+                    .orElseThrow(() -> NotFoundException.of("LessonPackage", participant.packageId));
+            PackageService.checkServiceMatch(lessonPackage, session.serviceId);
         }
     }
 

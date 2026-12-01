@@ -59,7 +59,8 @@ con Bean Validation, path) già definito per tutti gli endpoint.
 - [x] **Pacchetti** (`/api/packages`): lista per cliente, residui derivati, acquisto
     - [x] `GET /packages?clientId=` lista (cliente opzionale, verificato sul tenant → 404)
     - [x] `GET /packages/{id}` dettaglio
-    - [x] `POST /packages` acquisto (cliente verificato sul tenant → 404, `purchasedOn` default ora)
+    - [x] `POST /packages` acquisto (cliente verificato sul tenant → 404, `purchasedOn` default ora; `serviceId` obbligatorio (assente → 400), servizio verificato sul tenant → 404, servizio archiviato → 400)
+    - [x] pacchetto legato a un servizio: usabile solo su sessioni con lo stesso servizio (sessione senza servizio → nessun pacchetto) → 400 su POST/PUT sessione (anche cambio del solo servizio), POST/PUT partecipante, completamento; iscrizione al corso solo con pacchetto del servizio del corso (corso senza servizio → 400); cambio servizio del corso con iscritti a pacchetti di altro servizio → 400; pacchetti già acquistati restano usabili se il servizio viene archiviato
     - [x] crediti usati/residui derivati da `PackageService` (usati = partecipanti col pacchetto e sessione completata, residui = `capacity − usati`) in lista e dettaglio; pacchetto scaduto prima dell'inizio della sessione → 400 alla prenotazione (POST/PUT sessione, POST/PUT partecipante)
 - [x] **Corsi** (`/api/courses`): template + gestione occorrenze (come sessioni)
     - [x] `GET /courses?includeInactive=` lista template
@@ -134,6 +135,7 @@ con Bean Validation, path) già definito per tutti gli endpoint.
 - **E2** sovrapposizioni: si verifica solo una sessione PLANNED salvata, contro altre PLANNED e indisponibilità → 409; creare un'indisponibilità sopra sessioni esistenti resta consentito
 - **E3** slot liberi `GET /agenda/free-slots?date=&durationMinutes=`, orario di lavoro in config (default 07:00–21:00, passo 30 min)
 - **E4** `balanceCents` valorizzato anche nella lista clienti, con una query aggregata
+- **D4** pacchetto legato a un servizio (`lesson_package.service_id` obbligatorio): paga solo sessioni con lo stesso servizio; regola unica in `PackageService.checkServiceMatch`, applicata da `SessionService.checkPackageServices` sullo stato finale della sessione e da `CourseService` su iscrizione e cambio servizio del corso
 - **E5** `preferredPackageId` all'acquisto e snapshot preferenze al salvataggio sessione rimandati
 
 ## Phase 4: Reporting & Export 📈

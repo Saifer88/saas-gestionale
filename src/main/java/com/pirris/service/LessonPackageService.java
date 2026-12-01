@@ -9,8 +9,11 @@ import com.pirris.dto.lessonpackage.PackagePurchaseDraftDto;
 import com.pirris.mapper.LessonPackageMapper;
 import com.pirris.model.ClientModel;
 import com.pirris.model.LessonPackageModel;
+import com.pirris.model.TrainingServiceModel;
 import com.pirris.repository.ClientRepository;
 import com.pirris.repository.LessonPackageRepository;
+import com.pirris.repository.TrainingServiceRepository;
+import com.pirris.resource.error.BusinessRuleException;
 import com.pirris.resource.error.NotFoundException;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -36,6 +39,9 @@ public class LessonPackageService {
     ClientRepository clients;
 
     @Inject
+    TrainingServiceRepository services;
+
+    @Inject
     LessonPackageMapper mapper;
 
     @Inject
@@ -59,15 +65,22 @@ public class LessonPackageService {
     }
 
     /**
-     * Purchases a package for a client of the studio (404 otherwise);
-     * {@code purchasedOn} defaults to now.
+     * Purchases a package for a client of the studio (404 otherwise), tied to
+     * a training service of the studio (404 otherwise) that is not archived
+     * (400); {@code purchasedOn} defaults to now.
      */
     @Transactional
     public LessonPackageDto purchase(PackagePurchaseDraftDto draft) {
         ClientModel client = requireClient(draft.clientId());
+        TrainingServiceModel service = services.findByIdForTenant(draft.serviceId())
+                .orElseThrow(() -> NotFoundException.of("TrainingService", draft.serviceId()));
+        if (service.archived) {
+            throw new BusinessRuleException("Il servizio è archiviato.");
+        }
         LessonPackageModel lessonPackage = new LessonPackageModel();
         mapper.applyPurchaseDraft(lessonPackage, draft);
         lessonPackage.clientId = client.id;
+        lessonPackage.serviceId = service.id;
         lessonPackage.purchasedOn = draft.purchasedOn() != null ? draft.purchasedOn() : LocalDateTime.now();
         packages.persistForTenant(lessonPackage);
         return packageService.toDto(lessonPackage);

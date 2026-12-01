@@ -1,0 +1,324 @@
+{
+  "title": "Agenda",
+  "newAppointment": "Nuovo appuntamento",
+  "newUnavailability": "Nuova indisponibilità",
+  "today": "Oggi",
+  "moreActions": "Altre azioni",
+  "loadError": "Impossibile caricare l'agenda.",
+  "periods": {
+    "label": "Vista agenda",
+    "giorno": "Giorno",
+    "settimana": "Settimana",
+    "mese": "Mese"
+  },
+  "nav": {
+    "previous": "Periodo precedente",
+    "next": "Periodo successivo",
+    "previousWeek": "Settimana precedente",
+    "nextWeek": "Settimana successiva",
+    "toolbar": "Strumenti dell'agenda"
+  },
+  "range": "{{from}} – {{to}}",
+  "filters": {
+    "status": "Stato",
+    "allStatuses": "Tutti gli stati",
+    "search": "Cliente o servizio",
+    "openSearch": "Cerca cliente o servizio",
+    "clearSearch": "Cancella ricerca"
+  },
+  "strip": {
+    "label": "Giorni della settimana",
+    "hasSessions": "{{day}}, con appuntamenti"
+  },
+  "day": {
+    "label": "Appuntamenti del giorno",
+    "addAt": "Nuovo appuntamento alle {{time}}",
+    "allDay": "Tutto il giorno"
+  },
+  "week": {
+    "label": "Appuntamenti della settimana",
+    "empty": "Nessun appuntamento"
+  },
+  "month": {
+    "label": "Calendario del mese",
+    "count_one": "{{count}} appuntamento",
+    "count_other": "{{count}} appuntamenti",
+    "none": "nessun appuntamento",
+    "more": "+{{count}}",
+    "openDay": "{{day}}: {{summary}}",
+    "moreHint": " altri: apri il giorno"
+  },
+  "grid": {
+    "label": "Calendario",
+    "now": "Ora attuale",
+    "slot": "Nuovo appuntamento alle {{time}}"
+  },
+  "block": {
+    "unavailable": "Non disponibile",
+    "unavailableReason": "Non disponibile · {{reason}}"
+  },
+  "card": {
+    "unknownClient": "Cliente non disponibile",
+    "noClient": "Cliente non disponibile",
+    "conflict": "Sovrapposizione",
+    "package": "Lezione da pacchetto",
+    "course": "Corso",
+    "complete": "Segna come completata",
+    "completing": "Completamento in corso",
+    "completed": "Completato",
+    "confirmProvisional": "Conferma appuntamento provvisorio",
+    "confirmProvisionalHelp": "Conferma l'appuntamento provvisorio (lo rende programmato).",
+    "paid": "Pagato: {{name}}",
+    "paidHelpOn": "{{name}}: segnato come pagato. Tocca per annullare.",
+    "paidHelpOff": "{{name}}: segna come pagato.",
+    "accountingBlack": "Contabilità: nero",
+    "accountingWhite": "Contabilità: bianco",
+    "accountingHelpBlack": "Nero. Tocca per passare a bianco.",
+    "accountingHelpWhite": "Bianco. Tocca per passare a nero.",
+    "pending": "Aggiornamento in corso"
+  },
+  "menu": {
+    "open": "Apri",
+    "complete": "Completa",
+    "confirm": "Conferma",
+    "move": "Sposta",
+    "delete": "Elimina"
+  },
+  "totals": {
+    "label": "Totali del periodo",
+    "summary_one": "{{count}} appuntamento · {{hours}} h {{minutes}} min",
+    "summary_other": "{{count}} appuntamenti · {{hours}} h {{minutes}} min",
+    "total": "Totale",
+    "white": "Bianco",
+    "black": "Nero",
+    "ratio": "Ripartizione: {{white}} percento bianco, {{black}} percento nero",
+    "unavailable": "Importi non disponibili per questo periodo."
+  },
+  "actions": {
+    "blackPartial": "Non è stato possibile aggiornare: {{names}}. Gli altri partecipanti sono stati aggiornati."
+  },
+  "completion": {
+    "expired": "Il pacchetto di {{name}} è scaduto: la lezione non può essere completata.",
+    "noCredits": "Il pacchetto di {{name}} non ha lezioni residue: la lezione non può essere completata."
+  },
+  "detail": {
+    "fallbackTitle": "Appuntamento",
+    "description": "Dettaglio dell'appuntamento",
+    "close": "Chiudi",
+    "loadError": "Impossibile caricare l'appuntamento.",
+    "notFound": "Questo appuntamento non esiste più.",
+    "sections": {
+      "appointment": "Appuntamento",
+      "client": "Cliente",
+      "participants": "Partecipanti",
+      "notes": "Note organizzative",
+      "conflicts": "Sovrapposizioni da verificare",
+      "actions": "Stato della lezione"
+    },
+    "rows": {
+      "status": "Stato",
+      "start": "Inizio",
+      "end": "Fine",
+      "duration": "Durata",
+      "durationValue": "{{count}} minuti",
+      "service": "Servizio",
+      "course": "Corso",
+      "noService": "Nessun servizio",
+      "accounting": "Contabilità"
+    },
+    "archivedClient": "{{name}} · archiviato",
+    "packageLine": "1 lezione da pacchetto · nessun addebito singolo",
+    "agreedPrice": "Prezzo concordato",
+    "conflictSession": "{{service}} · {{date}}",
+    "conflictBlock": "Indisponibilità: {{reason}}",
+    "conflictsFooter": "Segnalazione aggiornata in base ai dati presenti nell'archivio, anche dopo aggiornamenti da altri dispositivi.",
+    "actions": {
+      "complete": "Segna come completata",
+      "cancel": "Annulla appuntamento",
+      "noShow": "Segna assenza",
+      "confirm": "Conferma appuntamento",
+      "restore": "Riporta a programmata",
+      "move": "Sposta",
+      "delete": "Elimina appuntamento"
+    },
+    "footers": {
+      "planned": "Nessuna penale per annullamento o assenza. Completa la lezione solo dopo averla svolta.",
+      "provisional": "Un appuntamento provvisorio non blocca l'orario: confermalo per programmarlo.",
+      "completedLock": "Lezione completata: orario, partecipanti e addebiti sono bloccati.",
+      "completedCaption": "Le rettifiche economiche si registrano come note di credito nei movimenti del cliente.",
+      "inactive": "Nessun addebito e nessuna lezione scalata dal pacchetto.",
+      "deleteCompleted": "L'eliminazione rimuove l'appuntamento e disfa gli effetti economici collegati (addebito, incasso, commissioni, consumo pacchetto).",
+      "deleteOther": "L'eliminazione rimuove l'appuntamento e ogni movimento eventualmente collegato."
+    },
+    "confirm": {
+      "COMPLETED": {
+        "title": "Confermi che la lezione è stata svolta?",
+        "action": "Completa lezione"
+      },
+      "CANCELLED": {
+        "title": "Annullare l'appuntamento?",
+        "action": "Annulla appuntamento"
+      },
+      "NO_SHOW": {
+        "title": "Registrare l'assenza?",
+        "action": "Registra assenza"
+      },
+      "PLANNED": {
+        "title": "Ripristinare l'appuntamento?",
+        "action": "Riporta a programmata"
+      },
+      "back": "Torna alla lezione",
+      "completedMessage": "La lezione diventerà non modificabile. Senza pacchetto verrà registrato anche l'incasso del prezzo concordato; con pacchetto verrà scalata una lezione senza un secondo incasso. Conferma solo una lezione realmente svolta.",
+      "otherMessage": "Annullamento e assenza non applicano penali e non consumano lezioni dei pacchetti. Lo storico resta disponibile."
+    },
+    "delete": {
+      "title": "Eliminare l'appuntamento?",
+      "completedMessage": "Verranno rimossi anche addebiti, incassi, commissioni automatiche ed eventuali consumi di pacchetto di questa lezione. L'azione non è reversibile.",
+      "otherMessage": "L'appuntamento verrà rimosso. L'azione non è reversibile.",
+      "confirm": "Elimina",
+      "done": "Appuntamento eliminato"
+    }
+  },
+  "editor": {
+    "newTitle": "Nuovo appuntamento",
+    "editTitle": "Appuntamento",
+    "description": "Cliente, servizio, pacchetto o prezzo, giorno e orario dell'appuntamento.",
+    "close": "Chiudi",
+    "loadError": "Impossibile caricare l'appuntamento.",
+    "notFound": "Questo appuntamento non esiste più.",
+    "saveFailedTitle": "Salvataggio non riuscito",
+    "saved": "Appuntamento salvato",
+    "show": "Mostra",
+    "provisional": "Provvisorio",
+    "schedule": "Programma",
+    "saving": "Salvataggio…",
+    "readOnly": "Appuntamento chiuso: per modificarlo, riportalo prima a programmata dal dettaglio.",
+    "selectClientFirst": "Seleziona un cliente per continuare.",
+    "proposing": "Preparo le scelte proposte…",
+    "clientChanged": "Cliente cambiato: verifica tariffa e pacchetto prima di salvare.",
+    "packageRemoved": "Il pacchetto non è valido per il nuovo servizio: rimosso.",
+    "serviceArchived": " · disattivato",
+    "sections": {
+      "client": "Scegli il partecipante",
+      "notices": "Scelte proposte",
+      "billing": "Tariffa e pacchetto",
+      "participant": "Partecipante {{number}}",
+      "quick": "Selezione rapida",
+      "schedule": "Appuntamento",
+      "notes": "Note",
+      "conflicts": "Sovrapposizioni rilevate"
+    },
+    "fields": {
+      "client": "Cliente",
+      "service": "Servizio",
+      "servicePlaceholder": "Seleziona servizio",
+      "package": "Pacchetto in uso",
+      "noPackage": "No",
+      "rate": "Tariffa",
+      "customPrice": "Prezzo personalizzato",
+      "price": "Prezzo concordato (€)",
+      "paymentMethod": "Modalità di pagamento",
+      "day": "Data",
+      "time": "Ora di inizio",
+      "duration": "Durata",
+      "end": "Fine",
+      "notes": "Note organizzative (facoltative)"
+    },
+    "hints": {
+      "noServices": "Crea un servizio in Servizi e tariffe.",
+      "packageNeedsService": "Scegli un servizio per usare un pacchetto.",
+      "noPackages": "Nessun pacchetto utilizzabile per questo servizio e questa data.",
+      "incomeOnCompletion": "L'incasso viene registrato automaticamente quando segni la lezione come completata.",
+      "packageConsumption": "Il completamento scala una lezione. Il pacchetto è già stato conteggiato alla registrazione, senza un secondo incasso.",
+      "durationSuffix": "min",
+      "durationDecrease": "Riduci la durata",
+      "durationIncrease": "Aumenta la durata",
+      "conflictsFooter": "Gli appuntamenti programmati non possono sovrapporsi: in caso di conflitto salva come provvisorio."
+    },
+    "addParticipant": "Aggiungi partecipante",
+    "removeParticipant": "Rimuovi partecipante",
+    "removeParticipantNamed": "Rimuovi partecipante {{number}}",
+    "notices": {
+      "preferredServiceInactive": "Il servizio preferito non è attivo: vengono proposte le ultime scelte disponibili.",
+      "preferredRateMissing": "La tariffa preferita non è più disponibile: proposta la tariffa predefinita del servizio.",
+      "previousServiceInactive": "Il servizio precedente non è attivo: proposto il primo servizio disponibile.",
+      "noQuickHours": "Nessun orario rapido libero: seleziona manualmente giorno e orario.",
+      "previousTimeUnavailable": "L'orario precedente non è disponibile nelle proposte: selezionato il primo orario libero.",
+      "previousPackageUnavailable": "Il pacchetto precedente è esaurito, scaduto o non disponibile: verifica la scelta prima di salvare."
+    },
+    "validation": {
+      "clientAndService": "Seleziona un cliente e un servizio.",
+      "participantClient": "Seleziona il cliente per ogni partecipante oppure rimuovi la riga vuota."
+    },
+    "overlap": {
+      "title": "Orario non disponibile",
+      "provisional": "Salva come provvisorio",
+      "back": "Torna all'appuntamento",
+      "hint": "Un appuntamento provvisorio non blocca l'orario: potrai confermarlo quando l'orario si libera."
+    }
+  },
+  "quick": {
+    "days": "Giorno",
+    "hours": "Orario · {{count}} minuti",
+    "noHours": "Nessun orario libero a minuti 00 per questo giorno e questa durata."
+  },
+  "reschedule": {
+    "title": "Sposta appuntamento",
+    "description": "Scegli il nuovo giorno e il nuovo orario dell'appuntamento.",
+    "current": "Inizio attuale",
+    "sections": {
+      "appointment": "Appuntamento",
+      "target": "Nuovo orario"
+    },
+    "submit": "Sposta",
+    "moving": "Spostamento…",
+    "done": "Appuntamento spostato",
+    "unchanged": "Scegli un orario diverso da quello attuale.",
+    "notMovable": "Solo una sessione pianificata o provvisoria può essere spostata.",
+    "failedTitle": "Spostamento non riuscito"
+  },
+  "drag": {
+    "handle": "Trascina per spostare l'appuntamento",
+    "active": "Spostamento in corso: rilascia su un orario evidenziato.",
+    "cancelHint": "Esc per annullare",
+    "free": "Sposta a quest'ora",
+    "occupied": "Fascia occupata",
+    "unavailable": "Fascia non disponibile"
+  },
+  "unavailability": {
+    "newTitle": "Nuova indisponibilità",
+    "editTitle": "Modifica indisponibilità",
+    "description": "Un periodo in cui non sei disponibile: gli appuntamenti programmati non possono sovrapporsi.",
+    "loadError": "Impossibile caricare l'indisponibilità.",
+    "notFound": "Questa indisponibilità non esiste più.",
+    "saveFailedTitle": "Salvataggio non riuscito",
+    "fields": {
+      "reason": "Motivo",
+      "reasonPlaceholder": "Es. Visita medica",
+      "allDay": "Tutto il giorno",
+      "firstDay": "Dal",
+      "lastDay": "Al (compreso)",
+      "startDay": "Data di inizio",
+      "startTime": "Ora di inizio",
+      "endDay": "Data di fine",
+      "endTime": "Ora di fine",
+      "notes": "Note"
+    },
+    "footers": {
+      "period": "Gli appuntamenti programmati in questo periodo vengono rifiutati; quelli provvisori restano possibili.",
+      "allDay": "Blocca le giornate intere, dal primo all'ultimo giorno compreso."
+    },
+    "validation": {
+      "endBeforeStart": "La fine deve essere successiva all'inizio.",
+      "lastBeforeFirst": "L'ultimo giorno non può precedere il primo.",
+      "invalidDate": "Inserisci una data valida.",
+      "invalidTime": "Inserisci un orario valido."
+    },
+    "delete": {
+      "button": "Elimina indisponibilità",
+      "title": "Eliminare l'indisponibilità?",
+      "message": "Il periodo tornerà disponibile per gli appuntamenti. L'azione non è reversibile.",
+      "done": "Indisponibilità eliminata"
+    }
+  }
+}

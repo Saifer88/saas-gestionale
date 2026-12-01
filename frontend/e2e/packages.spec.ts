@@ -1,0 +1,164 @@
+import type { Page } from '@playwright/test'
+import { expect, expectNoA11yViolations, isMobile, login, shot, test } from './fixtures'
+
+const rows = (page: Page) => page.getByTestId('package-row')
+const row = (page: Page, name: string) => rows(page).filter({ hasText: name })
+/** The open editor: vaul drawer on mobile, Radix dialog on desktop (both role=dialog). */
+const sheet = (page: Page, name: string) => page.getByRole('dialog', { name })
+
+/** Header `+` menu → "Pacchetto a lezioni" / "Pacchetto a tempo". */
+async function openPurchase(page: Page, kind: 'Pacchetto a lezioni' | 'Pacchetto a tempo') {
+  await page.getByRole('button', { name: 'Assegna pacchetto' }).first().click()
+  await page.getByRole('menuitem', { name: kind }).click()
+  const editor = sheet(page, 'Assegna pacchetto')
+  await expect(editor).toBeVisible()
+  return editor
+}
+
+async function pickClient(
+  page: Page,
+  editor: ReturnType<typeof sheet>,
+  query: string,
+  name: string,
+) {
+  await editor.getByRole('combobox', { name: 'Cliente attivo' }).fill(query)
+  await page.getByRole('option', { name: new RegExp(name) }).click()
+  await expect(editor.getByTestId('client-combobox-selected')).toContainText(name)
+}
+
+async function confirmIncome(page: Page) {
+  const confirm = page.getByRole('alertdialog', { name: 'Registrare pacchetto e incasso?' })
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: 'Conferma pacchetto e incasso' }).click()
+}
+
+test.describe('pacchetti', () => {
+  test('list: residue and badges, "solo disponibili", screenshot and axe', async ({
+    page,
+  }, testInfo) => {
+    await login(page, '/pacchetti')
+    await expect(page.getByRole('heading', { level: 1, name: 'Pacchetti' })).toBeVisible()
+    const current = isMobile(testInfo)
+      ? page.getByTestId('bottom-tab-bar').getByRole('link', { name: 'Pacchetti' })
+      : page.getByTestId('sidebar').getByRole('link', { name: 'Pacchetti' })
+    await expect(current).toHaveAttribute('aria-current', 'page')
+    await expect(rows(page)).toHaveCount(7)
+    await expect(row(page, 'Martina Rossi')).toContainText('6/10 residue')
+    await expect(row(page, 'Andrea Bruno')).toContainText('Esaurito')
+    await expect(row(page, 'Niccolò Zanardelli')).toContainText('Scaduto')
+    await expect(row(page, 'Niccolò Zanardelli')).toContainText('Posturale · archiviato')
+    await expect(row(page, 'Giulia Esposito')).toContainText('A tempo')
+    await shot(page, testInfo, 'packages-list')
+    await expectNoA11yViolations(page)
+
+    await page.getByRole('switch', { name: 'Solo pacchetti con lezioni disponibili' }).click()
+    await expect(page).toHaveURL(/disponibili=1/)
+    await expect(rows(page)).toHaveCount(5)
+    await expect(row(page, 'Andrea Bruno')).toHaveCount(0)
+    await expect(row(page, 'Niccolò Zanardelli')).toHaveCount(0)
+    await expect(page.getByText('5 pacchetti')).toBeVisible()
+  })
+
+  test('purchase a LESSONS package: archived service not offered, confirmation, 10/10', async ({
+    page,
+  }, testInfo) => {
+    await login(page, '/pacchetti')
+    await expect(rows(page)).toHaveCount(7)
+    const editor = await openPurchase(page, 'Pacchetto a lezioni')
+    await expect(page).toHaveURL(/pacchetto=new&tipo=lezioni/)
+
+    // Swift messages before anything else.
+    await editor.getByRole('button', { name: 'Registra' }).click()
+    await expect(editor.getByText('Seleziona un cliente attivo.')).toBeVisible()
+    await expect(editor.getByText('Seleziona un servizio.')).toBeVisible()
+
+    await pickClient(page, editor, 'lorenzo', 'Lorenzo Ricci')
+    const service = editor.getByLabel('Servizio')
+    await expect(service.locator('option')).toHaveText([
+      'Seleziona un servizio',
+      'Personal training',
+      'Pilates',
+    ])
+    await service.selectOption({ label: 'Personal training' })
+    await expect(editor.getByLabel('Lezioni incluse')).toHaveValue('10')
+    await editor.getByLabel('Prezzo totale del pacchetto (€)').fill('350')
+    await shot(page, testInfo, 'package-editor')
+    await expectNoA11yViolations(page)
+
+    await editor.getByRole('button', { name: 'Registra' }).click()
+    await confirmIncome(page)
+    await expect(editor).toBeHidden()
+    await expect(rows(page)).toHaveCount(8)
+    const created = row(page, 'Lorenzo Ricci')
+    await expect(created).toContainText('10/10 residue')
+    await expect(created).toContainText('350,00')
+    await expect(created).toContainText('Senza scadenza')
+  })
+
+  test('purchase a TIME package with the computed expiry', async ({ page }) => {
+    await login(page, '/pacchetti')
+    await expect(rows(page)).toHaveCount(7)
+    const editor = await openPurchase(page, 'Pacchetto a tempo')
+    await expect(editor.getByRole('radio', { name: 'A tempo' })).toBeChecked()
+    await expect(editor.getByLabel('Lezioni incluse')).toHaveCount(0)
+    await pickClient(page, editor, 'chiara', 'Chiara Marino')
+    await editor.getByLabel('Servizio').selectOption({ label: 'Pilates' })
+    await editor.getByRole('radio', { name: '6 mesi' }).click()
+    // Start today + 6 months (clamped to the month end), formatted like the app.
+    const expected = await page.evaluate(() => {
+      const now = new Date()
+      const target = new Date(now.getFullYear(), now.getMonth() + 6, 1)
+      const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate()
+      const day = new Date(target.getFullYear(), target.getMonth(), Math.min(now.getDate(), last))
+      return new Intl.DateTimeFormat('it-IT', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(day)
+    })
+    await expect(editor.getByTestId('time-expiry')).toHaveText(expected)
+    await editor.getByLabel('Prezzo totale del pacchetto (€)').fill('480')
+    await editor.getByRole('button', { name: 'Registra' }).click()
+    await confirmIncome(page)
+    await expect(editor).toBeHidden()
+    const created = row(page, 'Chiara Marino')
+    await expect(created).toContainText('A tempo')
+    await expect(created).toContainText(`Scadenza: ${expected} (compresa)`)
+  })
+
+  test('detail: uses and bookings, edit the price, delete disabled for a used package', async ({
+    page,
+  }, testInfo) => {
+    await login(page, '/pacchetti')
+    await row(page, 'Martina Rossi').click()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Pacchetto da 10 lezioni' }),
+    ).toBeVisible()
+    await expect(page.getByTestId('package-uses-list').getByTestId('package-session')).toHaveCount(
+      4,
+    )
+    await expect(
+      page.getByTestId('package-bookings-list').getByTestId('package-session'),
+    ).toHaveCount(2)
+    await expect(
+      page.getByTestId('package-summary').getByRole('progressbar', { name: 'Lezioni utilizzate' }),
+    ).toHaveAttribute('aria-valuenow', '4')
+    await shot(page, testInfo, 'package-detail')
+    await expectNoA11yViolations(page)
+
+    await page.getByRole('button', { name: 'Modifica' }).click()
+    const editor = sheet(page, 'Modifica pacchetto')
+    await expect(editor).toBeVisible()
+    await expect(editor.getByRole('button', { name: 'Elimina pacchetto' })).toBeDisabled()
+    await expect(editor.getByText(/Non eliminabile: ha lezioni già utilizzate\./)).toBeVisible()
+    const price = editor.getByLabel('Prezzo totale del pacchetto (€)')
+    await expect(price).toHaveValue('400,00')
+    await price.fill('380')
+    await editor.getByRole('button', { name: 'Salva' }).click()
+    await expect(editor).toBeHidden()
+    await expect(page.getByTestId('package-summary')).toContainText('380,00')
+    if (!isMobile(testInfo)) {
+      await expect(row(page, 'Martina Rossi')).toContainText('380,00')
+    }
+  })
+})

@@ -1,0 +1,401 @@
+import type { Locator, Page } from '@playwright/test'
+import { expect, expectNoA11yViolations, isMobile, login, shot, test } from './fixtures'
+
+/** Seed ids (src/mocks/seed.ts `seedIds`). */
+const ids = {
+  martinaToday: '5e550000-0000-4000-8000-000000000010',
+  lorenzoProvisional: '5e550000-0000-4000-8000-000000000011',
+  groupToday: '5e550000-0000-4000-8000-000000000013',
+  chiaraPlanned: '5e550000-0000-4000-8000-000000000014',
+  martina: 'c1e00000-0000-4000-8000-000000000001',
+  chiara: 'c1e00000-0000-4000-8000-000000000005',
+  martinaPackage: '9ac00000-0000-4000-8000-000000000002',
+  personal: '5e7a1c10-0000-4000-8000-000000000001',
+  pilates: '5e7a1c10-0000-4000-8000-000000000002',
+}
+
+/** `YYYY-MM-DD` in the browser time zone: today + `days`, or a weekday (1 = Monday) of this week. */
+async function localDay(page: Page, spec: { days?: number; weekday?: number }): Promise<string> {
+  return page.evaluate(({ days, weekday }) => {
+    const now = new Date()
+    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    if (weekday !== undefined)
+      base.setDate(base.getDate() - ((base.getDay() + 6) % 7) + weekday - 1)
+    if (days !== undefined) base.setDate(base.getDate() + days)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${String(base.getFullYear())}-${pad(base.getMonth() + 1)}-${pad(base.getDate())}`
+  }, spec)
+}
+
+/** Mobile session card or desktop grid block of a session. */
+function session(page: Page, mobile: boolean, id: string): Locator {
+  return page.locator(
+    `[data-testid="${mobile ? 'session-card' : 'session-block'}"][data-session-id="${id}"]`,
+  )
+}
+
+async function balanceText(page: Page, clientId: string): Promise<string> {
+  await page.goto(`/clienti/${clientId}`)
+  const balance = page.getByTestId('client-balance')
+  await expect(balance).toBeVisible()
+  return (await balance.innerText()).replace(/\s+/g, ' ')
+}
+
+/** Completes from the card (phone) or the grid context menu (desktop). */
+async function complete(page: Page, mobile: boolean, id: string) {
+  const target = session(page, mobile, id)
+  if (mobile) {
+    await target.getByRole('button', { name: 'Segna come completata' }).click()
+  } else {
+    await target.click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Completa' }).click()
+  }
+  await expect(target).toHaveAttribute('data-status', 'COMPLETED')
+}
+
+test.describe('agenda', () => {
+  test('day / week grid: seed sessions, course occurrence, unavailability; screenshots and axe', async ({
+    page,
+  }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, '/agenda')
+    await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
+    const current = mobile
+      ? page.getByTestId('bottom-tab-bar').getByRole('link', { name: 'Agenda' })
+      : page.getByTestId('sidebar').getByRole('link', { name: 'Agenda' })
+    await expect(current).toHaveAttribute('aria-current', 'page')
+    const martina = session(page, mobile, ids.martinaToday)
+    await expect(martina).toContainText('Martina Rossi')
+    await expect(session(page, mobile, ids.groupToday)).toContainText('Elena De Luca')
+
+    if (mobile) {
+      await expect(page.getByTestId('day-view')).toBeVisible()
+      await expect(page.getByTestId('week-strip')).toBeVisible()
+      await shot(page, testInfo, 'agenda-day')
+      await expectNoA11yViolations(page)
+      // Tuesday: the "Pilates di gruppo" occurrence; Wednesday: "Visita medica".
+      await page.getByTestId('strip-day').nth(1).click()
+      await expect(
+        page.getByTestId('session-card').filter({ hasText: 'Pilates di gruppo' }),
+      ).toBeVisible()
+      await page.getByTestId('strip-day').nth(2).click()
+      await expect(page.getByTestId('unavailability-card')).toContainText('Visita medica')
+    } else {
+      const grid = page.getByTestId('week-grid')
+      await expect(grid).toBeVisible()
+      for (const weekday of ['Lun', 'Mar', 'Mer', 'Gio', 'Ven']) {
+        await expect(page.getByTestId('grid-day-header').filter({ hasText: weekday })).toHaveCount(
+          1,
+        )
+      }
+      await expect(
+        page.getByTestId('session-block').filter({ hasText: 'Pilates di gruppo' }),
+      ).toHaveCount(1)
+      await expect(page.getByTestId('unavailability-block')).toContainText('Visita medica')
+      await expect(page.getByTestId('period-totals')).toContainText('Totale')
+      await shot(page, testInfo, 'agenda-week')
+      await expectNoA11yViolations(page)
+    }
+  })
+
+  test('other views: week list / day grid and month; screenshots and axe', async ({
+    page,
+  }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, '/agenda')
+    await expect(session(page, mobile, ids.martinaToday)).toBeVisible()
+    const periods = page
+    if (mobile) {
+      await periods.getByRole('radio', { name: 'Settimana' }).click()
+      await expect(page).toHaveURL(/vista=settimana/)
+      await expect(page.getByTestId('week-list')).toBeVisible()
+      await expect(page.getByTestId('week-day')).toHaveCount(7)
+      await shot(page, testInfo, 'agenda-week')
+      await expectNoA11yViolations(page)
+    } else {
+      await periods.getByRole('radio', { name: 'Giorno' }).click()
+      await expect(page).toHaveURL(/vista=giorno/)
+      await expect(page.getByTestId('grid-day-header')).toHaveCount(1)
+      await expect(session(page, mobile, ids.martinaToday)).toBeVisible()
+      await shot(page, testInfo, 'agenda-day')
+      await expectNoA11yViolations(page)
+    }
+    await periods.getByRole('radio', { name: 'Mese' }).click()
+    await expect(page.getByTestId('month-view')).toBeVisible()
+    await shot(page, testInfo, 'agenda-month')
+    await expectNoA11yViolations(page)
+    // Tapping a day opens it in Giorno.
+    const today = await localDay(page, { days: 0 })
+    await page.locator(`[data-testid="month-day"][data-date="${today}"] button`).first().click()
+    await expect(page).toHaveURL(
+      new RegExp(`vista=giorno.*data=${today}|data=${today}.*vista=giorno`),
+    )
+    await expect(session(page, mobile, ids.martinaToday)).toBeVisible()
+  })
+
+  test("complete Martina's package session: credits 5/10, balance unchanged", async ({
+    page,
+  }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, `/clienti/${ids.martina}`)
+    const before = await balanceText(page, ids.martina)
+    await page.goto('/agenda')
+    if (mobile) {
+      await complete(page, mobile, ids.martinaToday)
+    } else {
+      // Desktop: through the detail sheet and the Swift confirmation.
+      await session(page, mobile, ids.martinaToday).click()
+      const sheet = page.getByRole('dialog', { name: 'Personal training' })
+      await sheet.getByRole('button', { name: 'Segna come completata' }).click()
+      const confirm = page.getByRole('alertdialog', {
+        name: 'Confermi che la lezione è stata svolta?',
+      })
+      await confirm.getByRole('button', { name: 'Completa lezione' }).click()
+      await expect(sheet.getByTestId('session-status')).toHaveText('Completata')
+      await expect(
+        sheet.getByText('Lezione completata: orario, partecipanti e addebiti sono bloccati.'),
+      ).toBeVisible()
+    }
+    await page.goto('/pacchetti')
+    await expect(
+      page.getByTestId('package-row').filter({ hasText: 'Martina Rossi' }),
+    ).toContainText('5/10 residue')
+    expect(await balanceText(page, ids.martina)).toBe(before)
+  })
+
+  test('complete a single lesson: the client owes it', async ({ page }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, `/clienti/${ids.chiara}`)
+    await expect(page.getByTestId('client-balance')).not.toContainText('Da saldare')
+    const day = await localDay(page, { days: 2 })
+    await page.goto(`/agenda?vista=giorno&data=${day}`)
+    await complete(page, mobile, ids.chiaraPlanned)
+    const after = await balanceText(page, ids.chiara)
+    expect(after).toContain('Da saldare')
+    expect(after).toMatch(/50,00\s€/)
+  })
+
+  test('confirm a provisional appointment and toggle paid', async ({ page }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, '/agenda?vista=giorno')
+    const lorenzo = session(page, mobile, ids.lorenzoProvisional)
+    await expect(lorenzo).toHaveAttribute('data-status', 'PROVISIONAL')
+    if (mobile) {
+      await lorenzo.getByRole('button', { name: 'Conferma appuntamento provvisorio' }).click()
+      await expect(lorenzo).toHaveAttribute('data-status', 'PLANNED')
+      const paid = session(page, mobile, ids.groupToday).getByRole('button', {
+        name: 'Pagato: Elena De Luca',
+      })
+      await expect(paid).toHaveAttribute('aria-pressed', 'false')
+      await paid.click()
+      await expect(paid).toHaveAttribute('aria-pressed', 'true')
+    } else {
+      await lorenzo.click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Conferma' }).click()
+      await expect(lorenzo).toHaveAttribute('data-status', 'PLANNED')
+      await session(page, mobile, ids.groupToday).click()
+      const sheet = page.getByRole('dialog', { name: 'Pilates' })
+      const paid = sheet.getByRole('button', { name: 'Pagato: Elena De Luca' })
+      await expect(paid).toHaveAttribute('aria-pressed', 'false')
+      await paid.click()
+      await expect(paid).toHaveAttribute('aria-pressed', 'true')
+    }
+  })
+
+  test('create and delete an unavailability; screenshot and axe', async ({ page }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, '/agenda?vista=giorno')
+    await expect(session(page, mobile, ids.martinaToday)).toBeVisible()
+    if (mobile) {
+      await page.getByRole('button', { name: 'Altre azioni' }).click()
+      await page.getByRole('menuitem', { name: 'Nuova indisponibilità' }).click()
+    } else {
+      await page.getByRole('button', { name: 'Nuova indisponibilità' }).click()
+    }
+    const editor = page.getByRole('dialog', { name: 'Nuova indisponibilità' })
+    await expect(editor).toBeVisible()
+    await editor.getByLabel('Motivo').fill('Corso di aggiornamento')
+    await editor.getByRole('switch', { name: 'Tutto il giorno' }).click()
+    await editor.getByRole('button', { name: 'Salva' }).click()
+    await expect(editor).toBeHidden()
+    const block = page
+      .getByTestId(mobile ? 'unavailability-card' : 'unavailability-block')
+      .filter({ hasText: 'Corso di aggiornamento' })
+    await expect(block).toBeVisible()
+
+    await block.click()
+    const edit = page.getByRole('dialog', { name: 'Modifica indisponibilità' })
+    await expect(edit.getByLabel('Motivo')).toHaveValue('Corso di aggiornamento')
+    await shot(page, testInfo, 'agenda-unavailability')
+    await expectNoA11yViolations(page)
+    await edit.getByRole('button', { name: 'Elimina indisponibilità' }).click()
+    const confirm = page.getByRole('alertdialog', { name: "Eliminare l'indisponibilità?" })
+    await confirm.getByRole('button', { name: 'Elimina' }).click()
+    await expect(edit).toBeHidden()
+    await expect(page.getByText('Indisponibilità eliminata')).toBeVisible()
+    await expect(block).toHaveCount(0)
+  })
+
+  test('new appointment for Martina from "+": only her Personal package; Pilates drops it; screenshot and axe', async ({
+    page,
+  }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, '/agenda')
+    const monday = await localDay(page, { weekday: 8 })
+    await page.goto(`/agenda?vista=giorno&data=${monday}`)
+    if (mobile) {
+      await page.getByRole('button', { name: 'Nuovo appuntamento alle 15:00' }).click()
+    } else {
+      await page.locator(`[data-testid="grid-slot"][data-start="${monday}T15:00"]`).click()
+    }
+    const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
+    await expect(editor.getByText('Seleziona un cliente per continuare.')).toBeVisible()
+    await editor.getByRole('combobox', { name: 'Cliente' }).fill('martina')
+    await page.getByRole('option', { name: /Martina Rossi/ }).click()
+
+    const service = editor.getByLabel('Servizio')
+    const pkg = editor.getByLabel('Pacchetto in uso')
+    await expect(service).toHaveValue(ids.personal)
+    await expect(pkg).toHaveValue(ids.martinaPackage)
+    await expect(pkg.locator('option')).toHaveText(['No', /Pacchetto da 10 · 400,00\s€ · 6 residui/])
+    await expect(editor.getByLabel('Data')).toHaveValue(monday)
+    await expect(editor.getByLabel('Ora di inizio')).toHaveValue('15:00')
+    await shot(page, testInfo, 'agenda-editor')
+    await expectNoA11yViolations(page)
+
+    await service.selectOption(ids.pilates)
+    await expect(
+      editor.getByText('Il pacchetto non è valido per il nuovo servizio: rimosso.'),
+    ).toBeVisible()
+    await expect(pkg).toHaveValue('')
+    await expect(pkg.locator('option')).toHaveText(['No'])
+
+    await service.selectOption(ids.personal)
+    await pkg.selectOption(ids.martinaPackage)
+    await editor.getByRole('button', { name: 'Programma' }).click()
+    await expect(editor).toBeHidden()
+    const created = page
+      .getByTestId(mobile ? 'session-card' : 'session-block')
+      .filter({ hasText: 'Martina Rossi' })
+    await expect(created).toHaveCount(1)
+    await expect(created).toHaveAttribute('data-status', 'PLANNED')
+    await expect(created).toContainText('15:00')
+  })
+
+  test('group appointment with two participants', async ({ page }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, '/agenda')
+    const monday = await localDay(page, { weekday: 8 })
+    await page.getByRole('button', { name: 'Nuovo appuntamento', exact: true }).click()
+    const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
+    await editor.getByRole('combobox', { name: 'Cliente' }).fill('lorenzo')
+    await page.getByRole('option', { name: /Lorenzo Ricci/ }).click()
+    await expect(editor.getByLabel('Servizio')).toHaveValue(ids.personal)
+    await editor.getByRole('button', { name: 'Aggiungi partecipante' }).click()
+    const row = editor.getByTestId('participant-row')
+    await expect(row.getByText('Cliente', { exact: true })).toBeVisible()
+    await row.getByRole('combobox', { name: 'Cliente' }).fill('elena')
+    await page.getByRole('option', { name: /Elena De Luca/ }).click()
+    await editor.getByLabel('Data').fill(monday)
+    await editor.getByLabel('Ora di inizio').fill('16:00')
+    await editor.getByRole('button', { name: 'Programma' }).click()
+    await expect(editor).toBeHidden()
+
+    await page.goto(`/agenda?vista=giorno&data=${monday}`)
+    const group = page
+      .getByTestId(mobile ? 'session-card' : 'session-block')
+      .filter({ hasText: 'Lorenzo Ricci' })
+    await expect(group).toContainText('Elena De Luca')
+    await expect(group).toHaveAttribute('data-status', 'PLANNED')
+  })
+
+  test('PLANNED on a busy slot: 409 → "Salva come provvisorio"', async ({ page }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    await login(page, '/agenda')
+    const today = await localDay(page, { days: 0 })
+    await page.goto(`/agenda?vista=giorno&data=${today}&appuntamento=new&inizio=${today}T09:00`)
+    const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
+    await editor.getByRole('combobox', { name: 'Cliente' }).fill('chiara')
+    await page.getByRole('option', { name: /Chiara Marino/ }).click()
+    await expect(editor.getByLabel('Servizio')).toHaveValue(ids.personal)
+    await expect(editor.getByTestId('editor-conflicts')).toBeVisible()
+    await editor.getByRole('button', { name: 'Programma' }).click()
+    const alert = page.getByRole('alertdialog', { name: 'Orario non disponibile' })
+    await expect(alert).toContainText("Sovrapposizione con un'altra sessione pianificata.")
+    await alert.getByRole('button', { name: 'Salva come provvisorio' }).click()
+    await expect(editor).toBeHidden()
+    await expect(
+      page
+        .getByTestId(mobile ? 'session-card' : 'session-block')
+        .filter({ hasText: 'Chiara Marino' }),
+    ).toHaveAttribute('data-status', 'PROVISIONAL')
+  })
+
+  test('reschedule from the detail sheet; screenshot and axe', async ({ page }, testInfo) => {
+    await login(page, '/agenda')
+    const today = await localDay(page, { days: 0 })
+    await page.goto(`/agenda?vista=giorno&data=${today}&sessione=${ids.lorenzoProvisional}`)
+    const detail = page.getByTestId('session-detail')
+    await expect(detail).toBeVisible()
+    await detail.getByRole('button', { name: 'Sposta' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Sposta appuntamento' })
+    await expect(sheet.getByTestId('current-start')).toContainText('11:00')
+    await expect(sheet.getByTestId('quick-choices')).toBeVisible()
+    await sheet.getByLabel('Ora di inizio').fill('20:00')
+    await shot(page, testInfo, 'agenda-reschedule')
+    await expectNoA11yViolations(page)
+    await sheet.getByRole('button', { name: 'Sposta', exact: true }).click()
+    await expect(page.getByText('Appuntamento spostato')).toBeVisible()
+    await expect(sheet).toBeHidden()
+    await expect(detail).toContainText('20:00')
+  })
+
+  test('desktop: drag a block to another half hour', async ({ page }, testInfo) => {
+    test.skip(isMobile(testInfo), 'drag-and-drop lives on the desktop grid')
+    await login(page, '/agenda')
+    const today = await localDay(page, { days: 0 })
+    const block = session(page, false, ids.martinaToday)
+    await expect(block).toHaveAttribute('data-start', `${today}T09:00`)
+    await block.hover()
+    const handle = block.locator('xpath=..').getByTestId('drag-handle')
+    const target = page.locator(
+      `[data-testid="grid-day"][data-date="${today}"] [data-testid="grid-slot"][data-start="${today}T08:00"]`,
+    )
+    const [h, b, cell] = await Promise.all([
+      handle.boundingBox(),
+      block.boundingBox(),
+      target.boundingBox(),
+    ])
+    if (!h || !b || !cell) throw new Error('grid not laid out')
+    const grabY = h.y + h.height / 2 - b.y
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(cell.x + cell.width / 2, cell.y + grabY, { steps: 10 })
+    const preview = page.getByTestId('drop-preview')
+    await expect(preview).toHaveAttribute('data-state', 'free')
+    await expect(preview).toContainText('08:00 – 09:00')
+    await expect(page.getByTestId('drag-banner')).toContainText('Spostamento in corso')
+    await page.mouse.up()
+    await expect(page.getByText('Appuntamento spostato')).toBeVisible()
+    await expect(block).toHaveAttribute('data-start', `${today}T08:00`)
+  })
+
+  test('deep link /agenda?vista=giorno&data=&sessione= opens the detail; screenshot and axe', async ({
+    page,
+  }, testInfo) => {
+    await login(page, '/agenda')
+    const today = await localDay(page, { days: 0 })
+    await page.goto(`/agenda?vista=giorno&data=${today}&sessione=${ids.groupToday}`)
+    const sheet = page.getByRole('dialog', { name: 'Pilates' })
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByTestId('session-status')).toHaveText('Programmata')
+    await expect(sheet.getByRole('heading', { name: 'Partecipanti' })).toBeVisible()
+    await expect(sheet).toContainText('Elena De Luca')
+    await expect(sheet).toContainText('Portare gli elastici nuovi.')
+    await shot(page, testInfo, 'agenda-detail')
+    await expectNoA11yViolations(page)
+    await sheet.getByRole('button', { name: 'Chiudi' }).first().click()
+    await expect(sheet).toBeHidden()
+    await expect(page).not.toHaveURL(/sessione=/)
+  })
+})

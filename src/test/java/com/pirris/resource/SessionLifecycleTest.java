@@ -46,12 +46,26 @@ class SessionLifecycleTest {
                 .extract().path("id");
     }
 
+    private static String serviceId;
+
+    /** One training service shared by this class's packages and sessions. */
+    private static String service() {
+        if (serviceId == null) {
+            serviceId = given().contentType(ContentType.JSON)
+                    .body("{\"name\":\"Ciclo service\",\"durationMinutes\":60}")
+                    .when().post("/api/services")
+                    .then().statusCode(201)
+                    .extract().path("id");
+        }
+        return serviceId;
+    }
+
     private static String createPackage(String clientId, String kind, int capacity, String expiresOn) {
         return given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","priceCents":9000,"capacity":%d,"expiresOn":%s,
+                        {"clientId":"%s","serviceId":"%s","priceCents":9000,"capacity":%d,"expiresOn":%s,
                          "paymentMethod":"CARD","kind":"%s"}
-                        """.formatted(clientId, capacity,
+                        """.formatted(clientId, service(), capacity,
                         expiresOn == null ? "null" : "\"" + expiresOn + "\"", kind))
                 .when().post("/api/packages")
                 .then().statusCode(201)
@@ -66,8 +80,9 @@ class SessionLifecycleTest {
 
     private static String sessionDraft(String startDate, String status, String participantsJson) {
         return """
-                {"startDate":"%s","durationMinutes":60,"notes":"n","status":"%s","participants":%s}
-                """.formatted(startDate, status, participantsJson == null ? "null" : participantsJson);
+                {"startDate":"%s","durationMinutes":60,"serviceId":"%s","notes":"n","status":"%s",
+                 "participants":%s}
+                """.formatted(startDate, service(), status, participantsJson == null ? "null" : participantsJson);
     }
 
     private static String withPackage(String clientId, String packageId) {

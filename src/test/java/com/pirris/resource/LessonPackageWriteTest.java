@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import com.pirris.model.ClientModel;
 import com.pirris.model.LessonPackageModel;
+import com.pirris.model.TrainingServiceModel;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -22,7 +23,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Package purchase (POST /api/packages): happy path with enums as Java names,
- * validation, and 404 on unknown or foreign-studio clients.
+ * validation, 404 on unknown or foreign-studio clients and services, and 400 on
+ * a missing or archived service.
  */
 @QuarkusTest
 @TestSecurity(user = "packages@test", roles = "user")
@@ -42,18 +44,36 @@ class LessonPackageWriteTest {
                 .extract().path("id");
     }
 
+    private static String createService(String name) {
+        return given().contentType(ContentType.JSON)
+                .body("""
+                        {"name":"%s","durationMinutes":60}
+                        """.formatted(name))
+                .when().post("/api/services")
+                .then().statusCode(201)
+                .extract().path("id");
+    }
+
+    private static String purchaseDraft(String clientId, Object serviceId) {
+        return """
+                {"clientId":"%s","serviceId":%s,"priceCents":100,"paymentMethod":"CASH","kind":"LESSONS"}
+                """.formatted(clientId, serviceId == null ? "null" : "\"" + serviceId + "\"");
+    }
+
     @Test
     void purchaseCreatesPackage() {
         String clientId = createClient("Acquirente");
+        String serviceId = createService("Acquisto service");
 
         String id = given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","priceCents":25000,"capacity":8,"notes":"mensile",
+                        {"clientId":"%s","serviceId":"%s","priceCents":25000,"capacity":8,"notes":"mensile",
                          "paymentMethod":"CARD","black":true,"kind":"TIME"}
-                        """.formatted(clientId))
+                        """.formatted(clientId, serviceId))
                 .when().post("/api/packages")
                 .then().statusCode(201)
                 .body("clientId", is(clientId))
+                .body("serviceId", is(serviceId))
                 .body("priceCents", is(25000))
                 .body("capacity", is(8))
                 .body("notes", is("mensile"))
@@ -72,17 +92,18 @@ class LessonPackageWriteTest {
     @Test
     void missingEnumsAre400() {
         String clientId = createClient("Incompleto");
+        String serviceId = createService("Incompleto service");
         given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","priceCents":100,"kind":"LESSONS"}
-                        """.formatted(clientId))
+                        {"clientId":"%s","serviceId":"%s","priceCents":100,"kind":"LESSONS"}
+                        """.formatted(clientId, serviceId))
                 .when().post("/api/packages")
                 .then().statusCode(400)
                 .body("error", is("Validation Failed"));
         given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","priceCents":100,"paymentMethod":"CASH"}
-                        """.formatted(clientId))
+                        {"clientId":"%s","serviceId":"%s","priceCents":100,"paymentMethod":"CASH"}
+                        """.formatted(clientId, serviceId))
                 .when().post("/api/packages")
                 .then().statusCode(400)
                 .body("error", is("Validation Failed"));
@@ -90,10 +111,9 @@ class LessonPackageWriteTest {
 
     @Test
     void unknownAndForeignClientAre404() {
+        String serviceId = createService("Cliente estraneo service");
         given().contentType(ContentType.JSON)
-                .body("""
-                        {"clientId":"%s","priceCents":100,"paymentMethod":"CASH","kind":"LESSONS"}
-                        """.formatted(UUID.randomUUID()))
+                .body(purchaseDraft(UUID.randomUUID().toString(), serviceId))
                 .when().post("/api/packages")
                 .then().statusCode(404);
 
@@ -107,13 +127,65 @@ class LessonPackageWriteTest {
             return client.id;
         });
         given().contentType(ContentType.JSON)
-                .body("""
-                        {"clientId":"%s","priceCents":100,"paymentMethod":"CASH","kind":"LESSONS"}
-                        """.formatted(foreignClient))
+                .body(purchaseDraft(foreignClient.toString(), serviceId))
                 .when().post("/api/packages")
                 .then().statusCode(404);
 
         QuarkusTransaction.requiringNew().run(
                 () -> assertEquals(0L, LessonPackageModel.count("clientId", foreignClient)));
+    }
+
+    @Test
+    void missingServiceIs400() {
+        String clientId = createClient("SenzaServizio");
+        given().contentType(ContentType.JSON)
+                .body(purchaseDraft(clientId, null))
+                .when().post("/api/packages")
+                .then().statusCode(400)
+                .body("error", is("Validation Failed"));
+
+        QuarkusTransaction.requiringNew().run(
+                () -> assertEquals(0L, LessonPackageModel.count("clientId", UUID.fromString(clientId))));
+    }
+
+    @Test
+    void unknownAndForeignServiceAre404() {
+        String clientId = createClient("ServizioEstraneo");
+        given().contentType(ContentType.JSON)
+                .body(purchaseDraft(clientId, UUID.randomUUID()))
+                .when().post("/api/packages")
+                .then().statusCode(404);
+
+        UUID foreignService = QuarkusTransaction.requiringNew().call(() -> {
+            TrainingServiceModel service = new TrainingServiceModel();
+            service.studioId = UUID.fromString(FOREIGN_STUDIO);
+            service.name = "Foreign service";
+            service.persist();
+            return service.id;
+        });
+        given().contentType(ContentType.JSON)
+                .body(purchaseDraft(clientId, foreignService))
+                .when().post("/api/packages")
+                .then().statusCode(404);
+
+        QuarkusTransaction.requiringNew().run(
+                () -> assertEquals(0L, LessonPackageModel.count("clientId", UUID.fromString(clientId))));
+    }
+
+    @Test
+    void archivedServiceIs400() {
+        String clientId = createClient("ServizioArchiviato");
+        String serviceId = createService("Archiviato service");
+        given().when().delete("/api/services/{id}", serviceId).then().statusCode(204);
+
+        given().contentType(ContentType.JSON)
+                .body(purchaseDraft(clientId, serviceId))
+                .when().post("/api/packages")
+                .then().statusCode(400)
+                .body("error", is("Bad Request"))
+                .body("message", is("Il servizio è archiviato."));
+
+        QuarkusTransaction.requiringNew().run(
+                () -> assertEquals(0L, LessonPackageModel.count("clientId", UUID.fromString(clientId))));
     }
 }

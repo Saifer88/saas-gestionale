@@ -306,6 +306,9 @@
             <column name="client_id" type="UUID">
                 <constraints nullable="false"/>
             </column>
+            <column name="service_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
             <column name="purchased_on" type="TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
@@ -344,8 +347,18 @@
                                  referencedColumnNames="id"
                                  onDelete="CASCADE"/>
 
+        <!-- Package usable only for sessions of this service; services are soft-deleted, so no cascade -->
+        <addForeignKeyConstraint baseTableName="lesson_package"
+                                 baseColumnNames="service_id"
+                                 constraintName="fk_lesson_package_service"
+                                 referencedTableName="training_service"
+                                 referencedColumnNames="id"/>
+
         <createIndex tableName="lesson_package" indexName="idx_lesson_package_client">
             <column name="client_id"/>
+        </createIndex>
+        <createIndex tableName="lesson_package" indexName="idx_lesson_package_service">
+            <column name="service_id"/>
         </createIndex>
         <createIndex tableName="lesson_package" indexName="idx_lesson_pkg_client_expires">
             <column name="client_id"/>

@@ -1,0 +1,116 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import type { NotificationPreferences } from '@/api/types'
+import { getDb } from '@/mocks/db'
+import { server } from '@/mocks/node'
+import { renderWithProviders, signIn } from '@/test/utils'
+import { NotificationSettings } from '../NotificationSettings'
+import { defaultNotificationPreferences } from '../types'
+import { stubPush, unstubPush } from './pushStubs'
+
+function capturePuts() {
+  const bodies: NotificationPreferences[] = []
+  server.events.on('request:start', ({ request }) => {
+    if (request.method === 'PUT' && request.url.endsWith('/api/notifications/preferences')) {
+      void request
+        .clone()
+        .json()
+        .then((body: unknown) => {
+          bodies.push(body as NotificationPreferences)
+        })
+    }
+  })
+  return bodies
+}
+
+describe('NotificationSettings', () => {
+  beforeEach(() => {
+    signIn()
+  })
+  afterEach(() => {
+    server.events.removeAllListeners()
+    unstubPush()
+  })
+
+  it('toggles one type with a PUT that changes only that type, and it survives a reload', async () => {
+    const user = userEvent.setup()
+    const puts = capturePuts()
+    const first = renderWithProviders(<NotificationSettings />)
+
+    const summary = await screen.findByRole('switch', { name: 'Riepilogo della giornata' })
+    const lesson = screen.getByRole('switch', { name: 'Inizio lezione' })
+    expect(summary).toBeChecked()
+    expect(lesson).toBeChecked()
+
+    await user.click(summary)
+    expect(summary).not.toBeChecked()
+    await waitFor(() => {
+      expect(getDb().notificationPreferences.dailySummary.enabled).toBe(false)
+    })
+    expect(puts).toEqual([
+      { ...defaultNotificationPreferences, dailySummary: { enabled: false, time: '07:30' } },
+    ])
+    expect(getDb().notificationPreferences.lessonStart).toEqual(
+      defaultNotificationPreferences.lessonStart,
+    )
+
+    // "Reload": a fresh query client reads the preferences from the server again.
+    first.unmount()
+    renderWithProviders(<NotificationSettings />)
+    expect(
+      await screen.findByRole('switch', { name: 'Riepilogo della giornata' }),
+    ).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Inizio lezione' })).toBeChecked()
+  })
+
+  it('rolls back and warns when saving fails', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.put('*/api/notifications/preferences', () =>
+        HttpResponse.json(
+          { status: 500, error: 'Internal Server Error', message: 'boom', details: [] },
+          { status: 500 },
+        ),
+      ),
+    )
+    renderWithProviders(<NotificationSettings />)
+    const lesson = await screen.findByRole('switch', { name: 'Inizio lezione' })
+    await user.click(lesson)
+    expect(await screen.findByText('Impossibile salvare la preferenza. Riprova.')).toBeVisible()
+    await waitFor(() => {
+      expect(lesson).toBeChecked()
+    })
+    expect(getDb().notificationPreferences.lessonStart.enabled).toBe(true)
+  })
+
+  it('shows the add-to-home-screen guidance instead of a switch without the Push API', async () => {
+    stubPush({ pushManager: false })
+    renderWithProviders(<NotificationSettings />)
+    expect(await screen.findByTestId('push-install-guidance')).toBeVisible()
+    expect(screen.getByTestId('push-device')).toHaveAttribute('data-state', 'needs-install')
+    expect(screen.queryByRole('switch', { name: 'Notifiche su questo dispositivo' })).toBeNull()
+  })
+
+  it('subscribes the device from the master switch', async () => {
+    const user = userEvent.setup()
+    stubPush()
+    renderWithProviders(<NotificationSettings />)
+    const device = await screen.findByRole('switch', { name: 'Notifiche su questo dispositivo' })
+    await waitFor(() => {
+      expect(device).toBeEnabled()
+    })
+    await user.click(device)
+    await waitFor(() => {
+      expect(device).toBeChecked()
+    })
+    expect(getDb().pushSubscriptions).toHaveLength(1)
+  })
+
+  it('explains how to re-enable blocked notifications', async () => {
+    stubPush({ permission: 'denied' })
+    renderWithProviders(<NotificationSettings />)
+    expect(await screen.findByText('Hai bloccato le notifiche per questa app.')).toBeVisible()
+    expect(screen.queryByRole('switch', { name: 'Notifiche su questo dispositivo' })).toBeNull()
+  })
+})

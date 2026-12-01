@@ -1,0 +1,85 @@
+{
+  "title": "Servizi e tariffe",
+  "newService": "Nuovo servizio",
+  "list": {
+    "label": "Servizi",
+    "searchLabel": "Cerca servizi",
+    "searchPlaceholder": "Nome del servizio",
+    "clearSearch": "Cancella ricerca",
+    "showArchived": "Mostra anche i servizi archiviati",
+    "footer": "Ogni servizio può avere più tariffe per persona. La prima è quella predefinita. Le modifiche non cambiano i prezzi degli appuntamenti già salvati.",
+    "emptyTitle": "Nessun servizio",
+    "emptyBody": "Crea un servizio e le sue tariffe.",
+    "noResultsTitle": "Nessun risultato",
+    "noResultsBody": "Nessun servizio corrisponde alla ricerca.",
+    "loadError": "Impossibile caricare i servizi",
+    "summary": "{{n}} minuti · tariffe per persona",
+    "rateDuration": "{{n}} min",
+    "ratesLabel": "Tariffe di {{name}}",
+    "noRates": "Nessuna tariffa attiva",
+    "archived": "Archiviato",
+    "count": "Servizi visualizzati: {{n}}",
+    "actions": "Azioni per {{name}}"
+  },
+  "archive": {
+    "action": "Archivia",
+    "restoreAction": "Ripristina",
+    "done": "Servizio archiviato",
+    "undo": "Annulla",
+    "restored": "Servizio ripristinato",
+    "failed": "Impossibile archiviare il servizio. Riprova.",
+    "restoreFailed": "Impossibile ripristinare il servizio. Riprova.",
+    "confirmTitle": "Archiviare il servizio?",
+    "confirmDirty": "Le modifiche non salvate andranno perse."
+  },
+  "editor": {
+    "newTitle": "Nuovo servizio",
+    "editTitle": "Modifica servizio",
+    "description": "Nome, durata e tariffe per persona del servizio.",
+    "sections": {
+      "service": "Servizio",
+      "rates": "Tariffe per persona",
+      "archivedRates": "Tariffe archiviate"
+    },
+    "fields": {
+      "name": "Nome",
+      "duration": "Durata (minuti)",
+      "rateName": "Nome tariffa",
+      "ratePrice": "Prezzo per persona (€)",
+      "rateDuration": "Durata lezione (minuti)"
+    },
+    "stepper": {
+      "decrease": "Riduci di {{n}} minuti",
+      "increase": "Aumenta di {{n}} minuti",
+      "suffix": "min"
+    },
+    "rateTitle": "Tariffa {{n}}",
+    "defaultRate": "Predefinita",
+    "defaultRateName": "Standard",
+    "addRate": "Aggiungi tariffa",
+    "removeRate": "Rimuovi tariffa",
+    "restoreRate": "Ripristina",
+    "restoreRateLabel": "Ripristina la tariffa {{name}}",
+    "pricePlaceholder": "0,00",
+    "footers": {
+      "rates": "Inserisci almeno una tariffa con nome e prezzo. Viene riproposta l'ultima usata dal cliente, oppure la prima se non ha uno storico.",
+      "archivedRates": "Le tariffe rimosse vengono archiviate: non sono più proposte nei nuovi appuntamenti ma restano nello storico. Le rimozioni diventano effettive al salvataggio.",
+      "archive": "Archiviare un servizio conserva lo storico e le tariffe: non viene più proposto nei nuovi appuntamenti e puoi ripristinarlo quando vuoi. Il prezzo si riferisce al cliente della lezione.",
+      "restore": "Il servizio è archiviato: ripristinalo per proporlo di nuovo nei nuovi appuntamenti."
+    },
+    "archiveService": "Archivia servizio",
+    "restoreService": "Ripristina servizio",
+    "archivedBanner": "Servizio archiviato",
+    "validation": {
+      "missingName": "Inserire il nome del servizio.",
+      "invalidDuration": "La durata deve essere compresa tra 5 e 480 minuti.",
+      "noRates": "Inserisci almeno una tariffa.",
+      "missingRateName": "Inserire il nome della tariffa.",
+      "duplicateRateName": "Esiste già una tariffa con questo nome: i nomi devono essere distinti.",
+      "invalidPrice": "Importo non valido: usare al massimo due decimali, senza separatori delle migliaia."
+    },
+    "saveFailedTitle": "Salvataggio non riuscito",
+    "partialSave": "Alcune modifiche potrebbero essere già state salvate. Riprova: verranno applicate solo quelle mancanti.",
+    "unavailable": "Questo servizio non è disponibile."
+  }
+}

@@ -1,0 +1,114 @@
+/**
+ * Expense totals over a period: port of Swift `ExpenseReports`
+ * (paola_gestionale/Sources/PaolaCore/ExpenseReports.swift).
+ *
+ * - ONE_TIME expenses count when `from ≤ date < to`.
+ * - RECURRING expenses count once for every first-of-month inside `[from, to)`, starting
+ *   from the first day of the month of their `date`.
+ * - Personal expenses are excluded from the business total ({@link total}) and summed apart
+ *   ({@link totalPersonal}).
+ *
+ * Dates are wire `LocalDateTime` strings, read as local time.
+ */
+import type { Expense } from '@/api/types'
+import { parseLocalDateTime } from '@/lib/dates'
+
+export type ExpenseLike = Pick<Expense, 'date' | 'amountCents' | 'kind' | 'personal'>
+
+/** Half-open interval `[from, to)`. */
+export interface DateWindow {
+  from: Date
+  to: Date
+}
+
+const monthStart = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1)
+const addMonths = (date: Date, months: number) =>
+  new Date(date.getFullYear(), date.getMonth() + months, 1)
+
+/** The current calendar month: `[first of month, first of next month)`. */
+export function currentMonthWindow(now: Date = new Date()): DateWindow {
+  const from = monthStart(now)
+  return { from, to: addMonths(from, 1) }
+}
+
+/**
+ * The current year up to the end of the current month (Swift: `min(year.end, month.end)`):
+ * future months of the year are not counted.
+ */
+export function yearToDateWindow(now: Date = new Date()): DateWindow {
+  return { from: new Date(now.getFullYear(), 0, 1), to: currentMonthWindow(now).to }
+}
+
+/**
+ * First-of-month occurrences of a recurring expense inside `[from, to)`, never before the
+ * month of the expense date.
+ */
+export function recurringOccurrences(expense: Pick<Expense, 'date'>, from: Date, to: Date): number {
+  if (to <= from) return 0
+  const date = parseLocalDateTime(expense.date)
+  if (!date) return 0
+  const expenseMonth = monthStart(date)
+  const fromMonth = monthStart(from)
+  let cursor = expenseMonth > fromMonth ? expenseMonth : fromMonth
+  let count = 0
+  while (cursor < to) {
+    if (cursor >= from) count += 1
+    cursor = addMonths(cursor, 1)
+  }
+  return count
+}
+
+function sum(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
+  let cents = 0
+  for (const expense of expenses) {
+    if (expense.kind === 'RECURRING') {
+      cents += expense.amountCents * recurringOccurrences(expense, from, to)
+    } else {
+      const date = parseLocalDateTime(expense.date)
+      if (date && date >= from && date < to) cents += expense.amountCents
+    }
+  }
+  return cents
+}
+
+/** Business expenses (personal excluded) in `[from, to)`, in cents. */
+export function total(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
+  return sum(
+    expenses.filter((expense) => !expense.personal),
+    from,
+    to,
+  )
+}
+
+/** Personal expenses only in `[from, to)`, in cents. */
+export function totalPersonal(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
+  return sum(
+    expenses.filter((expense) => expense.personal),
+    from,
+    to,
+  )
+}
+
+export interface ExpenseSummary {
+  business: { month: number; year: number }
+  personal: { month: number; year: number }
+}
+
+/** Month and year-to-date totals, business and personal (the Spese totals card). */
+export function summarize(
+  expenses: readonly ExpenseLike[],
+  now: Date = new Date(),
+): ExpenseSummary {
+  const month = currentMonthWindow(now)
+  const year = yearToDateWindow(now)
+  return {
+    business: {
+      month: total(expenses, month.from, month.to),
+      year: total(expenses, year.from, year.to),
+    },
+    personal: {
+      month: totalPersonal(expenses, month.from, month.to),
+      year: totalPersonal(expenses, year.from, year.to),
+    },
+  }
+}

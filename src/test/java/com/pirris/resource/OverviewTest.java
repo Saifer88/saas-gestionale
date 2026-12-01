@@ -10,6 +10,7 @@ import java.util.UUID;
 import com.pirris.model.ClientModel;
 import com.pirris.model.LessonPackageModel;
 import com.pirris.model.SessionParticipantModel;
+import com.pirris.model.TrainingServiceModel;
 import com.pirris.model.TrainingSessionModel;
 import com.pirris.model.enums.SessionStatus;
 
@@ -44,12 +45,26 @@ class OverviewTest {
                 .extract().path("id");
     }
 
+    private static String serviceId;
+
+    /** One training service shared by this class's packages and sessions. */
+    private static String service() {
+        if (serviceId == null) {
+            serviceId = given().contentType(ContentType.JSON)
+                    .body("{\"name\":\"Overview service\",\"durationMinutes\":60}")
+                    .when().post("/api/services")
+                    .then().statusCode(201)
+                    .extract().path("id");
+        }
+        return serviceId;
+    }
+
     private static String createPackage(String clientId, long priceCents, String purchasedOn) {
         return given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","purchasedOn":"%s","priceCents":%d,"capacity":5,
+                        {"clientId":"%s","serviceId":"%s","purchasedOn":"%s","priceCents":%d,"capacity":5,
                          "paymentMethod":"CARD","kind":"LESSONS"}
-                        """.formatted(clientId, purchasedOn, priceCents))
+                        """.formatted(clientId, service(), purchasedOn, priceCents))
                 .when().post("/api/packages")
                 .then().statusCode(201)
                 .extract().path("id");
@@ -64,8 +79,8 @@ class OverviewTest {
     private static String createSession(String startDate, String status, String... rows) {
         return given().contentType(ContentType.JSON)
                 .body("""
-                        {"startDate":"%s","durationMinutes":60,"notes":"n","status":"%s","participants":[%s]}
-                        """.formatted(startDate, status, String.join(",", rows)))
+                        {"startDate":"%s","durationMinutes":60,"serviceId":"%s","notes":"n","status":"%s","participants":[%s]}
+                        """.formatted(startDate, service(), status, String.join(",", rows)))
                 .when().post("/api/agenda/sessions")
                 .then().statusCode(201)
                 .extract().path("id");
@@ -94,9 +109,14 @@ class OverviewTest {
                 participant.priceCents = 77_777;
                 participant.persist();
             }
+            TrainingServiceModel service = new TrainingServiceModel();
+            service.studioId = studio;
+            service.name = "Foreign service";
+            service.persist();
             LessonPackageModel lessonPackage = new LessonPackageModel();
             lessonPackage.studioId = studio;
             lessonPackage.clientId = client.id;
+            lessonPackage.serviceId = service.id;
             lessonPackage.purchasedOn = LocalDateTime.of(2038, 3, 9, 9, 0);
             lessonPackage.priceCents = 55_555;
             lessonPackage.persist();

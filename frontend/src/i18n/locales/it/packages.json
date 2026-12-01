@@ -1,0 +1,155 @@
+{
+  "title": "Pacchetti",
+  "newPackage": "Assegna pacchetto",
+  "newLessons": "Pacchetto a lezioni",
+  "newTime": "Pacchetto a tempo",
+  "backToList": "Pacchetti",
+  "label": {
+    "lessons_one": "Pacchetto da {{capacity}} · {{price}} · {{count}} residuo",
+    "lessons_other": "Pacchetto da {{capacity}} · {{price}} · {{count}} residui",
+    "timeUntil": "A tempo · fino al {{date}}",
+    "timeOpen": "A tempo · senza scadenza"
+  },
+  "list": {
+    "label": "Elenco pacchetti",
+    "filtersLabel": "Filtri dei pacchetti",
+    "client": "Cliente",
+    "allClients": "Tutti i clienti",
+    "showAllClients": "Mostra i pacchetti di tutti i clienti",
+    "onlyAvailable": "Solo pacchetti con lezioni disponibili",
+    "footer": "Pacchetti con numero di lezioni configurabile, personali e senza rinnovo automatico. Il saldo economico è separato dal numero di lezioni residue.",
+    "emptyTitle": "Nessun pacchetto",
+    "emptyBody": "Assegna un pacchetto oppure modifica il filtro per consultare lo storico.",
+    "loadError": "Impossibile caricare i pacchetti.",
+    "count_one": "{{count}} pacchetto",
+    "count_other": "{{count}} pacchetti",
+    "selectTitle": "Seleziona un pacchetto",
+    "selectBody": "Scegli un pacchetto dall'elenco per vederne utilizzi e prenotazioni."
+  },
+  "row": {
+    "residue": "{{remaining}}/{{capacity}} residue",
+    "residueLabel": "{{remaining}} lezioni residue su {{capacity}}",
+    "time": "A tempo",
+    "purchase": "Acquisto {{date}} · {{price}}",
+    "expiry": "Scadenza: {{date}} (compresa)",
+    "noExpiry": "Senza scadenza",
+    "exhausted": "Esaurito",
+    "expired": "Scaduto",
+    "unknownClient": "Cliente non disponibile",
+    "unknownService": "Servizio non disponibile",
+    "archivedService": "{{name}} · archiviato"
+  },
+  "detail": {
+    "titleLessons": "Pacchetto da {{count}} lezioni",
+    "titleTime": "Pacchetto a tempo",
+    "loadError": "Impossibile caricare il pacchetto.",
+    "notFoundBody": "Il pacchetto non esiste più o è stato eliminato.",
+    "sections": {
+      "summary": "Pacchetto",
+      "uses": "Storico utilizzi",
+      "bookings": "Prenotazioni"
+    },
+    "progressLabel": "Lezioni utilizzate",
+    "rows": {
+      "used": "Lezioni utilizzate",
+      "remaining": "Lezioni residue",
+      "purchasedOn": "Data di acquisto",
+      "startedOn": "Data di avvio",
+      "price": "Prezzo",
+      "paymentMethod": "Modalità di pagamento",
+      "accounting": "Contabilità",
+      "expiry": "Ultimo giorno utilizzabile",
+      "service": "Servizio",
+      "notes": "Note"
+    },
+    "unlimited": "Sedute illimitate fino alla scadenza",
+    "noExpiry": "Nessuna scadenza",
+    "clientAccount": "Movimenti e saldo cliente",
+    "clientAccountFooter": "I nuovi pacchetti registrano l'incasso all'acquisto. Per i pacchetti precedenti all'aggiornamento rimangono i movimenti storici, senza incassi retroattivi. Nessun rinnovo automatico.",
+    "usesEmpty": "Nessuna lezione utilizzata. Le prenotazioni non riducono le lezioni residue.",
+    "bookingsFooter": "Le prenotazioni non riducono le lezioni residue.",
+    "bookingsEmpty": "Nessuna prenotazione futura con questo pacchetto.",
+    "sessionsError": "Impossibile caricare gli appuntamenti del pacchetto."
+  },
+  "editor": {
+    "newTitle": "Assegna pacchetto",
+    "editTitle": "Modifica pacchetto",
+    "description": "Pacchetto personale prepagato, a lezioni o a tempo, per un servizio.",
+    "register": "Registra",
+    "registering": "Registrazione…",
+    "unavailable": "Il pacchetto non è più disponibile.",
+    "loadError": "Impossibile caricare i dati del pacchetto.",
+    "saveFailedTitle": "Salvataggio non riuscito",
+    "deleteFailedTitle": "Eliminazione non riuscita",
+    "sections": {
+      "package": "Pacchetto personale",
+      "validity": "Validità",
+      "payment": "Pagamento",
+      "notes": "Note"
+    },
+    "fields": {
+      "client": "Cliente attivo",
+      "clientReadOnly": "Cliente",
+      "kind": "Tipo",
+      "service": "Servizio",
+      "servicePlaceholder": "Seleziona un servizio",
+      "capacity": "Lezioni incluse",
+      "quickCapacity": "Selezione rapida",
+      "hasExpiry": "Prevede una scadenza",
+      "expiry": "Ultimo giorno utilizzabile",
+      "duration": "Durata",
+      "computedExpiry": "Scadenza",
+      "price": "Prezzo totale del pacchetto (€)",
+      "paymentMethod": "Modalità di pagamento",
+      "accounting": "Contabilità",
+      "purchasedOn": "Data di acquisto",
+      "startedOn": "Data di avvio",
+      "notes": "Note (facoltative)"
+    },
+    "months_one": "{{count}} mese",
+    "months_other": "{{count}} mesi",
+    "capacityChip": "{{count}} lezioni",
+    "stepper": {
+      "suffix": "lezioni",
+      "decrease": "Una lezione in meno",
+      "increase": "Una lezione in più"
+    },
+    "pricePlaceholder": "Es. 400",
+    "hints": {
+      "noActiveClients": "Aggiungi o riattiva un cliente nell'anagrafica per assegnare un pacchetto.",
+      "noActiveServices": "Nessun servizio attivo: aggiungine uno in Servizi e tariffe.",
+      "service": "Il pacchetto paga solo le sessioni di questo servizio.",
+      "serviceLocked": "Cliente, tipo e servizio non si possono cambiare dopo l'acquisto.",
+      "usedMinimum_one": "È già stata utilizzata {{count}} lezione: il minimo non può scendere sotto questo valore.",
+      "usedMinimum_other": "Sono già state utilizzate {{count}} lezioni: il minimo non può scendere sotto questo valore.",
+      "time": "Il pacchetto a tempo è valido fino alla scadenza, con sedute illimitate."
+    },
+    "footers": {
+      "purchase": "La registrazione contabilizza subito il prezzo totale come incasso alla data di acquisto. Verifica importo e data prima di confermare.",
+      "consumption": "Le lezioni sono scalate al completamento degli appuntamenti, senza ulteriori incassi. Nessun rinnovo automatico.",
+      "edit": "Le modifiche a prezzo e data aggiornano anche l'incasso registrato all'acquisto. Le lezioni già utilizzate restano invariate.",
+      "deleteUsed": "Non eliminabile: ha lezioni già utilizzate. L'eliminazione altererebbe lo storico delle sedute completate.",
+      "delete": "L'eliminazione rimuove il pacchetto e l'incasso registrato all'acquisto. Operazione consentita solo senza lezioni utilizzate."
+    },
+    "confirmIncome": {
+      "title": "Registrare pacchetto e incasso?",
+      "body": "Verrà registrato un incasso di {{price}} alla data di acquisto. Non è un trasferimento di denaro.",
+      "confirm": "Conferma pacchetto e incasso"
+    },
+    "delete": {
+      "action": "Elimina pacchetto",
+      "title": "Eliminare il pacchetto?",
+      "body": "Verranno rimossi il pacchetto e l'incasso registrato all'acquisto. L'operazione non può essere annullata.",
+      "done": "Pacchetto eliminato"
+    },
+    "validation": {
+      "client": "Seleziona un cliente attivo.",
+      "service": "Seleziona un servizio.",
+      "capacity": "Il numero di lezioni deve essere compreso tra 1 e 1000.",
+      "capacityUsed_one": "Il numero di lezioni non può essere inferiore a quella già utilizzata ({{count}}).",
+      "capacityUsed_other": "Il numero di lezioni non può essere inferiore a quelle già utilizzate ({{count}}).",
+      "date": "Inserisci una data valida.",
+      "expiryBeforePurchase": "L'ultimo giorno utilizzabile non può precedere la data di acquisto."
+    }
+  }
+}

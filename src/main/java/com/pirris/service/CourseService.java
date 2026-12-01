@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -106,7 +107,9 @@ public class CourseService {
 
     /**
      * Updates a course template from the draft; returns it with its active
-     * enrollments. A capacity below the current active enrollments answers 400.
+     * enrollments. A capacity below the current active enrollments answers 400,
+     * and so does a service change while an active enrollment carries a package
+     * of another service.
      */
     @Transactional
     public CourseDetailDto update(UUID id, CourseDraftDto draft) {
@@ -119,8 +122,16 @@ public class CourseService {
                 && draft.maxCapacity() < participants.countActiveByCourse(course.id)) {
             throw new BusinessRuleException("La capienza è inferiore agli iscritti attivi.");
         }
+        List<CourseParticipantModel> enrolled = participants.listActiveByCourse(course.id);
+        if (!Objects.equals(draft.serviceId(), course.serviceId)) {
+            for (CourseParticipantModel enrollment : enrolled) {
+                if (enrollment.packageId != null) {
+                    PackageService.checkServiceMatch(requirePackage(enrollment.packageId), draft.serviceId());
+                }
+            }
+        }
         mapper.applyDraft(course, draft);
-        return mapper.toDetail(course, mapper.toParticipantDtos(participants.listActiveByCourse(course.id)));
+        return mapper.toDetail(course, mapper.toParticipantDtos(enrolled));
     }
 
     /**
@@ -144,7 +155,8 @@ public class CourseService {
     /**
      * Enrolls a client in a course. Course, client and package (required:
      * course attendees always use a package) must be in the studio (404) and the
-     * package must belong to the client (400); a full
+     * package must belong to the client and be of the course service (400; a
+     * course without a service cannot take enrollments); a full
      * course answers 400 and an already active enrollment 409. A previous
      * (unenrolled) enrollment of the same client is reactivated and refreshed
      * from the draft. {@code joinedOn} defaults to now. The course row is locked
@@ -155,9 +167,11 @@ public class CourseService {
         CourseModel course = courses.findByIdForTenantForUpdate(courseId)
                 .orElseThrow(() -> NotFoundException.of("Course", courseId));
         ClientModel client = requireClient(draft.clientId());
-        if (!requirePackage(draft.packageId()).clientId.equals(client.id)) {
+        LessonPackageModel lessonPackage = requirePackage(draft.packageId());
+        if (!lessonPackage.clientId.equals(client.id)) {
             throw new BusinessRuleException("Il pacchetto non appartiene al cliente.");
         }
+        PackageService.checkServiceMatch(lessonPackage, course.serviceId);
         CourseParticipantModel participant = participants.findByCourseAndClient(course.id, client.id)
                 .orElse(null);
         if (participant != null && participant.active) {

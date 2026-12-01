@@ -1,0 +1,7 @@
+{
+  "task_id": "task-frontend-phase1",
+  "task_description": "Phase 1 of the Gestionale Paola web frontend in /Users/pirrima001/coding/personal/saas-gestionale/frontend: Vite+React+TS+Tailwind v4+shadcn PWA (mobile-first with dedicated desktop layout, dark mode, i18n, push-notification settings against mocks), Clienti and Spese views at parity with the SwiftUI app, mocks for missing backend features with BACKEND_GAPS.md, nginx container, CI job, Portainer stack and README updates. Full plan with binding decisions: /Users/pirrima001/coding/personal/saas-gestionale/.agents/tasks/frontend-phase1/plan.md",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-006", "FEAT-005"],
+  "blocked_reason": null
+}

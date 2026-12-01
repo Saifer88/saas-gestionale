@@ -1,0 +1,42 @@
+{
+  "verdict": "APPROVED",
+  "summary": "The uncommitted frontend phase 1 (Vite + React 19 + Tailwind v4 + shadcn/ui PWA with login, Impostazioni, Clienti, Spese and Servizi, in-page MSW mocks, BACKEND_GAPS.md with a CI check, nginx container, CI jobs, Portainer web service and README) meets the original request, the binding plan Decisions and the FEAT-001..006 acceptance criteria. The Swift ports for Clienti validation, search and duplicates, the Spese totals and fee guard, and the Servizi list and editor rules match the sources. Recorded evidence (lint, typecheck, 248 unit tests, check:gaps, build, 90 e2e tests on 4 projects with axe) is consistent with the code. No blocking issues remain. The follow-ups are: push subscriptions are not unsubscribed on logout (latent until the push backend exists); the frontend image job is not gated on backend tests; another workflow's lesson-package Java changes in the working tree make the 'no change under src/' criterion literally false and the OpenAPI snapshot stale; an unused 'cn' dependency; the login tagline mentions agenda; the manifest shortcuts omit Servizi.",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "frontend/src/auth/AuthProvider.tsx",
+      "issue": "logout() clears the session but never unsubscribes the device push subscription. usePushState then reports 'subscribed' for the next account on the same device without POSTing the subscription for that account, so the previous account keeps receiving pushes on this device. Latent until the push backend exists; payloads carry no personal data.",
+      "fix": "On logout, call unsubscribeDevice() (best effort, DELETE /api/push/subscriptions), or re-POST the existing subscription after login. Note in BACKEND_GAPS.md that a POST for an existing endpoint rebinds it to the caller's account."
+    },
+    {
+      "severity": "minor",
+      "file": ".github/workflows/ci.yml",
+      "issue": "frontend-image has 'needs: frontend' only, so a master push with failing backend tests still moves the frontend master/sha tags, while the stack uses one IMAGE_TAG for app and web.",
+      "fix": "Use 'needs: [frontend, test]', or document that the frontend image is released independently of the backend."
+    },
+    {
+      "severity": "minor",
+      "file": "frontend/openapi/openapi.json",
+      "issue": "The working tree contains another workflow's lesson-package serviceId changes under src/ (Java, changelog, tests, PLAN.md). This makes the FEAT-001/FEAT-005 criterion 'git status shows no change under src/' false as written, and the OpenAPI snapshot / schema.d.ts predate them (LessonPackageDto lacks serviceId).",
+      "fix": "Commit the backend changes separately from the frontend. Then re-export openapi.json and run npm run gen:api before the package views are built."
+    },
+    {
+      "severity": "minor",
+      "file": "frontend/package.json",
+      "issue": "Dependency 'cn@^0.5.2' (ships a bin) is declared but never imported; src/lib/cn.ts uses clsx + tailwind-merge.",
+      "fix": "Remove the unused 'cn' dependency and update package-lock.json."
+    },
+    {
+      "severity": "minor",
+      "file": "frontend/src/i18n/locales/it/auth.json",
+      "issue": "The login subtitle says 'Clienti, agenda e contabilità', but Agenda is not part of phase 1.",
+      "fix": "Reword the subtitle to match the delivered sections, or keep it and record it as intentional."
+    },
+    {
+      "severity": "minor",
+      "file": "frontend/vite.config.ts",
+      "issue": "The manifest shortcuts list Clienti and Spese but not Servizi, which is now a top-level section.",
+      "fix": "Add a Servizi shortcut (/servizi), or record the choice."
+    }
+  ]
+}

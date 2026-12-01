@@ -1,0 +1,67 @@
+{
+  "title": "Spese",
+  "newExpense": "Nuova spesa",
+  "totals": {
+    "label": "Riepilogo spese",
+    "business": "Spese attività",
+    "personal": "Spese personali",
+    "month": "Mese",
+    "year": "Anno",
+    "footer": "Le spese ricorrenti mensili sono considerate il primo giorno di ogni mese. Le spese personali sono escluse dai riepiloghi economici."
+  },
+  "list": {
+    "recurring": "Ricorrenti mensili",
+    "oneTime": "Una tantum",
+    "since": "Dal {{day}}",
+    "personal": "Spesa personale",
+    "emptyTitle": "Nessuna spesa",
+    "emptyBody": "Aggiungi una spesa con il pulsante in alto.",
+    "loadError": "Impossibile caricare le spese",
+    "columns": {
+      "name": "Nome",
+      "date": "Data",
+      "amount": "Importo"
+    },
+    "delete": "Elimina spesa",
+    "actions": "Azioni per {{name}}",
+    "feeNote": "Commissione automatica: si rimuove modificando o eliminando l'incasso collegato.",
+    "feeLabel": "Commissione automatica"
+  },
+  "delete": {
+    "done": "Spesa eliminata",
+    "undo": "Annulla",
+    "restored": "Spesa ripristinata",
+    "failed": "Impossibile eliminare la spesa. Riprova.",
+    "restoreFailed": "Impossibile ripristinare la spesa."
+  },
+  "editor": {
+    "newTitle": "Nuova spesa",
+    "editTitle": "Spesa",
+    "description": "Nome, importo, tipo e data della spesa.",
+    "fields": {
+      "name": "Nome della spesa",
+      "amount": "Importo (€)",
+      "kind": "Tipo",
+      "date": "Data spesa",
+      "activeFrom": "Attiva dal",
+      "personal": "Spesa personale"
+    },
+    "kinds": {
+      "ONE_TIME": "Una tantum",
+      "RECURRING": "Ricorrente mensile"
+    },
+    "footers": {
+      "ONE_TIME": "Spesa singola registrata nella data indicata.",
+      "RECURRING": "Sarà considerata il primo giorno di ogni mese, a partire dal mese indicato.",
+      "personal": "Le spese personali sono escluse dai riepiloghi economici (spese, EBIT, netto)."
+    },
+    "validation": {
+      "missingName": "Inserire il nome della spesa.",
+      "invalidAmount": "Importo non valido: usare al massimo due decimali, senza separatori delle migliaia.",
+      "invalidDate": "Inserire una data valida."
+    },
+    "amountPlaceholder": "0,00",
+    "saveFailedTitle": "Salvataggio non riuscito",
+    "unavailable": "Questa spesa non è disponibile o non è modificabile."
+  }
+}

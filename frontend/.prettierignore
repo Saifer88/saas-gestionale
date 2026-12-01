@@ -1,0 +1,6 @@
+dist
+node_modules
+src/api/schema.d.ts
+openapi
+package-lock.json
+src/features/clients/domain/__tests__/fixtures

@@ -1,0 +1,234 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { addDays, toLocalDate } from '@/lib/dates'
+import { getDb } from '@/mocks/db'
+import { seedIds } from '@/mocks/seed'
+import { mockClient, renderClients } from './helpers'
+
+const { clients } = seedIds
+
+describe('ClientDetailPage', () => {
+  it('renders header and the four sections', async () => {
+    renderClients(`/clienti/${clients.martina}`, { desktop: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Martina Rossi' })).toBeVisible()
+    expect(screen.getByTestId('client-status')).toHaveTextContent('Cliente attivo')
+
+    const personal = screen.getByTestId('client-section-personal')
+    expect(within(personal).getByRole('heading', { name: 'Anagrafica' })).toBeInTheDocument()
+    expect(personal).toHaveTextContent('1 gennaio 1990')
+    expect(personal).toHaveTextContent('RSSMTN90A41F205X')
+    expect(within(personal).getByRole('link', { name: 'Chiama +39 333 123 4567' })).toHaveAttribute(
+      'href',
+      'tel:+393331234567',
+    )
+
+    const info = screen.getByTestId('client-section-info')
+    await waitFor(() => {
+      expect(info).toHaveTextContent('Personal training')
+    })
+    expect(info).toHaveTextContent(/Singola 60 minuti · 50,00\s€/)
+    expect(info).toHaveTextContent('Cliente dal')
+    expect(info).toHaveTextContent('Scheda creata')
+    expect(info).toHaveTextContent('Ultima modifica')
+    expect(info).toHaveTextContent('Preferisce allenarsi la sera dopo le 18.')
+
+    const anamnesis = screen.getByTestId('client-section-anamnesis')
+    const versions = within(anamnesis).getAllByTestId('anamnesis-version')
+    expect(versions.map((v) => v.textContent)).toEqual([
+      expect.stringContaining('Controllo trimestrale'),
+      expect.stringContaining('Prima valutazione'),
+    ])
+    expect(anamnesis).toHaveTextContent('Buona mobilità generale')
+
+    const balance = screen.getByTestId('client-section-balance')
+    expect(within(balance).getByTestId('client-balance')).toHaveTextContent(/Da saldare100,00\s€/)
+    expect(balance).toHaveTextContent('Pacchetto 10 lezioni')
+    expect(balance).toHaveTextContent(/-400,00\s€/)
+    expect(balance).toHaveTextContent(/\+50,00\s€/)
+  })
+
+  it.each([
+    [clients.lorenzo, /Credito cliente20,00\s€/],
+    [clients.giulia, /Saldo in pari0,00\s€/],
+  ])('shows the Swift balance title for %s', async (id, expected) => {
+    renderClients(`/clienti/${id}`)
+    expect(await screen.findByTestId('client-balance')).toHaveTextContent(expected)
+  })
+
+  it('shows dashes and the "last choices" text when data is missing', async () => {
+    renderClients(`/clienti/${clients.chiara}`)
+    const personal = await screen.findByTestId('client-section-personal')
+    expect(within(personal).getAllByText('—').length).toBeGreaterThanOrEqual(4)
+    expect(screen.getByTestId('client-section-info')).toHaveTextContent(
+      'PreferenzeUltime scelte disponibili',
+    )
+    expect(screen.getByText('Nessuna anamnesi inserita.')).toBeInTheDocument()
+    expect(screen.getByText('Nessun movimento registrato.')).toBeInTheDocument()
+  })
+
+  it('archives and restores the client, keeping the data', async () => {
+    const user = userEvent.setup()
+    renderClients(`/clienti/${clients.andrea}`)
+    await screen.findByRole('heading', { level: 1, name: 'Andrea Bruno' })
+    expect(
+      screen.getByText(
+        "L'archiviazione conserva tutti i dati. Puoi riattivare il cliente in qualsiasi momento.",
+      ),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Archivia cliente' }))
+    const confirm = await screen.findByRole('alertdialog', { name: 'Archiviare il cliente?' })
+    expect(confirm).toHaveTextContent('I dati e le note vengono conservati.')
+    await user.click(within(confirm).getByRole('button', { name: 'Archivia' }))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('client-status')).toHaveTextContent('Cliente archiviato')
+    })
+    expect(mockClient(clients.andrea)).toMatchObject({ archived: true, phone: '+39 328 111 2233' })
+
+    await user.click(screen.getByRole('button', { name: 'Riattiva cliente' }))
+    const restore = await screen.findByRole('alertdialog', { name: 'Riattivare il cliente?' })
+    await user.click(within(restore).getByRole('button', { name: 'Riattiva' }))
+    await waitFor(() => {
+      expect(screen.getByTestId('client-status')).toHaveTextContent('Cliente attivo')
+    })
+    expect(mockClient(clients.andrea).archived).toBe(false)
+  })
+
+  it('moves an archived client to "Archiviati" in the desktop list', async () => {
+    const user = userEvent.setup()
+    renderClients(`/clienti/${clients.andrea}`, { desktop: true })
+    await screen.findByRole('heading', { level: 1, name: 'Andrea Bruno' })
+    expect(screen.getAllByTestId('client-row')).toHaveLength(12)
+    await user.click(screen.getByRole('button', { name: 'Archivia cliente' }))
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Archivia' }),
+    )
+    await waitFor(() => {
+      expect(screen.getAllByTestId('client-row')).toHaveLength(11)
+    })
+    await user.click(screen.getByRole('radio', { name: 'Archiviati' }))
+    expect(screen.getAllByTestId('client-row').map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Andrea Bruno'),
+      expect.stringContaining('Davide Costa'),
+      expect.stringContaining('Ilaria Giordano'),
+    ])
+  })
+
+  it('shows "Elemento non disponibile" for an unknown client', async () => {
+    renderClients('/clienti/00000000-0000-4000-8000-000000000000')
+    expect(
+      await screen.findByRole('heading', { name: 'Elemento non disponibile' }),
+    ).toBeInTheDocument()
+  })
+
+  it('"Nuovo appuntamento" opens the session editor with the client fixed and saves', async () => {
+    const user = userEvent.setup()
+    const { router } = renderClients(`/clienti/${clients.martina}`)
+    await screen.findByRole('heading', { level: 1, name: 'Martina Rossi' })
+    const actions = screen.getByRole('group', { name: 'Azioni rapide' })
+    await user.click(within(actions).getByRole('button', { name: 'Nuovo appuntamento' }))
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?appuntamento=new')
+    })
+    const dialog = await screen.findByRole('dialog', { name: 'Nuovo appuntamento' })
+    const chip = await within(dialog).findByTestId('client-combobox-selected')
+    expect(chip).toHaveTextContent('Martina Rossi')
+    expect(within(chip).queryByRole('button', { name: /Cambia/ })).not.toBeInTheDocument()
+    // The proposal (Martina's Personal package) is applied on opening.
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText('Servizio')).toHaveValue(seedIds.services.personal)
+    })
+
+    const day = toLocalDate(addDays(new Date(), 10))
+    const before = getDb().sessions.length
+    fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: day } })
+    fireEvent.change(within(dialog).getByLabelText('Ora di inizio'), { target: { value: '07:00' } })
+    // Provisional never blocks (the day may be the seed's all-day "Ferie").
+    await user.click(within(dialog).getByRole('button', { name: 'Provvisorio' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Nuovo appuntamento' })).not.toBeInTheDocument()
+    })
+    expect(getDb().sessions).toHaveLength(before + 1)
+    const saved = getDb().sessions.find((s) => s.startDate === `${day}T07:00:00`)
+    expect(saved?.status).toBe('PROVISIONAL')
+    expect(getDb().participants.filter((p) => p.sessionId === saved?.id)).toEqual([
+      expect.objectContaining({ clientId: clients.martina }),
+    ])
+
+    expect(await screen.findByText('Appuntamento salvato')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Apri in agenda' }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/agenda')
+    })
+    expect(router.state.location.search).toBe(
+      `?vista=giorno&data=${day}&sessione=${saved?.id ?? ''}`,
+    )
+  })
+
+  it('"Nuovo pacchetto" opens the package editor with the client fixed and registers it', async () => {
+    const user = userEvent.setup()
+    const { router } = renderClients(`/clienti/${clients.lorenzo}`)
+    await screen.findByRole('heading', { level: 1, name: 'Lorenzo Ricci' })
+    await user.click(screen.getByRole('button', { name: 'Nuovo pacchetto' }))
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?pacchetto=new')
+    })
+    const dialog = await screen.findByRole('dialog', { name: 'Assegna pacchetto' })
+    const chip = await within(dialog).findByTestId('client-combobox-selected')
+    expect(chip).toHaveTextContent('Lorenzo Ricci')
+    expect(within(chip).queryByRole('button', { name: /Cambia/ })).not.toBeInTheDocument()
+
+    await user.selectOptions(within(dialog).getByLabelText('Servizio'), 'Personal training')
+    await user.type(within(dialog).getByLabelText('Prezzo totale del pacchetto (€)'), '250')
+    await user.click(within(dialog).getByRole('button', { name: 'Registra' }))
+    const confirm = await screen.findByRole('alertdialog', {
+      name: 'Registrare pacchetto e incasso?',
+    })
+    await user.click(within(confirm).getByRole('button', { name: 'Conferma pacchetto e incasso' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Assegna pacchetto' })).not.toBeInTheDocument()
+    })
+    const created = getDb().packages.find(
+      (p) => p.clientId === clients.lorenzo && p.priceCents === 25000,
+    )
+    expect(created).toMatchObject({ serviceId: seedIds.services.personal, kind: 'LESSONS' })
+
+    expect(await screen.findByText('Pacchetto registrato')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Apri pacchetto' }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/pacchetti/${created?.id ?? ''}`)
+    })
+  })
+
+  it('links the balance to the packages list and the appointment history', async () => {
+    renderClients(`/clienti/${clients.martina}`)
+    const balance = await screen.findByTestId('client-section-balance')
+    expect(within(balance).getByRole('link', { name: 'Pacchetti e utilizzi' })).toHaveAttribute(
+      'href',
+      `/pacchetti?cliente=${clients.martina}`,
+    )
+    expect(within(balance).getByRole('link', { name: 'Storico appuntamenti' })).toHaveAttribute(
+      'href',
+      `/clienti/${clients.martina}/appuntamenti`,
+    )
+  })
+
+  it('hides the quick actions for an archived client (Swift)', async () => {
+    renderClients(`/clienti/${clients.davide}`)
+    await screen.findByRole('heading', { level: 1, name: 'Davide Costa' })
+    expect(screen.queryByRole('group', { name: 'Azioni rapide' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Nuovo appuntamento' })).not.toBeInTheDocument()
+  })
+
+  it('opens the editor with "Modifica"', async () => {
+    const user = userEvent.setup()
+    const { router } = renderClients(`/clienti/${clients.martina}`)
+    await screen.findByRole('heading', { level: 1, name: 'Martina Rossi' })
+    await user.click(screen.getByRole('button', { name: 'Modifica' }))
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?editor=edit')
+    })
+    expect(await screen.findByRole('heading', { name: 'Modifica cliente' })).toBeInTheDocument()
+  })
+})

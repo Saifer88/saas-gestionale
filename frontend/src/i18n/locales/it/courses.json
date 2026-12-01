@@ -1,0 +1,187 @@
+{
+  "title": "Corsi",
+  "newCourse": "Nuovo corso",
+  "backToList": "Corsi",
+  "schedule": "{{weekday}} · {{time}} · {{minutes}} min",
+  "inactive": "Disattivato",
+  "unknownService": "Servizio non disponibile",
+  "archivedService": "{{name}} · archiviato",
+  "noService": "Nessun servizio",
+  "unknownClient": "Cliente non disponibile",
+  "list": {
+    "label": "Elenco corsi",
+    "showInactive": "Mostra disattivati",
+    "footer": "Ogni corso si ripete una volta a settimana. Le lezioni compaiono in agenda dopo averle generate.",
+    "enrolled": "{{count}}/{{capacity}} iscritti",
+    "enrolledLabel": "{{count}} iscritti su {{capacity}} posti",
+    "emptyTitle": "Nessun corso",
+    "emptyBody": "Crea un corso ricorrente con giorno, orario e partecipanti.",
+    "emptyInactiveBody": "Nessun corso, neanche tra quelli disattivati.",
+    "loadError": "Impossibile caricare i corsi",
+    "count_one": "{{count}} corso",
+    "count_other": "{{count}} corsi",
+    "selectTitle": "Seleziona un corso",
+    "selectBody": "Scegli un corso dall'elenco per vederne iscritti e lezioni."
+  },
+  "detail": {
+    "loadError": "Impossibile caricare il corso",
+    "notFoundBody": "Il corso non esiste più o il collegamento non è valido.",
+    "inactiveNotice": "Corso disattivato: non si possono iscrivere clienti né generare lezioni.",
+    "sections": {
+      "course": "Corso",
+      "participants": "Iscritti",
+      "upcoming": "Prossime lezioni"
+    },
+    "rows": {
+      "weekday": "Giorno",
+      "time": "Orario",
+      "duration": "Durata",
+      "capacity": "Posti",
+      "location": "Luogo",
+      "service": "Servizio",
+      "notes": "Note"
+    },
+    "minutes_one": "{{count}} minuto",
+    "minutes_other": "{{count}} minuti",
+    "capacityValue": "{{count}} iscritti su {{capacity}}",
+    "noLocation": "Non indicato",
+    "participantsEmpty": "Nessun partecipante.",
+    "participantsFooter": "I partecipanti compaiono nelle lezioni in agenda finché il loro pacchetto è valido.",
+    "package": "Pacchetto",
+    "noPackage": "Nessun pacchetto",
+    "warnings": {
+      "expired": "Pacchetto scaduto: non comparirà nelle prossime lezioni.",
+      "exhausted": "Pacchetto esaurito: non potrà completare le prossime lezioni.",
+      "missing": "Nessun pacchetto associato."
+    },
+    "enroll": "Iscrivi cliente",
+    "enrollFull": "Corso al completo: aumenta i posti per iscrivere altri clienti.",
+    "enrollNoService": "Il corso non ha un servizio: impostalo per iscrivere clienti.",
+    "remove": "Rimuovi",
+    "removeLabel": "Rimuovi {{name}}",
+    "removeConfirm": {
+      "title": "Rimuovere {{name}} dal corso?",
+      "body": "Verrà tolto dalle lezioni programmate future del corso. Le lezioni già svolte restano invariate.",
+      "action": "Rimuovi"
+    },
+    "removed": "{{name}} rimosso dal corso",
+    "generate": "Genera lezioni",
+    "upcomingEmpty": "Nessuna lezione in programma. Usa «Genera lezioni» per crearle in agenda.",
+    "upcomingError": "Impossibile caricare le lezioni.",
+    "upcomingFooter": "Le lezioni sono appuntamenti dell'agenda: aprile per completarle o spostarle.",
+    "participantsCount_one": "{{count}} partecipante",
+    "participantsCount_other": "{{count}} partecipanti",
+    "deactivate": "Disattiva corso",
+    "deactivateFooter": "Un corso disattivato resta nello storico; le lezioni programmate future vengono annullate.",
+    "deactivateConfirm": {
+      "title": "Disattivare il corso?",
+      "body": "Le lezioni programmate future verranno annullate. Potrai riattivarlo in seguito.",
+      "action": "Disattiva"
+    },
+    "deactivated": "Corso disattivato",
+    "restore": "Riattiva corso",
+    "restoreFooter": "Riattivato, potrai di nuovo iscrivere clienti e generare lezioni. Le lezioni annullate restano annullate.",
+    "restoreConfirm": {
+      "title": "Riattivare il corso?",
+      "body": "Le lezioni annullate restano annullate: generale di nuovo se servono.",
+      "action": "Riattiva"
+    },
+    "restored": "Corso riattivato",
+    "actionFailed": "Operazione non riuscita"
+  },
+  "editor": {
+    "newTitle": "Nuovo corso",
+    "editTitle": "Modifica corso",
+    "description": "Nome, giorno, orario, durata, posti e servizio del corso.",
+    "loadError": "Impossibile caricare i dati del corso.",
+    "unavailable": "Il corso non è più disponibile.",
+    "saveFailedTitle": "Salvataggio non riuscito",
+    "created": "Corso creato",
+    "sections": {
+      "course": "Corso",
+      "schedule": "Quando",
+      "service": "Servizio e posti",
+      "notes": "Note"
+    },
+    "fields": {
+      "name": "Nome del corso",
+      "namePlaceholder": "Es. Pilates di gruppo",
+      "weekday": "Giorno della settimana",
+      "startTime": "Ora di inizio",
+      "duration": "Durata",
+      "service": "Servizio",
+      "servicePlaceholder": "Seleziona un servizio",
+      "capacity": "Posti",
+      "location": "Luogo",
+      "locationPlaceholder": "Es. Sala grande",
+      "notes": "Note"
+    },
+    "hints": {
+      "service": "Le lezioni usano questo servizio e accettano solo pacchetti dello stesso servizio.",
+      "serviceLocked": "Il servizio non si può cambiare finché ci sono iscritti.",
+      "capacityMinimum_one": "Almeno {{count}} posto: c'è {{count}} iscritto.",
+      "capacityMinimum_other": "Almeno {{count}} posti: ci sono {{count}} iscritti.",
+      "noActiveServices": "Nessun servizio attivo: aggiungine uno in Servizi.",
+      "schedule": "Il corso si ripete ogni settimana nel giorno scelto. Le lezioni già generate non cambiano orario."
+    },
+    "durationStepper": {
+      "suffix": "min",
+      "decrease": "Riduci la durata",
+      "increase": "Aumenta la durata"
+    },
+    "capacityStepper": {
+      "suffix": "posti",
+      "decrease": "Riduci i posti",
+      "increase": "Aumenta i posti"
+    },
+    "errors": {
+      "name": "Inserisci il nome del corso.",
+      "startTime": "Inserisci un orario valido.",
+      "service": "Seleziona un servizio.",
+      "capacityBelowEnrolled": "La capienza è inferiore agli iscritti attivi.",
+      "capacityRange": "I posti devono essere compresi tra {{min}} e {{max}}."
+    }
+  },
+  "enroll": {
+    "title": "Iscrivi cliente",
+    "description": "Scegli un cliente con un pacchetto valido per il servizio del corso.",
+    "client": "Cliente",
+    "package": "Pacchetto",
+    "submit": "Iscrivi",
+    "submitting": "Iscrizione…",
+    "done": "{{name}} iscritto al corso",
+    "failedTitle": "Iscrizione non riuscita",
+    "footer": "Sono elencati solo i clienti attivi con un pacchetto di {{service}} valido oggi, prima quelli a tempo. Il cliente viene aggiunto alle lezioni programmate future.",
+    "noEligible": "Nessun cliente può iscriversi: serve un pacchetto di {{service}} valido oggi, con lezioni residue se a lezioni.",
+    "errors": {
+      "client": "Seleziona un cliente.",
+      "package": "Seleziona un pacchetto."
+    }
+  },
+  "generate": {
+    "title": "Genera lezioni",
+    "description": "Crea in agenda le lezioni del corso nell'intervallo scelto.",
+    "from": "Dal",
+    "to": "Al",
+    "submit": "Genera",
+    "submitting": "Generazione…",
+    "done": "Fatto",
+    "failedTitle": "Generazione non riuscita",
+    "footer": "Una lezione ogni {{weekday}} alle {{time}}, al massimo 26 settimane. Le date già presenti, sovrapposte a un appuntamento o in un'indisponibilità vengono saltate.",
+    "created_zero": "Nessuna lezione creata",
+    "created_one": "{{count}} lezione creata",
+    "created_other": "{{count}} lezioni create",
+    "skippedTitle": "Date saltate",
+    "noSkipped": "Nessuna data saltata.",
+    "reasons": {
+      "ALREADY_EXISTS": "Già presente",
+      "OVERLAP": "Sovrapposizione",
+      "UNAVAILABLE": "Non disponibile"
+    },
+    "errors": {
+      "date": "Inserisci una data valida.",
+      "order": "La fine deve essere successiva all'inizio.",
+      "tooLong": "Intervallo massimo 26 settimane."
+    }
+  }
+}

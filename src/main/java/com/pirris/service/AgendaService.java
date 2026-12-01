@@ -51,7 +51,9 @@ import jakarta.transaction.Transactional;
  * <p>Writes resolve every referenced id (service, course, client, package) in
  * the current studio first (404). Sessions, participants and unavailability
  * blocks are physically deleted; deleting a session removes its participants.
- * A participant's package must not be expired at the session start (400). A
+ * A participant's package must not be expired at the session start (400) and
+ * must be of the session's service, checked on the session's final state after
+ * every session or participant write (400, {@link SessionService}). A
  * session saved as PLANNED must not overlap another PLANNED session or an
  * unavailability block (409, {@link SchedulingService}). A status change on
  * update must follow the transition table, and a session that is or becomes
@@ -155,6 +157,7 @@ public class AgendaService {
         scheduling.checkPlannedSlot(session);
         sessions.persistForTenant(session);
         insertParticipants(session.id, draft.participants());
+        sessionRules.checkPackageServices(session);
         sessionRules.enforceCompletion(session);
         return sessionDetail(session.id);
     }
@@ -178,6 +181,7 @@ public class AgendaService {
         } else if (!session.startDate.equals(startBefore)) {
             sessionRules.checkParticipantsBookable(session);
         }
+        sessionRules.checkPackageServices(session);
         sessionRules.enforceCompletion(session);
         return sessionDetail(session.id);
     }
@@ -200,6 +204,7 @@ public class AgendaService {
         mapper.applyParticipantDraft(participant, draft);
         participant.sessionId = session.id;
         participants.persistForTenant(participant);
+        sessionRules.checkPackageServices(session);
         sessionRules.enforceCompletion(session);
         return mapper.toParticipantDto(participant);
     }
@@ -212,6 +217,7 @@ public class AgendaService {
         SessionParticipantModel participant = requireParticipant(sessionId, participantId);
         checkParticipantRefs(draft, session.startDate);
         mapper.applyParticipantDraft(participant, draft);
+        sessionRules.checkPackageServices(session);
         sessionRules.enforceCompletion(session);
         return mapper.toParticipantDto(participant);
     }

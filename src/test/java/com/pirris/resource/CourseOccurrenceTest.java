@@ -71,12 +71,12 @@ class CourseOccurrenceTest {
                 .extract().path("id");
     }
 
-    private static String createPackage(String clientId) {
+    private static String createPackage(String clientId, String serviceId) {
         return given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","priceCents":9000,"capacity":10,"expiresOn":null,
+                        {"clientId":"%s","serviceId":"%s","priceCents":9000,"capacity":10,"expiresOn":null,
                          "paymentMethod":"CARD","kind":"LESSONS"}
-                        """.formatted(clientId))
+                        """.formatted(clientId, serviceId))
                 .when().post("/api/packages")
                 .then().statusCode(201)
                 .extract().path("id");
@@ -113,13 +113,13 @@ class CourseOccurrenceTest {
         String serviceId = createService("Yoga occorrenze");
         String courseId = createCourse("Yoga", "18:30:00", 45, serviceId);
         String withPackage = createClient("ConPacchetto");
-        String packageId = createPackage(withPackage);
+        String packageId = createPackage(withPackage, serviceId);
         String plain = createClient("Semplice");
         String gone = createClient("Disiscritto");
         enroll(courseId, withPackage, packageId);
-        String plainPackage = createPackage(plain);
+        String plainPackage = createPackage(plain, serviceId);
         enroll(courseId, plain, plainPackage);
-        String goneEnrollment = enroll(courseId, gone, createPackage(gone));
+        String goneEnrollment = enroll(courseId, gone, createPackage(gone, serviceId));
         given().when().delete("/api/courses/{id}/participants/{pid}", courseId, goneEnrollment)
                 .then().statusCode(204);
 

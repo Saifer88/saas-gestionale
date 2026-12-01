@@ -1,0 +1,113 @@
+{
+  "title": "Impostazioni",
+  "appearance": {
+    "title": "Aspetto",
+    "theme": "Tema",
+    "themeHint": "Con «Sistema» l'app segue la modalità chiara o scura del dispositivo."
+  },
+  "language": {
+    "title": "Lingua",
+    "label": "Lingua dell'app",
+    "hint": "Altre lingue saranno disponibili in futuro."
+  },
+  "account": {
+    "title": "Account",
+    "signedInAs": "Accesso come",
+    "role": {
+      "admin": "Amministratore",
+      "user": "Operatore"
+    }
+  },
+  "password": {
+    "title": "Cambia password",
+    "current": "Password attuale",
+    "new": "Nuova password",
+    "confirm": "Conferma nuova password",
+    "hint": "Almeno 8 caratteri.",
+    "submit": "Aggiorna password",
+    "success": "Password aggiornata",
+    "errors": {
+      "currentRequired": "Inserisci la password attuale.",
+      "min": "La nuova password deve avere almeno 8 caratteri",
+      "mismatch": "Le due password non coincidono.",
+      "same": "La nuova password deve essere diversa da quella attuale.",
+      "wrongCurrent": "La password attuale non è corretta."
+    }
+  },
+  "logout": {
+    "label": "Esci",
+    "confirmTitle": "Uscire dall'account?",
+    "confirmBody": "Per tornare a lavorare dovrai accedere di nuovo con email e password.",
+    "confirm": "Esci"
+  },
+  "about": {
+    "title": "Informazioni",
+    "version": "Versione",
+    "mode": "Dati",
+    "modeMock": "Simulati (demo)",
+    "modeLive": "Server"
+  },
+  "notifications": {
+    "title": "Notifiche",
+    "device": {
+      "label": "Notifiche su questo dispositivo",
+      "checking": "Verifica in corso…",
+      "states": {
+        "unsupported": "Questo browser non supporta le notifiche push.",
+        "needs-install": "Su questo dispositivo le notifiche arrivano solo dall'app installata. Aggiungila alla schermata Home e aprila da lì.",
+        "default": "Disattivate. Attivale per ricevere qui i promemoria.",
+        "denied": "Hai bloccato le notifiche per questa app.",
+        "subscribed": "Attive su questo dispositivo.",
+        "error": "Non è stato possibile completare l'operazione. Riprova."
+      },
+      "deniedHelp": "Per riattivarle apri le impostazioni del browser (l'icona accanto all'indirizzo) o, se usi l'app installata, le impostazioni di sistema del dispositivo, consenti le notifiche e torna qui.",
+      "installTitle": "Installa l'app per attivarle",
+      "enabled": "Notifiche attivate su questo dispositivo",
+      "disabled": "Notifiche disattivate su questo dispositivo",
+      "enableError": "Impossibile attivare le notifiche. Riprova.",
+      "disableError": "Impossibile disattivare le notifiche sul server. Riprova."
+    },
+    "typesTitle": "Cosa ricevere",
+    "types": {
+      "lessonStart": {
+        "title": "Inizio lezione",
+        "description": "Un promemoria prima di ogni appuntamento.",
+        "option": "Anticipo"
+      },
+      "dailySummary": {
+        "title": "Riepilogo della giornata",
+        "description": "Gli appuntamenti del giorno, ogni mattina.",
+        "option": "Orario"
+      }
+    },
+    "leadTime": {
+      "0": "All'inizio della lezione",
+      "5": "5 minuti prima",
+      "15": "15 minuti prima",
+      "30": "30 minuti prima",
+      "60": "1 ora prima"
+    },
+    "loadError": "Impossibile caricare le preferenze di notifica.",
+    "saveError": "Impossibile salvare la preferenza. Riprova.",
+    "scopeHint": "Queste preferenze valgono per tutti i dispositivi su cui hai attivato le notifiche.",
+    "privacy": "Le notifiche non contengono mai nomi o dati personali dei clienti.",
+    "test": "Invia notifica di prova",
+    "testSent": "Notifica di prova inviata",
+    "testError": "Impossibile inviare la notifica di prova."
+  },
+  "install": {
+    "sectionTitle": "App",
+    "title": "Installa Gestionale Paola",
+    "body": "Aggiungila alla schermata Home: si apre a tutto schermo, come un'app, e può inviarti notifiche.",
+    "action": "Installa app",
+    "installed": "App installata",
+    "installedBody": "Stai usando Gestionale Paola come app.",
+    "genericHint": "Apri il menu del browser e scegli «Installa app» o «Aggiungi a schermata Home».",
+    "iosTitle": "Come aggiungerla alla schermata Home",
+    "iosSteps": {
+      "share": "Tocca Condividi nella barra di Safari",
+      "add": "Scegli «Aggiungi alla schermata Home»",
+      "confirm": "Tocca «Aggiungi» e apri l'app dalla sua icona"
+    }
+  }
+}

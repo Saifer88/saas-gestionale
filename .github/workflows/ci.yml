@@ -4,6 +4,10 @@ name: CI
 # - push to master: native image -> ghcr.io/saifer88/saas-gestionale:master + sha-<7>
 # - tag vX.Y.Z:     native image -> ghcr.io/saifer88/saas-gestionale:X.Y.Z + X.Y
 # - release/** branches: tests only
+# Frontend (frontend/, Vite PWA served by nginx):
+# - every PR and push: lint, typecheck, unit tests, gaps check, build
+# - push to master / tag vX.Y.Z: image ghcr.io/saifer88/saas-gestionale-frontend with the same tags
+#   (Playwright e2e runs locally only, see README)
 on:
   push:
     branches: [master, 'release/**']
@@ -19,6 +23,7 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/saifer88/saas-gestionale
+  FRONTEND_IMAGE_NAME: ghcr.io/saifer88/saas-gestionale-frontend
 
 jobs:
   test:
@@ -101,5 +106,88 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          provenance: false
+          sbom: false
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Backend gaps documented
+        run: npm run check:gaps
+      - name: Build
+        run: npm run build
+
+  frontend-image:
+    # Also gated on the backend tests: app and web share one IMAGE_TAG in the stack.
+    needs: [frontend, test]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.FRONTEND_IMAGE_NAME }}
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=master,enable={{is_default_branch}}
+            type=sha,prefix=sha-,format=short,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+      - name: Build frontend image (local, for smoke test)
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          file: frontend/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: saas-gestionale-frontend:smoke
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+          provenance: false
+          sbom: false
+      - name: Smoke test (nginx, no backend)
+        run: .github/scripts/frontend-smoke.sh saas-gestionale-frontend:smoke
+      - name: Push image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          file: frontend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
           provenance: false
           sbom: false

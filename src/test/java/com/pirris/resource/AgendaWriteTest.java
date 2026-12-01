@@ -84,6 +84,26 @@ class AgendaWriteTest {
                 .extract().path("id");
     }
 
+    private static String createService(String name) {
+        return given().contentType(ContentType.JSON)
+                .body("""
+                        {"name":"%s","durationMinutes":60}
+                        """.formatted(name))
+                .when().post("/api/services")
+                .then().statusCode(201)
+                .extract().path("id");
+    }
+
+    private static String createPackage(String clientId, String serviceId) {
+        return given().contentType(ContentType.JSON)
+                .body("""
+                        {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"LESSONS"}
+                        """.formatted(clientId, serviceId))
+                .when().post("/api/packages")
+                .then().statusCode(201)
+                .extract().path("id");
+    }
+
     private static String addParticipant(String sessionId, String clientId) {
         return given().contentType(ContentType.JSON).body(participantDraft(clientId, null, 3000, "CASH"))
                 .when().post("/api/agenda/sessions/{id}/participants", sessionId)
@@ -108,6 +128,7 @@ class AgendaWriteTest {
             LessonPackageModel lessonPackage = new LessonPackageModel();
             lessonPackage.studioId = studio;
             lessonPackage.clientId = client.id;
+            lessonPackage.serviceId = service.id;
             lessonPackage.purchasedOn = LocalDateTime.now();
             lessonPackage.persist();
             CourseModel course = new CourseModel();
@@ -170,11 +191,7 @@ class AgendaWriteTest {
     @Test
     void createSessionWithOwnReferences() {
         String clientId = createClient("Riferimenti");
-        String serviceId = given().contentType(ContentType.JSON)
-                .body("{\"name\":\"Agenda service\",\"durationMinutes\":60}")
-                .when().post("/api/services")
-                .then().statusCode(201)
-                .extract().path("id");
+        String serviceId = createService("Agenda service");
         String courseId = given().contentType(ContentType.JSON)
                 .body("""
                         {"name":"Agenda course","weekday":1,"startTime":"18:00:00","maxCapacity":5}
@@ -182,13 +199,7 @@ class AgendaWriteTest {
                 .when().post("/api/courses")
                 .then().statusCode(201)
                 .extract().path("id");
-        String packageId = given().contentType(ContentType.JSON)
-                .body("""
-                        {"clientId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"LESSONS"}
-                        """.formatted(clientId))
-                .when().post("/api/packages")
-                .then().statusCode(201)
-                .extract().path("id");
+        String packageId = createPackage(clientId, serviceId);
         String participants = "[" + participantDraft(clientId, packageId, 0, "CASH") + "]";
         String id = given().contentType(ContentType.JSON)
                 .body(sessionDraft("2030-03-16T10:00:00", "PLANNED", serviceId, courseId, participants))
@@ -199,10 +210,10 @@ class AgendaWriteTest {
                 .body("participants[0].packageId", is(packageId))
                 .extract().path("id");
         given().contentType(ContentType.JSON)
-                .body(sessionDraft("2030-03-16T11:00:00", "PLANNED", null, null, null))
+                .body(sessionDraft("2030-03-16T11:00:00", "PLANNED", serviceId, null, null))
                 .when().put("/api/agenda/sessions/{id}", id)
                 .then().statusCode(200)
-                .body("serviceId", nullValue())
+                .body("serviceId", is(serviceId))
                 .body("courseId", nullValue())
                 .body("participants[0].packageId", is(packageId));
     }
@@ -486,13 +497,7 @@ class AgendaWriteTest {
     void packageOfAnotherClientIs400() {
         String owner = createClient("Titolare");
         String other = createClient("Altro");
-        String packageId = given().contentType(ContentType.JSON)
-                .body("""
-                        {"clientId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"LESSONS"}
-                        """.formatted(owner))
-                .when().post("/api/packages")
-                .then().statusCode(201)
-                .extract().path("id");
+        String packageId = createPackage(owner, createService("Titolare service"));
         String marker = "2030-03-25T10:00:00";
         given().contentType(ContentType.JSON)
                 .body(sessionDraft(marker, "PLANNED", null, null,
@@ -515,5 +520,106 @@ class AgendaWriteTest {
                 .body("participants[0].packageId", nullValue());
         QuarkusTransaction.requiringNew().run(() -> assertEquals(0L,
                 SessionParticipantModel.count("packageId", UUID.fromString(packageId))));
+    }
+
+    @Test
+    void packageOfAnotherServiceIs400() {
+        String message = "Il pacchetto non è valido per il servizio della sessione.";
+        String clientId = createClient("Servizio");
+        String serviceA = createService("Servizio A");
+        String serviceB = createService("Servizio B");
+        String packageId = createPackage(clientId, serviceA);
+        String withPackage = "[" + participantDraft(clientId, packageId, 0, "CASH") + "]";
+        // create: another service or no service is rejected, the package's service is accepted
+        given().contentType(ContentType.JSON)
+                .body(sessionDraft("2030-03-26T08:00:00", "PLANNED", serviceB, null, withPackage))
+                .when().post("/api/agenda/sessions")
+                .then().statusCode(400)
+                .body("message", is(message));
+        given().contentType(ContentType.JSON)
+                .body(sessionDraft("2030-03-26T08:00:00", "PLANNED", null, null, withPackage))
+                .when().post("/api/agenda/sessions")
+                .then().statusCode(400)
+                .body("message", is(message));
+        QuarkusTransaction.requiringNew().run(() -> assertEquals(0L,
+                TrainingSessionModel.count("startDate", LocalDateTime.of(2030, 3, 26, 8, 0))));
+        String sessionId = given().contentType(ContentType.JSON)
+                .body(sessionDraft("2030-03-26T08:00:00", "PLANNED", serviceA, null, withPackage))
+                .when().post("/api/agenda/sessions")
+                .then().statusCode(201)
+                .body("participants[0].packageId", is(packageId))
+                .extract().path("id");
+        // update with participants resent, then with only the service changed
+        given().contentType(ContentType.JSON)
+                .body(sessionDraft("2030-03-26T08:00:00", "PLANNED", serviceB, null, withPackage))
+                .when().put("/api/agenda/sessions/{id}", sessionId)
+                .then().statusCode(400)
+                .body("message", is(message));
+        given().contentType(ContentType.JSON)
+                .body(sessionDraft("2030-03-26T08:00:00", "PLANNED", serviceB, null, null))
+                .when().put("/api/agenda/sessions/{id}", sessionId)
+                .then().statusCode(400)
+                .body("message", is(message));
+        given().contentType(ContentType.JSON)
+                .body(sessionDraft("2030-03-26T08:00:00", "PLANNED", null, null, null))
+                .when().put("/api/agenda/sessions/{id}", sessionId)
+                .then().statusCode(400);
+        given().when().get("/api/agenda/sessions/{id}", sessionId)
+                .then().statusCode(200)
+                .body("serviceId", is(serviceA))
+                .body("participants[0].packageId", is(packageId));
+        given().contentType(ContentType.JSON)
+                .body(sessionDraft("2030-03-26T09:00:00", "PLANNED", serviceA, null, withPackage))
+                .when().put("/api/agenda/sessions/{id}", sessionId)
+                .then().statusCode(200)
+                .body("participants[0].packageId", is(packageId));
+        // add / update participant on a session of another service
+        String otherSession = given().contentType(ContentType.JSON)
+                .body(sessionDraft("2030-03-26T11:00:00", "PLANNED", serviceB, null, null))
+                .when().post("/api/agenda/sessions")
+                .then().statusCode(201)
+                .extract().path("id");
+        given().contentType(ContentType.JSON).body(participantDraft(clientId, packageId, 0, "CASH"))
+                .when().post("/api/agenda/sessions/{id}/participants", otherSession)
+                .then().statusCode(400)
+                .body("message", is(message));
+        String participantId = addParticipant(otherSession, clientId);
+        given().contentType(ContentType.JSON).body(participantDraft(clientId, packageId, 0, "CASH"))
+                .when().put("/api/agenda/sessions/{id}/participants/{participantId}", otherSession, participantId)
+                .then().statusCode(400)
+                .body("message", is(message));
+        given().when().get("/api/agenda/sessions/{id}", otherSession)
+                .then().statusCode(200)
+                .body("participants.size()", is(1))
+                .body("participants[0].packageId", nullValue());
+        // add / update participant on a session of the package's service
+        String sameSession = given().contentType(ContentType.JSON)
+                .body(sessionDraft("2030-03-26T13:00:00", "PLANNED", serviceA, null, null))
+                .when().post("/api/agenda/sessions")
+                .then().statusCode(201)
+                .extract().path("id");
+        String added = given().contentType(ContentType.JSON).body(participantDraft(clientId, packageId, 0, "CASH"))
+                .when().post("/api/agenda/sessions/{id}/participants", sameSession)
+                .then().statusCode(201)
+                .body("packageId", is(packageId))
+                .extract().path("id");
+        given().contentType(ContentType.JSON).body(participantDraft(clientId, packageId, 0, "CARD"))
+                .when().put("/api/agenda/sessions/{id}/participants/{participantId}", sameSession, added)
+                .then().statusCode(200)
+                .body("packageId", is(packageId));
+    }
+
+    @Test
+    void archivedServicePackageStaysUsable() {
+        String clientId = createClient("Archiviato");
+        String serviceId = createService("Servizio archiviato");
+        String packageId = createPackage(clientId, serviceId);
+        given().when().delete("/api/services/{id}", serviceId).then().statusCode(204);
+        given().contentType(ContentType.JSON)
+                .body(sessionDraft("2030-03-27T10:00:00", "PLANNED", serviceId, null,
+                        "[" + participantDraft(clientId, packageId, 0, "CASH") + "]"))
+                .when().post("/api/agenda/sessions")
+                .then().statusCode(201)
+                .body("participants[0].packageId", is(packageId));
     }
 }

@@ -1,0 +1,209 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { SessionDraft } from '@/api/types'
+import { getDb } from '@/mocks/db'
+import { server } from '@/mocks/node'
+import { seedIds } from '@/mocks/seed'
+import { toLocalDate } from '@/lib/dates'
+import { captureRequests, renderAgenda } from './helpers'
+
+afterEach(() => {
+  server.events.removeAllListeners()
+})
+
+const { clients, services, packages } = seedIds
+
+const sessionPosts = (requests: ReturnType<typeof captureRequests>) =>
+  requests.filter((r) => r.method === 'POST' && r.path === '/api/agenda/sessions')
+
+const optionTexts = (select: HTMLElement) =>
+  within(select)
+    .getAllByRole('option')
+    .map((option) => option.textContent.replace(/\s/g, ' '))
+
+async function openNew(path = '/agenda?appuntamento=new') {
+  const user = userEvent.setup()
+  renderAgenda(path, { desktop: true })
+  const dialog = await screen.findByRole('dialog', { name: 'Nuovo appuntamento' })
+  return { user, dialog }
+}
+
+async function pickClient(
+  user: ReturnType<typeof userEvent.setup>,
+  combobox: HTMLElement,
+  query: string,
+  name: RegExp,
+) {
+  await user.type(combobox, query)
+  await user.click(await screen.findByRole('option', { name }))
+}
+
+describe('SessionEditor', () => {
+  it('asks for the client first', async () => {
+    const { dialog } = await openNew()
+    expect(
+      await within(dialog).findByText('Seleziona un cliente per continuare.'),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Servizio')).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Provvisorio' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Programma' })).toBeInTheDocument()
+  })
+
+  it("offers only the client's packages of the session service; a new service drops it", async () => {
+    const { user, dialog } = await openNew()
+    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'martina', /Martina Rossi/)
+    const service = await within(dialog).findByLabelText('Servizio')
+    await waitFor(() => {
+      expect(service).toHaveValue(services.personal)
+    })
+    const pkg = within(dialog).getByLabelText('Pacchetto in uso')
+    // Proposal: Martina's snapshot package, the only Personal package she can use.
+    await waitFor(() => {
+      expect(pkg).toHaveValue(packages.martina)
+    })
+    expect(optionTexts(pkg)).toEqual(['No', 'Pacchetto da 10 · 400,00 € · 6 residui'])
+    expect(within(dialog).getByLabelText('Prezzo concordato (€)')).toBeDisabled()
+
+    await user.selectOptions(service, services.pilates)
+    expect(
+      await within(dialog).findByText('Il pacchetto non è valido per il nuovo servizio: rimosso.'),
+    ).toBeInTheDocument()
+    expect(pkg).toHaveValue('')
+    expect(optionTexts(pkg)).toEqual(['No'])
+    expect(within(dialog).getByLabelText('Prezzo concordato (€)')).toBeEnabled()
+  })
+
+  it('never offers exhausted packages (Andrea) or packages of other clients', async () => {
+    const { user, dialog } = await openNew()
+    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'andrea', /Andrea Bruno/)
+    const service = await within(dialog).findByLabelText('Servizio')
+    await waitFor(() => {
+      expect(service).toHaveValue(services.personal)
+    })
+    expect(optionTexts(within(dialog).getByLabelText('Pacchetto in uso'))).toEqual(['No'])
+    expect(
+      within(dialog).getByText('Nessun pacchetto utilizzabile per questo servizio e questa data.'),
+    ).toBeInTheDocument()
+  })
+
+  it('PLANNED on a busy slot: 409 → "Salva come provvisorio" re-submits PROVISIONAL', async () => {
+    const requests = captureRequests()
+    const today = toLocalDate(new Date())
+    const { user, dialog } = await openNew(`/agenda?appuntamento=new&inizio=${today}T09:00`)
+    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'chiara', /Chiara Marino/)
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText('Servizio')).toHaveValue(services.personal)
+    })
+    // The preset start of the "+" wins over the proposal.
+    expect(within(dialog).getByLabelText('Data')).toHaveValue(today)
+    expect(within(dialog).getByLabelText('Ora di inizio')).toHaveValue('09:00')
+    expect(within(dialog).getByTestId('editor-conflicts')).toHaveTextContent('Personal training')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Programma' }))
+    const alert = await screen.findByRole('alertdialog', { name: 'Orario non disponibile' })
+    expect(alert).toHaveTextContent("Sovrapposizione con un'altra sessione pianificata.")
+    await user.click(within(alert).getByRole('button', { name: 'Salva come provvisorio' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Nuovo appuntamento' })).not.toBeInTheDocument()
+    })
+    const bodies = sessionPosts(requests).map((r) => r.body as SessionDraft)
+    expect(bodies.map((b) => b.status)).toEqual(['PLANNED', 'PROVISIONAL'])
+    expect(bodies[1]).toMatchObject({
+      startDate: `${today}T09:00:00`,
+      serviceId: services.personal,
+      notes: '',
+      courseId: null,
+      invoiceDate: null,
+      participants: [
+        {
+          clientId: clients.chiara,
+          priceCents: 5000,
+          packageId: null,
+          paymentMethod: 'CASH',
+          paid: false,
+          black: true,
+        },
+      ],
+    })
+    expect(
+      getDb().sessions.some(
+        (s) => s.status === 'PROVISIONAL' && s.startDate === `${today}T09:00:00`,
+      ),
+    ).toBe(true)
+  })
+
+  it('group appointment with 2 participants', async () => {
+    const requests = captureRequests()
+    const { user, dialog } = await openNew()
+    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'lorenzo', /Lorenzo Ricci/)
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText('Servizio')).toHaveValue(services.personal)
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Aggiungi partecipante' }))
+    const row = await within(dialog).findByTestId('participant-row')
+    await pickClient(user, within(row).getByRole('combobox', { name: 'Cliente' }), 'elena', /Elena De Luca/)
+    fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2030-01-07' } })
+    fireEvent.change(within(dialog).getByLabelText('Ora di inizio'), { target: { value: '16:00' } })
+    await user.selectOptions(within(dialog).getByLabelText('Modalità di pagamento'), 'CARD')
+    await user.click(within(dialog).getByRole('button', { name: 'Programma' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Nuovo appuntamento' })).not.toBeInTheDocument()
+    })
+    const body = sessionPosts(requests)[0]?.body as SessionDraft
+    expect(body).toMatchObject({ startDate: '2030-01-07T16:00:00', status: 'PLANNED' })
+    expect(body.participants).toEqual([
+      expect.objectContaining({
+        clientId: clients.lorenzo,
+        priceCents: 5000,
+        paymentMethod: 'CARD',
+        black: false,
+      }),
+      expect.objectContaining({
+        clientId: clients.elena,
+        priceCents: 5000,
+        packageId: null,
+        paymentMethod: 'CARD',
+        black: false,
+      }),
+    ])
+  })
+
+  it('an empty participant row is rejected with the Swift message', async () => {
+    const requests = captureRequests()
+    const { user, dialog } = await openNew()
+    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'lorenzo', /Lorenzo Ricci/)
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText('Servizio')).toHaveValue(services.personal)
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Aggiungi partecipante' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Provvisorio' }))
+    expect(
+      await within(dialog).findByText(
+        'Seleziona il cliente per ogni partecipante oppure rimuovi la riga vuota.',
+      ),
+    ).toBeInTheDocument()
+    expect(sessionPosts(requests)).toHaveLength(0)
+  })
+
+  it('a completed session is read-only, without the save bar', async () => {
+    renderAgenda(`/agenda?appuntamento=${seedIds.sessions.sofiaCompleted}`, { desktop: true })
+    const dialog = await screen.findByRole('dialog', { name: 'Appuntamento' })
+    expect(
+      await within(dialog).findByText('Appuntamento chiuso: per modificarlo, riportalo prima a programmata dal dettaglio.'),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Programma' })).not.toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Servizio')).toBeDisabled()
+    expect(within(dialog).getAllByRole('button', { name: 'Chiudi' }).length).toBeGreaterThan(0)
+  })
+  it('a no-show session opened by URL is read-only too (no Provvisorio/Programma)', async () => {
+    renderAgenda(`/agenda?appuntamento=${seedIds.sessions.chiaraNoShow}`, { desktop: true })
+    const dialog = await screen.findByRole('dialog', { name: 'Appuntamento' })
+    expect(
+      await within(dialog).findByText(
+        'Appuntamento chiuso: per modificarlo, riportalo prima a programmata dal dettaglio.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Programma' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: /Provvisorio/ })).not.toBeInTheDocument()
+  })
+})

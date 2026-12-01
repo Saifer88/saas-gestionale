@@ -1,0 +1,321 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/playfair-display';
+
+@custom-variant dark (&:is(.dark *));
+@custom-variant standalone (@media (display-mode: standalone));
+
+/*
+ * Palette from https://paolamincuzzi.it/styles.min.css (:root) + logo teal.
+ * WCAG 2.1 contrast, measured with the relative-luminance formula:
+ *
+ * LIGHT                                    ratio   use
+ *   foreground #2d2d2d / background #fbf9f6 13.11  body text (AA)
+ *   foreground #2d2d2d / card #ffffff       13.77  body text (AA)
+ *   muted-fg   #6b6b6b / background #fbf9f6  5.07  secondary text (AA)
+ *   muted-fg   #6b6b6b / muted #faf8f5       5.03  secondary text (AA)
+ *   #ffffff / primary #a26a37                4.51  button label (AA)
+ *   #ffffff / primary-hover #8c5a2d          5.81  button label (AA)
+ *   link #805326 / background #fbf9f6        6.28  links, primary as text (AA)
+ *     (primary #a26a37 as text on bg is 4.29: only for large/UI, text uses link)
+ *   secondary-fg #5c3b1c / secondary #f0dfc8 7.67  tinted chips (AA)
+ *   destructive #c0392b / background         5.17  error text (AA); #fff on it 5.44
+ *   success #137a72 / background             4.93  "attivo" text (AA); #fff on it 5.18
+ *     (logo teal #178f86 is 3.76: darkened to #137a72 for text, kept as --brand)
+ *   warning #9e5516 / background             5.31  "da saldare" text (AA); #fff on it 5.58
+ *     (site #b9651e is 4.04: darkened)
+ *   info #16213e / background               15.12  aziendale text (AA)
+ *   personal #ad2a5b / card #ffffff          6.44  "spese personali" rose (AA); 5.50 on accent
+ *   ring #a26a37 / background                4.29  focus ring (>= 3:1 UI)
+ *     (site accent #d4a574 is 2.12 on bg: kept only as --decoration)
+ *   input #8f8a83 / background               3.26  form control boundary (>= 3:1 UI)
+ *   border #ece5db                           1.19  decorative dividers only
+ *
+ * DARK
+ *   foreground #f3eee7 / background #111111 16.36  body text (AA)
+ *   foreground #f3eee7 / card #1a1a1a       15.08  body text (AA)
+ *   muted-fg   #a8a29a / card #1a1a1a        6.88  secondary text (AA)
+ *   muted-fg   #a8a29a / muted #202020       6.44  secondary text (AA)
+ *   primary-fg #111111 / primary #d4a574     8.48  button label (AA)
+ *   primary #d4a574 / card #1a1a1a           7.82  links, primary as text (AA)
+ *   foreground #f3eee7 / secondary #29433f   9.24  tinted chips (AA)
+ *   destructive #e0675a / background         5.63  error text (AA); #111 on it 5.63
+ *   success #3cc2b3 / card                   7.92  (AA)
+ *   warning #e3a35a / background             8.68  (AA)
+ *   info #8ea4d8 / background                7.60  (AA)
+ *   personal #ee8fb0 / card #1a1a1a          7.62  "spese personali" rose (AA); 6.62 on accent
+ *   ring #d4a574 / background                8.48  focus ring
+ *   input #75706a / card #1a1a1a             3.55  form control boundary (>= 3:1 UI)
+ *   border #2d2d2d                           decorative dividers only
+ */
+:root {
+  --radius: 0.875rem;
+
+  --background: #fbf9f6;
+  --foreground: #2d2d2d;
+  --card: #ffffff;
+  --card-foreground: #2d2d2d;
+  --popover: #ffffff;
+  --popover-foreground: #2d2d2d;
+  --primary: #a26a37;
+  --primary-foreground: #ffffff;
+  --primary-hover: #8c5a2d;
+  --secondary: #f0dfc8;
+  --secondary-foreground: #5c3b1c;
+  --muted: #faf8f5;
+  --muted-foreground: #6b6b6b;
+  --accent: #f4ece1;
+  --accent-foreground: #2d2d2d;
+  --destructive: #c0392b;
+  --destructive-foreground: #ffffff;
+  --success: #137a72;
+  --success-foreground: #ffffff;
+  --warning: #9e5516;
+  --warning-foreground: #ffffff;
+  --info: #16213e;
+  --info-soft: #2a3d6b;
+  --link: #805326;
+  --personal: #ad2a5b;
+  --brand: #178f86;
+  --decoration: #d4a574;
+  --border: #ece5db;
+  --input: #8f8a83;
+  --ring: #a26a37;
+  --overlay: rgb(17 17 17 / 0.42);
+
+  --shadow-card: 0 1px 2px rgb(45 45 45 / 0.04), 0 8px 24px -12px rgb(45 45 45 / 0.12);
+  --shadow-float: 0 12px 40px -12px rgb(45 45 45 / 0.25);
+
+  --tabbar-height: 3.5rem;
+  --sidebar-width: 15.5rem;
+}
+
+.dark {
+  --background: #111111;
+  --foreground: #f3eee7;
+  --card: #1a1a1a;
+  --card-foreground: #f3eee7;
+  --popover: #1a1a1a;
+  --popover-foreground: #f3eee7;
+  --primary: #d4a574;
+  --primary-foreground: #111111;
+  --primary-hover: #c08f5a;
+  --secondary: #29433f;
+  --secondary-foreground: #f3eee7;
+  --muted: #202020;
+  --muted-foreground: #a8a29a;
+  --accent: #262626;
+  --accent-foreground: #f3eee7;
+  --destructive: #e0675a;
+  --destructive-foreground: #111111;
+  --success: #3cc2b3;
+  --success-foreground: #111111;
+  --warning: #e3a35a;
+  --warning-foreground: #111111;
+  --info: #8ea4d8;
+  --info-soft: #8ea4d8;
+  --link: #d4a574;
+  --personal: #ee8fb0;
+  --brand: #3cc2b3;
+  --decoration: #d4a574;
+  --border: #2d2d2d;
+  --input: #75706a;
+  --ring: #d4a574;
+  --overlay: rgb(0 0 0 / 0.6);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --shadow-float: 0 12px 40px -12px rgb(0 0 0 / 0.7);
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Playfair Display Variable', ui-serif, Georgia, serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-link: var(--link);
+  --color-personal: var(--personal);
+  --color-brand: var(--brand);
+  --color-decoration: var(--decoration);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: calc(var(--radius) - 2px);
+  --radius-xl: var(--radius);
+  --radius-2xl: calc(var(--radius) + 4px);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-float: var(--shadow-float);
+}
+
+/* Motion tokens (site easing). Durations: press 100, colour 150, popover 180, drawer 280. */
+@theme {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-press: 100ms;
+  --duration-colour: 150ms;
+  --duration-popover: 180ms;
+  --duration-tab: 220ms;
+  --duration-drawer: 280ms;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    background-color: var(--background);
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    min-height: 100dvh;
+    text-rendering: optimizeLegibility;
+  }
+
+  @media (display-mode: standalone) {
+    html,
+    body {
+      overscroll-behavior-y: none;
+    }
+  }
+
+  /* Inputs at least 16px: iOS Safari does not zoom on focus. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--decoration) 40%, transparent);
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pressable {
+    transition: transform var(--duration-press) var(--ease-out);
+  }
+  .pressable:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pl-safe {
+    padding-left: env(safe-area-inset-left);
+  }
+  .pr-safe {
+    padding-right: env(safe-area-inset-right);
+  }
+}
+
+/* Route change: 200ms fade + 4px rise of the page area only (View Transitions API,
+   no-op where unsupported). The shell (tab bar, sidebar) stays still. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+.route-page {
+  view-transition-name: page;
+}
+::view-transition-old(page) {
+  animation: 120ms var(--ease-out) both vt-fade-out;
+}
+::view-transition-new(page) {
+  animation: 200ms var(--ease-out) both vt-rise-in;
+}
+
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(page),
+  ::view-transition-new(page) {
+    animation: none;
+  }
+  .pressable:active:not(:disabled) {
+    transform: none;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+  [data-slot='dialog-content'],
+  [data-slot='alert-dialog-content'],
+  [data-slot='dropdown-menu-content'],
+  [data-slot='select-content'] {
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+  }
+}
+
+/* vaul drawers: 280ms with the iOS-like drawer curve (vaul default is 500ms). */
+[data-slot='drawer-content'][data-vaul-drawer] {
+  animation-duration: var(--duration-drawer);
+  transition-duration: var(--duration-drawer);
+  animation-timing-function: var(--ease-drawer);
+}
+[data-slot='drawer-overlay'][data-vaul-overlay] {
+  animation-duration: var(--duration-drawer);
+  transition-duration: var(--duration-drawer);
+}

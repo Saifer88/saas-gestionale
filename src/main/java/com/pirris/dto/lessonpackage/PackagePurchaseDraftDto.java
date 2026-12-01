@@ -12,10 +12,12 @@ import jakarta.validation.constraints.PositiveOrZero;
 
 /**
  * Input for purchasing a package for a client. Price in cents;
- * {@code purchasedOn} defaults to now when absent.
+ * {@code purchasedOn} defaults to now when absent. {@code serviceId} is the
+ * training service the package pays for (must be in the studio and not archived).
  */
 public record PackagePurchaseDraftDto(
         @NotNull UUID clientId,
+        @NotNull UUID serviceId,
         LocalDateTime purchasedOn,
         @PositiveOrZero long priceCents,
         @Positive Integer capacity,

@@ -1,0 +1,130 @@
+import { expireSession, loadSession } from '@/auth/session'
+import type { ApiError } from './types'
+
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
+export type QueryValue = string | number | boolean | null | undefined
+
+export interface ApiFetchOptions {
+  method?: Method
+  /** Serialised as JSON. */
+  body?: unknown
+  query?: Record<string, QueryValue>
+  signal?: AbortSignal
+  /** Send the bearer token (default `true`). */
+  auth?: boolean
+}
+
+/** A non-2xx response, carrying the backend {@link ApiError} when the body is one. */
+export class ApiRequestError extends Error {
+  readonly status: number
+  readonly apiError: ApiError | null
+
+  constructor(status: number, apiError: ApiError | null, fallback: string) {
+    super(apiError?.message ?? fallback)
+    this.name = 'ApiRequestError'
+    this.status = status
+    this.apiError = apiError
+  }
+
+  get details(): string[] {
+    return this.apiError?.details ?? []
+  }
+
+  get isClientError(): boolean {
+    return this.status >= 400 && this.status < 500
+  }
+}
+
+/** The request never got a response (offline, DNS, CORS, aborted by the network). */
+export class NetworkError extends Error {
+  constructor(cause: unknown) {
+    super('Network request failed', { cause })
+    this.name = 'NetworkError'
+  }
+}
+
+export function isApiRequestError(error: unknown): error is ApiRequestError {
+  return error instanceof ApiRequestError
+}
+
+const MOCKS = import.meta.env.VITE_API_MOCKS === 'true'
+/** `npm run dev:backend`: real backend, but the endpoints it lacks stay mocked in-page. */
+const GAP_MOCKS = !MOCKS && import.meta.env.MODE === 'backend'
+
+/** Resolves a request in-page through the MSW handlers when mocks are on; `undefined` = not handled. */
+async function resolveInPage(request: Request): Promise<Response | undefined> {
+  if (MOCKS) {
+    const { handleMockRequest } = await import('@/mocks/browser')
+    return handleMockRequest(request)
+  }
+  if (GAP_MOCKS) {
+    const { handleGapRequest } = await import('@/mocks/browser')
+    return handleGapRequest(request)
+  }
+  return undefined
+}
+
+export function apiUrl(path: string, query?: Record<string, QueryValue>): URL {
+  const url = new URL(`${window.location.origin}/api${path}`)
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null && value !== '') {
+      url.searchParams.set(key, String(value))
+    }
+  }
+  return url
+}
+
+function isApiError(value: unknown): value is ApiError {
+  const v = value as Partial<ApiError> | null
+  return (
+    !!v && typeof v === 'object' && typeof v.status === 'number' && typeof v.message === 'string'
+  )
+}
+
+async function readApiError(response: Response): Promise<ApiError | null> {
+  try {
+    const body: unknown = await response.json()
+    if (!isApiError(body)) return null
+    return { ...body, details: Array.isArray(body.details) ? body.details : [] }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Calls `/api<path>`: bearer auth, JSON in/out, `undefined` for 204/empty bodies,
+ * {@link ApiRequestError} for non-2xx (401 also ends the session).
+ */
+export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  const { method = 'GET', body, query, signal, auth = true } = options
+  const headers = new Headers({ Accept: 'application/json' })
+  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  const session = auth ? loadSession() : null
+  if (session) headers.set('Authorization', `Bearer ${session.accessToken}`)
+
+  const request = new Request(apiUrl(path, query), {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  })
+
+  let response: Response
+  try {
+    response = (await resolveInPage(request.clone())) ?? (await fetch(request))
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new NetworkError(error)
+  }
+
+  if (!response.ok) {
+    const apiError = await readApiError(response)
+    if (response.status === 401 && auth) expireSession()
+    throw new ApiRequestError(response.status, apiError, `HTTP ${response.status}`)
+  }
+
+  if (response.status === 204) return undefined as T
+  const text = await response.text()
+  return (text ? JSON.parse(text) : undefined) as T
+}

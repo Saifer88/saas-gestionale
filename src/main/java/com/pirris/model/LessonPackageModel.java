@@ -28,6 +28,11 @@ public class LessonPackageModel extends TenantModel {
     @Column(name = "client_id", nullable = false)
     public UUID clientId;
 
+    /** Training service this package pays for: usable only on sessions of the same service. */
+    @NotNull
+    @Column(name = "service_id", nullable = false)
+    public UUID serviceId;
+
     @Column(name = "purchased_on", nullable = false)
     public LocalDateTime purchasedOn;
 

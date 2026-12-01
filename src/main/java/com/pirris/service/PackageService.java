@@ -20,7 +20,8 @@ import jakarta.inject.Inject;
  * Derived package accounting: credits are never stored. Used credits are the
  * participants carrying the package whose session is completed; remaining
  * credits are {@code capacity − used} (not clamped, so an overdraft shows as a
- * negative number). Also owns the expiry rule used at booking time.
+ * negative number). Also owns the booking-time rules: expiry and the package
+ * service matching the session service.
  */
 @ApplicationScoped
 public class PackageService {
@@ -68,6 +69,18 @@ public class PackageService {
     public void checkBookable(LessonPackageModel lessonPackage, LocalDateTime sessionStart) {
         if (isExpired(lessonPackage, sessionStart)) {
             throw new BusinessRuleException("Il pacchetto è scaduto.");
+        }
+    }
+
+    /**
+     * Rejects (400) using a package on a session of another service: a package
+     * pays only for sessions whose service equals its own, so a session without
+     * a service cannot use any package. Whether the service is archived does not
+     * matter (packages already bought stay usable).
+     */
+    public static void checkServiceMatch(LessonPackageModel lessonPackage, UUID sessionServiceId) {
+        if (!lessonPackage.serviceId.equals(sessionServiceId)) {
+            throw new BusinessRuleException("Il pacchetto non è valido per il servizio della sessione.");
         }
     }
 }
