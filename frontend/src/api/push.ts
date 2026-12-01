@@ -5,22 +5,22 @@ export const pushKeys = {
   vapidKey: ['push', 'vapid-public-key'] as const,
 }
 
-/** GAP `GET /api/push/vapid-public-key`. */
+/** `GET /api/push/vapid-public-key` → `{publicKey, testEnabled}` (503 when push is not configured). */
 export function getVapidPublicKey(signal?: AbortSignal): Promise<VapidPublicKey> {
   return apiFetch<VapidPublicKey>('/push/vapid-public-key', { signal })
 }
 
-/** GAP `POST /api/push/subscriptions` → 201. */
+/** `POST /api/push/subscriptions` → 201 (upsert by endpoint; rebinds it to the caller). */
 export function subscribePush(subscription: PushSubscriptionDraft): Promise<void> {
   return apiFetch<undefined>('/push/subscriptions', { method: 'POST', body: subscription })
 }
 
-/** GAP `DELETE /api/push/subscriptions` `{endpoint}` → 204. */
+/** `DELETE /api/push/subscriptions` `{endpoint}` → 204 (only the caller's own row). */
 export function unsubscribePush(endpoint: string): Promise<void> {
   return apiFetch<undefined>('/push/subscriptions', { method: 'DELETE', body: { endpoint } })
 }
 
-/** GAP, dev only: `POST /api/push/test` `{type}` → the payload a real push would carry. */
+/** `POST /api/push/test` `{type}` → the payload a real push carries (404 unless `testEnabled`). */
 export function sendTestPush(type: string): Promise<PushPayload> {
   return apiFetch<PushPayload>('/push/test', { method: 'POST', body: { type } })
 }

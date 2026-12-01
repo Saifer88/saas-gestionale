@@ -46,7 +46,7 @@ function candidate(session: SessionDetail): ConflictCandidate {
   return { id: session.id, start: session.startDate, end: endOf(session), status: session.status }
 }
 
-/** GAP `GET /api/agenda/sessions?clientId=`: every session of the client, newest first. */
+/** `GET /api/agenda/sessions?clientId=`: every session of the client, newest first. */
 function useClientSessions(clientId: Uuid) {
   const filter: SessionListFilter = { clientId }
   return useQuery({

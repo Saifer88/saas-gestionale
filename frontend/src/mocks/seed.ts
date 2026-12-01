@@ -949,7 +949,7 @@ export function createSeed(now: Date = new Date()): MockDb {
     ...business(now),
     notificationPreferences: {
       lessonStart: { enabled: true, minutesBefore: 15 },
-      dailySummary: { enabled: true, time: '07:30' },
+      dailySummary: { enabled: true, time: '07:30', includeAmount: true },
     },
     pushSubscriptions: [],
     password: null,

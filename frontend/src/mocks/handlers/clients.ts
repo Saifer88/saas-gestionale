@@ -63,7 +63,7 @@ const STRING_FIELDS: StringField[] = [
 /**
  * Applies a draft like the finished backend would. Mirrors `ClientMapper.applyDraft` for
  * strings (null/absent = unchanged), but also honours preferences, `joinedOn` and clearing
- * `birthDate` with null (all GAPs on the real backend).
+ * `birthDate` with null (the backend does the same).
  */
 function applyDraft(client: MockClient, draft: Partial<ClientDraft>) {
   client.firstName = String(draft.firstName).trim()

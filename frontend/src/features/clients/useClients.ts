@@ -18,7 +18,7 @@ import type { ClientFilter } from './domain/search'
 /**
  * The whole anagrafica (`status=all`): the Attivi/Archiviati/Tutti filter and the search run
  * client-side (Swift `ClientSearch`), so switching filter is instant and the duplicate check
- * sees archived clients too. `status` is a GAP: the real backend returns active clients only.
+ * sees archived clients too.
  */
 export const allClientsQuery = {
   queryKey: clientKeys.list('all'),

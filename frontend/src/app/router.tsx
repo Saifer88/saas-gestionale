@@ -9,6 +9,7 @@ import { CourseDetailPage } from '@/features/courses/CourseDetailPage'
 import { CoursesIndex, CoursesLayout } from '@/features/courses/CoursesLayout'
 import { ExpensesPage } from '@/features/expenses/ExpensesPage'
 import { PackageDetailPage } from '@/features/packages/PackageDetailPage'
+import { OverviewPage } from '@/features/overview/OverviewPage'
 import { PackagesIndex, PackagesLayout } from '@/features/packages/PackagesLayout'
 import { ServicesPage } from '@/features/services/ServicesPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
     errorElement: <RouteError />,
     children: [
       { index: true, element: <Navigate to={DEFAULT_PATH} replace /> },
+      { path: 'panoramica', element: <OverviewPage /> },
       { path: 'agenda', element: <AgendaPage /> },
       {
         path: 'clienti',

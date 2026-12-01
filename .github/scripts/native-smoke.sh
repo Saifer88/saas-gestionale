@@ -2,7 +2,10 @@
 # Smoke test of the native image against a PostgreSQL container.
 # Usage: .github/scripts/native-smoke.sh <image-ref>
 # Checks: /q/health/ready 200, login 200 with an env-provided JWT key,
-# GET /api/overview 200 with the token, /q/swagger-ui/ 404 (disabled in prod).
+# GET /api/overview 200 with the token, /q/swagger-ui/ 404 (disabled in prod),
+# Web Push in native mode: boot self-check logged OK, VAPID key 200, device
+# subscription 201 and POST /api/push/test 200 (encrypts and signs for real;
+# FCM rejects the fake token: the outcome is only logged, the row is removed on 404/410).
 set -euo pipefail
 
 IMAGE="${1:?usage: native-smoke.sh <image-ref>}"
@@ -45,12 +48,23 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$KEYDIR/jwt.k
 openssl pkey -in "$KEYDIR/jwt.key" -pubout -out "$KEYDIR/jwt.pub"
 JWT_PRIVATE_KEY="$(grep -v -- ----- "$KEYDIR/jwt.key" | tr -d '\n')"
 JWT_PUBLIC_KEY="$(grep -v -- ----- "$KEYDIR/jwt.pub" | tr -d '\n')"
+# Throwaway VAPID pair (raw P-256, base64url) and a fake device key for the push test.
+b64url() { xxd -r -p | base64 | tr '+/' '-_' | tr -d '=\n'; }
+p256_hex() { openssl ecparam -name prime256v1 -genkey -noout 2>/dev/null | openssl ec -outform DER 2>/dev/null | xxd -p | tr -d '\n'; }
+VAPID_HEX="$(p256_hex)"
+VAPID_PRIVATE_KEY="$(echo "${VAPID_HEX:14:64}" | b64url)"
+VAPID_PUBLIC_KEY="$(echo "${VAPID_HEX##*034200}" | b64url)"
+DEVICE_HEX="$(p256_hex)"
+DEVICE_P256DH="$(echo "${DEVICE_HEX##*034200}" | b64url)"
+DEVICE_AUTH="$(openssl rand -hex 16 | b64url)"
 
 docker run -d --name "$APP" --network "$NET" -p 8080:8080 \
   -e DB_URL=jdbc:postgresql://"$DB":5432/gestionale \
   -e DB_USER=gestionale -e DB_PASSWORD=smoke \
   -e CORS_ORIGINS=http://localhost \
   -e JWT_PRIVATE_KEY="$JWT_PRIVATE_KEY" -e JWT_PUBLIC_KEY="$JWT_PUBLIC_KEY" \
+  -e VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" -e VAPID_PRIVATE_KEY="$VAPID_PRIVATE_KEY" \
+  -e VAPID_SUBJECT=mailto:smoke@example.com -e PUSH_TEST_ENDPOINT=true \
   "$IMAGE" >/dev/null
 
 ready=""
@@ -90,5 +104,20 @@ echo "overview: 200"
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/q/swagger-ui/")"
 [ "$code" = "404" ] || fail "/q/swagger-ui/ returned $code, expected 404 in prod"
 echo "swagger-ui: 404"
+docker logs "$APP" 2>&1 | grep -q "Web Push self-check OK" || fail "Web Push self-check not OK in native mode"
+echo "push self-check: OK"
+code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$BASE/api/push/vapid-public-key")"
+[ "$code" = "200" ] || fail "GET /api/push/vapid-public-key returned $code"
+code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/push/subscriptions" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d "{\"endpoint\":\"https://fcm.googleapis.com/fcm/send/smoke-invalid-token\",\"keys\":{\"p256dh\":\"$DEVICE_P256DH\",\"auth\":\"$DEVICE_AUTH\"}}")"
+[ "$code" = "201" ] || fail "POST /api/push/subscriptions returned $code"
+code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/push/test" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"type":"dailySummary"}')"
+[ "$code" = "200" ] || fail "POST /api/push/test returned $code"
+if docker logs "$APP" 2>&1 | grep -E "NoSuchAlgorithm|NoSuchProvider|Push to .* failed: .*(Security|Crypto|Algorithm)" >&2; then
+  fail "Web Push crypto error in native mode"
+fi
+echo "push: key 200, subscribe 201, test 200"
 
 echo "SMOKE OK"

@@ -34,12 +34,13 @@ import jakarta.ws.rs.core.Response;
 public interface ClientResource {
 
     /**
-     * Active clients, or search results when {@code q} is present.
+     * Clients filtered by archive state, or search results when {@code q} is present.
      *
-     * @param q optional case-insensitive term matched over name, phone and email
+     * @param q      optional case-insensitive term matched over name, phone and email
+     * @param status {@code active} (default), {@code archived} or {@code all}; anything else is 400
      */
     @GET
-    List<ClientSummaryDto> list(@RestQuery("q") String q);
+    List<ClientSummaryDto> list(@RestQuery("q") String q, @RestQuery("status") String status);
 
     /** Full profile of one client. */
     @GET
@@ -63,5 +64,6 @@ public interface ClientResource {
     /** Restores an archived client; responds 204. */
     @POST
     @Path("/{id}/restore")
+    @Consumes(MediaType.WILDCARD)
     Response restore(@RestPath UUID id);
 }

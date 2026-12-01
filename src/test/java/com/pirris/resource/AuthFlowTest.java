@@ -53,7 +53,49 @@ class AuthFlowTest {
         String login = "{\"email\":\"nobody@studio.test\",\"password\":\"wrong\"}";
         given().contentType(ContentType.JSON).body(login)
                 .when().post("/api/auth/login")
-                .then().statusCode(401);
+                .then().statusCode(401)
+                .body("status", org.hamcrest.Matchers.is(401))
+                .body("message", org.hamcrest.Matchers.is("Credenziali non valide."));
+    }
+
+    @Test
+    @TestSecurity(user = "root", roles = "admin")
+    void wrongCurrentPasswordAndDuplicateEmailAre400WithApiError() {
+        String email = "pwd+" + System.nanoTime() + "@studio.test";
+        String register = """
+                {"studioName":"Studio Pwd","email":"%s","password":"secret-password",
+                 "displayName":"Pwd","role":"user"}""".formatted(email);
+        given().contentType(ContentType.JSON).body(register)
+                .when().post("/api/admin/accounts")
+                .then().statusCode(201);
+        given().contentType(ContentType.JSON).body(register)
+                .when().post("/api/admin/accounts")
+                .then().statusCode(400)
+                .body("status", org.hamcrest.Matchers.is(400))
+                .body("message", org.hamcrest.Matchers.is("Esiste già un account con questa email."));
+    }
+
+    @Test
+    void changePasswordWithWrongCurrentIs400WithApiError() {
+        String email = "chg+" + System.nanoTime() + "@studio.test";
+        String token = io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().call(() -> {
+            com.pirris.model.StudioModel studio = new com.pirris.model.StudioModel();
+            studio.name = "Studio Chg";
+            studio.persist();
+            com.pirris.model.AccountModel account = new com.pirris.model.AccountModel();
+            account.studioId = studio.id;
+            account.email = email;
+            account.passwordHash = io.quarkus.elytron.security.common.BcryptUtil.bcryptHash("secret-password");
+            account.displayName = "Chg";
+            account.persist();
+            return com.pirris.support.TestTokens.token(studio.id.toString(), account.id.toString());
+        });
+        given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
+                .body("{\"currentPassword\":\"wrong-password\",\"newPassword\":\"another-password\"}")
+                .when().post("/api/auth/change-password")
+                .then().statusCode(400)
+                .body("status", org.hamcrest.Matchers.is(400))
+                .body("message", org.hamcrest.Matchers.is("La password attuale non è corretta."));
     }
 
     @Test

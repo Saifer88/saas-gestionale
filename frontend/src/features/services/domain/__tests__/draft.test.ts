@@ -1,9 +1,9 @@
 import type { ServiceRate, TrainingService } from '@/api/types'
 import {
+  buildServiceDraft,
   formValues,
   newRate,
   orderedRates,
-  planSave,
   removeRate,
   restoreRate,
   sameValues,
@@ -19,6 +19,7 @@ function rate(id: string, overrides: Partial<ServiceRate> = {}): ServiceRate {
     name: `Tariffa ${id}`,
     priceCents: 1000,
     durationMinutes: 60,
+    sortOrder: 0,
     archived: false,
     ...overrides,
   }
@@ -79,7 +80,7 @@ describe('formValues', () => {
 })
 
 describe('orderedRates', () => {
-  it('uses sortOrder when present and keeps the server order otherwise', () => {
+  it('orders by sortOrder and keeps the server order on ties', () => {
     expect(
       orderedRates([rate('x', { sortOrder: 2 }), rate('y', { sortOrder: 0 })]).map((r) => r.id),
     ).toEqual(['y', 'x'])
@@ -90,7 +91,6 @@ describe('orderedRates', () => {
     ).toEqual(['p', 'q'])
   })
 })
-
 describe('editing helpers', () => {
   it('rates that followed the service duration keep following it', () => {
     const values = formValues(service(), 'Standard')
@@ -175,46 +175,42 @@ describe('validateService (Swift saveService checks)', () => {
   })
 })
 
-describe('planSave', () => {
-  it('creates the service and then each rate with sortOrder = position', () => {
+describe('buildServiceDraft', () => {
+  it('a new service lists every rate with sortOrder = position and no id', () => {
     const values = { ...withServiceDuration(formValues(undefined, 'Standard'), 75), name: ' Yoga ' }
     const second = newRate('Coppia', 75)
     values.rates = [
       { ...values.rates[0]!, price: '20' },
       { ...second, price: '35,50', durationMinutes: 90 },
     ]
-    const plan = planSave(undefined, values, valid(values))
-    expect(plan).toEqual([
-      {
-        kind: 'createService',
-        draft: { name: 'Yoga', description: '', durationMinutes: 75, colorHex: '' },
-      },
-      {
-        kind: 'createRate',
-        key: values.rates[0]?.key,
-        draft: { name: 'Standard', priceCents: 2000, durationMinutes: 75, sortOrder: 0 },
-      },
-      {
-        kind: 'createRate',
-        key: second.key,
-        draft: { name: 'Coppia', priceCents: 3550, durationMinutes: 90, sortOrder: 1 },
-      },
-    ])
+    expect(buildServiceDraft(undefined, values, valid(values))).toEqual({
+      name: 'Yoga',
+      description: '',
+      durationMinutes: 75,
+      colorHex: '',
+      rates: [
+        { name: 'Standard', priceCents: 2000, durationMinutes: 75, sortOrder: 0 },
+        { name: 'Coppia', priceCents: 3550, durationMinutes: 90, sortOrder: 1 },
+      ],
+    })
   })
 
-  it('sends nothing when nothing changed', () => {
+  it('keeps description and colour and sends the saved ids of unchanged rates', () => {
     const original = service()
     const values = formValues(original, 'Standard')
-    expect(planSave(original, values, valid(values))).toEqual([])
+    expect(buildServiceDraft(original, values, valid(values))).toEqual({
+      name: 'Pilates',
+      description: 'Matwork',
+      durationMinutes: 60,
+      colorHex: '#178F86',
+      rates: [
+        { id: 'a', name: 'Gruppo', priceCents: 1500, durationMinutes: 60, sortOrder: 0 },
+        { id: 'b', name: 'Individuale', priceCents: 4500, durationMinutes: 60, sortOrder: 1 },
+      ],
+    })
   })
 
-  it('without sortOrder (real backend) the current position is not a change', () => {
-    const original = service({ rates: service().rates.map(({ sortOrder: _omit, ...r }) => r) })
-    const values = formValues(original, 'Standard')
-    expect(planSave(original, values, valid(values))).toEqual([])
-  })
-
-  it('updates the service and changed rates, restores, adds and archives', () => {
+  it('edits, removes (omitted = archived), restores (listed archived id) and adds rates', () => {
     const original = service()
     let values = formValues(original, 'Standard')
     values = { ...values, name: 'Pilates matwork' }
@@ -226,33 +222,16 @@ describe('planSave', () => {
     values = restoreRate(values, 'c')
     const added = newRate(' Coppia ', 60)
     values = { ...values, rates: [...values.rates, { ...added, price: '30' }] }
-    expect(planSave(original, values, valid(values))).toEqual([
-      {
-        kind: 'updateService',
-        draft: {
-          name: 'Pilates matwork',
-          description: 'Matwork',
-          durationMinutes: 60,
-          colorHex: '#178F86',
-        },
-      },
-      { kind: 'restoreRate', rateId: 'c' },
-      {
-        kind: 'updateRate',
-        rateId: 'a',
-        draft: { name: 'Gruppo', priceCents: 1600, durationMinutes: 60, sortOrder: 0 },
-      },
-      {
-        kind: 'updateRate',
-        rateId: 'c',
-        draft: { name: 'Promo', priceCents: 1000, durationMinutes: 60, sortOrder: 1 },
-      },
-      {
-        kind: 'createRate',
-        key: added.key,
-        draft: { name: 'Coppia', priceCents: 3000, durationMinutes: 60, sortOrder: 2 },
-      },
-      { kind: 'archiveRate', rateId: 'b' },
-    ])
+    expect(buildServiceDraft(original, values, valid(values))).toEqual({
+      name: 'Pilates matwork',
+      description: 'Matwork',
+      durationMinutes: 60,
+      colorHex: '#178F86',
+      rates: [
+        { id: 'a', name: 'Gruppo', priceCents: 1600, durationMinutes: 60, sortOrder: 0 },
+        { id: 'c', name: 'Promo', priceCents: 1000, durationMinutes: 60, sortOrder: 1 },
+        { name: 'Coppia', priceCents: 3000, durationMinutes: 60, sortOrder: 2 },
+      ],
+    })
   })
 })

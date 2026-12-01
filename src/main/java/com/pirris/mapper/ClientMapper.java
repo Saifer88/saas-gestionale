@@ -34,9 +34,11 @@ public interface ClientMapper {
     // ---- draft -> entity (writes) ----
 
     /**
-     * Applies the editable fields of a draft onto an existing client. Scheduling
-     * preferences, identity and audit columns, {@code joinedOn} and the archived
-     * flag are left untouched (owned elsewhere). Null string fields on the draft
+     * Applies the editable fields of a draft onto an existing client, including
+     * the configured service/rate preference and the birth date ({@code null}
+     * clears these three). The appointment snapshot (package, time, duration,
+     * price), identity and audit columns, {@code joinedOn} (set by the service)
+     * and the archived flag are left untouched. Other null fields on the draft
      * are ignored, preserving the entity's non-null defaults.
      */
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
@@ -46,8 +48,12 @@ public interface ClientMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "joinedOn", ignore = true)
     @Mapping(target = "archived", ignore = true)
-    @Mapping(target = "preferredServiceId", ignore = true)
-    @Mapping(target = "preferredRateId", ignore = true)
+    @Mapping(target = "preferredServiceId", source = "preferredServiceId",
+            nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    @Mapping(target = "preferredRateId", source = "preferredRateId",
+            nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
+    @Mapping(target = "birthDate", source = "birthDate",
+            nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "preferredPackageId", ignore = true)
     @Mapping(target = "preferredTime", ignore = true)
     @Mapping(target = "preferredDurationMinutes", ignore = true)

@@ -36,7 +36,7 @@ export function usePackage(id: Uuid | undefined) {
   })
 }
 
-/** GAP `GET /api/agenda/sessions?packageId=`: uses (completed) and bookings of a package. */
+/** `GET /api/agenda/sessions?packageId=`: uses (completed) and bookings of a package. */
 export function usePackageSessions(id: Uuid | undefined) {
   const filter = { packageId: id ?? '' }
   return useQuery({
@@ -66,7 +66,7 @@ export function usePurchasePackage() {
   })
 }
 
-/** GAP `PUT /api/packages/{id}`. */
+/** `PUT /api/packages/{id}`. */
 export function useUpdatePackage() {
   const queryClient = useQueryClient()
   const refresh = useRefresh()
@@ -80,7 +80,7 @@ export function useUpdatePackage() {
   })
 }
 
-/** GAP `DELETE /api/packages/{id}` (409 when used or referenced). */
+/** `DELETE /api/packages/{id}` (409 when used or referenced). */
 export function useDeletePackage() {
   const refresh = useRefresh()
   return useMutation({

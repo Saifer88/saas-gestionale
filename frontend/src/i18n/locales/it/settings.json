@@ -77,12 +77,14 @@
       "lessonStart": {
         "title": "Inizio lezione",
         "description": "Un promemoria prima di ogni appuntamento.",
-        "option": "Anticipo"
+        "option": "Anticipo",
+        "test": "Prova: inizio lezione"
       },
       "dailySummary": {
         "title": "Riepilogo della giornata",
         "description": "Gli appuntamenti del giorno, ogni mattina.",
-        "option": "Orario"
+        "option": "Orario",
+        "test": "Prova: riepilogo"
       }
     },
     "leadTime": {
@@ -96,9 +98,15 @@
     "saveError": "Impossibile salvare la preferenza. Riprova.",
     "scopeHint": "Queste preferenze valgono per tutti i dispositivi su cui hai attivato le notifiche.",
     "privacy": "Le notifiche non contengono mai nomi o dati personali dei clienti.",
-    "test": "Invia notifica di prova",
     "testSent": "Notifica di prova inviata",
-    "testError": "Impossibile inviare la notifica di prova."
+    "testError": "Impossibile inviare la notifica di prova.",
+    "testTitle": "Invia notifica di prova",
+    "toggles": {
+      "includeAmount": {
+        "label": "Incasso previsto nel testo",
+        "hint": "Il riepilogo indica l'incasso previsto della giornata. La modalità privacy dell'app non può nasconderlo: se non vuoi che compaia a schermo bloccato, disattiva questa opzione o regola le notifiche nelle impostazioni del dispositivo."
+      }
+    }
   },
   "install": {
     "sectionTitle": "App",

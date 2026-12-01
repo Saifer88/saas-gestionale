@@ -2,17 +2,11 @@
  * Service editor model: ports of Swift `ServiceDraft`, `ServiceTariffs.options` and the
  * checks of `BusinessRepository.saveService` (paola_gestionale/Sources/PaolaCore).
  *
- * The backend edits rates through their own endpoints, so {@link planSave} turns the form into
- * the ordered list of requests that brings the server to the edited state. Removing a rate
- * archives it (nothing is physically deleted).
+ * {@link buildServiceDraft} turns the form into the single atomic request (`POST/PUT
+ * /api/services` with `rates`): the service and its rates are saved in one transaction, rates
+ * not listed are archived (nothing is physically deleted) and a listed archived rate is restored.
  */
-import type {
-  ServiceRate,
-  ServiceRateDraft,
-  TrainingService,
-  TrainingServiceDraft,
-  Uuid,
-} from '@/api/types'
+import type { ServiceRate, TrainingService, TrainingServiceDraft, Uuid } from '@/api/types'
 import { editableMoney, tryParseMoney } from '@/lib/money'
 import { key } from '@/lib/text'
 
@@ -51,14 +45,11 @@ export function localRateKey(): string {
   return `new-${String(localCounter)}`
 }
 
-/**
- * Rates in list order: `sortOrder` when the server sends it (GAP), otherwise the order the
- * server returned (the real backend: by price). Stable.
- */
+/** Rates in list order (`sortOrder`; the first active one is the default). Stable. */
 export function orderedRates(rates: readonly ServiceRate[]): ServiceRate[] {
   return rates
     .map((rate, index) => ({ rate, index }))
-    .sort((a, b) => (a.rate.sortOrder ?? a.index) - (b.rate.sortOrder ?? b.index))
+    .sort((a, b) => a.rate.sortOrder - b.rate.sortOrder || a.index - b.index)
     .map(({ rate }) => rate)
 }
 
@@ -201,78 +192,32 @@ export function validateService(values: ServiceFormValues): ServiceValidation {
   return result
 }
 
-export type SaveOperation =
-  | { kind: 'createService'; draft: TrainingServiceDraft }
-  | { kind: 'updateService'; draft: TrainingServiceDraft }
-  | { kind: 'restoreRate'; rateId: Uuid }
-  | { kind: 'updateRate'; rateId: Uuid; draft: ServiceRateDraft }
-  | { kind: 'createRate'; key: string; draft: ServiceRateDraft }
-  | { kind: 'archiveRate'; rateId: Uuid }
-
-function sameRate(original: ServiceRate, draft: ServiceRateDraft, index: number): boolean {
-  return (
-    original.name === draft.name &&
-    original.priceCents === draft.priceCents &&
-    original.durationMinutes === draft.durationMinutes &&
-    (original.sortOrder ?? index) === draft.sortOrder
-  )
-}
-
 /**
- * The requests that save `values` over `original` (undefined = new service), in order:
- * service, restored rates, changed rates, new rates, archived rates. Unchanged records are
- * not sent. `cents` comes from a valid {@link validateService} result.
+ * The request body that saves `values` (valid, see {@link validateService}) over `original`
+ * (undefined = new service): the service fields and every active rate in list order
+ * (`sortOrder` = position; `id` only for saved rates). `cents` comes from `validateService`.
  *
  * `description` and `colorHex` are not edited by the Swift app: the existing values are
  * re-sent unchanged.
  */
-export function planSave(
+export function buildServiceDraft(
   original: TrainingService | undefined,
   values: ServiceFormValues,
   cents: Record<string, number>,
-): SaveOperation[] {
-  const serviceDraft: TrainingServiceDraft = {
+): TrainingServiceDraft {
+  return {
     name: values.name.trim(),
     description: original?.description ?? '',
     durationMinutes: values.durationMinutes,
     colorHex: original?.colorHex ?? '',
-  }
-  const operations: SaveOperation[] = []
-  if (!original) {
-    operations.push({ kind: 'createService', draft: serviceDraft })
-  } else if (
-    original.name !== serviceDraft.name ||
-    original.durationMinutes !== serviceDraft.durationMinutes
-  ) {
-    operations.push({ kind: 'updateService', draft: serviceDraft })
-  }
-
-  const originals = new Map((original?.rates ?? []).map((rate) => [rate.id, rate]))
-  const restores: SaveOperation[] = []
-  const updates: SaveOperation[] = []
-  const creates: SaveOperation[] = []
-  values.rates.forEach((rate, index) => {
-    const draft: ServiceRateDraft = {
+    rates: values.rates.map((rate, index) => ({
+      ...(rate.id ? { id: rate.id } : {}),
       name: rate.name.trim(),
       priceCents: cents[rate.key] ?? 0,
       durationMinutes: rate.durationMinutes,
       sortOrder: index,
-    }
-    const saved = rate.id ? originals.get(rate.id) : undefined
-    if (!rate.id || !saved) {
-      creates.push({ kind: 'createRate', key: rate.key, draft })
-      return
-    }
-    if (saved.archived) restores.push({ kind: 'restoreRate', rateId: saved.id })
-    if (!sameRate(saved, draft, index)) {
-      updates.push({ kind: 'updateRate', rateId: saved.id, draft })
-    }
-  })
-  const archives: SaveOperation[] = values.archivedRates
-    .map((rate) => (rate.id ? originals.get(rate.id) : undefined))
-    .filter((saved): saved is ServiceRate => !!saved && !saved.archived)
-    .map((saved) => ({ kind: 'archiveRate', rateId: saved.id }))
-  return [...operations, ...restores, ...updates, ...creates, ...archives]
+    })),
+  }
 }
 
 /** Whether two form states differ (dirty check). */

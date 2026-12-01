@@ -6,8 +6,8 @@ import { activeMobileTabIndex, COMPACT_TABS_QUERY, mobileTabsFor } from './secti
 
 /**
  * Mobile/tablet navigation (< lg): 56px + safe area, sliding indicator on the active tab.
- * Agenda, Clienti, Pacchetti, Spese, Servizi. On very narrow screens (< 340px) the first four
- * plus "Altro"; the other sections are always reachable from the header menu button.
+ * Panoramica, Agenda, Clienti, Pacchetti, Spese, Servizi. On narrow screens (< 400px) the first
+ * four plus "Altro"; the other sections are always reachable from the header menu button.
  */
 export function BottomTabBar() {
   const { t } = useTranslation()

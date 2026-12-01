@@ -26,9 +26,9 @@ public interface CourseMapper {
 
     // ---- entity -> DTO (reads) ----
 
-    CourseSummaryDto toSummary(CourseModel course);
+    CourseSummaryDto toSummary(CourseModel course, int enrolledCount);
 
-    List<CourseSummaryDto> toSummaries(List<CourseModel> courses);
+
 
     CourseParticipantDto toParticipantDto(CourseParticipantModel participant);
 

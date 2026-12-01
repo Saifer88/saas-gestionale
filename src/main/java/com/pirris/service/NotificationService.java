@@ -1,0 +1,282 @@
+package com.pirris.service;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.jboss.logging.Logger;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pirris.dto.notification.PushPayloadDto;
+import com.pirris.model.AccountModel;
+import com.pirris.model.NotificationLogModel;
+import com.pirris.model.NotificationPreferenceModel;
+import com.pirris.model.PushSubscriptionModel;
+import com.pirris.model.SessionParticipantModel;
+import com.pirris.model.TrainingSessionModel;
+import com.pirris.model.enums.NotificationType;
+import com.pirris.model.enums.SessionStatus;
+import com.pirris.push.PushGateway;
+import com.pirris.push.PushResult;
+import com.pirris.push.PushTarget;
+import com.pirris.repository.NotificationLogRepository;
+import com.pirris.repository.NotificationPreferenceRepository;
+import com.pirris.repository.PushSubscriptionRepository;
+import com.pirris.repository.SessionParticipantRepository;
+import com.pirris.repository.TrainingSessionRepository;
+import com.pirris.security.TenantContext;
+
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+/**
+ * Content and selection of push notifications for the CURRENT studio (request or
+ * {@code TenantRunner} context): which notification is due for which account,
+ * the payload, and delivery. Every data access goes through tenant repositories;
+ * accounts are read with an explicit studio filter.
+ *
+ * <ul>
+ *   <li><b>Lesson start</b>: a PLANNED session is due for an account when
+ *   {@code start - minutesBefore <= now < start + 5 min} (studio local time). The
+ *   window stops a push for a lesson already over after downtime.</li>
+ *   <li><b>Daily summary</b>: due once per studio-local day from the preferred
+ *   time until 3 hours later. Lessons = sessions of the day that are PLANNED,
+ *   PROVISIONAL or COMPLETED (a group lesson counts once). Expected earnings =
+ *   sum of {@code priceCents} of participants WITHOUT a package in PLANNED or
+ *   COMPLETED sessions of the day ({@code paid} and {@code black} ignored). A day
+ *   without lessons is recorded as evaluated but nothing is sent.</li>
+ * </ul>
+ *
+ * <p>Payloads carry no client names or other personal data.</p>
+ */
+@ApplicationScoped
+public class NotificationService {
+
+    private static final Logger LOG = Logger.getLogger(NotificationService.class);
+
+    /** A lesson-start push is still sent this long after the start time. */
+    static final long GRACE_MINUTES = 5;
+    /** The daily summary is still sent this many hours after its time. */
+    static final long SUMMARY_WINDOW_HOURS = 3;
+    static final int SUMMARY_TTL_SECONDS = (int) (SUMMARY_WINDOW_HOURS * 3600);
+
+    private static final Set<SessionStatus> COUNTED = EnumSet.of(SessionStatus.PLANNED,
+            SessionStatus.PROVISIONAL, SessionStatus.COMPLETED);
+    private static final Set<SessionStatus> EARNING = EnumSet.of(SessionStatus.PLANNED,
+            SessionStatus.COMPLETED);
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Inject
+    TenantContext tenant;
+
+    @Inject
+    StudioTime studioTime;
+
+    @Inject
+    TrainingSessionRepository sessions;
+
+    @Inject
+    SessionParticipantRepository participants;
+
+    @Inject
+    PushSubscriptionRepository subscriptions;
+
+    @Inject
+    NotificationPreferenceRepository preferences;
+
+    @Inject
+    NotificationLogRepository log;
+
+    @Inject
+    PushGateway gateway;
+
+    /** Lessons and expected earnings of one day. */
+    public record DayFacts(int lessons, long expectedCents) {
+    }
+
+    // ---------------------------------------------------------------- dispatch
+
+    /**
+     * Sends everything that is due at {@code now} for the current studio. Only
+     * accounts with at least one subscription are considered.
+     */
+    public void dispatch(Instant now) {
+        UUID studioId = tenant.currentStudioId();
+        ZoneId zone = studioTime.zoneOf(studioId);
+        LocalDateTime localNow = LocalDateTime.ofInstant(now, zone);
+
+        List<AccountModel> accounts = AccountModel.list("studioId = ?1 and active = true", studioId);
+        if (accounts.isEmpty()) {
+            return;
+        }
+        List<UUID> accountIds = accounts.stream().map(a -> a.id).toList();
+        Map<UUID, List<PushSubscriptionModel>> subsByAccount = subscriptions.listByAccounts(accountIds).stream()
+                .collect(Collectors.groupingBy(s -> s.accountId));
+        if (subsByAccount.isEmpty()) {
+            return;
+        }
+        Map<UUID, NotificationPreferenceModel> prefsByAccount = preferences.listByAccounts(accountIds).stream()
+                .collect(Collectors.toMap(p -> p.accountId, Function.identity()));
+
+        // One query for every lead time (max 60 min) and the grace window.
+        List<TrainingSessionModel> upcoming = sessions.listByStatusStartingBetween(SessionStatus.PLANNED,
+                localNow.minusMinutes(GRACE_MINUTES), localNow.plusMinutes(61));
+        DayFacts facts = null;
+
+        for (AccountModel account : accounts) {
+            List<PushSubscriptionModel> subs = subsByAccount.get(account.id);
+            if (subs == null || subs.isEmpty()) {
+                continue;
+            }
+            NotificationPreferenceModel prefs = prefsByAccount.getOrDefault(account.id,
+                    NotificationPreferenceService.defaults(account.id));
+
+            if (prefs.lessonStartEnabled) {
+                for (TrainingSessionModel session : upcoming) {
+                    if (isLessonStartDue(session.startDate, localNow, prefs.lessonStartMinutesBefore)
+                            && claim(account.id, NotificationType.LESSON_START, "session:" + session.id, now)) {
+                        PushPayloadDto payload = lessonStartPayload(session.id, session.startDate.toLocalDate(),
+                                prefs.lessonStartMinutesBefore);
+                        deliver(subs, payload, Math.max(prefs.lessonStartMinutesBefore * 60, 60));
+                    }
+                }
+            }
+
+            if (prefs.dailySummaryEnabled) {
+                LocalDate day = localNow.toLocalDate();
+                if (isSummaryDue(localNow, prefs.dailySummaryTime)
+                        && claim(account.id, NotificationType.DAILY_SUMMARY, "daily:" + day, now)) {
+                    if (facts == null) {
+                        facts = dayFacts(day);
+                    }
+                    if (facts.lessons() > 0) {
+                        deliver(subs, dailySummaryPayload(day, facts, prefs.dailySummaryIncludeAmount),
+                                SUMMARY_TTL_SECONDS);
+                    }
+                }
+            }
+        }
+    }
+
+    /** {@code start - lead <= now < start + grace}. */
+    static boolean isLessonStartDue(LocalDateTime start, LocalDateTime now, int minutesBefore) {
+        return !now.isBefore(start.minusMinutes(minutesBefore)) && now.isBefore(start.plusMinutes(GRACE_MINUTES));
+    }
+
+    /** From the preferred time of the local day until {@link #SUMMARY_WINDOW_HOURS} hours later. */
+    static boolean isSummaryDue(LocalDateTime now, java.time.LocalTime time) {
+        LocalDateTime from = now.toLocalDate().atTime(time);
+        return !now.isBefore(from) && now.isBefore(from.plusHours(SUMMARY_WINDOW_HOURS));
+    }
+
+    // ----------------------------------------------------------------- content
+
+    /** Lessons and expected earnings of a studio-local day (see class doc). */
+    public DayFacts dayFacts(LocalDate day) {
+        List<TrainingSessionModel> ofDay = sessions
+                .listNotCancelledBetween(day.atStartOfDay(), day.plusDays(1).atStartOfDay()).stream()
+                .filter(s -> COUNTED.contains(s.status))
+                .toList();
+        Set<UUID> earning = ofDay.stream().filter(s -> EARNING.contains(s.status)).map(s -> s.id)
+                .collect(Collectors.toSet());
+        long cents = participants.listBySessions(earning).stream()
+                .filter(p -> p.packageId == null)
+                .mapToLong((SessionParticipantModel p) -> p.priceCents)
+                .sum();
+        return new DayFacts(ofDay.size(), cents);
+    }
+
+    public PushPayloadDto lessonStartPayload(UUID sessionId, LocalDate day, int minutesBefore) {
+        String body = minutesBefore <= 0 ? "Inizia ora." : "Inizia tra " + minutesBefore + " minuti.";
+        String url = "/agenda?vista=giorno&data=" + day + (sessionId == null ? "" : "&sessione=" + sessionId);
+        String tag = sessionId == null ? "lesson-start" : "lesson-" + sessionId;
+        return new PushPayloadDto(NotificationType.LESSON_START, "Lezione in arrivo", body, url, tag);
+    }
+
+    public PushPayloadDto dailySummaryPayload(LocalDate day, DayFacts facts, boolean includeAmount) {
+        StringBuilder body = new StringBuilder("Oggi hai ")
+                .append(facts.lessons())
+                .append(facts.lessons() == 1 ? " appuntamento" : " appuntamenti")
+                .append(" in agenda.");
+        if (includeAmount) {
+            body.append(" Incasso previsto: ").append(formatEuro(facts.expectedCents())).append('.');
+        }
+        return new PushPayloadDto(NotificationType.DAILY_SUMMARY, "Riepilogo della giornata", body.toString(),
+                "/agenda?vista=giorno&data=" + day, "daily-" + day);
+    }
+
+    /** {@code € 1.240,50} from cents; no locale data needed (native image safe). */
+    static String formatEuro(long cents) {
+        long abs = Math.abs(cents);
+        String units = String.valueOf(abs / 100);
+        StringBuilder grouped = new StringBuilder();
+        for (int i = 0; i < units.length(); i++) {
+            if (i > 0 && (units.length() - i) % 3 == 0) {
+                grouped.append('.');
+            }
+            grouped.append(units.charAt(i));
+        }
+        return (cents < 0 ? "-" : "") + "€ " + grouped + "," + String.format("%02d", abs % 100);
+    }
+
+    // ---------------------------------------------------------------- delivery
+
+    /**
+     * Records that the notification is being sent. Returns false when it was
+     * already recorded (idempotent; the unique constraint also guards two
+     * instances). Insert first, send afterwards: at most once.
+     */
+    boolean claim(UUID accountId, NotificationType type, String refKey, Instant now) {
+        try {
+            return QuarkusTransaction.requiringNew().call(() -> {
+                if (log.exists(accountId, type, refKey)) {
+                    return false;
+                }
+                NotificationLogModel row = new NotificationLogModel();
+                row.accountId = accountId;
+                row.type = type;
+                row.refKey = refKey;
+                row.sentAt = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
+                log.persistForTenant(row);
+                return true;
+            });
+        } catch (RuntimeException e) {
+            LOG.debugf("Notification %s/%s already claimed: %s", type, refKey, e.toString());
+            return false;
+        }
+    }
+
+    /** Sends the payload to every subscription; removes the ones the push service reports gone. */
+    public int deliver(List<PushSubscriptionModel> subs, PushPayloadDto payload, int ttlSeconds) {
+        byte[] bytes;
+        try {
+            bytes = JSON.writeValueAsBytes(payload);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        int delivered = 0;
+        for (PushSubscriptionModel sub : subs) {
+            PushResult result = gateway.send(new PushTarget(sub.endpoint, sub.p256dh, sub.auth), bytes,
+                    ttlSeconds);
+            if (result == PushResult.OK) {
+                delivered++;
+            } else if (result == PushResult.GONE) {
+                UUID id = sub.id;
+                QuarkusTransaction.requiringNew().run(() -> subscriptions.deleteByIdForTenant(id));
+            }
+        }
+        return delivered;
+    }
+}

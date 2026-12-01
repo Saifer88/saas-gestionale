@@ -73,8 +73,27 @@ class ResourceRegistrationSmokeTest {
     }
 
     @Test
+    void newViewEndpointsAreServed() {
+        String bearer = com.pirris.support.TestTokens.newStudioAccount().bearer();
+        given().header("Authorization", bearer).when().get("/api/notifications/preferences")
+                .then().statusCode(200);
+        given().header("Authorization", bearer).when().get("/api/push/vapid-public-key")
+                .then().statusCode(200);
+        given().header("Authorization", bearer).when().get("/api/agenda/sessions")
+                .then().statusCode(200);
+        given().header("Authorization", bearer).queryParam("status", "all").when().get("/api/clients")
+                .then().statusCode(200);
+        given().header("Authorization", bearer).when().get("/api/overview")
+                .then().statusCode(200);
+    }
+
+    @Test
     void anonymousIsRejected() {
         given().when().get("/api/expenses").then().statusCode(401);
         given().when().get("/api/report").then().statusCode(401);
+        given().when().get("/api/notifications/preferences").then().statusCode(401);
+        given().when().get("/api/push/vapid-public-key").then().statusCode(401);
+        given().when().post("/api/push/test").then().statusCode(401);
+        given().when().get("/api/agenda/sessions").then().statusCode(401);
     }
 }

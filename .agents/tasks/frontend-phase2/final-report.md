@@ -42,7 +42,7 @@ Decided in the plan:
 - The Bianco/Nero flag is per participant (backend), not per session. The card dot toggles every participant who pays directly.
 - Payment methods are CASH/CARD/TRANSFER/OTHER only, with no Stripe or PayPal.
 - The unavailability editor lives in the Agenda (Swift only displays the blocks, and edits them in Impostazioni).
-- No invoices (Contabilità is out of scope) and no "last appointment" fallback in the session proposal.
+- No invoices (Contabilità, fatture e report: rinviato su richiesta dell'utente) and no "last appointment" fallback in the session proposal.
 - Packages have a required service, which cannot change after purchase.
 
 Added while building (from the FEAT findings):

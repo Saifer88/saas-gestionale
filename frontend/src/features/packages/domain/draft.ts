@@ -218,7 +218,7 @@ export function toPurchaseDto(values: PackageFormValues): PackagePurchaseDraft {
 }
 
 /**
- * Valid values → GAP `PUT /api/packages/{id}`. The purchase keeps its time of day when the day
+ * Valid values → `PUT /api/packages/{id}`. The purchase keeps its time of day when the day
  * does not change (the history order stays the same).
  */
 export function toUpdateDto(values: PackageFormValues, pkg: LessonPackage): PackageUpdateDraft {

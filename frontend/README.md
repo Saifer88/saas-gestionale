@@ -24,8 +24,10 @@ npm run dev:backend   # backend reale su :8080 (./mvnw quarkus:dev nella root) v
 
 In modalità mock il login accetta qualsiasi email e password non vuota (pulsante
 "Usa credenziali demo"). Con `dev:backend` servono le credenziali di un account reale
-(vedi "Primo admin" nel README della root); gli endpoint che il backend non ha ancora
-restano simulati.
+(vedi "Primo admin" nel README della root). Tutti gli endpoint usati dal frontend esistono sul
+backend: con `dev:backend` nulla è simulato (`gapHandlers` è vuoto). `./dev.sh` nella root avvia
+backend e frontend insieme (chiavi VAPID generate in `config/vapid/`, `PUSH_TEST_ENDPOINT=true`);
+`./dev.sh --mock` avvia solo il frontend con tutti i mock.
 
 ## Script
 
@@ -105,25 +107,38 @@ frontend/
 
 ### Aree, route e sheet
 
-Sotto `lg` la barra in basso ha 5 tab: Agenda, Clienti, Corsi, Pacchetti, Altro (`/altro`:
-Spese, Servizi, Impostazioni). Sopra `lg` la sidebar elenca tutte le aree. La pagina
-iniziale resta `/clienti` (`DEFAULT_PATH`).
+Sotto `lg` la barra in basso ha 6 tab: Panoramica, Agenda, Clienti, Pacchetti, Spese, Servizi;
+Corsi e Impostazioni si aprono dal pulsante «Menu» nell'header (`/altro`). Sotto 400px (le
+sei etichette non ci stanno: a 375px «Panoramica» viene troncata) restano i primi quattro più
+«Altro» (`/altro`: Spese, Servizi, Corsi, Impostazioni). Sopra `lg` la sidebar elenca tutte le
+aree, Panoramica per prima. La pagina iniziale è `/panoramica` (`DEFAULT_PATH`), come l'app
+Swift che si apre sulla panoramica.
 
 Un'icona, un significato: il tab «Altro» usa i tre puntini orizzontali (`Ellipsis`, con
 etichetta); il pulsante nell'header (< `lg`, nascosto se «Altro» è già un tab) usa
 l'hamburger (`Menu`, nome accessibile «Menu») e apre `/altro`; i menu di azioni di una
 schermata (es. Agenda) usano i tre puntini verticali (`EllipsisVertical`).
 
-| Route                                 | Pagina                           | Parametri URL                                                                                                                                                                                          |
-| ------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/agenda`                             | Agenda giorno / settimana / mese | `vista=giorno\|settimana\|mese`, `data=YYYY-MM-DD`, `stato`, `q`; sheet `sessione=<id>`, `appuntamento=new\|<id>` (+ `inizio=YYYY-MM-DDTHH:mm`, `cliente`), `sposta=<id>`, `indisponibilita=new\|<id>` |
-| `/clienti`, `/clienti/:id`            | Elenco e scheda cliente          | `filtro`; sheet `editor`, `anamnesi`, `appuntamento=new` e `pacchetto=new` (azioni rapide, cliente fisso)                                                                                              |
-| `/clienti/:id/appuntamenti`           | Storico appuntamenti del cliente | `stato` (tutti gli stati, anche Annullata)                                                                                                                                                             |
-| `/pacchetti`, `/pacchetti/:id`        | Elenco e dettaglio pacchetto     | `cliente`, `disponibili=1`; sheet `pacchetto=new` (+ `tipo=lezioni\|tempo`) o `pacchetto=edit`                                                                                                         |
-| `/corsi`, `/corsi/:id`                | Elenco e dettaglio corso         | `inattivi=1`; sheet `corso=new\|edit`, `iscrizione=new`, `genera=1`                                                                                                                                    |
-| `/spese`, `/servizi`, `/impostazioni` | Fase 1                           | sheet `spesa`, `servizio`                                                                                                                                                                              |
+| Route                                 | Pagina                            | Parametri URL                                                                                                                                                                                          |
+| ------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/panoramica`                         | Panoramica (Swift `OverviewView`) | scorciatoie verso `/agenda?appuntamento=new`, `/clienti?editor=new`, `/pacchetti?pacchetto=new&tipo=lezioni`                                                                                           |
+| `/agenda`                             | Agenda giorno / settimana / mese  | `vista=giorno\|settimana\|mese`, `data=YYYY-MM-DD`, `stato`, `q`; sheet `sessione=<id>`, `appuntamento=new\|<id>` (+ `inizio=YYYY-MM-DDTHH:mm`, `cliente`), `sposta=<id>`, `indisponibilita=new\|<id>` |
+| `/clienti`, `/clienti/:id`            | Elenco e scheda cliente           | `filtro`; sheet `editor`, `anamnesi`, `appuntamento=new` e `pacchetto=new` (azioni rapide, cliente fisso)                                                                                              |
+| `/clienti/:id/appuntamenti`           | Storico appuntamenti del cliente  | `stato` (tutti gli stati, anche Annullata)                                                                                                                                                             |
+| `/pacchetti`, `/pacchetti/:id`        | Elenco e dettaglio pacchetto      | `cliente`, `disponibili=1`; sheet `pacchetto=new` (+ `tipo=lezioni\|tempo`) o `pacchetto=edit`                                                                                                         |
+| `/corsi`, `/corsi/:id`                | Elenco e dettaglio corso          | `inattivi=1`; sheet `corso=new\|edit`, `iscrizione=new`, `genera=1`                                                                                                                                    |
+| `/spese`, `/servizi`, `/impostazioni` | Fase 1                            | sheet `spesa`, `servizio`                                                                                                                                                                              |
 
 Clienti, Pacchetti e Corsi sopra `lg` sono master–detail (elenco 360px a sinistra).
+
+**Panoramica** (`src/features/overview`, `GET /api/overview?reference=<oggi>`): scorciatoie,
+appuntamenti di oggi e domani (righe verso il giorno in Agenda con il dettaglio aperto; quelli
+già terminati oggi sono attenuati), incassi (settimana, mese, anno, previsti), lezioni e clienti
+della settimana, «Da incassare» per cliente (verso la scheda). Mobile: una colonna con gli
+appuntamenti in alto; da `lg`: contatori a sinistra (2/3) e appuntamenti a destra (1/3). Tutti
+gli importi passano da `MoneyText` (modalità privacy). Rinviati con Contabilità e report (su
+richiesta dell'utente): spese attività, conversioni, utile netto/INPS/imposte, bilancio
+personale, migliori clienti, note generali.
 
 **Agenda, pagamenti**: per ogni partecipante la card (mobile) e il dettaglio mostrano quanto
 paga. Chi paga la lezione vede prezzo e chip «Pagato» (toggle con casella vuota/spuntata, nome accessibile
@@ -132,8 +147,7 @@ modificabile (derivato da `packageId`, mai scritto come `paid`). La contabilità
 diretti è un chip «Nero» / «Bianco» (`data-testid="accounting-dot"`). Sulla griglia desktop
 il blocco mostra badge in sola lettura (prezzo, Pagato/Da pagare, Nero/Bianco) e il menu
 contestuale offre «Segna come pagato/non pagato» (con un solo pagante diretto) e «Imposta
-Nero/Bianco». Con il backend reale `CalendarSlotDto` non ha `participants` (GAP): restano i
-soli nomi.
+Nero/Bianco». Se uno slot arrivasse senza `participants` restano i soli nomi.
 
 **Spese ricorrenti, fine**: una spesa ricorrente ha «Fine: Mai | Fino al» (`endDate`,
 `null` = mai). Conta il primo di ogni mese da «Attiva dal» fino a `endDate` compreso; con
@@ -177,8 +191,9 @@ dinamico solo quando `VITE_API_MOCKS=true`, quindi `npm run build` non lo contie
 - `src/mocks/handlers/<area>.ts`: un handler per endpoint (clienti, spese, servizi, agenda,
   pacchetti, corsi, notifiche, push), con la stessa validazione (400 `ApiError`), gli stessi
   messaggi e gli stessi 404/409 del backend.
-- `src/mocks/index.ts`: `handlers` (tutti) e `gapHandlers` (solo gli endpoint che il backend
-  non ha: restano attivi anche con `dev:backend`).
+- `src/mocks/index.ts`: `handlers` (tutti, usati da `./dev.sh --mock`, test ed e2e) e
+  `gapHandlers` (solo gli endpoint che il backend non ha: restano attivi anche con
+  `dev:backend`; oggi vuoto).
 - Vitest usa gli stessi handler con `msw/node` (`src/mocks/node.ts`).
 
 Tutto ciò che il backend non offre ancora è in [`BACKEND_GAPS.md`](BACKEND_GAPS.md).
@@ -201,9 +216,9 @@ male fa fallire `npm run typecheck`.
 1. `src/api/types.ts`: aggiungi il campo a `NotificationPreferences` (es. `packageEnding: { enabled: boolean; … }`).
 2. `src/features/notifications/types.ts`: aggiungi la voce a `notificationTypes` (chiave, icona,
    opzione `leadTime` o `time`) e il default in `defaultNotificationPreferences`.
-3. `src/i18n/locales/<lng>/settings.json`: `notifications.types.<chiave>.{title,description,option}`.
-4. Mock (`src/mocks/handlers/notifications.ts`) e `BACKEND_GAPS.md`: default e validazione del
-   nuovo campo; lato backend servono la preferenza e il job che invia la push.
+3. `src/i18n/locales/<lng>/settings.json`: `notifications.types.<chiave>.{title,description,option,test}`.
+4. Mock (`src/mocks/handlers/notifications.ts`): default e validazione del nuovo campo; lato
+   backend servono il campo in `NotificationPreferencesDto` e il job che invia la push.
 
 Ogni tipo ha il suo interruttore: tutte le notifiche si disattivano singolarmente, e
 l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload push è
@@ -220,13 +235,19 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
   le istruzioni al posto dell'interruttore.
 - Il permesso di notifica si chiede solo dopo un tocco dell'utente. Se è negato, Impostazioni
   spiega come riattivarlo dal browser.
-- La chiave VAPID dei mock è usa e getta (la privata non esiste): la notifica di prova
-  ("Invia notifica di prova", solo con i mock) chiede il payload a `POST /api/push/test` e la
-  mostra in locale con `registration.showNotification`. Il suo `url` porta nell'Agenda:
+- Il dispositivo si registra con `POST /api/push/subscriptions` (chiave da
+  `GET /api/push/vapid-public-key`), si ri-registra dopo ogni login (il backend lega l'endpoint
+  all'account entrato) e si cancella con `DELETE` al logout.
+- Notifica di prova: i pulsanti «Prova: inizio lezione» / «Prova: riepilogo» compaiono solo se il
+  backend risponde `testEnabled: true` (`PUSH_TEST_ENDPOINT=true`, attivo con `./dev.sh`).
+  Con il backend reale la push arriva dal push service; con i mock (chiave VAPID usa e getta)
+  il payload di `POST /api/push/test` è mostrato in locale con `registration.showNotification`.
+- Il riepilogo giornaliero può contenere l'incasso previsto: l'opzione «Incasso previsto nel
+  testo» lo toglie. La modalità privacy è locale al dispositivo e non può nasconderlo.
+- I link delle notifiche portano nell'Agenda:
   `/agenda?vista=giorno&data=<oggi>&sessione=<id>` (prossima lezione programmata di oggi) per
   "Inizio lezione", `/agenda?vista=giorno&data=<oggi>` per il riepilogo. Al tocco il service
   worker apre o mette a fuoco la finestra e ci naviga (solo percorsi dello stesso sito).
-  Le push reali richiedono le parti backend elencate in `BACKEND_GAPS.md`.
 - Le push richiedono HTTPS (o `localhost`).
 
 ## Container

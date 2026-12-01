@@ -88,7 +88,7 @@ interface PackageEditorProps {
 /**
  * Package editor sheet: Swift `PackageEditor`. `?pacchetto=new` (+ `tipo`, `cliente`)
  * registers a purchase after the "Registrare pacchetto e incasso?" confirmation;
- * `?pacchetto=edit` on `/pacchetti/:packageId` edits it (GAP PUT) or deletes it (GAP DELETE).
+ * `?pacchetto=edit` on `/pacchetti/:packageId` edits it (PUT) or deletes it (DELETE).
  */
 export function PackageEditor({ clientId: fixedClientId, onSaved }: PackageEditorProps = {}) {
   const { t } = useTranslation(['packages', 'common'])

@@ -57,6 +57,25 @@ if ! $MOCK; then
     info "Ricreo il DB H2 locale (./data/gestionale*)"
     rm -f "$ROOT"/data/gestionale.mv.db "$ROOT"/data/gestionale.trace.db
   fi
+  # Coppia VAPID locale per le notifiche push (git-ignored, generata una volta sola).
+  VAPID_ENV="$ROOT/config/vapid/vapid.env"
+  if [ ! -f "$VAPID_ENV" ]; then
+    command -v openssl >/dev/null || die "openssl non trovato (serve per generare le chiavi VAPID)"
+    info "Genero la coppia VAPID di sviluppo in config/vapid/"
+    mkdir -p "$ROOT/config/vapid"
+    vapid_hex="$(openssl ecparam -name prime256v1 -genkey -noout 2>/dev/null \
+      | openssl ec -outform DER 2>/dev/null | xxd -p | tr -d '\n')"
+    b64url() { xxd -r -p | base64 | tr '+/' '-_' | tr -d '=\n'; }
+    # DER ECPrivateKey: 30 77 02 01 01 04 20 <32 byte privata> a0 0a ... a1 44 03 42 00 <65 byte pubblica>
+    {
+      echo "VAPID_PRIVATE_KEY=$(echo "${vapid_hex:14:64}" | b64url)"
+      echo "VAPID_PUBLIC_KEY=$(echo "${vapid_hex##*034200}" | b64url)"
+      echo "VAPID_SUBJECT=mailto:dev@localhost"
+    } > "$VAPID_ENV"
+    chmod 600 "$VAPID_ENV"
+  fi
+  set -a; . "$VAPID_ENV"; set +a
+  export PUSH_TEST_ENDPOINT="${PUSH_TEST_ENDPOINT:-true}"
 fi
 
 # ---- gestione processi ------------------------------------------------------

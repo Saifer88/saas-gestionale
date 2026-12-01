@@ -8,11 +8,14 @@ import org.jboss.resteasy.reactive.RestQuery;
 
 import com.pirris.dto.lessonpackage.LessonPackageDto;
 import com.pirris.dto.lessonpackage.PackagePurchaseDraftDto;
+import com.pirris.dto.lessonpackage.PackageUpdateDraftDto;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -47,4 +50,20 @@ public interface LessonPackageResource {
     /** Purchases a package; responds 201 with the created package. */
     @POST
     Response purchase(@Valid PackagePurchaseDraftDto draft);
+
+    /**
+     * Edits a package: client, kind and service are immutable; LESSONS
+     * capacity below the used lessons is 400; TIME needs {@code expiresOn} (400).
+     */
+    @PUT
+    @Path("/{id}")
+    LessonPackageDto update(@RestPath UUID id, @Valid PackageUpdateDraftDto draft);
+
+    /**
+     * Deletes a package; 409 when lessons were used or an appointment / active
+     * course enrollment uses it. Responds 204.
+     */
+    @DELETE
+    @Path("/{id}")
+    Response delete(@RestPath UUID id);
 }

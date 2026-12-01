@@ -117,12 +117,14 @@ con Bean Validation, path) già definito per tutti gli endpoint.
         - `is_black` ignorato da saldo e incasso; `/api/payments` e `/api/overview` implementati (vedi Phase 2)
 - [x] **PackageService**: crediti residui = `capacity − partecipanti con pacchetto e sessione completata`; validazione scadenza
     - [ ] aggiornamento `preferredPackageId` del cliente all'acquisto (rimandato)
+    - [x] `PUT /packages/{id}` (cliente, tipo e servizio immutabili; capacità non sotto le lezioni usate) e `DELETE /packages/{id}` (409 se usato o referenziato); pacchetti TIME con `expiresOn` obbligatoria
 - [x] **SchedulingService**: validazione sovrapposizioni (solo per `planned`), indisponibilità, slot liberi
 - [x] **SessionService**: completamento sessione (effetti derivati, idempotente), reschedule, stati
     - `POST /agenda/sessions/{id}/complete` (senza body, idempotente: 200 anche se già completata) e `POST /agenda/sessions/{id}/reschedule {startDate, durationMinutes?}` (solo da PLANNED/PROVISIONAL, 409 su slot occupato)
     - transizioni (valide anche su `PUT /agenda/sessions/{id}`): stesso stato sempre ok; PROVISIONAL ↔ PLANNED; PROVISIONAL/PLANNED → COMPLETED/CANCELLED/NO_SHOW; COMPLETED/CANCELLED/NO_SHOW → PLANNED (riapertura); altro → 400
     - al completamento (complete, POST/PUT sessione, aggiunta/modifica partecipante su sessione completata): pacchetto scaduto all'inizio sessione o pacchetto LESSONS senza crediti residui → 400 col cliente, nulla salvato; pacchetti TIME solo scadenza
-    - [ ] snapshot preferenze cliente al salvataggio sessione (rimandato)
+    - [x] snapshot preferenze cliente alla creazione sessione (pacchetto, orario, durata, prezzo del primo partecipante; servizio/tariffa preferiti non toccati)
+    - [x] `GET /agenda/sessions?clientId&packageId&courseId&from&to&status` (filtri in AND, giorni inclusi, più recenti prima)
 - [x] **Course occurrences**: generazione occorrenze dal template corso come `training_session` (`CourseService.generateOccurrences`)
     - `POST /courses/{id}/occurrences {from, to}` (date incluse, max 26 settimane): sessioni PLANNED nel giorno del corso all'ora del template, durata/servizio dal template, partecipanti = iscritti attivi (loro pacchetto, prezzo 0); idempotente, le date saltate sono elencate in `skipped` (`ALREADY_EXISTS` = sessione del corso già a quell'ora in qualsiasi stato, `OVERLAP`, `UNAVAILABLE`); corso non attivo / intervallo non valido → 400
     - `DELETE /courses/{id}`: occorrenze PLANNED future → CANCELLED; il ripristino non le ricrea; modifiche al template non toccano le occorrenze esistenti
@@ -136,13 +138,27 @@ con Bean Validation, path) già definito per tutti gli endpoint.
 - **E3** slot liberi `GET /agenda/free-slots?date=&durationMinutes=`, orario di lavoro in config (default 07:00–21:00, passo 30 min)
 - **E4** `balanceCents` valorizzato anche nella lista clienti, con una query aggregata
 - **D4** pacchetto legato a un servizio (`lesson_package.service_id` obbligatorio): paga solo sessioni con lo stesso servizio; regola unica in `PackageService.checkServiceMatch`, applicata da `SessionService.checkPackageServices` sullo stato finale della sessione e da `CourseService` su iscrizione e cambio servizio del corso
-- **E5** `preferredPackageId` all'acquisto e snapshot preferenze al salvataggio sessione rimandati
+- **E5** `preferredPackageId` all'acquisto rimandato; snapshot preferenze alla creazione sessione fatto (fase push-overview)
 
-## Phase 4: Reporting & Export 📈
+## Phase 3b: Notifiche push, Panoramica, completamento backend ✅
+- [x] Web Push: `GET/PUT /notifications/preferences`, `GET /push/vapid-public-key`, `POST/DELETE /push/subscriptions` (upsert per endpoint, rebind al chiamante), `POST /push/test` (solo con `PUSH_TEST_ENDPOINT`)
+- [x] Scheduler (`NotificationScheduler`, 60 s) per studio via `TenantRunner`; tipi `lessonStart` e `dailySummary` (guadagno previsto = lezioni singole PLANNED/COMPLETED del giorno); `notification_log` per l'idempotenza; sottoscrizioni 404/410 eliminate
+- [x] Crittografia Web Push solo JDK (RFC 8291/8292), self-check all'avvio e nello smoke test nativo
+- [x] Fuso orario dello studio (`studio.time_zone`, default Europe/Rome) per "oggi" di Panoramica/Agenda e per lo scheduler
+- [x] Panoramica: appuntamenti di domani, durata/servizio/corso, "Da incassare" per cliente
+- [x] Clienti: filtro `status`, restore senza body, preferenze e `birthDate:null` sul PUT, `createdAt/updatedAt`
+- [x] Servizi: `sortOrder` tariffe, salvataggio atomico servizio + tariffe, nomi distinti, ultima tariffa attiva non archiviabile, durata ≤ 1440
+- [x] Corsi: `enrolledCount`, iscrizione propagata alle occorrenze future, generazione che salta i pacchetti scaduti
+- [x] Spese: commissioni automatiche (`expense:fee:`) in sola lettura; corpi `ApiError` per 401/400 di auth; body fino a 40 MB
+
+## Phase 4: Reporting & Export 📈 (⏸ rinviata su richiesta dell'utente)
+Le schermate Contabilità, fatture e Report sono fuori dalla roadmap attuale, rinviate su
+richiesta dell'utente. Gli endpoint già fatti restano disponibili ma non si estendono.
 - [x] Dashboard incassi vs spese per periodo, servito da `GET /report`
 - [x] Statistiche ore lavorate, fasce orarie, media oraria, servito da `GET /report`
 - [x] Estratto conto cliente (saldo iniziale/finale per intervallo), servito da `GET /payments/clients/{id}/statement`
-- [ ] Export CSV/PDF (documento non fiscale)
+- ⏸ Export CSV/PDF (documento non fiscale): rinviato su richiesta dell'utente
+- ⏸ Fatture (`invoice`): rinviate su richiesta dell'utente
 
 ## Phase 5: Produzione 🚀
 - [x] Autenticazione (JWT) e autorizzazione (ruoli) — vedi Phase 1b

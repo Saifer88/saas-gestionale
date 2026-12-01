@@ -23,4 +23,12 @@ public class StudioModel extends AuditedModel {
 
     @Column(name = "is_active", nullable = false)
     public boolean active = true;
+
+    /**
+     * IANA time zone of the studio. {@code LocalDateTime} columns hold the
+     * studio's local wall time; the notification scheduler needs the zone to map
+     * "now" onto them.
+     */
+    @Column(name = "time_zone", nullable = false, length = 64)
+    public String timeZone = "Europe/Rome";
 }

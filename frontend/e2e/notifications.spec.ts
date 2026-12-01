@@ -87,7 +87,12 @@ test.describe('notification settings', () => {
     await expect(device).toBeChecked()
     await expect.poll(() => mockSubscriptions(page)).toEqual([ENDPOINT])
     await expect(page.getByTestId('push-device')).toHaveAttribute('data-state', 'subscribed')
-    await expect(page.getByRole('button', { name: 'Invia notifica di prova' })).toBeVisible()
+    // The mock answers `testEnabled: true`: one test button per notification type.
+    const tests = page.getByRole('group', { name: 'Invia notifica di prova' })
+    await expect(tests.getByRole('button')).toHaveText([
+      'Prova: inizio lezione',
+      'Prova: riepilogo',
+    ])
 
     await page.reload()
     await expect(
@@ -123,7 +128,7 @@ test.describe('notification settings', () => {
     })
     await login(page, '/impostazioni')
     await page.getByRole('switch', { name: 'Notifiche su questo dispositivo' }).click()
-    await page.getByRole('button', { name: 'Invia notifica di prova' }).click()
+    await page.getByRole('button', { name: 'Prova: inizio lezione' }).click()
     await expect(page.getByText('Notifica di prova inviata')).toBeVisible()
 
     // The browser time zone (playwright.config `timezoneId`) decides "today".
@@ -157,6 +162,34 @@ test.describe('notification settings', () => {
     await expectNoA11yViolations(page)
   })
 
+  test('includeAmount toggle under the daily summary saves and survives a reload', async ({
+    page,
+  }, testInfo) => {
+    await login(page, '/impostazioni')
+    const amount = page.getByRole('switch', { name: 'Incasso previsto nel testo' })
+    await expect(amount).toBeChecked()
+    await expect(page.getByText(/La modalità privacy dell'app non può nasconderlo/)).toBeVisible()
+    await amount.click()
+    await expect(amount).not.toBeChecked()
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const raw = sessionStorage.getItem('gestionale.mockdb.v2')
+          return raw
+            ? (JSON.parse(raw) as { notificationPreferences: unknown }).notificationPreferences
+            : null
+        }),
+      )
+      .toEqual({
+        lessonStart: { enabled: true, minutesBefore: 15 },
+        dailySummary: { enabled: true, time: '07:30', includeAmount: false },
+      })
+    await page.reload()
+    await expect(page.getByRole('switch', { name: 'Incasso previsto nel testo' })).not.toBeChecked()
+    await shot(page, testInfo, 'settings-notifications-amount')
+    await expectNoA11yViolations(page)
+  })
+
   test('dailySummary off persists across a reload, lessonStart untouched', async ({ page }) => {
     await login(page, '/impostazioni')
     const summary = page.getByRole('switch', { name: 'Riepilogo della giornata' })
@@ -175,7 +208,7 @@ test.describe('notification settings', () => {
       )
       .toEqual({
         lessonStart: { enabled: true, minutesBefore: 15 },
-        dailySummary: { enabled: false, time: '07:30' },
+        dailySummary: { enabled: false, time: '07:30', includeAmount: true },
       })
 
     await page.reload()

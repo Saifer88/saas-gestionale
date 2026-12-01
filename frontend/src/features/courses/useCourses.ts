@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -54,21 +54,7 @@ export function useCourse(id: Uuid | undefined) {
   return useQuery({ ...detailQuery(id ?? ''), enabled: !!id })
 }
 
-/**
- * Active enrollments per course for the list ("2/8 iscritti"). `CourseSummaryDto` has no count:
- * one detail request per course (few courses; the detail cache is shared with the detail page).
- */
-export function useEnrollmentCounts(ids: readonly Uuid[]): Map<Uuid, number> {
-  const results = useQueries({ queries: ids.map((id) => detailQuery(id)) })
-  const counts = new Map<Uuid, number>()
-  results.forEach((result, index) => {
-    const id = ids[index]
-    if (id && result.data) counts.set(id, result.data.participants.length)
-  })
-  return counts
-}
-
-/** GAP `GET /api/agenda/sessions?courseId=&from=`: the course lessons from `from` on. */
+/** `GET /api/agenda/sessions?courseId=&from=`: the course lessons from `from` on. */
 export function useCourseSessions(courseId: Uuid | undefined, from: string) {
   const filter = { courseId: courseId ?? '', from }
   return useQuery({

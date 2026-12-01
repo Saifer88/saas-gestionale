@@ -4,6 +4,7 @@ import clients from './locales/it/clients.json'
 import common from './locales/it/common.json'
 import courses from './locales/it/courses.json'
 import expenses from './locales/it/expenses.json'
+import overview from './locales/it/overview.json'
 import packages from './locales/it/packages.json'
 import services from './locales/it/services.json'
 import settings from './locales/it/settings.json'
@@ -19,10 +20,11 @@ export const namespaces = [
   'agenda',
   'packages',
   'courses',
+  'overview',
 ] as const
 
 export const resources = {
-  it: { common, auth, clients, expenses, services, settings, agenda, packages, courses },
+  it: { common, auth, clients, expenses, services, settings, agenda, packages, courses, overview },
 } as const
 
 export type AppLanguage = keyof typeof resources

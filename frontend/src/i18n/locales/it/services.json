@@ -79,7 +79,6 @@
       "invalidPrice": "Importo non valido: usare al massimo due decimali, senza separatori delle migliaia."
     },
     "saveFailedTitle": "Salvataggio non riuscito",
-    "partialSave": "Alcune modifiche potrebbero essere già state salvate. Riprova: verranno applicate solo quelle mancanti.",
     "unavailable": "Questo servizio non è disponibile."
   }
 }

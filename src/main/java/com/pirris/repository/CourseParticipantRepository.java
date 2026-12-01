@@ -29,6 +29,19 @@ public class CourseParticipantRepository extends TenantRepository<CourseParticip
                 Map.of("cid", courseId)).list();
     }
 
+    /** Active enrollments of the given courses (one query). Empty when no course id is given. */
+    public List<CourseParticipantModel> listActiveByCourses(java.util.Collection<UUID> courseIds) {
+        if (courseIds == null || courseIds.isEmpty()) {
+            return List.of();
+        }
+        return queryForTenant("courseId in :ids and active = true", null, Map.of("ids", courseIds)).list();
+    }
+
+    /** Enrollments (active or not) paying with the package. */
+    public List<CourseParticipantModel> listByPackage(UUID packageId) {
+        return queryForTenant("packageId = :pid", null, Map.of("pid", packageId)).list();
+    }
+
     /** Number of active enrollments of one course. */
     public long countActiveByCourse(UUID courseId) {
         return queryForTenant("courseId = :cid and active = true", null,

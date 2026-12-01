@@ -10,7 +10,7 @@ function renderLogin(path = '/login') {
   return renderRoutes(
     [
       { path: '/login', element: <LoginPage /> },
-      { path: '/clienti', element: <p>Elenco clienti</p> },
+      { path: '/panoramica', element: <p>Panoramica</p> },
       { path: '/spese', element: <p>Elenco spese</p> },
     ],
     path,
@@ -48,7 +48,7 @@ describe('LoginPage', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'paola@studio.it')
     await userEvent.type(screen.getByLabelText('Password'), 'segreta123')
     await userEvent.click(screen.getByRole('button', { name: 'Accedi' }))
-    expect(await screen.findByText('Elenco clienti')).toBeInTheDocument()
+    expect(await screen.findByText('Panoramica')).toBeInTheDocument()
   })
 
   it('shows invalid credentials on 401', async () => {

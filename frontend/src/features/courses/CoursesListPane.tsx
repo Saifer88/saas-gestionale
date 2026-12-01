@@ -18,7 +18,6 @@ import {
   useCourseFilterSearch,
   useCourseLookups,
   useCourses,
-  useEnrollmentCounts,
 } from './useCourses'
 
 /** Marks detail entries opened from the list, so "back" can pop instead of pushing. */
@@ -137,7 +136,6 @@ export function CoursesListPane({ selectedId }: { selectedId?: string }) {
   const courses = useCourses(includeInactive)
   const lookups = useCourseLookups()
   const editor = useSearchParamSheet(COURSE_PARAM)
-  const counts = useEnrollmentCounts((courses.data ?? []).map((course) => course.id))
   const openNew = () => {
     editor.open('new')
   }
@@ -179,7 +177,7 @@ export function CoursesListPane({ selectedId }: { selectedId?: string }) {
           <CourseRow
             key={course.id}
             course={course}
-            enrolled={counts.get(course.id)}
+            enrolled={course.enrolledCount}
             serviceName={lookups.serviceName(course.serviceId)}
             to={`/corsi/${course.id}${filterSearch}`}
             selected={course.id === selectedId}

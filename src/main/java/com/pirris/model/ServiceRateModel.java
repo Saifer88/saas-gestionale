@@ -32,6 +32,10 @@ public class ServiceRateModel extends TenantModel {
     @Column(name = "duration_minutes", nullable = false)
     public int durationMinutes = 60;
 
+    /** Position among the rates of the service; the first one is the default. */
+    @Column(name = "sort_order", nullable = false)
+    public int sortOrder = 0;
+
     @Column(name = "is_archived", nullable = false)
     public boolean archived = false;
 }

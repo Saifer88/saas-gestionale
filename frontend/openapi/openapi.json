@@ -173,6 +173,12 @@
             "items" : {
               "$ref" : "#/components/schemas/HistoryEntry"
             }
+          },
+          "createdAt" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "updatedAt" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
           }
         }
       },
@@ -428,6 +434,10 @@
           },
           "active" : {
             "type" : "boolean"
+          },
+          "enrolledCount" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -441,6 +451,22 @@
             "$ref" : "#/components/schemas/LocalDateTime"
           }
         }
+      },
+      "DailySummary" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "time" : {
+            "type" : "string",
+            "pattern" : "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "includeAmount" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "time" ]
       },
       "Entry" : {
         "type" : "object",
@@ -663,6 +689,22 @@
           }
         }
       },
+      "Keys" : {
+        "type" : "object",
+        "required" : [ "p256dh", "auth" ],
+        "properties" : {
+          "p256dh" : {
+            "type" : "string",
+            "pattern" : "\\S",
+            "maxLength" : 255
+          },
+          "auth" : {
+            "type" : "string",
+            "pattern" : "\\S",
+            "maxLength" : 255
+          }
+        }
+      },
       "LessonPackageDto" : {
         "type" : "object",
         "properties" : {
@@ -714,6 +756,20 @@
           }
         }
       },
+      "LessonStart" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "minutesBefore" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 60,
+            "minimum" : 0
+          }
+        }
+      },
       "LocalDate" : {
         "type" : "string",
         "format" : "date",
@@ -759,6 +815,22 @@
           }
         }
       },
+      "NotificationPreferencesDto" : {
+        "type" : "object",
+        "required" : [ "lessonStart", "dailySummary" ],
+        "properties" : {
+          "lessonStart" : {
+            "$ref" : "#/components/schemas/LessonStart"
+          },
+          "dailySummary" : {
+            "$ref" : "#/components/schemas/DailySummary"
+          }
+        }
+      },
+      "NotificationType" : {
+        "type" : "string",
+        "enum" : [ "lessonStart", "dailySummary" ]
+      },
       "OccurrenceGenerationDraftDto" : {
         "type" : "object",
         "required" : [ "from", "to" ],
@@ -788,6 +860,18 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/TodayAppointment"
+            }
+          },
+          "tomorrowAppointments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TodayAppointment"
+            }
+          },
+          "unpaidByClient" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UnpaidByClient"
             }
           }
         }
@@ -839,6 +923,37 @@
           }
         }
       },
+      "PackageUpdateDraftDto" : {
+        "type" : "object",
+        "properties" : {
+          "purchasedOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0
+          },
+          "expiresOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "notes" : {
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "$ref" : "#/components/schemas/PaymentMethod"
+          },
+          "black" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "paymentMethod" ]
+      },
       "PaymentMethod" : {
         "type" : "string",
         "enum" : [ "CASH", "CARD", "TRANSFER", "OTHER" ]
@@ -867,6 +982,64 @@
           "netCents" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "PushEndpointDto" : {
+        "type" : "object",
+        "required" : [ "endpoint" ],
+        "properties" : {
+          "endpoint" : {
+            "type" : "string",
+            "pattern" : "\\S",
+            "maxLength" : 2048
+          }
+        }
+      },
+      "PushPayloadDto" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "$ref" : "#/components/schemas/NotificationType"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "tag" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PushSubscriptionDraftDto" : {
+        "type" : "object",
+        "required" : [ "endpoint", "keys" ],
+        "properties" : {
+          "endpoint" : {
+            "type" : "string",
+            "pattern" : "^https://.+",
+            "maxLength" : 2048
+          },
+          "keys" : {
+            "$ref" : "#/components/schemas/Keys"
+          },
+          "userAgent" : {
+            "type" : "string",
+            "maxLength" : 512
+          }
+        }
+      },
+      "PushTestDraftDto" : {
+        "type" : "object",
+        "required" : [ "type" ],
+        "properties" : {
+          "type" : {
+            "$ref" : "#/components/schemas/NotificationType"
           }
         }
       },
@@ -965,7 +1138,12 @@
           "durationMinutes" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 1440,
             "exclusiveMinimum" : 0
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -989,10 +1167,42 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "archived" : {
             "type" : "boolean"
           }
         }
+      },
+      "ServiceRateItemDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1440,
+            "exclusiveMinimum" : 0
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "name" ]
       },
       "SessionDetailDto" : {
         "type" : "object",
@@ -1190,6 +1400,16 @@
           "time" : {
             "$ref" : "#/components/schemas/LocalTime"
           },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "serviceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "courseId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
           "clientIds" : {
             "type" : "array",
             "items" : {
@@ -1242,10 +1462,17 @@
           "durationMinutes" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 1440,
             "exclusiveMinimum" : 0
           },
           "colorHex" : {
             "type" : "string"
+          },
+          "rates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceRateItemDto"
+            }
           }
         }
       },
@@ -1328,6 +1555,22 @@
           }
         }
       },
+      "UnpaidByClient" : {
+        "type" : "object",
+        "properties" : {
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "sessionCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "UnpaidLessonDto" : {
         "type" : "object",
         "properties" : {
@@ -1346,6 +1589,17 @@
           "priceCents" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "VapidKeyDto" : {
+        "type" : "object",
+        "properties" : {
+          "publicKey" : {
+            "type" : "string"
+          },
+          "testEnabled" : {
+            "type" : "boolean"
           }
         }
       },
@@ -1485,6 +1739,62 @@
       }
     },
     "/api/agenda/sessions" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "clientId",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "courseId",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
+          "name" : "packageId",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SessionDetailDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List Sessions",
+        "tags" : [ "Agenda Resource Impl" ]
+      },
       "post" : {
         "requestBody" : {
           "content" : {
@@ -1953,6 +2263,12 @@
       "get" : {
         "parameters" : [ {
           "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -2530,6 +2846,53 @@
         "tags" : [ "Expense Resource Impl" ]
       }
     },
+    "/api/notifications/preferences" : {
+      "put" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NotificationPreferencesDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotificationPreferencesDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update Preferences",
+        "tags" : [ "Notification Resource Impl" ]
+      },
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotificationPreferencesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Preferences",
+        "tags" : [ "Notification Resource Impl" ]
+      }
+    },
     "/api/overview" : {
       "get" : {
         "parameters" : [ {
@@ -2611,6 +2974,43 @@
       }
     },
     "/api/packages/{id}" : {
+      "put" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PackageUpdateDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LessonPackageDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Lesson Package Resource Impl" ]
+      },
       "get" : {
         "parameters" : [ {
           "name" : "id",
@@ -2633,6 +3033,28 @@
           }
         },
         "summary" : "Detail",
+        "tags" : [ "Lesson Package Resource Impl" ]
+      },
+      "delete" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Delete",
         "tags" : [ "Lesson Package Resource Impl" ]
       }
     },
@@ -2748,6 +3170,108 @@
         },
         "summary" : "Unpaid Lessons",
         "tags" : [ "Payment Resource Impl" ]
+      }
+    },
+    "/api/push/subscriptions" : {
+      "delete" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PushEndpointDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          }
+        },
+        "summary" : "Unsubscribe",
+        "tags" : [ "Push Resource Impl" ]
+      },
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PushSubscriptionDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Subscribe",
+        "tags" : [ "Push Resource Impl" ]
+      }
+    },
+    "/api/push/test" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PushTestDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PushPayloadDto"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Test",
+        "tags" : [ "Push Resource Impl" ]
+      }
+    },
+    "/api/push/vapid-public-key" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VapidKeyDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Vapid Public Key",
+        "tags" : [ "Push Resource Impl" ]
       }
     },
     "/api/report" : {

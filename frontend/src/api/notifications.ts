@@ -5,12 +5,12 @@ export const notificationKeys = {
   preferences: ['notifications', 'preferences'] as const,
 }
 
-/** GAP `GET /api/notifications/preferences` (account level). */
+/** `GET /api/notifications/preferences` (account level; defaults when never saved). */
 export function getNotificationPreferences(signal?: AbortSignal): Promise<NotificationPreferences> {
   return apiFetch<NotificationPreferences>('/notifications/preferences', { signal })
 }
 
-/** GAP `PUT /api/notifications/preferences`. */
+/** `PUT /api/notifications/preferences` (the full object). */
 export function updateNotificationPreferences(
   preferences: NotificationPreferences,
 ): Promise<NotificationPreferences> {

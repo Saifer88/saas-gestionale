@@ -31,12 +31,12 @@ export function purchasePackage(draft: PackagePurchaseDraft): Promise<LessonPack
   return apiFetch<LessonPackage>('/packages', { method: 'POST', body: draft })
 }
 
-/** GAP: `PUT /api/packages/{id}` (client, kind and service immutable; capacity ≥ used). */
+/** `PUT /api/packages/{id}` (client, kind and service immutable; capacity ≥ used). */
 export function updatePackage(id: Uuid, draft: PackageUpdateDraft): Promise<LessonPackage> {
   return apiFetch<LessonPackage>(packagePath(id), { method: 'PUT', body: draft })
 }
 
-/** GAP: `DELETE /api/packages/{id}` → 204; 409 when used or referenced. */
+/** `DELETE /api/packages/{id}` → 204; 409 when used or referenced. */
 export function deletePackage(id: Uuid): Promise<void> {
   return apiFetch<undefined>(packagePath(id), { method: 'DELETE' })
 }

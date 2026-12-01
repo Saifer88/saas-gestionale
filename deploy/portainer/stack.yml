@@ -9,6 +9,9 @@
 #   - WEB_PORT:  host port of the web frontend, distinct per stack (e.g. 8089 dev, 8088 prod)
 #   - POSTGRES_PASSWORD, CORS_ORIGINS, JWT_PRIVATE_KEY, JWT_PUBLIC_KEY:
 #     different values per environment
+#   - VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT: Web Push key pair and
+#     contact (mailto:), a different pair per environment (see stack.env.example)
+#   - PUSH_TEST_ENDPOINT: "true" only on the dev stack (POST /api/push/test)
 # Portainer prefixes volumes and networks with the stack name, so dev and prod
 # stay isolated on the same host. The "web" service (PWA + nginx) serves the
 # frontend and proxies /api to "app" on the stack network: point the external
@@ -48,6 +51,10 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required}
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?JWT_PRIVATE_KEY is required}
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?JWT_PUBLIC_KEY is required}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?VAPID_PUBLIC_KEY is required}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?VAPID_PRIVATE_KEY is required}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:?VAPID_SUBJECT is required (mailto:...)}
+      PUSH_TEST_ENDPOINT: ${PUSH_TEST_ENDPOINT:-false}
 
   web:
     image: ghcr.io/saifer88/saas-gestionale-frontend:${IMAGE_TAG:?IMAGE_TAG is required (master for dev, X.Y.Z for prod)}

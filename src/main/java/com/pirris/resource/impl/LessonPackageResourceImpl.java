@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.pirris.dto.lessonpackage.LessonPackageDto;
 import com.pirris.dto.lessonpackage.PackagePurchaseDraftDto;
+import com.pirris.dto.lessonpackage.PackageUpdateDraftDto;
 import com.pirris.resource.LessonPackageResource;
 import com.pirris.service.LessonPackageService;
 
@@ -39,5 +40,16 @@ public class LessonPackageResourceImpl implements LessonPackageResource {
     public Response purchase(PackagePurchaseDraftDto draft) {
         LessonPackageDto created = packageService.purchase(draft);
         return Response.status(Response.Status.CREATED).entity(created).build();
+    }
+
+    @Override
+    public LessonPackageDto update(UUID id, PackageUpdateDraftDto draft) {
+        return packageService.update(id, draft);
+    }
+
+    @Override
+    public Response delete(UUID id) {
+        packageService.delete(id);
+        return Response.noContent().build();
     }
 }

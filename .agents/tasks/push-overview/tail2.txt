@@ -1,0 +1,4 @@
+exit=1
+  39 failed
+  16 skipped
+  201 passed (14.4m)

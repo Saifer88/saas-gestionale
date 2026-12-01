@@ -4,6 +4,7 @@ import {
   Dumbbell,
   Ellipsis,
   Layers,
+  LayoutGrid,
   ReceiptText,
   Settings,
   Users,
@@ -15,10 +16,19 @@ export type SectionGroup = 'studio' | 'app'
 export type MobileTabId = Section['id'] | 'more'
 
 export interface Section {
-  id: 'agenda' | 'clients' | 'courses' | 'packages' | 'expenses' | 'services' | 'settings'
+  id:
+    | 'overview'
+    | 'agenda'
+    | 'clients'
+    | 'courses'
+    | 'packages'
+    | 'expenses'
+    | 'services'
+    | 'settings'
   path: string
   icon: LucideIcon
   labelKey:
+    | 'nav.overview'
     | 'nav.agenda'
     | 'nav.clients'
     | 'nav.courses'
@@ -31,6 +41,13 @@ export interface Section {
 
 /** Order = desktop sidebar order. */
 export const sections: readonly Section[] = [
+  {
+    id: 'overview',
+    path: '/panoramica',
+    icon: LayoutGrid,
+    labelKey: 'nav.overview',
+    group: 'studio',
+  },
   {
     id: 'agenda',
     path: '/agenda',
@@ -91,8 +108,12 @@ export const sectionGroups: readonly {
 ]
 
 export const MORE_PATH = '/altro'
-/** Below this width the five tabs no longer fit: the bar keeps four and "Altro" takes the rest. */
-export const COMPACT_TABS_QUERY = '(max-width: 339.98px)'
+/**
+ * Below this width the six tabs no longer fit: at 375 px the "Panoramica" label (11 px) is cut
+ * (measured in e2e), so the threshold is 400 px. Phones of 400 px and more (Pixel, iPhone Plus/Pro
+ * Max) keep six tabs; narrower ones get the first four plus "Altro" with the rest.
+ */
+export const COMPACT_TABS_QUERY = '(max-width: 399.98px)'
 export interface MobileTab {
   id: MobileTabId
   path: string
@@ -101,13 +122,14 @@ export interface MobileTab {
 }
 /** Bottom bar order (< lg): the sections shown as tabs, in this order. */
 const TAB_SECTION_IDS: readonly Section['id'][] = [
+  'overview',
   'agenda',
   'clients',
   'packages',
   'expenses',
   'services',
 ]
-/** Tabs kept when the five do not fit (the first four). */
+/** Tabs kept when the six do not fit (the first four). */
 const COMPACT_TAB_COUNT = 4
 const MORE_TAB: MobileTab = { id: 'more', path: MORE_PATH, icon: Ellipsis, labelKey: 'nav.more' }
 const sectionTab = (id: Section['id']): MobileTab => {
@@ -116,8 +138,8 @@ const sectionTab = (id: Section['id']): MobileTab => {
   return { id: section.id, path: section.path, icon: section.icon, labelKey: section.labelKey }
 }
 /**
- * Bottom tab bar (< lg). Normally Agenda, Clienti, Pacchetti, Spese, Servizi; when they do not
- * fit (`compact`) the first four plus "Altro". The other sections are reached through
+ * Bottom tab bar (< lg). Normally Panoramica, Agenda, Clienti, Pacchetti, Spese, Servizi; when
+ * they do not fit (`compact`) the first four plus "Altro". The other sections are reached through
  * {@link moreSectionsFor}.
  */
 export function mobileTabsFor(compact: boolean): readonly MobileTab[] {
@@ -130,7 +152,8 @@ export function moreSectionsFor(compact: boolean): readonly Section[] {
   const inBar = new Set(mobileTabsFor(compact).map((tab) => tab.id))
   return sections.filter((section) => !inBar.has(section.id))
 }
-export const DEFAULT_PATH = '/clienti'
+/** Landing page after login and for `/` (the Swift app opens on the overview too). */
+export const DEFAULT_PATH = '/panoramica'
 
 const owns = (path: string, pathname: string) =>
   pathname === path || pathname.startsWith(`${path}/`)

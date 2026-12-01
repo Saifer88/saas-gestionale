@@ -3,6 +3,7 @@
  * mock-only test notification. The API calls live in `src/api/push.ts`.
  */
 import { getVapidPublicKey, sendTestPush, subscribePush, unsubscribePush } from '@/api/push'
+import { apiMocksEnabled } from '@/auth/demo'
 
 /** Web Push is possible in this context (service worker + Push API + Notification API). */
 export function isPushSupported(): boolean {
@@ -139,10 +140,15 @@ export async function rebindDeviceAfterLogin(timeoutMs = 3000): Promise<void> {
   }
 }
 
-/** Mock mode only: asks `/api/push/test` for a payload and shows it as a real push would. */
+/**
+ * Asks `POST /api/push/test` for a push of `type`. The real backend delivers it through the
+ * push service to this device's subscription; the mock cannot, so there the payload it returns
+ * is shown locally the way the service worker would.
+ */
 export async function showTestNotification(type: string): Promise<void> {
   const registration = await requireRegistration()
   const payload = await sendTestPush(type)
+  if (!apiMocksEnabled) return
   await registration.showNotification(payload.title, {
     body: payload.body,
     tag: payload.tag,

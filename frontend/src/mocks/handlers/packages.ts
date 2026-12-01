@@ -1,6 +1,5 @@
 /**
- * `LessonPackageResource` (list, detail, purchase) plus the GAP edit/delete of Swift
- * `PackageEditor`. Counters are derived on every read (`derive.ts`).
+ * `LessonPackageResource` (list, detail, purchase, edit, delete: Swift `PackageEditor`). Counters are derived on every read (`derive.ts`).
  */
 import { http, HttpResponse } from 'msw'
 import type { PackagePurchaseDraft, PackageUpdateDraft } from '@/api/types'
@@ -31,6 +30,7 @@ import {
   validationError,
 } from './utils'
 
+const TIME_NEEDS_EXPIRY = 'Un pacchetto a tempo richiede una data di scadenza.'
 const POSITIVE = 'must be greater than 0'
 const POSITIVE_OR_ZERO = 'must be greater than or equal to 0'
 
@@ -116,6 +116,7 @@ export const packageHandlers = [
       const client = requireClient(db, draft.clientId)
       const service = requireService(db, draft.serviceId)
       if (service.archived) throw badRequest('Il servizio è archiviato.')
+      if (draft.kind === 'TIME' && draft.expiresOn == null) throw badRequest(TIME_NEEDS_EXPIRY)
       const pkg: MockPackage = {
         id: uuid(),
         clientId: client.id,
@@ -137,9 +138,9 @@ export const packageHandlers = [
   }),
 ]
 
-/** GAP endpoints of Pacchetti: edit and delete (mocked even against the real backend). */
-export const packageGapHandlers = [
-  // GAP: edit (Swift PackageEditor). Client, kind and service are immutable.
+/** Edit and delete of a package. */
+export const packageEditHandlers = [
+  // Edit (Swift PackageEditor). Client, kind and service are immutable.
   http.put(`${API}/packages/:id`, async ({ request, params }) => {
     await latency()
     const unauthorized = requireAuth(request)
@@ -155,6 +156,7 @@ export const packageGapHandlers = [
     if (malformed(draft)) return invalidJson()
     const result = transact((db) => {
       const pkg = requirePackage(db, params.id)
+      if (pkg.kind === 'TIME' && draft.expiresOn == null) throw badRequest(TIME_NEEDS_EXPIRY)
       if (pkg.kind === 'LESSONS' && draft.capacity != null) {
         if (draft.capacity < usedCredits(db, pkg.id)) {
           throw badRequest('Il numero di lezioni non può essere inferiore a quelle già utilizzate.')
@@ -172,7 +174,7 @@ export const packageGapHandlers = [
     return result instanceof Response ? result : HttpResponse.json(result)
   }),
 
-  // GAP: delete, only without used lessons and when nothing references the package.
+  // Delete, only without used lessons and when nothing references the package.
   http.delete(`${API}/packages/:id`, async ({ request, params }) => {
     await latency()
     const unauthorized = requireAuth(request)

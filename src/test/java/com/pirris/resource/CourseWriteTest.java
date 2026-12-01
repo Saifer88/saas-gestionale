@@ -98,7 +98,7 @@ class CourseWriteTest {
     private static String createPackage(String clientId, String packageServiceId) {
         return given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME"}
+                        {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME","expiresOn":"2099-12-31T23:59:59"}
                         """.formatted(clientId, packageServiceId))
                 .when().post("/api/packages")
                 .then().statusCode(201)
@@ -233,7 +233,7 @@ class CourseWriteTest {
         String clientId = createClient("Pacchetto");
         String packageId = given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME"}
+                        {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME","expiresOn":"2099-12-31T23:59:59"}
                         """.formatted(clientId, service()))
                 .when().post("/api/packages")
                 .then().statusCode(201)
@@ -321,7 +321,7 @@ class CourseWriteTest {
         String other = createClient("Altro");
         String packageId = given().contentType(ContentType.JSON)
                 .body("""
-                        {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME"}
+                        {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME","expiresOn":"2099-12-31T23:59:59"}
                         """.formatted(owner, service()))
                 .when().post("/api/packages")
                 .then().statusCode(201)

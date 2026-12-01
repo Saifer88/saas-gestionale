@@ -31,6 +31,9 @@ public class ExpenseService {
     @Inject
     ExpenseMapper mapper;
 
+    /** Prefix of the automatic payment-fee expenses (read-only). */
+    public static final String FEE_PREFIX = "expense:fee:";
+
     /**
      * Expenses of the studio, newest first, optionally restricted to a date
      * range. Both bounds are inclusive calendar days; either may be null.
@@ -50,6 +53,7 @@ public class ExpenseService {
     @Transactional
     public ExpenseDto create(ExpenseDraftDto draft) {
         checkEndDate(draft);
+        checkSourceKey(draft);
         ExpenseModel expense = new ExpenseModel();
         mapper.applyDraft(expense, draft);
         if (expense.kind != ExpenseKind.RECURRING) {
@@ -62,7 +66,9 @@ public class ExpenseService {
     @Transactional
     public ExpenseDto update(UUID id, ExpenseDraftDto draft) {
         ExpenseModel expense = requireExpense(id);
+        requireManual(expense);
         checkEndDate(draft);
+        checkSourceKey(draft);
         mapper.applyDraft(expense, draft);
         if (expense.kind != ExpenseKind.RECURRING) {
             expense.endDate = null;
@@ -72,9 +78,27 @@ public class ExpenseService {
     /** Deletes an expense (physical: the table has no archived flag); 404 when not in the studio. */
     @Transactional
     public void delete(UUID id) {
-        if (!expenses.deleteByIdForTenant(id)) {
-            throw NotFoundException.of("Expense", id);
+        ExpenseModel expense = requireExpense(id);
+        requireManual(expense);
+        expenses.delete(expense);
+    }
+
+    /** Automatic fees ({@code sourceKey} {@code expense:fee:...}) change only with their payment: 409. */
+    private static void requireManual(ExpenseModel expense) {
+        if (isFee(expense.sourceKey)) {
+            throw BusinessRuleException.conflict("Le commissioni automatiche non sono modificabili.");
         }
+    }
+
+    /** A client cannot create or turn an expense into an automatic fee (400). */
+    private static void checkSourceKey(ExpenseDraftDto draft) {
+        if (isFee(draft.sourceKey())) {
+            throw new BusinessRuleException("sourceKey riservata alle commissioni automatiche.");
+        }
+    }
+
+    static boolean isFee(String sourceKey) {
+        return sourceKey != null && sourceKey.startsWith(FEE_PREFIX);
     }
     /** A recurring expense cannot end before its first occurrence day (400); ignored for other kinds. */
     private static void checkEndDate(ExpenseDraftDto draft) {

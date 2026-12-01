@@ -58,7 +58,7 @@ export function getFreeSlots(
   })
 }
 
-/** GAP: `GET /api/agenda/sessions?clientId=&packageId=&courseId=&from=&to=&status=`, newest first. */
+/** `GET /api/agenda/sessions?clientId=&packageId=&courseId=&from=&to=&status=`, newest first. */
 export function listSessions(
   filter: SessionListFilter = {},
   signal?: AbortSignal,

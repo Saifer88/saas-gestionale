@@ -21,6 +21,8 @@ export interface NotificationTypeDefinition {
   key: NotificationTypeKey
   icon: LucideIcon
   option: NotificationOption
+  /** A second on/off choice shown under the option (e.g. the amount in the daily summary). */
+  toggle?: { field: 'includeAmount' }
 }
 
 export const notificationTypes: readonly NotificationTypeDefinition[] = [
@@ -33,13 +35,14 @@ export const notificationTypes: readonly NotificationTypeDefinition[] = [
     key: 'dailySummary',
     icon: CalendarDays,
     option: { kind: 'time', field: 'time' },
+    toggle: { field: 'includeAmount' },
   },
 ]
 
 /** Defaults (also what a new account gets on the backend). */
 export const defaultNotificationPreferences: NotificationPreferences = {
   lessonStart: { enabled: true, minutesBefore: 15 },
-  dailySummary: { enabled: true, time: '07:30' },
+  dailySummary: { enabled: true, time: '07:30', includeAmount: true },
 }
 
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/

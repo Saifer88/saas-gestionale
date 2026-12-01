@@ -1,0 +1,50 @@
+{
+  "title": "Panoramica",
+  "loadError": "Impossibile caricare la panoramica.",
+  "shortcuts": {
+    "label": "Scorciatoie",
+    "appointment": "Appuntamento",
+    "appointmentLabel": "Nuovo appuntamento",
+    "client": "Cliente",
+    "clientLabel": "Nuovo cliente",
+    "package": "Pacchetto",
+    "packageLabel": "Nuovo pacchetto"
+  },
+  "days": {
+    "today": "Oggi",
+    "tomorrow": "Domani",
+    "emptyToday": "Nessun appuntamento oggi.",
+    "emptyTomorrow": "Nessun appuntamento domani.",
+    "count_one": "{{count}} appuntamento",
+    "count_other": "{{count}} appuntamenti"
+  },
+  "appointment": {
+    "unknownClient": "Cliente non disponibile",
+    "noClients": "Nessun partecipante",
+    "participants_one": "{{count}} partecipante",
+    "participants_other": "{{count}} partecipanti",
+    "done": "Terminato",
+    "open": "Apri in agenda"
+  },
+  "income": {
+    "title": "Incassi",
+    "week": "Settimana",
+    "month": "Mese",
+    "year": "Anno",
+    "forecast": "Previsti",
+    "footer": "Lezioni singole completate e pacchetti acquistati nel periodo. Previsti: lezioni programmate da oggi in poi, senza pacchetto."
+  },
+  "week": {
+    "title": "Questa settimana",
+    "lessons": "Lezioni",
+    "clients": "Clienti"
+  },
+  "unpaid": {
+    "title": "Da incassare",
+    "empty": "Nessuna lezione completata da incassare.",
+    "lessons_one": "{{count}} lezione",
+    "lessons_other": "{{count}} lezioni",
+    "countLabel_one": "{{count}} cliente",
+    "countLabel_other": "{{count}} clienti"
+  }
+}

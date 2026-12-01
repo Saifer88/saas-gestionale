@@ -27,7 +27,7 @@ interface PushPayload {
 const FALLBACK = {
   title: 'Gestionale Paola',
   body: 'Hai una nuova notifica.',
-  url: '/clienti',
+  url: '/panoramica',
 }
 
 precacheAndRoute(self.__WB_MANIFEST)

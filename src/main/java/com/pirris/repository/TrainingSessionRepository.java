@@ -2,6 +2,7 @@ package com.pirris.repository;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -61,6 +62,44 @@ public class TrainingSessionRepository extends TenantRepository<TrainingSessionM
         return queryForTenant("courseId = :courseId and status = :status and startDate > :after",
                 Sort.by("startDate"),
                 Map.of("courseId", courseId, "status", status, "after", after)).list();
+    }
+
+    /**
+     * Sessions matching every given filter (each nullable = not applied), newest
+     * first. {@code clientId}/{@code packageId} match any participant of the
+     * session; {@code from}/{@code to} bound the start as {@code [from, to)}.
+     */
+    public List<TrainingSessionModel> search(UUID clientId, UUID packageId, UUID courseId,
+            LocalDateTime from, LocalDateTime to, SessionStatus status) {
+        StringBuilder hql = new StringBuilder("1 = 1");
+        Map<String, Object> params = new HashMap<>();
+        if (clientId != null) {
+            hql.append(" and id in (select p.sessionId from SessionParticipantModel p"
+                    + " where p.studioId = :sid and p.clientId = :clientId)");
+            params.put("clientId", clientId);
+        }
+        if (packageId != null) {
+            hql.append(" and id in (select p.sessionId from SessionParticipantModel p"
+                    + " where p.studioId = :sid and p.packageId = :packageId)");
+            params.put("packageId", packageId);
+        }
+        if (courseId != null) {
+            hql.append(" and courseId = :courseId");
+            params.put("courseId", courseId);
+        }
+        if (from != null) {
+            hql.append(" and startDate >= :from");
+            params.put("from", from);
+        }
+        if (to != null) {
+            hql.append(" and startDate < :to");
+            params.put("to", to);
+        }
+        if (status != null) {
+            hql.append(" and status = :status");
+            params.put("status", status);
+        }
+        return queryForTenant(hql.toString(), Sort.descending("startDate"), params).list();
     }
 
     /** Sessions with the given ids (one query). Empty when no id is given. */

@@ -1,4 +1,4 @@
-/** GAP endpoints: notification preferences (account level). */
+/** `NotificationResource`: notification preferences (account level). */
 import { http, HttpResponse } from 'msw'
 import type { NotificationPreferences } from '@/api/types'
 import { getDb, mutateDb } from '../db'
@@ -12,7 +12,13 @@ export const notificationHandlers = [
     await latency()
     const unauthorized = requireAuth(request)
     if (unauthorized) return unauthorized
-    return HttpResponse.json(getDb().notificationPreferences)
+    const stored = getDb().notificationPreferences
+    // A state saved by an older mock version has no `includeAmount`.
+    const summary: { includeAmount?: boolean } = stored.dailySummary
+    return HttpResponse.json({
+      ...stored,
+      dailySummary: { ...stored.dailySummary, includeAmount: summary.includeAmount ?? true },
+    })
   }),
 
   http.put(`${API}/notifications/preferences`, async ({ request }) => {
@@ -30,12 +36,18 @@ export const notificationHandlers = [
     })
     if (invalid) return invalid
     const { lessonStart, dailySummary } = body as NotificationPreferences
+    // Optional in the request like the backend DTO (`Boolean`, default true).
+    const sent: { includeAmount?: boolean } = dailySummary
     const preferences: NotificationPreferences = {
       lessonStart: {
         enabled: lessonStart.enabled,
         minutesBefore: lessonStart.minutesBefore,
       },
-      dailySummary: { enabled: dailySummary.enabled, time: dailySummary.time },
+      dailySummary: {
+        enabled: dailySummary.enabled,
+        time: dailySummary.time,
+        includeAmount: sent.includeAmount ?? true,
+      },
     }
     mutateDb((db) => {
       db.notificationPreferences = preferences

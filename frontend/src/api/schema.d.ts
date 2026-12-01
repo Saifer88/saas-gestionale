@@ -136,7 +136,34 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Sessions */
+        get: {
+            parameters: {
+                query?: {
+                    clientId?: components["schemas"]["UUID"];
+                    courseId?: components["schemas"]["UUID"];
+                    from?: components["schemas"]["LocalDate"];
+                    packageId?: components["schemas"]["UUID"];
+                    status?: string;
+                    to?: components["schemas"]["LocalDate"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionDetailDto"][];
+                    };
+                };
+            };
+        };
         put?: never;
         /** Create Session */
         post: {
@@ -724,6 +751,7 @@ export interface paths {
             parameters: {
                 query?: {
                     q?: string;
+                    status?: string;
                 };
                 header?: never;
                 path?: never;
@@ -1412,6 +1440,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preferences */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationPreferencesDto"];
+                    };
+                };
+            };
+        };
+        /** Update Preferences */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationPreferencesDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/overview": {
         parameters: {
             query?: never;
@@ -1549,9 +1644,64 @@ export interface paths {
                 };
             };
         };
-        put?: never;
+        /** Update */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PackageUpdateDraftDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LessonPackageDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         post?: never;
-        delete?: never;
+        /** Delete */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["UUID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1698,6 +1848,160 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["UnpaidLessonDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subscribe */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PushSubscriptionDraftDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Unsubscribe */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PushEndpointDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PushTestDraftDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PushPayloadDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/vapid-public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vapid Public Key */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VapidKeyDto"];
                     };
                 };
             };
@@ -2209,6 +2513,8 @@ export interface components {
             /** Format: int64 */
             balanceCents?: number;
             history?: components["schemas"]["HistoryEntry"][];
+            createdAt?: components["schemas"]["LocalDateTime"];
+            updatedAt?: components["schemas"]["LocalDateTime"];
         };
         ClientDraftDto: {
             firstName: string;
@@ -2297,10 +2603,17 @@ export interface components {
             location?: string;
             serviceId?: components["schemas"]["UUID"];
             active?: boolean;
+            /** Format: int32 */
+            enrolledCount?: number;
         };
         Created: {
             sessionId?: components["schemas"]["UUID"];
             startDate?: components["schemas"]["LocalDateTime"];
+        };
+        DailySummary: {
+            enabled?: boolean;
+            time: string;
+            includeAmount?: boolean;
         };
         Entry: {
             date?: components["schemas"]["LocalDateTime"];
@@ -2391,6 +2704,10 @@ export interface components {
             periods?: components["schemas"]["PeriodRow"][];
             totals?: components["schemas"]["PeriodRow"];
         };
+        Keys: {
+            p256dh: string;
+            auth: string;
+        };
         LessonPackageDto: {
             id?: components["schemas"]["UUID"];
             clientId?: components["schemas"]["UUID"];
@@ -2410,6 +2727,11 @@ export interface components {
             usedCredits?: number;
             /** Format: int32 */
             remainingCredits?: number;
+        };
+        LessonStart: {
+            enabled?: boolean;
+            /** Format: int32 */
+            minutesBefore?: number;
         };
         /**
          * Format: date
@@ -2435,6 +2757,12 @@ export interface components {
             /** Format: int64 */
             amountCents?: number;
         };
+        NotificationPreferencesDto: {
+            lessonStart: components["schemas"]["LessonStart"];
+            dailySummary: components["schemas"]["DailySummary"];
+        };
+        /** @enum {string} */
+        NotificationType: "lessonStart" | "dailySummary";
         OccurrenceGenerationDraftDto: {
             from: components["schemas"]["LocalDate"];
             to: components["schemas"]["LocalDate"];
@@ -2445,6 +2773,8 @@ export interface components {
             income?: components["schemas"]["IncomeCounters"];
             week?: components["schemas"]["WeeklyCounters"];
             todayAppointments?: components["schemas"]["TodayAppointment"][];
+            tomorrowAppointments?: components["schemas"]["TodayAppointment"][];
+            unpaidByClient?: components["schemas"]["UnpaidByClient"][];
         };
         /** @enum {string} */
         PackageKind: "LESSONS" | "TIME";
@@ -2463,6 +2793,17 @@ export interface components {
             black?: boolean;
             kind: components["schemas"]["PackageKind"];
         };
+        PackageUpdateDraftDto: {
+            purchasedOn?: components["schemas"]["LocalDateTime"];
+            /** Format: int64 */
+            priceCents?: number;
+            /** Format: int32 */
+            capacity?: number;
+            expiresOn?: components["schemas"]["LocalDateTime"];
+            notes?: string;
+            paymentMethod: components["schemas"]["PaymentMethod"];
+            black?: boolean;
+        };
         /** @enum {string} */
         PaymentMethod: "CASH" | "CARD" | "TRANSFER" | "OTHER";
         PeriodRow: {
@@ -2476,6 +2817,24 @@ export interface components {
             personalExpensesCents?: number;
             /** Format: int64 */
             netCents?: number;
+        };
+        PushEndpointDto: {
+            endpoint: string;
+        };
+        PushPayloadDto: {
+            type?: components["schemas"]["NotificationType"];
+            title?: string;
+            body?: string;
+            url?: string;
+            tag?: string;
+        };
+        PushSubscriptionDraftDto: {
+            endpoint: string;
+            keys: components["schemas"]["Keys"];
+            userAgent?: string;
+        };
+        PushTestDraftDto: {
+            type: components["schemas"]["NotificationType"];
         };
         RegisterAccountRequest: {
             studioId?: components["schemas"]["UUID"];
@@ -2509,6 +2868,8 @@ export interface components {
             priceCents?: number;
             /** Format: int32 */
             durationMinutes?: number;
+            /** Format: int32 */
+            sortOrder?: number;
         };
         ServiceRateDto: {
             id?: components["schemas"]["UUID"];
@@ -2518,7 +2879,19 @@ export interface components {
             priceCents?: number;
             /** Format: int32 */
             durationMinutes?: number;
+            /** Format: int32 */
+            sortOrder?: number;
             archived?: boolean;
+        };
+        ServiceRateItemDto: {
+            id?: components["schemas"]["UUID"];
+            name: string;
+            /** Format: int64 */
+            priceCents?: number;
+            /** Format: int32 */
+            durationMinutes?: number;
+            /** Format: int32 */
+            sortOrder?: number;
         };
         SessionDetailDto: {
             id?: components["schemas"]["UUID"];
@@ -2590,6 +2963,10 @@ export interface components {
         TodayAppointment: {
             sessionId?: components["schemas"]["UUID"];
             time?: components["schemas"]["LocalTime"];
+            /** Format: int32 */
+            durationMinutes?: number;
+            serviceId?: components["schemas"]["UUID"];
+            courseId?: components["schemas"]["UUID"];
             clientIds?: string[];
             /** Format: int64 */
             totalPriceCents?: number;
@@ -2609,6 +2986,7 @@ export interface components {
             /** Format: int32 */
             durationMinutes?: number;
             colorHex?: string;
+            rates?: components["schemas"]["ServiceRateItemDto"][];
         };
         TrainingServiceDto: {
             id?: components["schemas"]["UUID"];
@@ -2637,6 +3015,13 @@ export interface components {
             allDay?: boolean;
             notes?: string;
         };
+        UnpaidByClient: {
+            clientId?: components["schemas"]["UUID"];
+            /** Format: int32 */
+            sessionCount?: number;
+            /** Format: int64 */
+            totalCents?: number;
+        };
         UnpaidLessonDto: {
             participantId?: components["schemas"]["UUID"];
             sessionId?: components["schemas"]["UUID"];
@@ -2644,6 +3029,10 @@ export interface components {
             serviceId?: components["schemas"]["UUID"];
             /** Format: int64 */
             priceCents?: number;
+        };
+        VapidKeyDto: {
+            publicKey?: string;
+            testEnabled?: boolean;
         };
         WeeklyCounters: {
             /** Format: int32 */

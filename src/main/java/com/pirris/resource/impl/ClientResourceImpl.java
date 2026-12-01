@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.pirris.dto.ClientDraftDto;
 import com.pirris.dto.client.ClientDetailDto;
+import com.pirris.dto.client.ClientStatusFilter;
 import com.pirris.dto.client.ClientSummaryDto;
 import com.pirris.resource.ClientResource;
 import com.pirris.service.ClientService;
@@ -30,8 +31,8 @@ public class ClientResourceImpl implements ClientResource {
     ClientService clientService;
 
     @Override
-    public List<ClientSummaryDto> list(String q) {
-        return clientService.search(q);
+    public List<ClientSummaryDto> list(String q, String status) {
+        return clientService.search(q, ClientStatusFilter.parse(status));
     }
 
     @Override

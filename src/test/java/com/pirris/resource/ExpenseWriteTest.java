@@ -213,4 +213,51 @@ class ExpenseWriteTest {
         given().when().get("/api/expenses/{id}", id)
                 .then().statusCode(404);
     }
+
+    /** An automatic payment fee of this studio, inserted directly (fees are never created via the API). */
+    private static UUID fee() {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            ExpenseModel expense = new ExpenseModel();
+            expense.studioId = UUID.fromString(STUDIO);
+            expense.name = "Commissione";
+            expense.date = LocalDateTime.of(2025, 2, 1, 9, 0);
+            expense.amountCents = 35L;
+            expense.sourceKey = "expense:fee:payment-1";
+            expense.persist();
+            return expense.id;
+        });
+    }
+
+    @Test
+    void automaticFeesAreReadOnly() {
+        UUID id = fee();
+        given().contentType(ContentType.JSON).body(draft("Modificata", 1, "ONE_TIME"))
+                .when().put("/api/expenses/{id}", id)
+                .then().statusCode(409)
+                .body("status", is(409))
+                .body("message", is("Le commissioni automatiche non sono modificabili."));
+        given().when().delete("/api/expenses/{id}", id)
+                .then().statusCode(409);
+        given().when().get("/api/expenses/{id}", id)
+                .then().statusCode(200)
+                .body("name", is("Commissione"))
+                .body("amountCents", is(35));
+    }
+
+    @Test
+    void feeSourceKeyCannotBeSetByClients() {
+        String body = """
+                {"name":"Finta","date":"2025-03-01T10:00:00","amountCents":1,"kind":"ONE_TIME",
+                 "sourceKey":"expense:fee:x","personal":false}""";
+        given().contentType(ContentType.JSON).body(body)
+                .when().post("/api/expenses")
+                .then().statusCode(400);
+        String id = create(draft("Manuale", 100, "ONE_TIME"));
+        given().contentType(ContentType.JSON).body(body)
+                .when().put("/api/expenses/{id}", id)
+                .then().statusCode(400);
+        given().when().get("/api/expenses/{id}", id)
+                .then().statusCode(200)
+                .body("sourceKey", is("k"));
+    }
 }

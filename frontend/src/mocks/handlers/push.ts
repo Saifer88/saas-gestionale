@@ -1,4 +1,4 @@
-/** GAP endpoints: Web Push subscriptions and the dev-only test push. */
+/** `PushResource`: Web Push subscriptions and the test push (always enabled in the mock). */
 import { http, HttpResponse } from 'msw'
 import type { PushPayload, PushSubscriptionDraft } from '@/api/types'
 import { formatLocalDateTime, toLocalDate } from '@/lib/dates'
@@ -69,7 +69,7 @@ export const pushHandlers = [
     await latency()
     const unauthorized = requireAuth(request)
     if (unauthorized) return unauthorized
-    return HttpResponse.json({ publicKey: MOCK_VAPID_PUBLIC_KEY })
+    return HttpResponse.json({ publicKey: MOCK_VAPID_PUBLIC_KEY, testEnabled: true })
   }),
 
   http.post(`${API}/push/subscriptions`, async ({ request }) => {

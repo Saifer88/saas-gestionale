@@ -24,7 +24,8 @@ public class ServiceRateRepository extends TenantRepository<ServiceRateModel> {
     }
 
     /**
-     * Rates of the given services (one query), ordered by price; archived ones
+     * Rates of the given services (one query), ordered by {@code sortOrder}
+     * then price (the first is the default rate); archived ones
      * only on request. Empty when no service id is given.
      */
     public List<ServiceRateModel> listByServices(Collection<UUID> serviceIds, boolean includeArchived) {
@@ -32,6 +33,6 @@ public class ServiceRateRepository extends TenantRepository<ServiceRateModel> {
             return List.of();
         }
         String hql = includeArchived ? "serviceId in :ids" : "serviceId in :ids and archived = false";
-        return queryForTenant(hql, Sort.by("priceCents"), Map.of("ids", serviceIds)).list();
+        return queryForTenant(hql, Sort.by("sortOrder").and("priceCents"), Map.of("ids", serviceIds)).list();
     }
 }

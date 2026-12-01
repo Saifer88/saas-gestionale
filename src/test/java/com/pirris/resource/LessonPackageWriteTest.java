@@ -68,7 +68,7 @@ class LessonPackageWriteTest {
         String id = given().contentType(ContentType.JSON)
                 .body("""
                         {"clientId":"%s","serviceId":"%s","priceCents":25000,"capacity":8,"notes":"mensile",
-                         "paymentMethod":"CARD","black":true,"kind":"TIME"}
+                         "paymentMethod":"CARD","black":true,"kind":"TIME","expiresOn":"2099-12-31T23:59:59"}
                         """.formatted(clientId, serviceId))
                 .when().post("/api/packages")
                 .then().statusCode(201)

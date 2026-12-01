@@ -24,8 +24,8 @@ public interface OverviewResource {
     /**
      * Full overview payload.
      *
-     * @param reference optional "today" (ISO date); defaults to the server date
-     *                  when absent. Lets the client ask for its own local day.
+     * @param reference optional "today" (ISO date); defaults to today in the studio
+     *                  time zone when absent. Lets the client ask for its own local day.
      */
     @GET
     OverviewDto overview(@RestQuery LocalDate reference);

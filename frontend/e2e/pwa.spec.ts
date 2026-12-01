@@ -38,7 +38,7 @@ test.describe('PWA', () => {
       name: 'Gestionale Paola',
       short_name: 'Gestionale',
       lang: 'it',
-      start_url: '/clienti',
+      start_url: '/panoramica',
       scope: '/',
       display: 'standalone',
       background_color: '#fbf9f6',

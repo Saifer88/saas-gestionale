@@ -1,29 +1,32 @@
-import { agendaGapHandlers, agendaHandlers } from './handlers/agenda'
+import { agendaHandlers, agendaSessionListHandlers } from './handlers/agenda'
 import { authHandlers } from './handlers/auth'
 import { clientHandlers } from './handlers/clients'
 import { courseHandlers } from './handlers/courses'
 import { expenseHandlers } from './handlers/expenses'
 import { notificationHandlers } from './handlers/notifications'
-import { packageGapHandlers, packageHandlers } from './handlers/packages'
+import { overviewHandlers } from './handlers/overview'
+import { packageEditHandlers, packageHandlers } from './handlers/packages'
 import { pushHandlers } from './handlers/push'
 import { serviceHandlers } from './handlers/services'
 
-/** Endpoints the backend does not have yet (BACKEND_GAPS.md): mocked even against the real backend in dev. */
-export const gapHandlers = [
-  ...notificationHandlers,
-  ...pushHandlers,
-  ...agendaGapHandlers,
-  ...packageGapHandlers,
-]
-
-/** Every mocked endpoint: the backend contract (OpenAPI snapshot) plus the gaps. */
+/** Every mocked endpoint (`./dev.sh --mock`, tests, e2e): the backend contract (OpenAPI snapshot). */
 export const handlers = [
   ...authHandlers,
   ...clientHandlers,
   ...expenseHandlers,
   ...serviceHandlers,
   ...agendaHandlers,
+  ...agendaSessionListHandlers,
   ...packageHandlers,
+  ...packageEditHandlers,
   ...courseHandlers,
-  ...gapHandlers,
+  ...notificationHandlers,
+  ...pushHandlers,
+  ...overviewHandlers,
 ]
+
+/**
+ * Endpoints the backend does not have yet (BACKEND_GAPS.md): mocked even against the real
+ * backend in `npm run dev:backend`. Empty today: every endpoint the frontend uses exists.
+ */
+export const gapHandlers: typeof handlers = []

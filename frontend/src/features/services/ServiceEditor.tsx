@@ -30,7 +30,7 @@ import {
   type RateFormValue,
   type ServiceFormValues,
 } from './domain/draft'
-import { emptyProgress, useRestoreService, useSaveService, useServices } from './useServices'
+import { useRestoreService, useSaveService, useServices } from './useServices'
 
 const FORM_ID = 'service-editor-form'
 
@@ -55,17 +55,13 @@ export function ServiceEditor({ onArchive }: ServiceEditorProps) {
   const save = useSaveService()
   const restore = useRestoreService()
   const [dirty, setDirty] = useState(false)
-  const [submitError, setSubmitError] = useState<{ message: string; partial: boolean } | null>(null)
-  const progress = useRef(emptyProgress())
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [session, setSession] = useState(sheet.session)
   if (session !== sheet.session) {
     setSession(sheet.session)
     setDirty(false)
     setSubmitError(null)
   }
-  useEffect(() => {
-    progress.current = emptyProgress()
-  }, [sheet.session])
 
   const target = sheet.current
   const mode = target === 'new' ? 'new' : 'edit'
@@ -76,16 +72,14 @@ export function ServiceEditor({ onArchive }: ServiceEditorProps) {
   const submit = async (values: ServiceFormValues, cents: Record<string, number>) => {
     setSubmitError(null)
     try {
-      await save.mutateAsync({ original: existing, values, cents, progress: progress.current })
+      await save.mutateAsync({ original: existing, values, cents })
       setDirty(false)
       // No success toast (Swift has none): the card appearing/updating is the feedback.
       sheet.close()
     } catch (error) {
-      setSubmitError({
-        message:
-          error instanceof NetworkError ? t('common:errors.network') : t('common:errors.generic'),
-        partial: progress.current.completed > 0,
-      })
+      setSubmitError(
+        error instanceof NetworkError ? t('common:errors.network') : t('common:errors.generic'),
+      )
     }
   }
 
@@ -156,7 +150,7 @@ export function ServiceEditor({ onArchive }: ServiceEditorProps) {
 
 interface ServiceEditorFormProps {
   service: TrainingService | undefined
-  submitError: { message: string; partial: boolean } | null
+  submitError: string | null
   restoring: boolean
   onDirtyChange: (dirty: boolean) => void
   onSubmit: (values: ServiceFormValues, cents: Record<string, number>) => void
@@ -238,10 +232,7 @@ function ServiceEditorForm({
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
           <div>
             <p className="font-semibold">{t('editor.saveFailedTitle')}</p>
-            <p className="text-muted-foreground">{submitError.message}</p>
-            {submitError.partial && (
-              <p className="mt-1 text-muted-foreground">{t('editor.partialSave')}</p>
-            )}
+            <p className="text-muted-foreground">{submitError}</p>
           </div>
         </div>
       )}

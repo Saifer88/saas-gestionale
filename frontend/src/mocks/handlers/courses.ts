@@ -1,6 +1,6 @@
 /**
  * `CourseResource`: course templates, enrollments, occurrence generation; rules and messages of
- * `CourseService`. Two GAPs: an enrollment is propagated to the course's future PLANNED
+ * `CourseService`. Two rules: an enrollment is propagated to the course's future PLANNED
  * occurrences (unenroll removes it), and generation skips enrollments whose package is expired
  * at the occurrence.
  */
@@ -57,7 +57,7 @@ function transact<T>(change: (db: MockDb) => T): T | Response {
   }
 }
 
-function summary(course: MockCourse): CourseSummary {
+function summary(db: MockDb, course: MockCourse): CourseSummary {
   return {
     id: course.id,
     name: course.name,
@@ -68,6 +68,7 @@ function summary(course: MockCourse): CourseSummary {
     location: course.location,
     serviceId: course.serviceId,
     active: course.active,
+    enrolledCount: activeEnrollments(db, course.id).length,
   }
 }
 
@@ -135,7 +136,7 @@ export const courseHandlers = [
     const list = getDb()
       .courses.filter((course) => includeInactive || course.active)
       .sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime))
-      .map(summary)
+      .map((course) => summary(getDb(), course))
     return HttpResponse.json(list)
   }),
 
@@ -284,7 +285,7 @@ export const courseHandlers = [
           const pkg = enrollment.packageId
             ? db.packages.find((p) => p.id === enrollment.packageId)
             : undefined
-          // GAP: an enrollment whose package is expired at the occurrence is not added.
+          // An enrollment whose package is expired at the occurrence is not added.
           if (pkg && isExpired(pkg, startDate)) continue
           db.participants.push({
             id: uuid(),
@@ -343,7 +344,7 @@ export const courseHandlers = [
       enrollment.notes = draft.notes ?? enrollment.notes
       enrollment.active = true
       enrollment.joinedOn = draft.joinedOn ?? nowLocal()
-      // GAP: propagate to the future PLANNED occurrences where the package is still valid.
+      // Propagate to the future PLANNED occurrences where the package is still valid.
       for (const session of futurePlanned(db, course.id)) {
         if (isExpired(pkg, session.startDate)) continue
         if (db.participants.some((p) => p.sessionId === session.id && p.clientId === client.id)) {
@@ -376,7 +377,7 @@ export const courseHandlers = [
       )
       if (!enrollment) throw missing('CourseParticipant', params.participantId)
       enrollment.active = false
-      // GAP: remove the client from the course's future PLANNED occurrences.
+      // Remove the client from the course's future PLANNED occurrences.
       const future = new Set(futurePlanned(db, course.id).map((s) => s.id))
       db.participants = db.participants.filter(
         (p) => !(future.has(p.sessionId) && p.clientId === enrollment.clientId),

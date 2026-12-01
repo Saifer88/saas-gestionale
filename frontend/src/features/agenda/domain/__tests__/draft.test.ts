@@ -30,6 +30,7 @@ const personal: TrainingService = {
       name: 'Singola 60 minuti',
       priceCents: 5000,
       durationMinutes: 60,
+      sortOrder: 0,
       archived: false,
     },
     {
@@ -38,6 +39,7 @@ const personal: TrainingService = {
       name: 'Singola 45 minuti',
       priceCents: 4000,
       durationMinutes: 45,
+      sortOrder: 1,
       archived: false,
     },
   ],

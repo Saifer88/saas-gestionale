@@ -8,8 +8,8 @@ import {
   notificationKeys,
   updateNotificationPreferences,
 } from '@/api/notifications'
+import { getVapidPublicKey, pushKeys } from '@/api/push'
 import type { NotificationPreferences } from '@/api/types'
-import { apiMocksEnabled } from '@/auth/demo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -29,6 +29,7 @@ import {
   TIME_PATTERN,
   type LeadTime,
   type NotificationTypeDefinition,
+  type NotificationTypeKey,
 } from './types'
 import { usePushState, type PushState } from './usePushState'
 
@@ -51,7 +52,24 @@ function DeviceRow() {
   const descriptionId = useId()
   const Icon = stateIcon[state]
   const switchable = state === 'default' || state === 'subscribed' || state === 'error'
-  const [testing, setTesting] = useState(false)
+  const [testing, setTesting] = useState<NotificationTypeKey | null>(null)
+  // `testEnabled`: `POST /api/push/test` answers on this server (dev stacks); else no test buttons.
+  const vapid = useQuery({
+    queryKey: pushKeys.vapidKey,
+    queryFn: ({ signal }) => getVapidPublicKey(signal),
+    enabled: state === 'subscribed',
+    retry: false,
+  })
+  const testEnabled = state === 'subscribed' && vapid.data?.testEnabled === true
+  const sendTest = (type: NotificationTypeKey) => {
+    setTesting(type)
+    showTestNotification(type)
+      .then(() => toast.success(t('notifications.testSent')))
+      .catch(() => toast.error(t('notifications.testError')))
+      .finally(() => {
+        setTesting(null)
+      })
+  }
 
   const onToggle = async (checked: boolean) => {
     if (checked) {
@@ -123,25 +141,29 @@ function DeviceRow() {
           <InstallGuidance />
         </div>
       )}
-      {apiMocksEnabled && state === 'subscribed' && (
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-4 w-full sm:w-auto"
-          disabled={testing}
-          onClick={() => {
-            setTesting(true)
-            showTestNotification('lessonStart')
-              .then(() => toast.success(t('notifications.testSent')))
-              .catch(() => toast.error(t('notifications.testError')))
-              .finally(() => {
-                setTesting(false)
-              })
-          }}
+      {testEnabled && (
+        <div
+          role="group"
+          aria-label={t('notifications.testTitle')}
+          className="mt-4 flex flex-wrap gap-2"
+          data-testid="push-test"
         >
-          <Send aria-hidden="true" />
-          {t('notifications.test')}
-        </Button>
+          {notificationTypes.map(({ key }) => (
+            <Button
+              key={key}
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              disabled={testing !== null}
+              onClick={() => {
+                sendTest(key)
+              }}
+            >
+              <Send aria-hidden="true" />
+              {t(`notifications.types.${key}.test`)}
+            </Button>
+          ))}
+        </div>
       )}
     </div>
   )
@@ -195,11 +217,13 @@ function TypeRow({
   onChange: (patch: Record<string, unknown>) => void
 }) {
   const { t } = useTranslation('settings')
-  const { key, icon: Icon, option } = definition
+  const { key, icon: Icon, option, toggle } = definition
   const current = preferences[key] as { enabled: boolean } & Record<string, unknown>
   const switchId = useId()
   const optionId = useId()
   const descriptionId = useId()
+  const toggleId = useId()
+  const toggleHintId = useId()
 
   return (
     <li className="py-4 first:pt-0 last:pb-0" data-testid={`notification-type-${key}`}>
@@ -270,6 +294,28 @@ function TypeRow({
               />
             )}
           </div>
+          {toggle && (
+            <div className="flex min-h-11 items-start justify-between gap-4 pt-3 pl-13">
+              <div className="min-w-0">
+                <label htmlFor={toggleId} className="text-[0.9375rem]">
+                  {t(`notifications.toggles.${toggle.field}.label`)}
+                </label>
+                <p id={toggleHintId} className="mt-0.5 text-sm text-muted-foreground">
+                  {t(`notifications.toggles.${toggle.field}.hint`)}
+                </p>
+              </div>
+              <Switch
+                id={toggleId}
+                size="lg"
+                className="mt-0.5"
+                checked={current[toggle.field] === true}
+                aria-describedby={toggleHintId}
+                onCheckedChange={(checked) => {
+                  onChange({ [toggle.field]: checked })
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
     </li>

@@ -40,12 +40,46 @@ API su `http://localhost:8080/api`. Swagger UI su `http://localhost:8080/q/swagg
 ./dev.sh --mock      # solo frontend, tutto simulato
 ```
 Al primo avvio crea l'account `admin@example.com` / `admin` (personalizzabile con
-`DEV_EMAIL` / `DEV_PASSWORD`). Ctrl-C ferma entrambi.
+`DEV_EMAIL` / `DEV_PASSWORD`) e genera con `openssl` una coppia VAPID di sviluppo in
+`config/vapid/vapid.env` (git-ignored), esportata a Quarkus insieme a
+`PUSH_TEST_ENDPOINT=true`. Ctrl-C ferma entrambi.
+
+Lo schema Liquibase non è ancora rilasciato ed è un unico changelog iniziale: quando
+cambia (es. nuove colonne in una `createTable`), il DB H2 locale esistente va ricreato
+con `./dev.sh --reset-db` (altrimenti Liquibase segnala un errore di checksum).
 
 ### Test
 ```bash
 ./mvnw test
 ```
+
+### Notifiche push (Web Push)
+Due tipi, attivabili singolarmente per account (Impostazioni → Notifiche,
+`GET/PUT /api/notifications/preferences`):
+- **Inizio lezione** (`lessonStart`): per le sessioni PLANNED, `minutesBefore` ∈
+  {0, 5, 15, 30, 60} minuti prima (default 15); inviata ancora fino a 5 minuti dopo
+  l'inizio se il job era fermo, mai dopo.
+- **Riepilogo giornata** (`dailySummary`): all'ora scelta (default 07:30, entro 3 ore,
+  una volta al giorno) nel fuso dello studio: numero di appuntamenti del giorno (PLANNED,
+  PROVISIONAL, COMPLETED; un gruppo conta 1) e, se `includeAmount` (default sì), il
+  guadagno previsto = Σ prezzi dei partecipanti **senza pacchetto** delle sessioni PLANNED
+  o COMPLETED del giorno (pagati o no, bianco/nero ignorato). Giorno senza appuntamenti:
+  nessuna notifica.
+
+I payload (`{type,title,body,url,tag}`) non contengono nomi né dati personali; `url` è un
+path dell'app (`/agenda?vista=giorno&data=…[&sessione=…]`). Il job
+(`NotificationScheduler`, ogni 60 s) gira senza richiesta autenticata: scorre gli studi
+attivi e lavora su ciascuno dentro `TenantRunner`, quindi ogni accesso ai dati resta
+filtrato per studio. Ogni invio è registrato in `notification_log` prima di partire (al
+massimo una volta). Le sottoscrizioni a cui il push service risponde 404/410 vengono
+eliminate. Crittografia (RFC 8291 `aes128gcm`, JWT VAPID ES256) solo con il JDK, senza
+librerie esterne: all'avvio un self-check logga `Web Push self-check OK`.
+
+Il fuso dello studio è `studio.time_zone` (default `Europe/Rome`; fallback
+`gestionale.studio.default-time-zone`). `POST /api/push/test {type}` invia una notifica
+reale ai dispositivi del chiamante e risponde 404 se `PUSH_TEST_ENDPOINT` non è `true`
+(attivo in dev e test; `GET /api/push/vapid-public-key` restituisce `testEnabled`). Senza
+chiavi VAPID il push è disattivato: la chiave pubblica risponde 503 e il job non fa nulla.
 
 ### Migrazioni database
 Lo schema è gestito da **Liquibase** (eseguito automaticamente all'avvio in dev/test).
@@ -131,6 +165,18 @@ grep -v -- ----- jwt-prod.pub | tr -d '\n'   # valore di JWT_PUBLIC_KEY
 Incolla i due valori nelle variabili d'ambiente dello stack, poi conserva le chiavi in
 un posto sicuro (non nel repo). Cambiare la chiave invalida i token già emessi.
 
+### Chiavi VAPID per gli stack (Web Push)
+Anche qui una coppia **per ambiente**, generata fuori dal repo (P-256, chiavi raw in
+base64url):
+```bash
+hex=$(openssl ecparam -name prime256v1 -genkey -noout | openssl ec -outform DER | xxd -p | tr -d '\n')
+b64url() { xxd -r -p | base64 | tr '+/' '-_' | tr -d '=\n'; }
+echo "VAPID_PRIVATE_KEY=$(echo "${hex:14:64}" | b64url)"   # 43 caratteri
+echo "VAPID_PUBLIC_KEY=$(echo "${hex##*034200}" | b64url)" # 87 caratteri
+```
+Cambiare la coppia invalida tutte le sottoscrizioni dei dispositivi (gli utenti devono
+riattivare le notifiche).
+
 ### Variabili dello stack
 Template unico per dev e prod: `deploy/portainer/stack.yml`; esempio in
 `deploy/portainer/stack.env.example`.
@@ -146,6 +192,10 @@ Template unico per dev e prod: `deploy/portainer/stack.yml`; esempio in
 | `CORS_ORIGINS` | sì | — | Origin consentiti, separati da virgola |
 | `JWT_PRIVATE_KEY` | sì | — | Chiave privata (PKCS#8), corpo PEM su una riga |
 | `JWT_PUBLIC_KEY` | sì | — | Chiave pubblica, corpo PEM su una riga |
+| `VAPID_PUBLIC_KEY` | sì | — | Chiave pubblica VAPID (P-256 raw, base64url) |
+| `VAPID_PRIVATE_KEY` | sì | — | Chiave privata VAPID (scalare raw, base64url) |
+| `VAPID_SUBJECT` | sì | — | Contatto per i push service (`mailto:…`) |
+| `PUSH_TEST_ENDPOINT` | no | `false` | `true` solo sullo stack dev: abilita `POST /api/push/test` |
 | `BACKUP_SCHEDULE` | no | `@daily` | Pianificazione del pg_dump (formato cron) |
 | `BACKUP_KEEP_DAYS` | no | `7` | Dump giornalieri conservati |
 | `BACKUP_KEEP_WEEKS` | no | `4` | Dump settimanali conservati |
@@ -205,7 +255,9 @@ Workflow `.github/workflows/ci.yml`:
 | Tag `vX.Y.Z` | frontend → frontend-image (build nginx → smoke test → push) | `saas-gestionale-frontend:X.Y.Z` + `X.Y` |
 
 Lo smoke test (`.github/scripts/native-smoke.sh`) avvia l'immagine contro PostgreSQL 16
-con chiavi JWT da env e verifica health, login, `GET /api/overview` e Swagger UI spenta (404).
+con chiavi JWT e VAPID da env e verifica health, login, `GET /api/overview`, Swagger UI
+spenta (404) e il Web Push in modalità nativa (self-check all'avvio, chiave VAPID,
+sottoscrizione e `POST /api/push/test`, che cifra e firma davvero).
 Lo smoke test del frontend (`.github/scripts/frontend-smoke.sh`) avvia nginx senza backend e
 verifica `/healthz`, fallback SPA, header di cache e sicurezza, manifest e `/api` → 502.
 Gli e2e Playwright del frontend non girano in CI: si lanciano in locale (`npm run test:e2e`).
@@ -278,16 +330,18 @@ Senza secret il job si salta con un avviso.
 ## 🗺️ Stato & Roadmap
 
 ### Stato: 🏗️ Fondamenta pronte, API in costruzione
-- [x] Schema database (13 tabelle: 11 dominio + studio + account) in Liquibase.
+- [x] Schema database (16 tabelle: 11 dominio + 3 notifiche + studio + account) in Liquibase.
 - [x] Entity Panache implementate e validate contro lo schema.
 - [x] Multi-tenant (isolamento applicativo) + autenticazione JWT, con test di isolamento.
 - [x] Profili dev/test/prod, CORS, OpenAPI, health.
-- [ ] Resource per view + servizi di dominio (saldi, crediti, calendario).
-- [ ] Reporting (incassi, ore lavorate, estratto conto, forfettario).
+- [x] Resource per view + servizi di dominio (saldi, crediti, calendario).
+- [x] Notifiche push (inizio lezione, riepilogo giornata) con scheduler multi-studio.
+- [ ] Schermate Contabilità e Report: rinviate su richiesta dell'utente (gli endpoint
+  `/api/report` e `/api/payments` esistenti restano, non sono più in roadmap).
 
 ---
 
-## 📊 Schema del database (13 tabelle: 11 dominio + studio/account)
+## 📊 Schema del database (16 tabelle: 11 dominio + 3 notifiche + studio/account)
 
 > Tutte le tabelle di dominio portano `studio_id` (tenant). `studio` e `account`
 > sono il layer di identità. Le relazioni qui sotto sono quelle di dominio.
@@ -324,6 +378,9 @@ erDiagram
 | 9 | `expense` | Spese aziendali/personali |
 | 10 | `course` | Template di corsi ricorrenti settimanali |
 | 11 | `course_participant` | Iscrizioni ai corsi |
+| 12 | `push_subscription` | Dispositivi Web Push di un account (endpoint unico) |
+| 13 | `notification_preference` | Preferenze notifiche per account |
+| 14 | `notification_log` | Notifiche già inviate (idempotenza) |
 
 ### Note
 - **Contabilità**: i movimenti non sono memorizzati. Addebiti/incassi di una lezione

@@ -1,7 +1,7 @@
 /**
  * `AgendaResource`: calendar, free slots, sessions with participants, unavailability; plus the
- * GAP `GET /agenda/sessions` list. Rules and messages of `AgendaService`, `SessionService` and
- * `SchedulingService`; the client preference snapshot after a create is a GAP too.
+ * `GET /agenda/sessions` list. Rules and messages of `AgendaService`, `SessionService` and
+ * `SchedulingService`; the client preference snapshot after a create is stored like the backend does.
  */
 import { http, HttpResponse } from 'msw'
 import type {
@@ -516,9 +516,9 @@ export const agendaHandlers = [
   }),
 ]
 
-/** GAP endpoints of the Agenda (mocked even against the real backend). */
-export const agendaGapHandlers = [
-  // GAP: session list for client history, package uses/bookings and course occurrences.
+/** `GET /agenda/sessions`. */
+export const agendaSessionListHandlers = [
+  // Session list for client history, package uses/bookings and course occurrences.
   http.get(`${API}/agenda/sessions`, async ({ request }) => {
     await latency()
     const unauthorized = requireAuth(request)

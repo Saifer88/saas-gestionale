@@ -121,7 +121,7 @@ export const expenseHandlers = [
     if (unauthorized) return unauthorized
     const expense = getDb().expenses.find((e) => e.id === params.id)
     if (!expense) return notFound(NOT_FOUND)
-    // GAP: the real backend does not guard automatic fees yet (Swift `deleteExpense` does).
+    // Automatic fees are read-only (Swift `deleteExpense`).
     if (isAutomaticFee(expense.sourceKey)) {
       return apiError(409, 'Conflict', 'Le commissioni automatiche non possono essere eliminate.')
     }

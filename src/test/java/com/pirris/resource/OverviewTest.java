@@ -1,8 +1,10 @@
 package com.pirris.resource;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -137,7 +139,8 @@ class OverviewTest {
         createSession("2038-03-14T10:00:00", "COMPLETED", row(second, 1500, false, null));
         String todaySession = createSession("2038-03-10T10:00:00", "PLANNED",
                 row(first, 3000, false, null), row(third, 0, false, packageId));
-        createSession("2038-03-11T10:00:00", "PROVISIONAL", row(second, 800, false, null));
+        String tomorrowSession = createSession("2038-03-11T10:00:00", "PROVISIONAL",
+                row(second, 800, false, null));
         createSession("2038-03-10T12:00:00", "CANCELLED", row(cancelledOnly, 5000, false, null));
         // same month, same year, outside the week
         createSession("2038-03-20T10:00:00", "COMPLETED", row(first, 2500, false, null));
@@ -160,7 +163,23 @@ class OverviewTest {
                 .body("todayAppointments[0].time", is("10:00:00"))
                 .body("todayAppointments[0].clientIds", containsInAnyOrder(first, third))
                 .body("todayAppointments[0].totalPriceCents", is(3000))
-                .body("todayAppointments[0].status", is("PLANNED"));
+                .body("todayAppointments[0].status", is("PLANNED"))
+                .body("todayAppointments[0].durationMinutes", is(60))
+                .body("todayAppointments[0].serviceId", is(service()))
+                .body("todayAppointments[0].courseId", nullValue())
+                .body("tomorrowAppointments.size()", is(1))
+                .body("tomorrowAppointments[0].sessionId", is(tomorrowSession))
+                .body("tomorrowAppointments[0].clientIds", contains(second))
+                .body("tomorrowAppointments[0].totalPriceCents", is(800))
+                .body("tomorrowAppointments[0].status", is("PROVISIONAL"))
+                // unpaid completed single lessons: first 2500 (03-20), second 1500 (03-14);
+                // paid lessons, package users and the foreign studio's 77777 are excluded
+                .body("unpaidByClient.size()", is(2))
+                .body("unpaidByClient[0].clientId", is(first))
+                .body("unpaidByClient[0].sessionCount", is(1))
+                .body("unpaidByClient[0].totalCents", is(2500))
+                .body("unpaidByClient[1].clientId", is(second))
+                .body("unpaidByClient[1].totalCents", is(1500));
     }
 
     @Test

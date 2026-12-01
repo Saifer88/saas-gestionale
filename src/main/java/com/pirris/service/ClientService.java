@@ -7,6 +7,11 @@ import java.util.UUID;
 
 import com.pirris.dto.ClientDraftDto;
 import com.pirris.dto.client.ClientDetailDto;
+import com.pirris.dto.client.ClientStatusFilter;
+import com.pirris.model.ServiceRateModel;
+import com.pirris.repository.ServiceRateRepository;
+import com.pirris.repository.TrainingServiceRepository;
+import com.pirris.resource.error.BusinessRuleException;
 import com.pirris.dto.client.ClientSummaryDto;
 import com.pirris.mapper.ClientMapper;
 import com.pirris.model.ClientModel;
@@ -39,17 +44,28 @@ public class ClientService {
     @Inject
     AccountService account;
 
+    @Inject
+    TrainingServiceRepository services;
+
+    @Inject
+    ServiceRateRepository rates;
+
     /** Active (non-archived) clients of the current studio, ordered by name. */
     public List<ClientSummaryDto> listActive() {
         return toSummaries(clients.listActive());
     }
 
-    /** Case-insensitive search over name, phone and email within the studio. */
+    /** Case-insensitive search over name, phone and email within the studio (active clients). */
     public List<ClientSummaryDto> search(String term) {
+        return search(term, ClientStatusFilter.ACTIVE);
+    }
+
+    /** Clients filtered by archive state, optionally searched by {@code term}. */
+    public List<ClientSummaryDto> search(String term, ClientStatusFilter status) {
         if (term == null || term.isBlank()) {
-            return listActive();
+            return toSummaries(clients.listByStatus(status));
         }
-        return toSummaries(clients.search(term));
+        return toSummaries(clients.search(term, status));
     }
 
     /** Full profile of one client; 404 when it does not belong to the studio. */
@@ -60,6 +76,7 @@ public class ClientService {
     /** Creates a new client from the draft and returns its full profile. */
     @Transactional
     public ClientDetailDto create(ClientDraftDto draft) {
+        checkPreferences(draft);
         ClientModel client = new ClientModel();
         mapper.applyDraft(client, draft);
         client.joinedOn = draft.joinedOn() != null ? draft.joinedOn() : LocalDateTime.now();
@@ -68,13 +85,16 @@ public class ClientService {
     }
 
     /**
-     * Updates an existing client from the draft. Scheduling preferences are not
-     * touched: they are a snapshot maintained by the session flow, not editable
-     * from the client form (the mapper ignores them). 404 when not in the studio.
+     * Updates an existing client from the draft, including the configured
+     * service/rate preference ({@code null} clears it) and {@code birthDate}
+     * ({@code null} clears it). The appointment snapshot (package, time,
+     * duration, price) is maintained by the session flow and not touched.
+     * 404 when not in the studio.
      */
     @Transactional
     public ClientDetailDto update(UUID id, ClientDraftDto draft) {
         ClientModel client = requireClient(id);
+        checkPreferences(draft);
         mapper.applyDraft(client, draft);
         if (draft.joinedOn() != null) {
             client.joinedOn = draft.joinedOn();
@@ -103,6 +123,21 @@ public class ClientService {
 
     private ClientDetailDto toDetail(ClientModel client) {
         return mapper.toDetail(client, account.balance(client.id), account.history(client.id));
+    }
+
+    /** The preferred service/rate must belong to the studio, and the rate to the service. */
+    private void checkPreferences(ClientDraftDto draft) {
+        if (draft.preferredServiceId() != null
+                && services.findByIdForTenant(draft.preferredServiceId()).isEmpty()) {
+            throw new BusinessRuleException("Servizio preferito inesistente.");
+        }
+        if (draft.preferredRateId() != null) {
+            ServiceRateModel rate = rates.findByIdForTenant(draft.preferredRateId())
+                    .orElseThrow(() -> new BusinessRuleException("Tariffa preferita inesistente."));
+            if (draft.preferredServiceId() == null || !rate.serviceId.equals(draft.preferredServiceId())) {
+                throw new BusinessRuleException("La tariffa preferita non appartiene al servizio preferito.");
+            }
+        }
     }
 
     private ClientModel requireClient(UUID id) {

@@ -47,7 +47,7 @@ public interface AgendaResource {
      * Calendar slots of the range containing {@code reference}, ordered by start.
      *
      * @param view      optional DAY | WEEK | MONTH; defaults to WEEK (Monday–Sunday)
-     * @param reference optional ISO date inside the range; defaults to the server date
+     * @param reference optional ISO date inside the range; defaults to today (studio time zone)
      */
     @GET
     List<CalendarSlotDto> calendar(@RestQuery("view") CalendarView view,
@@ -57,7 +57,7 @@ public interface AgendaResource {
      * Free slots of one day inside the configured working hours, avoiding
      * PLANNED sessions and unavailability blocks.
      *
-     * @param date            optional ISO date; defaults to the server date
+     * @param date            optional ISO date; defaults to today (studio time zone)
      * @param durationMinutes optional slot length; defaults to 60
      */
     @GET
@@ -68,6 +68,21 @@ public interface AgendaResource {
     // ---- sessions ----
 
     /** One session with its participants. */
+    /**
+     * Sessions with participants, newest first; every filter optional and
+     * combined with AND. {@code clientId}/{@code packageId} match any
+     * participant; {@code from}/{@code to} are inclusive days on the session
+     * start; an unknown {@code status} is 400.
+     */
+    @GET
+    @Path("/sessions")
+    List<SessionDetailDto> listSessions(@RestQuery("clientId") UUID clientId,
+            @RestQuery("packageId") UUID packageId,
+            @RestQuery("courseId") UUID courseId,
+            @RestQuery("from") LocalDate from,
+            @RestQuery("to") LocalDate to,
+            @RestQuery("status") String status);
+
     @GET
     @Path("/sessions/{id}")
     SessionDetailDto sessionDetail(@RestPath UUID id);

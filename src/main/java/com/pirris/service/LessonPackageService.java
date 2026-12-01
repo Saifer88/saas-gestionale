@@ -1,5 +1,11 @@
 package com.pirris.service;
 
+import com.pirris.dto.lessonpackage.PackageUpdateDraftDto;
+import com.pirris.model.CourseParticipantModel;
+import com.pirris.model.enums.PackageKind;
+import com.pirris.repository.CourseParticipantRepository;
+import com.pirris.repository.SessionParticipantRepository;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -47,6 +53,14 @@ public class LessonPackageService {
     @Inject
     PackageService packageService;
 
+    @Inject
+    SessionParticipantRepository sessionParticipants;
+
+    @Inject
+    CourseParticipantRepository courseParticipants;
+
+    static final String TIME_NEEDS_EXPIRY = "Un pacchetto a tempo richiede una data di scadenza.";
+
     /**
      * Packages of one client (404 when the client is not in the studio), or of
      * the whole studio when {@code clientId} is null.
@@ -77,6 +91,9 @@ public class LessonPackageService {
         if (service.archived) {
             throw new BusinessRuleException("Il servizio è archiviato.");
         }
+        if (draft.kind() == PackageKind.TIME && draft.expiresOn() == null) {
+            throw new BusinessRuleException(TIME_NEEDS_EXPIRY);
+        }
         LessonPackageModel lessonPackage = new LessonPackageModel();
         mapper.applyPurchaseDraft(lessonPackage, draft);
         lessonPackage.clientId = client.id;
@@ -84,6 +101,61 @@ public class LessonPackageService {
         lessonPackage.purchasedOn = draft.purchasedOn() != null ? draft.purchasedOn() : LocalDateTime.now();
         packages.persistForTenant(lessonPackage);
         return packageService.toDto(lessonPackage);
+    }
+
+    /**
+     * Edits a package (client, kind and service immutable). A LESSONS package
+     * cannot drop below its used lessons (400); a TIME package needs an expiry
+     * (400). The derived purchase/payment history follows the new price.
+     */
+    @Transactional
+    public LessonPackageDto update(UUID id, PackageUpdateDraftDto draft) {
+        LessonPackageModel lessonPackage = requirePackage(id);
+        if (lessonPackage.kind == PackageKind.TIME && draft.expiresOn() == null) {
+            throw new BusinessRuleException(TIME_NEEDS_EXPIRY);
+        }
+        if (draft.capacity() != null && lessonPackage.kind == PackageKind.LESSONS) {
+            int used = packageService.usedCredits(List.of(lessonPackage.id), null).getOrDefault(lessonPackage.id, 0);
+            if (draft.capacity() < used) {
+                throw new BusinessRuleException(
+                        "Il numero di lezioni non può essere inferiore a quelle già utilizzate.");
+            }
+        }
+        if (draft.purchasedOn() != null) {
+            lessonPackage.purchasedOn = draft.purchasedOn();
+        }
+        if (draft.capacity() != null) {
+            lessonPackage.capacity = draft.capacity();
+        }
+        lessonPackage.priceCents = draft.priceCents();
+        lessonPackage.expiresOn = draft.expiresOn();
+        lessonPackage.notes = draft.notes() == null ? "" : draft.notes();
+        lessonPackage.paymentMethod = draft.paymentMethod();
+        lessonPackage.black = draft.black();
+        return packageService.toDto(lessonPackage);
+    }
+
+    /**
+     * Physically deletes a package (its derived purchase/payment entries
+     * disappear with it). 409 when lessons were used or when an appointment or
+     * an active course enrollment pays with it; inactive enrollments and the
+     * clients' appointment snapshot lose the reference.
+     */
+    @Transactional
+    public void delete(UUID id) {
+        LessonPackageModel lessonPackage = requirePackage(id);
+        int used = packageService.usedCredits(List.of(lessonPackage.id), null).getOrDefault(lessonPackage.id, 0);
+        if (used > 0) {
+            throw BusinessRuleException.conflict("Non eliminabile: ha lezioni già utilizzate.");
+        }
+        List<CourseParticipantModel> enrollments = courseParticipants.listByPackage(lessonPackage.id);
+        if (sessionParticipants.countByPackage(lessonPackage.id) > 0
+                || enrollments.stream().anyMatch(e -> e.active)) {
+            throw BusinessRuleException.conflict("Il pacchetto è in uso in appuntamenti o corsi.");
+        }
+        enrollments.forEach(e -> e.packageId = null);
+        clients.clearPreferredPackage(lessonPackage.id);
+        packages.delete(lessonPackage);
     }
 
     private ClientModel requireClient(UUID id) {

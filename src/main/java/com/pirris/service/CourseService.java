@@ -3,7 +3,9 @@ package com.pirris.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -82,9 +84,14 @@ public class CourseService {
     @Inject
     CourseMapper mapper;
 
-    /** Courses of the studio by weekday and time; inactive ones only on request. */
+    /** Courses of the studio by weekday and time with their active enrollments; inactive ones only on request. */
     public List<CourseSummaryDto> list(boolean includeInactive) {
-        return mapper.toSummaries(courses.list(includeInactive));
+        List<CourseModel> found = courses.list(includeInactive);
+        Map<UUID, Long> counts = participants.listActiveByCourses(found.stream().map(c -> c.id).toList()).stream()
+                .collect(Collectors.groupingBy(p -> p.courseId, Collectors.counting()));
+        return found.stream()
+                .map(c -> mapper.toSummary(c, counts.getOrDefault(c.id, 0L).intValue()))
+                .toList();
     }
 
     /** One course with its active enrollments; 404 when not in the studio. */
@@ -192,7 +199,33 @@ public class CourseService {
         if (isNew) {
             participants.persistForTenant(participant);
         }
+        addToFutureOccurrences(course.id, client.id, lessonPackage);
         return mapper.toParticipantDto(participant);
+    }
+
+    /**
+     * Adds a new enrollment to the course's PLANNED occurrences starting after
+     * now where its package is not expired (price 0, its package), skipping
+     * occurrences the client already attends.
+     */
+    private void addToFutureOccurrences(UUID courseId, UUID clientId, LessonPackageModel lessonPackage) {
+        List<TrainingSessionModel> future = sessions.listByCourseStatusStartingAfter(courseId,
+                SessionStatus.PLANNED, LocalDateTime.now());
+        Set<UUID> attended = sessionParticipants.listBySessions(future.stream().map(s -> s.id).toList()).stream()
+                .filter(p -> p.clientId.equals(clientId))
+                .map(p -> p.sessionId)
+                .collect(Collectors.toSet());
+        for (TrainingSessionModel session : future) {
+            if (attended.contains(session.id) || PackageService.isExpired(lessonPackage, session.startDate)) {
+                continue;
+            }
+            SessionParticipantModel row = new SessionParticipantModel();
+            row.sessionId = session.id;
+            row.clientId = clientId;
+            row.packageId = lessonPackage.id;
+            row.priceCents = 0;
+            sessionParticipants.persistForTenant(row);
+        }
     }
 
     /**
@@ -200,7 +233,8 @@ public class CourseService {
      * {@code [from, to]} (inclusive, at most 26 weeks) on the course weekday, at
      * the template start time. Each one is a PLANNED session with the template
      * duration and service, whose participants are the active enrollments (their
-     * package as is, price 0). Idempotent: a date where a session of the course
+     * package as is, price 0; an enrollment whose package is expired at the
+     * occurrence is left out). Idempotent: a date where a session of the course
      * already starts (any status) is skipped as {@code ALREADY_EXISTS}; a date
      * overlapping a PLANNED session or an unavailability block is skipped as
      * {@code OVERLAP} / {@code UNAVAILABLE}. 404 for an unknown course, 400 for an
@@ -227,6 +261,12 @@ public class CourseService {
                 .map(session -> session.startDate)
                 .collect(Collectors.toSet());
         List<CourseParticipantModel> enrolled = participants.listActiveByCourse(course.id);
+        Map<UUID, LessonPackageModel> packageById = new HashMap<>();
+        for (CourseParticipantModel enrollment : enrolled) {
+            if (enrollment.packageId != null) {
+                packages.findByIdForTenant(enrollment.packageId).ifPresent(p -> packageById.put(p.id, p));
+            }
+        }
         List<CourseOccurrencesDto.Created> created = new ArrayList<>();
         List<CourseOccurrencesDto.Skipped> skipped = new ArrayList<>();
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
@@ -256,6 +296,12 @@ public class CourseService {
             session.status = SessionStatus.PLANNED;
             sessions.persistForTenant(session);
             for (CourseParticipantModel enrollment : enrolled) {
+                LessonPackageModel enrollmentPackage = enrollment.packageId == null
+                        ? null
+                        : packageById.get(enrollment.packageId);
+                if (enrollmentPackage != null && PackageService.isExpired(enrollmentPackage, start)) {
+                    continue; // the completion would fail: leave this client out of the occurrence
+                }
                 SessionParticipantModel participant = new SessionParticipantModel();
                 participant.sessionId = session.id;
                 participant.clientId = enrollment.clientId;
@@ -268,14 +314,20 @@ public class CourseService {
         return new CourseOccurrencesDto(course.id, created, skipped);
     }
 
-    /** Unenrolls a participant of the course (soft, {@code active = false}). */
+    /**
+     * Unenrolls a participant of the course (soft, {@code active = false}) and
+     * removes the client from the course's PLANNED occurrences starting after now.
+     */
     @Transactional
     public void unenroll(UUID courseId, UUID participantId) {
         requireCourse(courseId);
-        participants.findByIdForTenant(participantId)
+        CourseParticipantModel enrollment = participants.findByIdForTenant(participantId)
                 .filter(participant -> participant.courseId.equals(courseId))
-                .orElseThrow(() -> NotFoundException.of("CourseParticipant", participantId))
-                .active = false;
+                .orElseThrow(() -> NotFoundException.of("CourseParticipant", participantId));
+        enrollment.active = false;
+        List<UUID> future = sessions.listByCourseStatusStartingAfter(courseId, SessionStatus.PLANNED,
+                LocalDateTime.now()).stream().map(s -> s.id).toList();
+        sessionParticipants.deleteByClientInSessions(enrollment.clientId, future);
     }
 
     private CourseModel requireCourse(UUID id) {

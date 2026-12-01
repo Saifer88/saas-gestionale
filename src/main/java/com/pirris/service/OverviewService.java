@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,8 +35,11 @@ import jakarta.inject.Inject;
  *   <li><b>Weekly counters</b>: non-cancelled sessions of the week (the agenda
  *   set); {@code plannedLessons} counts sessions (a group lesson once),
  *   {@code bookedClients} counts distinct clients among their participants.</li>
- *   <li><b>Today</b>: non-cancelled sessions of the reference day by time, with
- *   their clients and the sum of their participants' prices.</li>
+ *   <li><b>Today / tomorrow</b>: non-cancelled sessions of the reference day and
+ *   of the next day by time, with their clients and the sum of their
+ *   participants' prices.</li>
+ *   <li><b>Unpaid by client</b>: completed single lessons not yet paid, per
+ *   client, largest total first (all time).</li>
  * </ul>
  */
 @ApplicationScoped
@@ -85,17 +89,43 @@ public class OverviewService {
         OverviewDto.WeeklyCounters week = new OverviewDto.WeeklyCounters((int) bookedClients,
                 weekSessions.size());
 
-        List<TrainingSessionModel> today = sessions.listNotCancelledBetween(dayStart, dayStart.plusDays(1));
+        List<OverviewDto.TodayAppointment> today = appointmentsOf(dayStart);
+        List<OverviewDto.TodayAppointment> tomorrow = appointmentsOf(dayStart.plusDays(1));
+        return new OverviewDto(income, week, today, tomorrow, unpaidByClient());
+    }
+
+    /** Non-cancelled sessions of the day starting at {@code dayStart}, by time. */
+    private List<OverviewDto.TodayAppointment> appointmentsOf(LocalDateTime dayStart) {
+        List<TrainingSessionModel> ofDay = sessions.listNotCancelledBetween(dayStart, dayStart.plusDays(1));
         Map<UUID, List<SessionParticipantModel>> bySession = participants
-                .listBySessions(today.stream().map(s -> s.id).toList()).stream()
+                .listBySessions(ofDay.stream().map(s -> s.id).toList()).stream()
                 .collect(Collectors.groupingBy(p -> p.sessionId));
         List<OverviewDto.TodayAppointment> appointments = new ArrayList<>();
-        for (TrainingSessionModel session : today) {
+        for (TrainingSessionModel session : ofDay) {
             List<SessionParticipantModel> rows = bySession.getOrDefault(session.id, List.of());
             appointments.add(mapper.toTodayAppointment(session,
                     rows.stream().map(p -> p.clientId).toList(),
                     rows.stream().mapToLong(p -> p.priceCents).sum()));
         }
-        return new OverviewDto(income, week, appointments);
+        return appointments;
+    }
+
+    /**
+     * Completed, unpaid single lessons grouped by client (same set as the client
+     * balance), largest total first; zero-price rows (e.g. course occurrences
+     * without a package) are ignored.
+     */
+    private List<OverviewDto.UnpaidByClient> unpaidByClient() {
+        Map<UUID, List<SessionParticipantModel>> byClient = participants.listCompletedSingleLessons(null, false)
+                .stream()
+                .filter(p -> p.priceCents > 0)
+                .collect(Collectors.groupingBy(p -> p.clientId));
+        return byClient.entrySet().stream()
+                .map(e -> new OverviewDto.UnpaidByClient(e.getKey(),
+                        (int) e.getValue().stream().map(p -> p.sessionId).distinct().count(),
+                        e.getValue().stream().mapToLong(p -> p.priceCents).sum()))
+                .sorted(Comparator.comparingLong(OverviewDto.UnpaidByClient::totalCents).reversed()
+                        .thenComparing(u -> u.clientId().toString()))
+                .toList();
     }
 }

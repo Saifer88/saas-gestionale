@@ -1,0 +1,13 @@
+  1) [mobile-light] › e2e/shell.spec.ts:161:3 › app shell › narrow phone (360px): first four tabs plus "Altro" with the rest 
+  2) [mobile-dark] › e2e/shell.spec.ts:161:3 › app shell › narrow phone (360px): first four tabs plus "Altro" with the rest 
+    [pid=1255][err] [1201/192457.126433:ERROR:ui/display/mac/cv_display_link_mac.mm:192] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670
+    [pid=1255][err] [1201/192457.156457:ERROR:ui/display/mac/cv_display_link_mac.mm:192] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670
+    [pid=1255][err] [1201/192458.513713:ERROR:ui/display/mac/cv_display_link_mac.mm:192] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670
+    [pid=1255][err] [1201/192458.722137:ERROR:ui/display/mac/cv_display_link_mac.mm:192] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670
+    [pid=1255][err] [1201/192458.777461:ERROR:ui/display/mac/cv_display_link_mac.mm:192] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670
+    [pid=1255][err] [1201/192459.822576:ERROR:ui/display/mac/cv_display_link_mac.mm:192] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670
+    [pid=1255][err] [1201/192459.980808:ERROR:ui/display/mac/cv_display_link_mac.mm:192] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670
+    [pid=1255][err] [1201/192500.033140:ERROR:ui/display/mac/cv_display_link_mac.mm:192] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670
+  2 failed
+  48 passed (49.8s)
+exit=1

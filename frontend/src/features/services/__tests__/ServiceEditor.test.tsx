@@ -165,11 +165,13 @@ describe('ServiceEditor', () => {
     expect(within(dialog).getByRole('button', { name: 'Archivia servizio' })).toBeInTheDocument()
   })
 
-  it('retries a partially failed create without duplicating the service', async () => {
+  it('saves the service and its rates in one request; a failure saves nothing and the retry creates once', async () => {
     const user = userEvent.setup()
     let failures = 1
+    let requests = 0
     server.use(
-      http.post('*/api/services/:id/rates', () => {
+      http.post('*/api/services', () => {
+        requests += 1
         if (failures <= 0) return undefined
         failures -= 1
         return HttpResponse.json(
@@ -189,13 +191,11 @@ describe('ServiceEditor', () => {
     await user.type(within(rateGroup(dialog, 1)).getByLabelText('Prezzo per persona (€)'), '20')
     await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
     expect(await within(dialog).findByText('Salvataggio non riuscito')).toBeInTheDocument()
-    expect(
-      within(dialog).getByText(/Alcune modifiche potrebbero essere già state salvate/),
-    ).toBeInTheDocument()
-    expect(getDb().services.filter((s) => s.name === 'Yoga')).toHaveLength(1)
-
+    expect(within(dialog).queryByText(/Alcune modifiche/)).not.toBeInTheDocument()
+    expect(getDb().services.filter((s) => s.name === 'Yoga')).toHaveLength(0)
     await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
     await waitForClosed()
+    expect(requests).toBe(2)
     const yoga = getDb().services.filter((s) => s.name === 'Yoga')
     expect(yoga).toHaveLength(1)
     expect(yoga[0]?.rates.map((r) => [r.name, r.priceCents])).toEqual([['Standard', 2000]])

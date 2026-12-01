@@ -78,10 +78,16 @@ describe('package handlers', () => {
     expect(error.message).toBe('Client not found: 00000000-0000-4000-8000-000000000000')
   })
 
-  it('purchases a package (201); TIME capacity defaults to 10', async () => {
+  it('purchases a package (201); TIME needs an expiry, capacity defaults to 10', async () => {
     const lessons = await purchasePackage(purchase())
     expect(lessons).toMatchObject({ capacity: 5, usedCredits: 0, remainingCredits: 5 })
-    const { capacity: _capacity, ...withoutCapacity } = purchase({ kind: 'TIME' })
+    const noExpiry = await failure(purchasePackage(purchase({ kind: 'TIME', expiresOn: null })))
+    expect(noExpiry.status).toBe(400)
+    expect(noExpiry.message).toBe('Un pacchetto a tempo richiede una data di scadenza.')
+    const { capacity: _capacity, ...withoutCapacity } = purchase({
+      kind: 'TIME',
+      expiresOn: '2099-12-31T23:59:59',
+    })
     const time = await purchasePackage(withoutCapacity)
     expect(time).toMatchObject({ kind: 'TIME', capacity: 10 })
     expect(await getPackage(time.id)).toEqual(time)

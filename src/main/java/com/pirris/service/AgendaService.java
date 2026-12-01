@@ -58,8 +58,9 @@ import jakarta.transaction.Transactional;
  * unavailability block (409, {@link SchedulingService}). A status change on
  * update must follow the transition table, and a session that is or becomes
  * COMPLETED (on create, update or participant writes) passes the completion
- * check on expiry and credits (400, {@link SessionService}). The client
- * preference snapshot is deferred.</p>
+ * check on expiry and credits (400, {@link SessionService}). Creating a
+ * standalone session stores the first participant's choices on the client
+ * (preference snapshot).</p>
  */
 @ApplicationScoped
 public class AgendaService {
@@ -141,6 +142,25 @@ public class AgendaService {
 
     // ---- sessions ----
 
+    /**
+     * Session list for the client history, the package uses and the course
+     * lessons: every filter optional and ANDed, {@code from}/{@code to}
+     * inclusive days on the session start, newest first, with participants.
+     */
+    public List<SessionDetailDto> listSessions(UUID clientId, UUID packageId, UUID courseId,
+            LocalDate from, LocalDate to, SessionStatus status) {
+        List<TrainingSessionModel> found = sessions.search(clientId, packageId, courseId,
+                from == null ? null : from.atStartOfDay(),
+                to == null ? null : to.plusDays(1).atStartOfDay(),
+                status);
+        Map<UUID, List<SessionParticipantModel>> bySession = participants
+                .listBySessions(found.stream().map(s -> s.id).toList()).stream()
+                .collect(Collectors.groupingBy(p -> p.sessionId));
+        return found.stream()
+                .map(s -> mapper.toSessionDetail(s, mapper.toParticipantDtos(bySession.getOrDefault(s.id, List.of()))))
+                .toList();
+    }
+
     /** One session with its participants; 404 when not in the studio. */
     public SessionDetailDto sessionDetail(UUID id) {
         TrainingSessionModel session = requireSession(id);
@@ -162,7 +182,26 @@ public class AgendaService {
         insertParticipants(session.id, draft.participants());
         sessionRules.checkPackageServices(session);
         sessionRules.enforceCompletion(session);
+        snapshotPreferences(session, draft);
         return sessionDetail(session.id);
+    }
+
+    /**
+     * Stores the choices of a new appointment on its first participant's client
+     * (package, start time, duration, price), used to propose the next one.
+     * The configured service/rate preference is not overwritten. Course
+     * occurrences do not update the snapshot.
+     */
+    private void snapshotPreferences(TrainingSessionModel session, SessionDraftDto draft) {
+        if (session.courseId != null || draft.participants() == null || draft.participants().isEmpty()) {
+            return;
+        }
+        SessionParticipantDraftDto first = draft.participants().get(0);
+        ClientModel client = requireClient(first.clientId());
+        client.preferredPackageId = first.packageId();
+        client.preferredTime = session.startDate.toLocalTime();
+        client.preferredDurationMinutes = session.durationMinutes;
+        client.preferredPriceCents = first.priceCents();
     }
 
     /**

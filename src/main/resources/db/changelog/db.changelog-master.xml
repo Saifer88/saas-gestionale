@@ -25,6 +25,10 @@
             <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
                 <constraints nullable="false"/>
             </column>
+            <!-- IANA zone of the studio: LocalDateTime columns hold its local wall time -->
+            <column name="time_zone" type="VARCHAR(64)" defaultValue="Europe/Rome">
+                <constraints nullable="false"/>
+            </column>
             <column name="created_at" type="TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
@@ -129,6 +133,10 @@
                 <constraints nullable="false"/>
             </column>
             <column name="duration_minutes" type="INT" defaultValueNumeric="60">
+                <constraints nullable="false"/>
+            </column>
+            <!-- position among the rates of the service; the first one is the default -->
+            <column name="sort_order" type="INT" defaultValueNumeric="0">
                 <constraints nullable="false"/>
             </column>
             <column name="is_archived" type="BOOLEAN" defaultValueBoolean="false">
@@ -707,4 +715,132 @@
                                  onDelete="SET NULL"/>
     </changeSet>
 
+    <!-- 16. PUSH SUBSCRIPTION (Web Push device of an account) -->
+    <changeSet id="016-create-table-push-subscription" author="gestionale">
+        <comment>Web Push subscriptions; endpoint unique across studios (one account per device)</comment>
+        <createTable tableName="push_subscription">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_push_subscription"/>
+            </column>
+            <column name="studio_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="endpoint" type="VARCHAR(2048)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_push_subscription_endpoint"/>
+            </column>
+            <column name="p256dh" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="auth" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_agent" type="VARCHAR(512)" defaultValue="">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="push_subscription"
+                                 baseColumnNames="account_id"
+                                 constraintName="fk_push_subscription_account"
+                                 referencedTableName="account"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <createIndex tableName="push_subscription" indexName="idx_push_subscription_account">
+            <column name="studio_id"/>
+            <column name="account_id"/>
+        </createIndex>
+    </changeSet>
+    <!-- 17. NOTIFICATION PREFERENCE (per account) -->
+    <changeSet id="017-create-table-notification-preference" author="gestionale">
+        <comment>Notification settings of an account (lesson start, daily summary)</comment>
+        <createTable tableName="notification_preference">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_notification_preference"/>
+            </column>
+            <column name="studio_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_id" type="UUID">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_notification_pref_account"/>
+            </column>
+            <column name="lesson_start_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lesson_start_minutes_before" type="INT" defaultValueNumeric="15">
+                <constraints nullable="false"/>
+            </column>
+            <column name="daily_summary_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="daily_summary_time" type="TIME" defaultValue="07:30:00">
+                <constraints nullable="false"/>
+            </column>
+            <column name="daily_summary_include_amount" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="notification_preference"
+                                 baseColumnNames="account_id"
+                                 constraintName="fk_notification_pref_account"
+                                 referencedTableName="account"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+    </changeSet>
+    <!-- 18. NOTIFICATION LOG (idempotency of sent notifications) -->
+    <changeSet id="018-create-table-notification-log" author="gestionale">
+        <comment>One row per account, type and reference: a notification is sent at most once</comment>
+        <createTable tableName="notification_log">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_notification_log"/>
+            </column>
+            <column name="studio_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type_raw" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ref_key" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sent_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="notification_log"
+                             columnNames="account_id, type_raw, ref_key"
+                             constraintName="uk_notification_log_ref"/>
+        <addForeignKeyConstraint baseTableName="notification_log"
+                                 baseColumnNames="account_id"
+                                 constraintName="fk_notification_log_account"
+                                 referencedTableName="account"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <createIndex tableName="notification_log" indexName="idx_notification_log_studio">
+            <column name="studio_id"/>
+            <column name="sent_at"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

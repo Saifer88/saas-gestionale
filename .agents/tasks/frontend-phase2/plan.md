@@ -343,7 +343,7 @@ Baseline verified at planning time (in `$FE`): `npm run typecheck` exit 0; `npm 
 - Accounting black flag per participant (backend) instead of per session; the dot toggles all non-package ones.
 - Payment methods CASH/CARD/TRANSFER/OTHER; no Stripe/PayPal.
 - Unavailability editor lives in the Agenda (Swift: Impostazioni, display only).
-- No invoices (Contabilità out of scope); no "last appointment" fallback in proposals.
+- No invoices (Contabilità, fatture e report: rinviato su richiesta dell'utente); no "last appointment" fallback in proposals.
 - Packages have a required service (new rule), immutable after purchase.
 
 ## Digest

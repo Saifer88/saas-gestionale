@@ -37,6 +37,20 @@ public class SessionParticipantRepository extends TenantRepository<SessionPartic
         return queryForTenant("sessionId in :ids", null, Map.of("ids", sessionIds)).list();
     }
 
+    /** Deletes the participant rows of one client in the given sessions; returns the rows removed. */
+    public long deleteByClientInSessions(UUID clientId, Collection<UUID> sessionIds) {
+        if (sessionIds == null || sessionIds.isEmpty()) {
+            return 0;
+        }
+        return delete("studioId = :sid and clientId = :clientId and sessionId in :ids",
+                Map.of("sid", tenant.currentStudioId(), "clientId", clientId, "ids", sessionIds));
+    }
+
+    /** Number of participants (any session status) paying with the package. */
+    public long countByPackage(UUID packageId) {
+        return queryForTenant("packageId = :pid", null, Map.of("pid", packageId)).count();
+    }
+
     /** Participants of one session. */
     public List<SessionParticipantModel> listBySession(UUID sessionId) {
         // ":sid" is reserved for the tenant parameter added by queryForTenant.

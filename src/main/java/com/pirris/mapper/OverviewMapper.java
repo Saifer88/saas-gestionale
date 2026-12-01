@@ -17,9 +17,12 @@ import com.pirris.model.TrainingSessionModel;
 @Mapper(componentModel = MappingConstants.ComponentModel.CDI)
 public interface OverviewMapper {
 
-    /** One of today's appointments with its (already collected) clients and total price. */
+    /** One appointment of the day with its (already collected) clients and total price. */
     @Mapping(target = "sessionId", source = "session.id")
     @Mapping(target = "time", expression = "java(session.startDate.toLocalTime())")
+    @Mapping(target = "durationMinutes", source = "session.durationMinutes")
+    @Mapping(target = "serviceId", source = "session.serviceId")
+    @Mapping(target = "courseId", source = "session.courseId")
     @Mapping(target = "clientIds", source = "clientIds")
     @Mapping(target = "totalPriceCents", source = "totalPriceCents")
     @Mapping(target = "status", source = "session.status")

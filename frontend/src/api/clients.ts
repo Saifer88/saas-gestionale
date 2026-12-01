@@ -16,10 +16,7 @@ export const clientKeys = {
   detail: (id: Uuid) => [...clientKeys.details(), id] as const,
 }
 
-/**
- * `GET /api/clients?status=` — `status` is a GAP (the backend ignores it and returns active
- * clients only). Search is done client-side, so `q` is never sent.
- */
+/** `GET /api/clients?status=` (default active). Search is client-side, so `q` is never sent. */
 export function listClients(
   status: ClientStatusFilter = 'active',
   signal?: AbortSignal,
@@ -53,7 +50,7 @@ export function archiveClient(id: Uuid): Promise<void> {
   return apiFetch<undefined>(`/clients/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-/** `POST /api/clients/{id}/restore` → 204 (no body: see BACKEND_GAPS.md about @Consumes). */
+/** `POST /api/clients/{id}/restore` → 204 (no body). */
 export function restoreClient(id: Uuid): Promise<void> {
   return apiFetch<undefined>(`/clients/${encodeURIComponent(id)}/restore`, { method: 'POST' })
 }

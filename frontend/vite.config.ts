@@ -40,7 +40,7 @@ export default defineConfig(({ mode }) => {
           description: 'Gestionale per lo studio di personal training',
           lang: 'it',
           dir: 'ltr',
-          start_url: '/clienti',
+          start_url: '/panoramica',
           scope: '/',
           display: 'standalone',
           orientation: 'any',

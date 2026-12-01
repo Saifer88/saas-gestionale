@@ -251,7 +251,7 @@ describe('course handlers', () => {
       serviceId: services.pilates,
       purchasedOn: formatLocalDateTime(new Date()),
       priceCents: 9000,
-      expiresOn: null,
+      expiresOn: formatLocalDateTime(new Date(Date.now() + 90 * 24 * 3600 * 1000)),
       notes: '',
       paymentMethod: 'CASH',
       invoiceDate: null,

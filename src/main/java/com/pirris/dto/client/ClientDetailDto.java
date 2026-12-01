@@ -35,7 +35,9 @@ public record ClientDetailDto(
         LocalDateTime joinedOn,
         boolean archived,
         long balanceCents,
-        List<HistoryEntry> history) {
+        List<HistoryEntry> history,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt) {
 
     /**
      * One derived event on the client's account timeline (a completed lesson, a

@@ -18,6 +18,9 @@ import com.pirris.resource.AgendaResource;
 import com.pirris.service.AgendaService;
 import com.pirris.service.SchedulingService;
 import com.pirris.service.SessionService;
+import com.pirris.service.StudioTime;
+import com.pirris.model.enums.SessionStatus;
+import com.pirris.resource.error.BusinessRuleException;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -45,21 +48,38 @@ public class AgendaResourceImpl implements AgendaResource {
     @Inject
     SessionService sessionService;
 
+    @Inject
+    StudioTime studioTime;
+
     @Override
     public List<CalendarSlotDto> calendar(CalendarView view, LocalDate reference) {
         return agendaService.calendar(
                 view != null ? view : CalendarView.WEEK,
-                reference != null ? reference : LocalDate.now());
+                reference != null ? reference : studioTime.today());
     }
 
     @Override
     public List<FreeSlotDto> freeSlots(LocalDate date, Integer durationMinutes) {
         return schedulingService.freeSlots(
-                date != null ? date : LocalDate.now(),
+                date != null ? date : studioTime.today(),
                 durationMinutes != null ? durationMinutes : 60);
     }
 
     // ---- sessions ----
+
+    @Override
+    public List<SessionDetailDto> listSessions(UUID clientId, UUID packageId, UUID courseId,
+            LocalDate from, LocalDate to, String status) {
+        SessionStatus parsed = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                parsed = SessionStatus.fromJson(status);
+            } catch (IllegalArgumentException e) {
+                throw new BusinessRuleException("Parametri non validi.");
+            }
+        }
+        return agendaService.listSessions(clientId, packageId, courseId, from, to, parsed);
+    }
 
     @Override
     public SessionDetailDto sessionDetail(UUID id) {

@@ -26,8 +26,37 @@ public class TenantContext {
     @Inject
     JsonWebToken jwt;
 
+    /** Studio bound explicitly by {@link TenantRunner} for background work (no JWT). */
+    private UUID boundStudio;
+
+    /** The studio bound for background work, or {@code null}. Used by {@link TenantRunner} only. */
+    UUID boundStudio() {
+        return boundStudio;
+    }
+
+    /** Binds (or, with {@code null}, unbinds) the studio of a background job. Used by {@link TenantRunner} only. */
+    void bindForBackgroundJob(UUID studioId) {
+        this.boundStudio = studioId;
+    }
+
+    /** The authenticated account (JWT subject). Fails when the token has no UUID subject. */
+    public UUID accountId() {
+        String subject = jwt == null ? null : jwt.getSubject();
+        if (subject == null || subject.isBlank()) {
+            throw new IllegalStateException("Nessun account nel contesto: token senza subject.");
+        }
+        try {
+            return UUID.fromString(subject.trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("Subject del token non valido.", e);
+        }
+    }
+
     /** The current studio id, or empty when there is no authenticated tenant. */
     public Optional<UUID> studioId() {
+        if (boundStudio != null) {
+            return Optional.of(boundStudio);
+        }
         if (jwt == null) {
             return Optional.empty();
         }
