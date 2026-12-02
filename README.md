@@ -485,3 +485,6 @@ erDiagram
   pacchetto già acquistato resta usabile anche se il suo servizio viene archiviato.
 - Ogni foreign key ha un indice dedicato; indici composti su `training_session`
   (calendario), `client` (ricerca/archiviati), `unavailability` (collisioni).
+
+
+Action trigger update
