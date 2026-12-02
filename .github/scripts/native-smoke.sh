@@ -18,6 +18,9 @@ KEYDIR="$(mktemp -d)"
 cleanup() {
   local rc=$?
   if [ "$rc" -ne 0 ]; then
+    echo "::group::smoke-db logs"
+    docker logs "$DB" 2>&1 || true
+    echo "::endgroup::"
     echo "::group::smoke-app logs"
     docker logs "$APP" 2>&1 || true
     echo "::endgroup::"
@@ -37,11 +40,14 @@ docker run -d --name "$DB" --network "$NET" \
   -e POSTGRES_DB=gestionale -e POSTGRES_USER=gestionale -e POSTGRES_PASSWORD=smoke \
   postgres:16-alpine >/dev/null
 
+db_ready=""
 for _ in $(seq 1 60); do
-  if docker exec "$DB" pg_isready -U gestionale -d gestionale >/dev/null 2>&1; then break; fi
+  if docker exec "$DB" pg_isready -h 127.0.0.1 -U gestionale -d gestionale >/dev/null 2>&1; then
+    db_ready=1; break
+  fi
   sleep 1
 done
-docker exec "$DB" pg_isready -U gestionale -d gestionale >/dev/null || fail "postgres not ready"
+[ -n "$db_ready" ] || fail "postgres not ready"
 
 # Throwaway RSA key pair, passed as single-line PEM bodies (as in the stacks).
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$KEYDIR/jwt.key" 2>/dev/null
