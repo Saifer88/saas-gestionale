@@ -250,12 +250,22 @@ Per abilitare il deploy dopo entrambe le immagini:
    `deploy/portainer/deploy-runner/deploy-dev.mjs` e
    `deploy/portainer/deploy-runner/.github/workflows/deploy-dev.yml`,
    mantenendo il percorso `.github/workflows/`. Committa sul branch predefinito.
-3. Installa un runner GitHub Actions self-hosted Linux per quel **solo repository
-   privato**, seguendo Settings → Actions → Runners → New self-hosted runner.
-   Assegna anche l'etichetta `gestionale-dev` e installa Node.js 20 o superiore.
+3. Crea uno stack Portainer separato con `deploy/portainer/runner-stack.yml`.
+   Usa l'immagine ufficiale GitHub Actions runner e un volume persistente, senza
+   socket Docker né porte pubblicate. In GitHub, nel **repository privato**,
+   vai su Settings → Actions → Runners → New self-hosted runner e seleziona
+   Linux x64. Nel terminale del container runner, dalla directory
+   `/home/runner`, esegui il comando `./config.sh` mostrato da GitHub aggiungendo
+   `--labels gestionale-dev`. Il token di registrazione è temporaneo: generane
+   uno nuovo se è scaduto, non salvarlo nello stack o nel repository. Dopo la
+   registrazione il container avvia il runner automaticamente; controlla che
+   appaia online nella pagina Runners. Il workflow installa Node.js 24.
    Il runner deve raggiungere GitHub, Portainer e le due porte dev. Non
    registrarlo nel repository pubblico; proteggi il repository privato e limita
    l'accesso di rete del runner e dell'account Portainer al minimo necessario.
+   Il volume contiene credenziali del runner: proteggilo e non condividerlo.
+   La versione dell'immagine va aggiornata periodicamente; verificane
+   compatibilità e aggiornamenti prima di sostituirla.
 4. Nel repository privato crea l'Environment `dev`. Nelle sue variabili imposta
    `PORTAINER_URL` all'URL **HTTPS** effettivo di Portainer (la porta va
    verificata nella tua installazione), `PORTAINER_STACK_ID` all'ID dello stack

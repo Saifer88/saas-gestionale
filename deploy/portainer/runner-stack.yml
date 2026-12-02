@@ -1,0 +1,25 @@
+# Create this as a separate Portainer stack for the private deploy repository.
+# Register the runner once from the container console; see README.
+services:
+  runner:
+    image: ghcr.io/actions/actions-runner:2.338.2
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - runner-data:/home/runner
+    working_dir: /home/runner
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        while [ ! -f .runner ]; do
+          echo "Waiting for runner registration in the container console..."
+          sleep 10
+        done
+        exec ./run.sh
+
+volumes:
+  runner-data:
