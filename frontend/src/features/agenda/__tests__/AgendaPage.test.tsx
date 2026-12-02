@@ -44,10 +44,18 @@ describe('AgendaPage — period summary', () => {
   })
 
   it('keeps the session count when package totals are unavailable', async () => {
+    server.use(
+      http.get(`${API}/agenda`, () => {
+        const slots = calendarSlots(getDb(), 'DAY', new Date()).filter(
+          (slot) => slot.id === ids.martinaToday || slot.id === ids.lorenzoProvisional,
+        )
+        return HttpResponse.json(slots)
+      }),
+    )
     server.use(http.get(`${API}/packages`, () => new HttpResponse(null, { status: 503 })))
     renderAgenda('/agenda?vista=giorno', { desktop: true })
     const totals = within(screen.getByTestId('period-totals'))
-    expect(await totals.findByText(/5 appuntamenti/)).toBeVisible()
+    expect(await totals.findByText(/2 appuntamenti/)).toBeVisible()
     expect(totals.getByText('Importi non disponibili per questo periodo.')).toBeVisible()
     expect(totals.queryByTestId('totals-ratio')).not.toBeInTheDocument()
   })
