@@ -1,0 +1,33 @@
+name: Deploy dev
+
+on:
+  repository_dispatch:
+    types: [deploy-dev]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: gestionale-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, gestionale-dev]
+    timeout-minutes: 20
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify build and update Portainer
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_REPOSITORY_READ_TOKEN }}
+          SOURCE_SHA: ${{ github.event.client_payload.sha }}
+          SOURCE_RUN_ID: ${{ github.event.client_payload.run_id }}
+          PORTAINER_URL: ${{ vars.PORTAINER_URL }}
+          PORTAINER_STACK_ID: ${{ vars.PORTAINER_STACK_ID }}
+          PORTAINER_ENDPOINT_ID: ${{ vars.PORTAINER_ENDPOINT_ID }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+        run: node deploy-dev.mjs

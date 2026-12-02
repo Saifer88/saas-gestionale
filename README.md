@@ -217,9 +217,73 @@ e parte solo quando il db è healthy: Liquibase migra lo schema all'avvio.
    (es. `gestionale-dev`, `gestionale-prod`): Portainer separa volumi e reti per stack.
 4. **Deploy the stack**.
 
-Aggiornare: dev segue il tag mobile `master`, quindi nello stack usa **Update the stack**
-con *Re-pull image*. Per prod cambia `IMAGE_TAG` alla nuova versione e aggiorna.
-`IMAGE_TAG` vale per app e frontend, che escono sempre con gli stessi tag.
+Aggiornare manualmente: per dev imposta `IMAGE_TAG=master` e usa **Update the
+stack** con *Re-pull image*. Per prod cambia `IMAGE_TAG` alla nuova versione e
+aggiorna. `IMAGE_TAG` vale per app e frontend, che escono con gli stessi tag.
+Il deploy automatico dev descritto sotto usa invece il tag del commit.
+
+#### Dev su rete privata e deploy automatico
+
+Per lo stack dev su `192.168.1.2`, l'esempio usa `WEB_PORT=20201`,
+`APP_PORT=20205` e `CORS_ORIGINS=http://192.168.1.2:20201`. Verifica che le
+porte siano libere sul server. L'interfaccia è su `http://192.168.1.2:20201`;
+le API dirette sono su `http://192.168.1.2:20205`. Database e backup non
+pubblicano porte. Le porte pubblicate sono raggiungibili sulle interfacce Docker
+del server: limita l'accesso alla LAN tramite firewall, non esporle a Internet.
+
+La PWA chiama le API tramite nginx sullo stesso origin, quindi non serve
+modificare il codice CORS. L'accesso HTTP a un IP privato **non è un contesto
+sicuro**: installazione PWA, service worker e notifiche push possono non
+funzionare. Per queste funzionalità configura un nome DNS interno e HTTPS
+attendibile; aggiorna `CORS_ORIGINS` se serve accesso diretto cross-origin.
+HTTP inoltre non cifra password o token sulla rete.
+
+Per abilitare il deploy dopo entrambe le immagini:
+
+1. Crea in Portainer uno stack Docker standalone chiamato `gestionale-dev` con
+   il **Web editor**, il file `deploy/portainer/stack.yml` e le variabili
+   dell'esempio adattate, inclusi segreti e `IMAGE_TAG=master`. Attendi la prima
+   pubblicazione di entrambe le immagini. Configura l'accesso a GHCR in
+   Portainer se i package sono privati. Il deploy automatico aggiorna lo stack
+   esistente; non lo crea e non sostituisce il suo file Compose.
+2. Crea un repository GitHub **privato** separato. Copia nella sua radice
+   `deploy/portainer/deploy-runner/deploy-dev.mjs` e
+   `deploy/portainer/deploy-runner/.github/workflows/deploy-dev.yml`,
+   mantenendo il percorso `.github/workflows/`. Committa sul branch predefinito.
+3. Installa un runner GitHub Actions self-hosted Linux per quel **solo repository
+   privato**, seguendo Settings → Actions → Runners → New self-hosted runner.
+   Assegna anche l'etichetta `gestionale-dev` e installa Node.js 20 o superiore.
+   Il runner deve raggiungere GitHub, Portainer e le due porte dev. Non
+   registrarlo nel repository pubblico; proteggi il repository privato e limita
+   l'accesso di rete del runner e dell'account Portainer al minimo necessario.
+4. Nel repository privato crea l'Environment `dev`. Nelle sue variabili imposta
+   `PORTAINER_URL` all'URL **HTTPS** effettivo di Portainer (la porta va
+   verificata nella tua installazione), `PORTAINER_STACK_ID` all'ID dello stack
+   dev e `PORTAINER_ENDPOINT_ID` all'ID dell'ambiente Docker. L'URL deve essere
+   un origin senza percorso. Configura un certificato attendibile anche per
+   Node.js: se usi una CA privata, imposta `NODE_EXTRA_CA_CERTS` nell'ambiente
+   del servizio runner e riavvialo; il certificato deve corrispondere al nome
+   o IP dell'URL. Non disabilitare la verifica TLS.
+5. Nello stesso Environment aggiungi i secret `PORTAINER_API_KEY` (account
+   autorizzato al solo necessario) e `SOURCE_REPOSITORY_READ_TOKEN`: un token
+   fine-grained con accesso al repository dell'app e permessi Actions: read e
+   Contents: read. Non inserire password dello stack nei log o nel repository.
+6. Nel repository dell'app aggiungi la variabile `DEV_DEPLOY_REPOSITORY` nel
+   formato `proprietario/repository-privato` e il secret
+   `DEV_DEPLOY_DISPATCH_TOKEN`: token fine-grained limitato al repository
+   privato con Contents: read and write, necessario per `repository_dispatch`.
+   Solo dopo la configurazione imposta la variabile `ENABLE_DEV_DEPLOY=true`.
+   Proteggi branch e credenziali: il token di dispatch può modificare i
+   contenuti del repository privato.
+
+Da allora, un push su `master` notifica il repository privato solo dopo il
+successo di entrambi i job immagini. Il runner verifica commit, branch e risultati
+CI, rifiuta commit non più in testa a `master`, imposta `IMAGE_TAG=sha-<7>`
+conservando le altre variabili, chiede a Portainer il re-pull e verifica lo stato
+dello stack e gli health endpoint. I deploy sono serializzati; un errore è
+visibile nel workflow del repository privato. La notifica riuscita nella CI
+pubblica significa solo che la richiesta è stata inviata, non che il deploy sia
+riuscito. Se cambia il file Compose, aggiornalo anche in Portainer.
 
 Il reverse proxy esterno (HTTPS) punta a `WEB_PORT`: il browser carica app e API dallo
 stesso origin, quindi il CORS non entra in gioco (`CORS_ORIGINS` resta obbligatoria per

@@ -191,3 +191,26 @@ jobs:
           cache-to: type=gha,scope=frontend,mode=max
           provenance: false
           sbom: false
+
+  notify-dev-deploy:
+    needs: [image, frontend-image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.ENABLE_DEV_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Notify private deploy repository
+        env:
+          GH_TOKEN: ${{ secrets.DEV_DEPLOY_DISPATCH_TOKEN }}
+          DEPLOY_REPOSITORY: ${{ vars.DEV_DEPLOY_REPOSITORY }}
+          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" || ! "$DEPLOY_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::Configure DEV_DEPLOY_REPOSITORY and DEV_DEPLOY_DISPATCH_TOKEN"
+            exit 1
+          fi
+          gh api --method POST "repos/$DEPLOY_REPOSITORY/dispatches" \
+            -f event_type=deploy-dev \
+            -f "client_payload[sha]=$SOURCE_SHA" \
+            -f "client_payload[run_id]=$SOURCE_RUN_ID"
