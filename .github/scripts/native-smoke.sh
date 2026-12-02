@@ -67,6 +67,7 @@ DEVICE_AUTH="$(openssl rand -hex 16 | b64url)"
 docker run -d --name "$APP" --network "$NET" -p 8080:8080 \
   -e DB_URL=jdbc:postgresql://"$DB":5432/gestionale \
   -e DB_USER=gestionale -e DB_PASSWORD=smoke \
+  -e BOOTSTRAP_ADMIN_EMAIL=admin@smoke.local -e BOOTSTRAP_ADMIN_PASSWORD=smoke-pass \
   -e CORS_ORIGINS=http://localhost \
   -e JWT_PRIVATE_KEY="$JWT_PRIVATE_KEY" -e JWT_PUBLIC_KEY="$JWT_PUBLIC_KEY" \
   -e VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" -e VAPID_PRIVATE_KEY="$VAPID_PRIVATE_KEY" \
@@ -82,16 +83,6 @@ for _ in $(seq 1 90); do
 done
 [ -n "$ready" ] || fail "/q/health/ready not 200 within 90s"
 echo "health ready: 200"
-
-# Liquibase has migrated the schema at start: seed a studio and an admin.
-docker exec "$DB" psql -U gestionale -d gestionale -v ON_ERROR_STOP=1 -q -c "
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-INSERT INTO studio (id, name, is_active, created_at, updated_at)
-  VALUES (gen_random_uuid(), 'Smoke studio', TRUE, now(), now());
-INSERT INTO account (id, studio_id, email, password_hash, display_name, role_raw, is_active, created_at, updated_at)
-  SELECT gen_random_uuid(), id, 'admin@smoke.local', crypt('smoke-pass', gen_salt('bf', 10)),
-         'Smoke admin', 'admin', TRUE, now(), now()
-  FROM studio WHERE name = 'Smoke studio';"
 
 login_body="$(mktemp)"
 code="$(curl -s -o "$login_body" -w '%{http_code}' -X POST "$BASE/api/auth/login" \

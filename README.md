@@ -301,23 +301,20 @@ l'app). nginx accetta body fino a 40 MB su `/api` (allegati dell'anamnesi); se i
 proxy ha un limite più basso, alzalo.
 
 ### Primo admin
-Il primo account si crea da SQL, dalla console del container `db`
-(Containers → `…-db-1` → Console → `/bin/sh`):
-```bash
-psql -U gestionale -d gestionale
-```
-```sql
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-INSERT INTO studio (id, name, is_active, created_at, updated_at)
-  VALUES (gen_random_uuid(), 'Studio Paola', TRUE, now(), now());
-INSERT INTO account (id, studio_id, email, password_hash, display_name, role_raw, is_active, created_at, updated_at)
-  SELECT gen_random_uuid(), id, 'admin@example.com', crypt('<password>', gen_salt('bf', 10)),
-         'Admin', 'admin', TRUE, now(), now()
-  FROM studio WHERE name = 'Studio Paola';
-```
-Poi `POST /api/auth/login` con quelle credenziali (le colonne `must_change_password`,
-`temp_password_expires_at`, `token_version` hanno default, lo snippet resta valido); gli
-altri studi/account si gestiscono dalla schermata "Utenti e studi" o via API admin
+Per creare il primo amministratore, imposta entrambe le variabili
+`BOOTSTRAP_ADMIN_EMAIL` e `BOOTSTRAP_ADMIN_PASSWORD` nello stack Portainer.
+Scegli una password unica di almeno 8 caratteri e non oltre 72 byte UTF-8.
+Al primo avvio, se il database non contiene account, l'app crea lo studio
+`Studio Paola` e l'admin; la password viene salvata solo come hash e non viene
+scritta nei log. Se esiste già qualsiasi account, anche disattivato, non
+viene creato né modificato nulla: queste variabili non reimpostano le credenziali.
+Se ne è impostata una sola, l'avvio fallisce. Le variabili sono facoltative:
+senza entrambe non avviene alcuna inizializzazione.
+
+Accedi con le credenziali scelte, poi rimuovi entrambe le variabili dallo stack
+e ricrea il container. Proteggi anche eventuali copie del file `.env`: le
+variabili e le credenziali sono leggibili da chi può ispezionare lo stack o il
+container. Gli altri studi/account si gestiscono dalla schermata "Utenti e studi" o via API admin
 (solo ruolo `admin`):
 
 - `GET|POST /api/admin/studios`, `GET|PUT /api/admin/studios/{id}`,
