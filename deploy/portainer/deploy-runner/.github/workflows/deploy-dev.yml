@@ -30,6 +30,8 @@ jobs:
           SOURCE_SHA: ${{ github.event.client_payload.sha }}
           SOURCE_RUN_ID: ${{ github.event.client_payload.run_id }}
           PORTAINER_URL: ${{ vars.PORTAINER_URL }}
+          PORTAINER_TUNNEL_TARGET: ${{ vars.PORTAINER_TUNNEL_TARGET }}
+          NODE_EXTRA_CA_CERTS: ${{ vars.PORTAINER_CA_CERT_PATH }}
           PORTAINER_STACK_ID: ${{ vars.PORTAINER_STACK_ID }}
           PORTAINER_ENDPOINT_ID: ${{ vars.PORTAINER_ENDPOINT_ID }}
           PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}

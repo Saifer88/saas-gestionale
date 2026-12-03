@@ -1,8 +1,47 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { createConnection, createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 
 const source = 'Saifer88/saas-gestionale';
 const github = `https://api.github.com/repos/${source}`;
+
+export async function startPortainerTunnel(portainerUrl, targetUrl) {
+  const portainer = new URL(portainerUrl);
+  const target = new URL(targetUrl);
+  if (portainer.origin !== 'https://localhost' || portainer.pathname !== '/' ||
+      portainer.username || portainer.password || portainer.search || portainer.hash ||
+      target.protocol !== 'https:' || target.username || target.password ||
+      target.pathname !== '/' || target.search || target.hash) {
+    throw new Error('Tunnel requires PORTAINER_URL=https://localhost and an HTTPS target origin');
+  }
+  const sockets = new Set();
+  const server = createServer(client => {
+    const upstream = createConnection({ host: target.hostname, port: target.port || 443 });
+    for (const socket of [client, upstream]) {
+      sockets.add(socket);
+      socket.on('close', () => sockets.delete(socket));
+      socket.on('error', () => {
+        client.destroy();
+        upstream.destroy();
+      });
+    }
+    client.pipe(upstream).pipe(client);
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.removeListener('error', reject);
+      resolve();
+    });
+  });
+  return {
+    url: `https://localhost:${server.address().port}`,
+    close: async () => {
+      for (const socket of sockets) socket.destroy();
+      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    },
+  };
+}
 
 export async function deploy(env, request = fetch, wait = sleep) {
   const { GH_TOKEN, SOURCE_SHA, SOURCE_RUN_ID, PORTAINER_URL, PORTAINER_STACK_ID,
@@ -96,7 +135,19 @@ export async function deploy(env, request = fetch, wait = sleep) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  deploy(process.env).catch(error => {
+  const run = async () => {
+    const target = process.env.PORTAINER_TUNNEL_TARGET;
+    if (!target) return deploy(process.env);
+    const { setDefaultResultOrder } = await import('node:dns');
+    setDefaultResultOrder('ipv4first');
+    const tunnel = await startPortainerTunnel(process.env.PORTAINER_URL, target);
+    try {
+      await deploy({ ...process.env, PORTAINER_URL: tunnel.url });
+    } finally {
+      await tunnel.close();
+    }
+  };
+  run().catch(error => {
     console.error(error.message);
     process.exitCode = 1;
   });

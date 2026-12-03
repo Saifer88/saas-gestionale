@@ -307,14 +307,35 @@ Per abilitare il deploy dopo entrambe le immagini:
    Il volume contiene credenziali del runner: proteggilo e non condividerlo.
    La versione dell'immagine va aggiornata periodicamente; verificane
    compatibilità e aggiornamenti prima di sostituirla.
-4. Nel repository privato crea l'Environment `dev`. Nelle sue variabili imposta
-   `PORTAINER_URL` all'URL **HTTPS** effettivo di Portainer (la porta va
-   verificata nella tua installazione), `PORTAINER_STACK_ID` all'ID dello stack
-   dev e `PORTAINER_ENDPOINT_ID` all'ID dell'ambiente Docker. L'URL deve essere
-   un origin senza percorso. Configura un certificato attendibile anche per
-   Node.js: se usi una CA privata, imposta `NODE_EXTRA_CA_CERTS` nell'ambiente
-   del servizio runner e riavvialo; il certificato deve corrispondere al nome
-   o IP dell'URL. Non disabilitare la verifica TLS.
+4. Nel repository privato crea l'Environment `dev`. Imposta
+   `PORTAINER_STACK_ID` all'ID dello stack dev e `PORTAINER_ENDPOINT_ID` all'ID
+   dell'ambiente Docker. Per un certificato attendibile che corrisponde all'URL
+   effettivo, imposta `PORTAINER_URL` a quell'origine HTTPS senza percorso e,
+   se serve, `PORTAINER_CA_CERT_PATH` al percorso del certificato CA nel runner.
+   Lascia vuota `PORTAINER_TUNNEL_TARGET`.
+
+   Nell'installazione in cui Portainer risponde su `192.168.1.2:9443` con un
+   certificato autofirmato valido per `localhost`, imposta invece:
+   - `PORTAINER_URL=https://localhost`
+   - `PORTAINER_TUNNEL_TARGET=https://192.168.1.2:9443`
+   - `PORTAINER_CA_CERT_PATH=/home/runner/portainer.crt`
+
+   Nel terminale del container runner salva il certificato **pubblico** nel
+   volume persistente e controllane l'impronta confrontandola con una fonte
+   fidata indipendente, prima di abilitare il deploy:
+   ```bash
+   openssl s_client -connect 192.168.1.2:9443 -servername localhost </dev/null 2>/dev/null \
+     | openssl x509 -out /home/runner/portainer.crt
+   openssl x509 -in /home/runner/portainer.crt -noout -fingerprint -sha256 -ext subjectAltName
+   ```
+   Non usare il certificato se l'impronta non corrisponde a quella verificata:
+   client diversi possono raggiungere certificati diversi anche sullo stesso
+   IP. Se il certificato cambia, verificane indipendentemente il sostituto
+   prima di aggiornare il file. Non copiare chiavi private nel runner.
+
+   Il job apre un inoltro TCP temporaneo su `127.0.0.1` nel runner; TLS resta
+   attivo fino a Portainer e Node verifica certificato e nome `localhost`.
+   Non pubblicare la porta dell'inoltro né disabilitare la verifica TLS.
 5. Nello stesso Environment aggiungi i secret `PORTAINER_API_KEY` (account
    autorizzato al solo necessario) e `SOURCE_REPOSITORY_READ_TOKEN`: un token
    fine-grained con accesso al repository dell'app e permessi Actions: read e
@@ -354,7 +375,7 @@ queste variabili non reimpostano le credenziali.
 Se ne è impostata una sola, l'avvio fallisce. Le variabili sono facoltative:
 senza entrambe non avviene alcuna inizializzazione.
 
-Accedi con le credenziali scelte, poi rimuovi entrambe le variabili dallo stack
+Accedi con le credenziali scelte e cambia la password al primo accesso, poi rimuovi entrambe le variabili dallo stack
 e ricrea il container. Proteggi anche eventuali copie del file `.env`: le
 variabili e le credenziali sono leggibili da chi può ispezionare lo stack o il
 container. Gli altri studi/account si gestiscono dalla schermata "Utenti e studi" o via API admin
@@ -389,7 +410,8 @@ Workflow `.github/workflows/ci.yml`:
 | Tag `vX.Y.Z` | frontend → frontend-image (build nginx → smoke test → push) | `saas-gestionale-frontend:X.Y.Z` + `X.Y` |
 
 Lo smoke test (`.github/scripts/native-smoke.sh`) avvia l'immagine contro PostgreSQL 16
-con chiavi JWT e VAPID da env e verifica health, login, `GET /api/overview`, Swagger UI
+con chiavi JWT e VAPID da env e verifica health, login, cambio della password iniziale,
+`GET /api/overview`, Swagger UI
 spenta (404) e il Web Push in modalità nativa (self-check all'avvio, chiave VAPID,
 sottoscrizione e `POST /api/push/test`, che cifra e firma davvero).
 Lo smoke test del frontend (`.github/scripts/frontend-smoke.sh`) avvia nginx senza backend e

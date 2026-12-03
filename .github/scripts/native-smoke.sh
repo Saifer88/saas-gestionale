@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test of the native image against a PostgreSQL container.
 # Usage: .github/scripts/native-smoke.sh <image-ref>
-# Checks: /q/health/ready 200, login 200 with an env-provided JWT key,
+# Checks: /q/health/ready 200, login and mandatory initial password change,
 # GET /api/overview 200 with the token, /q/swagger-ui/ 404 (disabled in prod),
 # Web Push in native mode: boot self-check logged OK, VAPID key 200, device
 # subscription 201 and POST /api/push/test 200 (encrypts and signs for real;
@@ -90,9 +90,19 @@ code="$(curl -s -o "$login_body" -w '%{http_code}' -X POST "$BASE/api/auth/login
   -d '{"email":"admin@smoke.local","password":"smoke-pass"}')"
 [ "$code" = "200" ] || { cat "$login_body" >&2; fail "login returned $code"; }
 TOKEN="$(jq -r .accessToken "$login_body")"
-rm -f "$login_body"
 if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then fail "login response has no accessToken"; fi
+jq -e '.mustChangePassword == true' "$login_body" >/dev/null || fail "bootstrap password change not required"
 echo "login: 200"
+
+code="$(curl -s -o "$login_body" -w '%{http_code}' -X POST "$BASE/api/auth/change-password" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"currentPassword":"smoke-pass","newPassword":"smoke-new-pass"}')"
+[ "$code" = "200" ] || { cat "$login_body" >&2; fail "change-password returned $code"; }
+jq -e '.mustChangePassword == false' "$login_body" >/dev/null || fail "password change not completed"
+TOKEN="$(jq -r .accessToken "$login_body")"
+rm -f "$login_body"
+if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then fail "change-password response has no accessToken"; fi
+echo "change-password: 200"
 
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$BASE/api/overview")"
 [ "$code" = "200" ] || fail "GET /api/overview returned $code"

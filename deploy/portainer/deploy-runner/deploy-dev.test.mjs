@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { createConnection, createServer } from 'node:net';
 import test from 'node:test';
-import { deploy } from './deploy-dev.mjs';
+import { deploy, startPortainerTunnel } from './deploy-dev.mjs';
 
 const sha = 'a'.repeat(40);
 const env = {
@@ -73,4 +74,33 @@ test('waits for asynchronous Portainer deployment to finish', async () => {
   const { calls, request } = fixture({ update: { Status: 3 }, afterUpdate: { Status: 1 } });
   await deploy(env, request, async () => {});
   assert.equal(calls.filter(call => new URL(call.url).pathname === '/api/stacks/7').length, 3);
+});
+
+test('tunnels bytes to the configured endpoint and closes cleanly', async () => {
+  const upstream = createServer(socket => socket.pipe(socket));
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+  const tunnel = await startPortainerTunnel('https://localhost', `https://127.0.0.1:${upstream.address().port}`);
+  try {
+    const result = await new Promise((resolve, reject) => {
+      const client = createConnection({ host: '127.0.0.1', port: Number(new URL(tunnel.url).port) });
+      client.on('connect', () => client.write('test'));
+      client.on('data', data => { client.end(); resolve(data.toString()); });
+      client.on('error', reject);
+    });
+    assert.equal(result, 'test');
+  } finally {
+    await tunnel.close();
+    await new Promise(resolve => upstream.close(resolve));
+  }
+});
+
+test('rejects unsafe tunnel URLs', async () => {
+  for (const [url, target] of [
+    ['https://192.168.1.2', 'https://192.168.1.2:9443'],
+    ['https://localhost', 'http://192.168.1.2:9000'],
+    ['https://localhost', 'https://192.168.1.2:9443/path'],
+    ['https://localhost', 'https://user@192.168.1.2:9443'],
+  ]) {
+    await assert.rejects(startPortainerTunnel(url, target), /Tunnel requires/);
+  }
 });
