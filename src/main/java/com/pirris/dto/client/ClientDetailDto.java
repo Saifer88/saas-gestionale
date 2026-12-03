@@ -28,6 +28,7 @@ public record ClientDetailDto(
         String physicalAnalysis,
         UUID preferredServiceId,
         UUID preferredRateId,
+        UUID lastAppointmentServiceId,
         UUID preferredPackageId,
         LocalTime preferredTime,
         Integer preferredDurationMinutes,

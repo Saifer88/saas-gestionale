@@ -37,6 +37,7 @@ export type ClientDetail = Omit<
     | 'birthDate'
     | 'preferredServiceId'
     | 'preferredRateId'
+    | 'lastAppointmentServiceId'
     | 'preferredPackageId'
     | 'preferredTime'
     | 'preferredDurationMinutes'

@@ -98,11 +98,12 @@ class ClientWriteTest {
     void sessionCreateStoresAppointmentSnapshotOnFirstParticipant() {
         Api api = Api.newStudio();
         String serviceId = api.service("Snapshot");
-        String rateId = api.rate(serviceId, "Singola", 4000);
+        String configuredService = api.service("Preferito");
+        String rateId = api.rate(configuredService, "Singola", 4000);
         String clientId = api.client("Snap", "Shot");
         api.json("""
                 {"firstName":"Snap","lastName":"Shot","preferredServiceId":"%s","preferredRateId":"%s"}"""
-                .formatted(serviceId, rateId))
+                .formatted(configuredService, rateId))
                 .when().put("/api/clients/{id}", clientId).then().statusCode(200);
         String packageId = api.lessonsPackage(clientId, serviceId, 5);
         String other = api.client("Secondo", "Partecipante");
@@ -111,13 +112,15 @@ class ClientWriteTest {
                 Api.participant(clientId, 0, packageId), Api.participant(other, 2500, null));
 
         api.req().when().get("/api/clients/{id}", clientId).then().statusCode(200)
+                .body("lastAppointmentServiceId", is(serviceId))
                 .body("preferredPackageId", is(packageId))
                 .body("preferredTime", is("18:30:00"))
                 .body("preferredDurationMinutes", is(45))
                 .body("preferredPriceCents", is(0))
-                .body("preferredServiceId", is(serviceId))
+                .body("preferredServiceId", is(configuredService))
                 .body("preferredRateId", is(rateId));
         api.req().when().get("/api/clients/{id}", other).then().statusCode(200)
+                .body("lastAppointmentServiceId", nullValue())
                 .body("preferredTime", nullValue());
     }
 

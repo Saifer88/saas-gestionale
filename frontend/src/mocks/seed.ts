@@ -235,6 +235,7 @@ function client(now: Date, seed: ClientSeed): MockClient {
     preferredTime: seed.preferredServiceId ? '18:00:00' : null,
     preferredDurationMinutes: seed.preferredServiceId ? 60 : null,
     preferredPriceCents: null,
+    lastAppointmentServiceId: null,
     joinedOn: ldt(joined),
     archived: seed.archived ?? false,
     legacyHistory,

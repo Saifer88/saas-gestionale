@@ -69,6 +69,7 @@ const noPreferences = {
   preferredTime: null,
   preferredDurationMinutes: null,
   preferredPriceCents: null,
+  lastAppointmentServiceId: null,
 }
 
 /** Wednesday 12 March 2025, 10:30. */
@@ -178,6 +179,28 @@ describe('proposeAppointment', () => {
       rateId: 'pilates-group',
       priceCents: 1500,
       durationMinutes: 55,
+    })
+  })
+
+  it('reuses the last direct appointment when the client has no configured preference', () => {
+    const proposal = proposeAppointment(
+      input({
+        client: {
+          ...noPreferences,
+          lastAppointmentServiceId: PILATES,
+          preferredPriceCents: 2100,
+          preferredDurationMinutes: 45,
+          preferredTime: '18:00:00',
+        },
+      }),
+    )
+    expect(proposal).toMatchObject({
+      serviceId: PILATES,
+      durationMinutes: 45,
+      priceCents: 2100,
+      rateId: null,
+      packageId: null,
+      start: '2025-03-12T18:00:00',
     })
   })
 

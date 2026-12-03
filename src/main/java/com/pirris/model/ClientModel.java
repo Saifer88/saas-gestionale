@@ -71,6 +71,9 @@ public class ClientModel extends TenantModel {
     @Column(name = "preferred_rate_id")
     public UUID preferredRateId;
 
+    @Column(name = "last_appointment_service_id")
+    public UUID lastAppointmentServiceId;
+
     @Column(name = "preferred_package_id")
     public UUID preferredPackageId;
 

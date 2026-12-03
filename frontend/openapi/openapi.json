@@ -298,6 +298,9 @@
           "preferredRateId" : {
             "$ref" : "#/components/schemas/UUID"
           },
+          "lastAppointmentServiceId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
           "preferredPackageId" : {
             "$ref" : "#/components/schemas/UUID"
           },

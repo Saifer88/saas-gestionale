@@ -893,4 +893,9 @@
             <dropColumn tableName="client" columnName="revision"/>
         </rollback>
     </changeSet>
+    <changeSet id="client-last-appointment-service" author="gestionale">
+        <addColumn tableName="client">
+            <column name="last_appointment_service_id" type="UUID"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

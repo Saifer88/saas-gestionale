@@ -235,6 +235,7 @@ export function SessionEditor({ clientId: fixedClientId, onSaved }: SessionEdito
         lookups={lookups}
         readOnly={readOnly}
         submitError={submitError}
+        errorMessage={errorMessage}
         statusRef={statusRef}
         onDirtyChange={setDirty}
         onSubmit={(values, status) => void submit(values, status)}
@@ -321,6 +322,7 @@ interface SessionFormProps {
   lookups: AgendaLookups
   readOnly: boolean
   submitError: string | null
+  errorMessage: (error: unknown) => string
   statusRef: RefObject<SessionStatus>
   onDirtyChange: (dirty: boolean) => void
   onSubmit: (values: SessionFormValues, status: SessionStatus) => void
@@ -336,6 +338,7 @@ function SessionForm({
   lookups,
   readOnly,
   submitError,
+  errorMessage,
   statusRef,
   onDirtyChange,
   onSubmit,
@@ -415,7 +418,7 @@ function SessionForm({
         const now = new Date()
         const [client, slots] = await Promise.all([
           loadClient(clientId),
-          fetchBusySlots(queryClient, proposalDays(now)),
+          presetStart ? [] : fetchBusySlots(queryClient, proposalDays(now)),
         ])
         if (token !== proposalToken.current) return
         const proposal = proposeAppointment({
@@ -456,13 +459,13 @@ function SessionForm({
         }))
         setNotices(proposal.notices)
         setServiceNotice(null)
-      } catch {
-        // The proposal is a convenience: the manual fields stay usable.
+      } catch (error) {
+        if (token === proposalToken.current) setNotices([errorMessage(error)])
       } finally {
         if (token === proposalToken.current) setProposing(false)
       }
     },
-    [details, loadClient, packages, presetStart, queryClient, services],
+    [details, errorMessage, loadClient, packages, presetStart, queryClient, services],
   )
 
   // A prefilled client (`cliente=` or the fixed client) gets the proposal on opening.

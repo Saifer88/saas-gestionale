@@ -324,7 +324,7 @@ describe('sessions', () => {
     expect(done.message).toBe('Solo una sessione pianificata o provvisoria può essere spostata.')
   })
 
-  it('stores the preference snapshot of the first participant after a create (GAP)', async () => {
+  it('stores the preference snapshot of the first participant after a create', async () => {
     await createSession(
       draft({
         startDate: at(20, '07:30'),
@@ -333,6 +333,7 @@ describe('sessions', () => {
       }),
     )
     expect(await getClient(clients.sofia)).toMatchObject({
+      lastAppointmentServiceId: services.personal,
       preferredPackageId: null,
       preferredTime: '07:30:00',
       preferredDurationMinutes: 45,

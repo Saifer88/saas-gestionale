@@ -3080,6 +3080,7 @@ export interface components {
             physicalAnalysis?: string;
             preferredServiceId?: components["schemas"]["UUID"];
             preferredRateId?: components["schemas"]["UUID"];
+            lastAppointmentServiceId?: components["schemas"]["UUID"];
             preferredPackageId?: components["schemas"]["UUID"];
             preferredTime?: components["schemas"]["LocalTime"];
             /** Format: int32 */

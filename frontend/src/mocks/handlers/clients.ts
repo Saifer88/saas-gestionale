@@ -152,6 +152,7 @@ export const clientHandlers = [
       preferredTime: null,
       preferredDurationMinutes: null,
       preferredPriceCents: null,
+      lastAppointmentServiceId: null,
       joinedOn: draft.joinedOn ?? now,
       archived: false,
       legacyHistory: [],

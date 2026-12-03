@@ -164,6 +164,15 @@ anche nei popover, passano da `MoneyText`; con gli importi nascosti segno, icona
 utile/perdita non compaiono. Rimossi: appuntamenti di oggi/domani e contatori settimanali. Non
 portate: note generali (non richieste).
 
+**Agenda desktop**: trascina una scheda programmata o provvisoria nella griglia Giorno o
+Settimana per spostarla a intervalli di mezz'ora, mantenendo la durata. `Esc` annulla lo
+spostamento; l'azione **Sposta** resta disponibile anche senza trascinamento.
+
+**Nuovo appuntamento**: per il primo partecipante il modulo ripropone le scelte salvate con
+l'ultimo appuntamento creato: servizio, orario se libero, durata, prezzo e pacchetto se
+ancora utilizzabile. Un servizio impostato esplicitamente nella scheda cliente e un orario
+scelto dalla griglia hanno la precedenza.
+
 **Agenda, pagamenti**: per ogni partecipante la card (mobile) e il dettaglio mostrano quanto
 paga. Chi paga la lezione vede prezzo e chip «Pagato» (toggle con casella vuota/spuntata, nome accessibile
 «Pagato: <nome>»); chi usa un pacchetto vede «Pacchetto · Pagato», automatico e non

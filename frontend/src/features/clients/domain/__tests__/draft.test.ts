@@ -160,6 +160,7 @@ describe('draft ↔ HTTP', () => {
     preferredTime: null,
     preferredDurationMinutes: null,
     preferredPriceCents: null,
+    lastAppointmentServiceId: null,
     joinedOn: '2024-05-06T00:00:00',
     createdAt: '2024-05-06T09:00:00',
     updatedAt: '2024-05-06T09:00:00',

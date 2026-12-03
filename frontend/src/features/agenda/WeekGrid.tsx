@@ -9,13 +9,12 @@ import {
   Dumbbell,
   Euro,
   ExternalLink,
-  GripVertical,
   Layers,
   Loader2,
   MoveRight,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CalendarSlot, Uuid } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
@@ -84,7 +83,7 @@ interface WeekGridProps {
  * Desktop time grid (Settimana: Mon–Fri plus Sat/Sun with items; Giorno: one column). Hours
  * 07–21 extended to the items, events by start/duration with side-by-side lanes, empty
  * 30-minute cells create an appointment there, current-time line on today. PLANNED and
- * PROVISIONAL blocks can be dragged by their handle to another 30-minute start.
+ * PROVISIONAL blocks can be dragged to another 30-minute start.
  */
 export function WeekGrid({
   days,
@@ -121,7 +120,7 @@ export function WeekGrid({
       data-dragging={dragging.drag ? 'true' : undefined}
       className={cn(
         'relative max-h-[max(28rem,calc(100dvh-15.5rem))] overflow-auto overscroll-contain rounded-2xl border bg-card shadow-card',
-        dragging.drag && 'select-none',
+        dragging.drag?.target && 'cursor-grabbing select-none',
       )}
     >
       <p
@@ -231,6 +230,7 @@ export function WeekGrid({
             drag={dragging.drag}
             pendingId={dragging.pendingId}
             onDragStart={dragging.begin}
+            didDrag={dragging.didDrag}
           />
         ))}
       </div>
@@ -246,6 +246,7 @@ interface DayColumnProps extends Omit<WeekGridProps, 'days' | 'busy'> {
   drag: DragState | null
   pendingId: Uuid | null
   onDragStart: (event: PointerEvent<HTMLElement>, slot: CalendarSlot) => void
+  didDrag: (event: MouseEvent, id: Uuid) => boolean
 }
 
 const DROP_TONE = {
@@ -298,6 +299,7 @@ function DayColumn({
   drag,
   pendingId,
   onDragStart,
+  didDrag,
 }: DayColumnProps) {
   const { t } = useTranslation('agenda')
   const date = toLocalDate(day)
@@ -338,9 +340,10 @@ function DayColumn({
         )
       })}
       {placed.map(({ item, top, height: span, lane, lanes }) => {
+        const blockHeight = Math.max(px(span) - 2, MIN_BLOCK)
         const style: CSSProperties = {
           top: px(top) + 1,
-          height: Math.max(px(span) - 2, MIN_BLOCK),
+          height: blockHeight,
           left: `calc(${String((lane / lanes) * 100)}% + 2px)`,
           width: `calc(${String(100 / lanes)}% - 4px)`,
         }
@@ -360,10 +363,11 @@ function DayColumn({
             slot={item}
             style={style}
             narrow={lanes > 1}
+            blockHeight={blockHeight}
             lookups={lookups}
             conflict={conflicts.has(item.id)}
-            onOpen={() => {
-              onOpenSession(item.id)
+            onOpen={(event) => {
+              if (!event || !didDrag(event, item.id)) onOpenSession(item.id)
             }}
             onMove={() => {
               onMove(item.id)
@@ -445,6 +449,7 @@ function SessionBlock({
   lookups,
   conflict,
   narrow,
+  blockHeight,
   onOpen,
   onMove,
   dragged,
@@ -455,9 +460,10 @@ function SessionBlock({
   style: CSSProperties
   /** Shares the column with overlapping items: start time only. */
   narrow: boolean
+  blockHeight: number
   lookups: AgendaLookups
   conflict: boolean
-  onOpen: () => void
+  onOpen: (event?: MouseEvent) => void
   onMove: () => void
   /** Being dragged: dimmed in place while the preview follows the pointer. */
   dragged: boolean
@@ -474,22 +480,23 @@ function SessionBlock({
   const title = slotTitle(slot, lookups)
   const time = timeRange(slot.start, slot.end)
   const usesPackage = (slot.participants ?? []).some((p) => p.packageId !== null)
-  const short = (style.height as number) < 44
+  const short = blockHeight < 34
   const participants = slot.participants ?? []
   const payment = slot.participants ? sessionPayment(participants) : null
   const directPayers = participants.filter((p) => p.packageId === null)
   const soleDirect = directPayers.length === 1 ? directPayers[0] : undefined
-  const badges = !short && !narrow && payment !== null && participants.length > 0
+  const badges = blockHeight >= 50 && !narrow && payment !== null && participants.length > 0
+  const showTitle = !short && !narrow && blockHeight >= (badges ? 64 : 48)
   const label = [time, title, names, sessionStatusLabel(status), conflict ? t('card.conflict') : '']
     .filter(Boolean)
     .join(' · ')
 
   const busy = actions.isPending || saving
-  const movable = canReschedule(status)
+  const movable = canReschedule(status) && !busy
 
   return (
     <div
-      className={cn('group absolute z-10 transition-opacity duration-150', dragged && 'opacity-40')}
+      className={cn('absolute z-10 transition-opacity duration-150', dragged && 'opacity-40')}
       style={style}
     >
       <ContextMenu>
@@ -502,15 +509,17 @@ function SessionBlock({
             data-start={slot.start.slice(0, 16)}
             aria-busy={busy || undefined}
             title={label}
-            onClick={onOpen}
+            onClick={(event) => onOpen(event)}
+            onPointerDown={movable ? onDragStart : undefined}
             className={cn(
-              'flex h-full w-full flex-col overflow-hidden rounded-lg border px-2 py-1 text-left text-xs shadow-xs outline-none transition-[box-shadow,transform] duration-150 hover:shadow-card focus-visible:ring-2 focus-visible:ring-ring',
+              'flex h-full w-full flex-col overflow-hidden rounded-lg border px-2 py-0.5 text-left text-xs leading-[14px] shadow-xs outline-none transition-[box-shadow,transform] duration-150 hover:shadow-card focus-visible:ring-2 focus-visible:ring-ring',
               statusTone(slot),
+              movable && 'select-none cursor-grab active:cursor-grabbing',
               slot.courseId && 'border-l-[3px] border-l-info-soft',
               status === 'NO_SHOW' && 'text-muted-foreground',
             )}
           >
-            <span className="flex items-center gap-1">
+            <span className="flex w-full shrink-0 items-center gap-1">
               <span className="tabular truncate font-semibold whitespace-nowrap">
                 {short || narrow ? clockLabel(minutesOf(slot.start)) : time}
                 {(short || narrow) && (
@@ -534,7 +543,7 @@ function SessionBlock({
             </span>
             <span
               className={cn(
-                'truncate font-medium',
+                'w-full shrink-0 truncate font-medium',
                 status === 'NO_SHOW' && 'line-through',
                 short && 'sr-only',
               )}
@@ -543,7 +552,12 @@ function SessionBlock({
               {names || t('card.noClient')}
             </span>
             {title && (
-              <span className={cn('truncate text-muted-foreground', short && 'sr-only')}>
+              <span
+                className={cn(
+                  'w-full shrink-0 truncate text-muted-foreground',
+                  !showTitle && 'sr-only',
+                )}
+              >
                 <span className="sr-only"> · </span>
                 {title}
               </span>
@@ -551,7 +565,7 @@ function SessionBlock({
             {badges && (
               <span
                 data-testid="block-payment"
-                className="mt-0.5 flex flex-wrap items-center gap-1"
+                className="flex w-full shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap [&>*]:shrink-0"
               >
                 <span className="sr-only"> · </span>
                 {payment.hasDirect && (
@@ -589,7 +603,7 @@ function SessionBlock({
           </button>
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-48">
-          <ContextMenuItem onSelect={onOpen}>
+          <ContextMenuItem onSelect={() => onOpen()}>
             <ExternalLink aria-hidden="true" />
             {t('menu.open')}
           </ContextMenuItem>
@@ -649,18 +663,6 @@ function SessionBlock({
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
-      {movable && (
-        // Mouse/pen only (aria-hidden, not focusable): keyboard and touch use "Sposta".
-        <div
-          aria-hidden="true"
-          data-testid="drag-handle"
-          title={t('drag.handle')}
-          onPointerDown={onDragStart}
-          className="absolute top-0.5 right-0.5 z-10 grid size-6 cursor-grab touch-none place-items-center rounded-md border bg-card/95 text-muted-foreground opacity-0 shadow-xs transition-opacity duration-150 group-hover:opacity-100 active:cursor-grabbing"
-        >
-          <GripVertical className="size-3.5" />
-        </div>
-      )}
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

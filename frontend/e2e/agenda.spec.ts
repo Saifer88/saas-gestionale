@@ -251,10 +251,22 @@ test.describe('agenda', () => {
       await paid.click()
       await expect(paid).toHaveAttribute('aria-pressed', 'true')
     } else {
-      const lorenzo = session(page, mobile, ids.lorenzoProvisional).getByTestId('block-payment')
+      const card = session(page, mobile, ids.lorenzoProvisional)
+      const lorenzo = card.getByTestId('block-payment')
       await expect(lorenzo).toContainText(/50,00\s€/)
       await expect(lorenzo.getByRole('img', { name: 'Da pagare' })).toBeVisible()
       await expect(lorenzo.getByRole('img', { name: 'Contabilità: bianco' })).toBeVisible()
+      const name = card.getByText('Lorenzo Ricci')
+      await expect(name).toBeVisible()
+      const [cardBox, nameBox, paymentBox] = await Promise.all([
+        card.boundingBox(),
+        name.boundingBox(),
+        lorenzo.boundingBox(),
+      ])
+      if (!cardBox || !nameBox || !paymentBox) throw new Error('card not laid out')
+      expect(nameBox.height).toBeGreaterThanOrEqual(14)
+      expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(paymentBox.y)
+      expect(paymentBox.y + paymentBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height)
       await session(page, mobile, ids.groupToday).screenshot({
         path: `${process.env.SCREENSHOT_DIR ?? 'test-results/screenshots'}/${testInfo.project.name}-week-block.png`,
       })
@@ -359,6 +371,36 @@ test.describe('agenda', () => {
     await expect(created).toHaveCount(1)
     await expect(created).toHaveAttribute('data-status', 'PLANNED')
     await expect(created).toContainText('15:00')
+  })
+
+  test('reuses the last direct appointment when booking the same client again', async ({
+    page,
+  }) => {
+    await login(page, '/agenda')
+    const day = await localDay(page, { weekday: 8 })
+    const openEditor = async (time: string) => {
+      await page.goto(`/agenda?appuntamento=new&inizio=${day}T${time}`)
+      const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
+      await editor.getByRole('combobox', { name: 'Cliente' }).fill('lorenzo')
+      await page.getByRole('option', { name: /Lorenzo Ricci/ }).click()
+      return editor
+    }
+
+    const first = await openEditor('16:00')
+    await expectSelectValue(first.getByLabel('Servizio'), ids.personal)
+    await pickOption(first.getByLabel('Servizio'), { value: ids.pilates })
+    await first.getByLabel('Prezzo concordato (€)').fill('21,00')
+    const duration = first.getByLabel('Durata', { exact: true })
+    await duration.fill('45')
+    await duration.press('Tab')
+    await first.getByRole('button', { name: 'Programma' }).click()
+    await expect(first).toBeHidden()
+
+    const next = await openEditor('17:00')
+    await expectSelectValue(next.getByLabel('Servizio'), ids.pilates)
+    await expect(next.getByLabel('Prezzo concordato (€)')).toHaveValue('21,00')
+    await expect(next.getByLabel('Durata', { exact: true })).toHaveValue('45')
+    await expect(next.getByLabel('Ora di inizio')).toHaveValue('17:00')
   })
 
   test('group appointment with two participants', async ({ page }, testInfo) => {
@@ -471,27 +513,25 @@ test.describe('agenda', () => {
     await expect(detail).toContainText('20:00')
   })
 
-  test('desktop: drag a block to another half hour', async ({ page }, testInfo) => {
+  test('desktop: drag a block within a day and across the week', async ({ page }, testInfo) => {
     test.skip(isMobile(testInfo), 'drag-and-drop lives on the desktop grid')
     await login(page, '/agenda')
     const today = await localDay(page, { days: 0 })
     const block = session(page, false, ids.martinaToday)
     await expect(block).toHaveAttribute('data-start', `${today}T09:00`)
     await block.hover()
-    const handle = block.locator('xpath=..').getByTestId('drag-handle')
     const target = page.locator(
       `[data-testid="grid-day"][data-date="${today}"] [data-testid="grid-slot"][data-start="${today}T08:00"]`,
     )
-    const [h, b, cell] = await Promise.all([
-      handle.boundingBox(),
-      block.boundingBox(),
-      target.boundingBox(),
-    ])
-    if (!h || !b || !cell) throw new Error('grid not laid out')
-    const grabY = h.y + h.height / 2 - b.y
-    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(cell.x + cell.width / 2, cell.y + grabY, { steps: 10 })
+    const dragTo = async (slot: Locator) => {
+      const [b, cell] = await Promise.all([block.boundingBox(), slot.boundingBox()])
+      if (!b || !cell) throw new Error('grid not laid out')
+      const grabY = 10
+      await page.mouse.move(b.x + b.width / 2, b.y + grabY)
+      await page.mouse.down()
+      await page.mouse.move(cell.x + cell.width / 2, cell.y + grabY, { steps: 10 })
+    }
+    await dragTo(target)
     const preview = page.getByTestId('drop-preview')
     await expect(preview).toHaveAttribute('data-state', 'free')
     await expect(preview).toContainText('08:00 – 09:00')
@@ -499,6 +539,21 @@ test.describe('agenda', () => {
     await page.mouse.up()
     await expect(page.getByText('Appuntamento spostato')).toBeVisible()
     await expect(block).toHaveAttribute('data-start', `${today}T08:00`)
+
+    const monday = await localDay(page, { weekday: 1 })
+    const otherDay = monday === today ? await localDay(page, { weekday: 2 }) : monday
+    const otherSlot = page.locator(`[data-testid="grid-slot"][data-start="${otherDay}T07:00"]`)
+    await dragTo(otherSlot)
+    await expect(preview).toContainText('07:00 – 08:00')
+    await page.mouse.move(0, 0)
+    await expect(preview).toHaveCount(0)
+    await page.mouse.up()
+    await expect(block).toHaveAttribute('data-start', `${today}T08:00`)
+
+    await dragTo(otherSlot)
+    await page.mouse.up()
+    await expect(block).toHaveAttribute('data-start', `${otherDay}T07:00`)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
   test('deep link /agenda?vista=giorno&data=&sessione= opens the detail; screenshot and axe', async ({

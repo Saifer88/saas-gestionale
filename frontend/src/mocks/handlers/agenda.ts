@@ -169,13 +169,14 @@ function insertParticipants(
 }
 
 /**
- * GAP: preference snapshot (Swift "last appointment") on the first participant's client after
- * a create: package, time, duration, price. Service and rate preferences are not touched.
+ * Snapshot the first participant's choices; leave configured service and rate untouched.
  */
 function snapshotPreferences(db: MockDb, session: MockSession) {
+  if (session.courseId !== null) return
   const first = db.participants.find((p) => p.sessionId === session.id)
   const client = first && db.clients.find((c) => c.id === first.clientId)
   if (!first || !client) return
+  client.lastAppointmentServiceId = session.serviceId
   client.preferredPackageId = first.packageId
   client.preferredTime = `${session.startDate.slice(11, 16)}:00`
   client.preferredDurationMinutes = session.durationMinutes

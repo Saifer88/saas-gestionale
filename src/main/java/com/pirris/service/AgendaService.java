@@ -188,7 +188,7 @@ public class AgendaService {
 
     /**
      * Stores the choices of a new appointment on its first participant's client
-     * (package, start time, duration, price), used to propose the next one.
+     * (service, package, start time, duration, price), used to propose the next one.
      * The configured service/rate preference is not overwritten. Course
      * occurrences do not update the snapshot.
      */
@@ -198,6 +198,7 @@ public class AgendaService {
         }
         SessionParticipantDraftDto first = draft.participants().get(0);
         ClientModel client = requireClient(first.clientId());
+        client.lastAppointmentServiceId = session.serviceId;
         client.preferredPackageId = first.packageId();
         client.preferredTime = session.startDate.toLocalTime();
         client.preferredDurationMinutes = session.durationMinutes;

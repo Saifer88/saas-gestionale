@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { CalendarSlot, LocalDateTime, Uuid } from '@/api/types'
@@ -7,7 +13,7 @@ import { intervalState, type IntervalState } from './domain/suggestions'
 import { slotMinutes } from './domain/totals'
 import { useAgendaErrorMessage, useRescheduleSession } from './useAgenda'
 
-/** Pixels the pointer must travel before a press on the handle becomes a drag. */
+/** Pixels the pointer must travel before a press becomes a drag. */
 const DRAG_THRESHOLD = 4
 
 export interface DragTarget {
@@ -59,6 +65,8 @@ interface Options {
 
 interface LiveDrag {
   slot: CalendarSlot
+  grid: HTMLElement
+  pointerId: number
   durationMinutes: number
   grabMinutes: number
   originX: number
@@ -68,7 +76,7 @@ interface LiveDrag {
 }
 
 /**
- * Desktop drag-to-reschedule on the week grid: press the handle of a PLANNED/PROVISIONAL block,
+ * Desktop drag-to-reschedule on the week grid: press a PLANNED/PROVISIONAL block,
  * move over the columns (30-minute snap, the target shows free / occupied / unavailable),
  * release to `POST /reschedule`; Esc cancels. Server errors (409 overlap) become a toast.
  * Keyboard and touch users have "Sposta" (context menu / detail sheet) instead.
@@ -79,6 +87,7 @@ export function useDragReschedule({ bounds, hourHeight, busy }: Options) {
   const errorMessage = useAgendaErrorMessage()
   const [drag, setDrag] = useState<DragState | null>(null)
   const live = useRef<LiveDrag | null>(null)
+  const suppressClick = useRef<Uuid | null>(null)
 
   // Latest values for the window listeners (registered once per drag).
   const latest = useRef({ bounds, hourHeight, busy, reschedule, errorMessage, t })
@@ -92,11 +101,10 @@ export function useDragReschedule({ bounds, hourHeight, busy }: Options) {
     const stop = () => {
       live.current = null
       setDrag(null)
-      document.body.style.removeProperty('cursor')
     }
     const onMove = (event: PointerEvent) => {
       const state = live.current
-      if (!state) return
+      if (state?.pointerId !== event.pointerId) return
       if (
         !state.moved &&
         Math.hypot(event.clientX - state.originX, event.clientY - state.originY) < DRAG_THRESHOLD
@@ -104,11 +112,18 @@ export function useDragReschedule({ bounds, hourHeight, busy }: Options) {
         return
       }
       state.moved = true
+      suppressClick.current = state.slot.id
       const column = document
         .elementFromPoint(event.clientX, event.clientY)
         ?.closest<HTMLElement>('[data-testid="grid-day"]')
       const day = column?.dataset.date
-      if (!column || !day) return
+      if (!day || !state.grid.contains(column)) {
+        if (state.target) {
+          state.target = null
+          setDrag((prev) => (prev ? { ...prev, target: null } : prev))
+        }
+        return
+      }
       const { bounds: grid, hourHeight: height, busy: slots } = latest.current
       const minutes = snapStart(
         event.clientY - column.getBoundingClientRect().top,
@@ -131,10 +146,12 @@ export function useDragReschedule({ bounds, hourHeight, busy }: Options) {
       state.target = target
       setDrag((prev) => (prev ? { ...prev, target } : prev))
     }
-    const onUp = () => {
+    const onUp = (event: PointerEvent) => {
       const state = live.current
+      if (state?.pointerId !== event.pointerId) return
+      onMove(event)
       stop()
-      if (!state?.moved || !state.target) return
+      if (!state.target) return
       const startDate = targetStart(state.target)
       if (startDate === state.slot.start.slice(0, 19)) return
       const current = latest.current
@@ -157,30 +174,37 @@ export function useDragReschedule({ bounds, hourHeight, busy }: Options) {
       event.stopPropagation()
       stop()
     }
+    const onCancel = (event: PointerEvent) => {
+      if (live.current?.pointerId === event.pointerId) stop()
+    }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', stop)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('blur', stop)
     window.addEventListener('keydown', onKey, true)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', stop)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('blur', stop)
       window.removeEventListener('keydown', onKey, true)
     }
   }, [active])
 
-  /** `onPointerDown` of a block handle. */
   const begin = (event: ReactPointerEvent<HTMLElement>, slot: CalendarSlot) => {
-    if (event.button !== 0 || reschedule.isPending) return
-    event.preventDefault()
-    event.stopPropagation()
+    if (event.button !== 0 || reschedule.isPending || live.current) return
+    suppressClick.current = null
+    if (event.pointerType === 'touch') return
     const column = event.currentTarget.closest<HTMLElement>('[data-testid="grid-day"]')
-    if (!column) return
+    const grid = column?.closest<HTMLElement>('[data-testid="week-grid"]')
+    if (!column || !grid) return
     const top = column.getBoundingClientRect().top
     const pointerMinutes = bounds.first * 60 + ((event.clientY - top) / hourHeight) * 60
     const durationMinutes = slotMinutes(slot) || SLOT_MINUTES
     live.current = {
       slot,
+      grid,
+      pointerId: event.pointerId,
       durationMinutes,
       grabMinutes: pointerMinutes - minutesOf(slot.start),
       originX: event.clientX,
@@ -188,13 +212,13 @@ export function useDragReschedule({ bounds, hourHeight, busy }: Options) {
       moved: false,
       target: null,
     }
-    document.body.style.cursor = 'grabbing'
     setDrag({ id: slot.id, durationMinutes, target: null })
   }
 
   return {
     drag,
     begin,
+    didDrag: (event: MouseEvent, id: Uuid) => event.detail !== 0 && suppressClick.current === id,
     /** The session whose drop is being saved. */
     pendingId: reschedule.isPending ? reschedule.variables.id : null,
   }

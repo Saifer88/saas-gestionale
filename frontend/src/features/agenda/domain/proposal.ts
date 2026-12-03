@@ -5,10 +5,8 @@
  * model (plan.md "Session editor"):
  *
  * - configured = the client `preferredServiceId` / `preferredRateId`;
- * - previous   = the snapshot of the last appointment (`preferredPackageId`, `preferredTime`,
- *   `preferredDurationMinutes`, `preferredPriceCents`). The snapshot carries no service or rate:
- *   its service is the one of the snapshot package, else the configured service;
- * - the "last appointment" fallback for clients without preferences is not ported (deviation);
+ * - previous = the snapshot of the last appointment. Older snapshots infer the service
+ *   from the package or configured service; rates are inferred from the saved price.
  * - a preset start (the "+" of an hour) wins over the proposed time, and the time notices are
  *   then skipped (they would describe a time that is not used).
  */
@@ -36,6 +34,7 @@ type Preferences = Pick<
   | 'id'
   | 'preferredServiceId'
   | 'preferredRateId'
+  | 'lastAppointmentServiceId'
   | 'preferredPackageId'
   | 'preferredTime'
   | 'preferredDurationMinutes'
@@ -60,6 +59,7 @@ export function snapshotOf(
 ): Snapshot | null {
   const time = parseTime(client.preferredTime)
   if (
+    client.lastAppointmentServiceId == null &&
     time === null &&
     client.preferredDurationMinutes === null &&
     client.preferredPriceCents === null &&
@@ -69,7 +69,7 @@ export function snapshotOf(
   }
   const pkg = packages.find((item) => item.id === client.preferredPackageId)
   return {
-    serviceId: pkg?.serviceId ?? client.preferredServiceId,
+    serviceId: client.lastAppointmentServiceId ?? pkg?.serviceId ?? client.preferredServiceId,
     time,
     durationMinutes: client.preferredDurationMinutes,
     priceCents: client.preferredPriceCents,
@@ -152,7 +152,17 @@ export function proposeAppointment({
 
   if (client.preferredServiceId !== null && !configured)
     notices.push(notice('preferredServiceInactive'))
-  if (configured) {
+  if (
+    sameService &&
+    previous.priceCents !== null &&
+    (previous.packageId === null || previous.priceCents > 0)
+  ) {
+    price = previous.priceCents
+    rate =
+      options.find((option) => option.priceCents === price && option.id === client.preferredRateId) ??
+      options.find((option) => option.priceCents === price) ??
+      null
+  } else if (configured) {
     if (client.preferredRateId !== null) {
       const preferred = options.find((option) => option.id === client.preferredRateId)
       if (preferred) {
@@ -162,16 +172,8 @@ export function proposeAppointment({
         notices.push(notice('preferredRateMissing'))
       }
     }
-  } else if (previous) {
-    if (sameService) {
-      // The snapshot has no rate (Swift `previous.rateID == nil`): keep its price.
-      if (previous.priceCents !== null) {
-        price = previous.priceCents
-        rate = options.find((option) => option.priceCents === price) ?? null
-      }
-    } else if (previous.serviceId !== null) {
-      notices.push(notice('previousServiceInactive'))
-    }
+  } else if (previous?.serviceId != null && !sameService) {
+    notices.push(notice('previousServiceInactive'))
   }
 
   const durationMinutes =
