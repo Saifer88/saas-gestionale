@@ -131,7 +131,7 @@ jobs:
         run: npm test
       - name: Deploy runner tests
         working-directory: .
-        run: node --test deploy/portainer/deploy-runner/deploy-dev.test.mjs
+        run: node --test deploy/portainer/deploy-runner/deploy-dev.test.mjs deploy/portainer/deploy-runner/deploy-prod.test.mjs
       - name: Backend gaps documented
         run: npm run check:gaps
       - name: Build
@@ -217,3 +217,29 @@ jobs:
             -f event_type=deploy-dev \
             -f "client_payload[sha]=$SOURCE_SHA" \
             -f "client_payload[run_id]=$SOURCE_RUN_ID"
+
+  notify-prod-deploy:
+    needs: [image, frontend-image]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_PROD_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Notify private deploy repository
+        env:
+          GH_TOKEN: ${{ secrets.PROD_DEPLOY_DISPATCH_TOKEN }}
+          DEPLOY_REPOSITORY: ${{ vars.PROD_DEPLOY_REPOSITORY }}
+          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" || ! "$DEPLOY_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ||
+                ! "$SOURCE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Configure PROD_DEPLOY_REPOSITORY and PROD_DEPLOY_DISPATCH_TOKEN; tag must be vX.Y.Z"
+            exit 1
+          fi
+          gh api --method POST "repos/$DEPLOY_REPOSITORY/dispatches" \
+            -f event_type=deploy-prod \
+            -f "client_payload[sha]=$SOURCE_SHA" \
+            -f "client_payload[run_id]=$SOURCE_RUN_ID" \
+            -f "client_payload[tag]=$SOURCE_TAG"

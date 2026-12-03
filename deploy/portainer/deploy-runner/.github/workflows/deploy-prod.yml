@@ -1,0 +1,39 @@
+name: Deploy prod
+
+on:
+  repository_dispatch:
+    types: [deploy-prod]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: gestionale-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, gestionale-dev]
+    timeout-minutes: 20
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify release and update Portainer
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_REPOSITORY_READ_TOKEN }}
+          SOURCE_SHA: ${{ github.event.client_payload.sha }}
+          SOURCE_RUN_ID: ${{ github.event.client_payload.run_id }}
+          SOURCE_TAG: ${{ github.event.client_payload.tag }}
+          PORTAINER_URL: ${{ vars.PORTAINER_URL }}
+          PORTAINER_TUNNEL_TARGET: ${{ vars.PORTAINER_TUNNEL_TARGET }}
+          NODE_EXTRA_CA_CERTS: ${{ vars.PORTAINER_CA_CERT_PATH }}
+          PORTAINER_STACK_ID: ${{ vars.PORTAINER_STACK_ID }}
+          PORTAINER_ENDPOINT_ID: ${{ vars.PORTAINER_ENDPOINT_ID }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+        run: node deploy-prod.mjs

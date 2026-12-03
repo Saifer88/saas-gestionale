@@ -7,6 +7,8 @@
 #   - IMAGE_TAG: "master" for dev, "X.Y.Z" for prod
 #   - APP_PORT:  a distinct host port per stack (e.g. 8081 dev, 8080 prod)
 #   - WEB_PORT:  host port of the web frontend, distinct per stack (e.g. 8089 dev, 8088 prod)
+#   - APP_BIND_ADDRESS, WEB_BIND_ADDRESS: private host IP for prod
+#     (default 0.0.0.0 preserves dev behavior; firewall rules still apply)
 #   - POSTGRES_PASSWORD, CORS_ORIGINS, JWT_PRIVATE_KEY, JWT_PUBLIC_KEY:
 #     different values per environment
 #   - VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT: Web Push key pair and
@@ -43,7 +45,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "${APP_PORT:-8080}:8080"
+      - "${APP_BIND_ADDRESS:-0.0.0.0}:${APP_PORT:-8080}:8080"
     environment:
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-gestionale}
       DB_USER: ${POSTGRES_USER:-gestionale}
@@ -64,7 +66,7 @@ services:
     depends_on:
       - app
     ports:
-      - "${WEB_PORT:-8088}:8080"
+      - "${WEB_BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:-8088}:8080"
     environment:
       API_UPSTREAM: app:8080
 

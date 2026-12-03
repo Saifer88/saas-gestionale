@@ -190,6 +190,8 @@ Template unico per dev e prod: `deploy/portainer/stack.yml`; esempi in
 | `IMAGE_TAG` | sì | — | `master` per dev, `X.Y.Z` per prod |
 | `APP_PORT` | no | `8080` | Porta host dell'app (diversa per ogni stack) |
 | `WEB_PORT` | no | `8088` | Porta host del frontend (diversa per ogni stack); il reverse proxy punta qui |
+| `APP_BIND_ADDRESS` | no | `0.0.0.0` | Indirizzo host su cui pubblicare le API |
+| `WEB_BIND_ADDRESS` | no | `0.0.0.0` | Indirizzo host su cui pubblicare il frontend |
 | `POSTGRES_DB` | no | `gestionale` | Nome database |
 | `POSTGRES_USER` | no | `gestionale` | Utente database |
 | `POSTGRES_PASSWORD` | sì | — | Password database |
@@ -228,21 +230,26 @@ Il deploy automatico dev descritto sotto usa invece il tag del commit.
 Per prod sullo stesso host di dev usa uno stack distinto, ad esempio
 `gestionale-prod`, e [`deploy/portainer/stack.prod.env.example`](deploy/portainer/stack.prod.env.example).
 Rispetto alle porte dev documentate (`20201` e `20205`), l'esempio usa
-`WEB_PORT=20202` e `APP_PORT=20206`. Verifica sul server che siano libere e
-che l'IP sia corretto: `192.168.1.2` nell'esempio è da sostituire se necessario.
+`WEB_PORT=20202` e `APP_PORT=20206`, entrambe vincolate all'indirizzo privato
+`192.168.1.2`. Verifica sul server che le porte siano libere e che quell'indirizzo
+appartenga davvero a una sua interfaccia: altrimenti sostituisci entrambi i
+valori `*_BIND_ADDRESS` con l'IP privato corretto prima del deploy.
 L'interfaccia sarà su `http://<IP-LAN>:20202`, le API dirette su
 `http://<IP-LAN>:20206`. Database e backup non pubblicano porte. Limita entrambe
-le porte alla LAN/VPN fidata tramite firewall; Docker può pubblicarle su tutte
-le interfacce. Se le API dirette non servono, blocca l'accesso a `20206`.
+le porte alla LAN/VPN fidata tramite firewall, tenendo conto delle regole Docker
+e dell'eventuale inoltro tra interfacce. Il bind all'IP privato non sostituisce
+il firewall. Se le API dirette non servono, blocca l'accesso a `20206`.
 
-**HTTP su IP non cifra password, token o dati, inclusa l'anamnesi.** Non usarlo
-con dati reali su una rete non protetta: prima del rilascio operativo predisponi
-HTTPS attendibile oppure un accesso tramite VPN adeguatamente protetta.
+**HTTP su IP non cifra password, token o dati, inclusa l'anamnesi.** L'accesso
+attuale su LAN è solo per test senza dati reali. Prima dell'uso operativo
+predisponi HTTPS attendibile, ad esempio tramite il futuro dominio e tunnel
+Cloudflare, verificando anche le restrizioni di accesso.
 Anche attraverso VPN, HTTP su un IP LAN non è normalmente un contesto sicuro
 per il browser: installazione PWA, service worker e notifiche push possono non
 funzionare finché non è disponibile HTTPS attendibile.
 
-1. Pubblica una release seguendo il flusso sotto e attendi il successo di test,
+1. Lascia `ENABLE_PROD_DEPLOY` disabilitato. Pubblica una release seguendo il
+   flusso sotto e attendi il successo di test,
    build e smoke test **di entrambe** le immagini. Imposta `IMAGE_TAG` alla
    versione completa effettivamente pubblicata, identica per app e frontend;
    non usare `master` in produzione.
@@ -262,6 +269,44 @@ funzionare finché non è disponibile HTTPS attendibile.
    `CORS_ORIGINS` all'origine effettiva; verifica nuovamente accesso, PWA e
    notifiche. Non cambiare le chiavi VAPID senza prevedere la riattivazione
    delle sottoscrizioni.
+
+#### Deploy automatico produzione
+
+Dopo aver creato e verificato lo stack iniziale, il runner privato già usato per
+dev può aggiornare prod. Nel repository privato installa i file
+`portainer.mjs`, `deploy-prod.mjs` e `.github/workflows/deploy-prod.yml` da
+`deploy/portainer/deploy-runner/`, insieme alla versione aggiornata di
+`deploy-dev.mjs`. Committali sul branch predefinito.
+
+1. Nel repository privato crea l'Environment `prod`. Imposta
+   `PORTAINER_STACK_ID` all'ID dello stack **gestionale-prod** e
+   `PORTAINER_ENDPOINT_ID` all'ID dell'ambiente Docker. Per lo stesso
+   Portainer e certificato già verificato per dev usa
+   `PORTAINER_URL=https://localhost`,
+   `PORTAINER_TUNNEL_TARGET=https://192.168.1.2:9443` e
+   `PORTAINER_CA_CERT_PATH=/home/runner/portainer.crt`. Aggiungi i secret
+   `PORTAINER_API_KEY` e `SOURCE_REPOSITORY_READ_TOKEN` con i permessi necessari;
+   privilegia credenziali distinte e limitate per prod. Il runner esistente
+   deve poter raggiungere le porte prod. Gli health check del workflow sono
+   configurati per l'IP `192.168.1.2`: se cambia, aggiorna anche
+   `deploy-prod.mjs` prima di abilitare l'automazione.
+2. Nel repository dell'app imposta la variabile
+   `PROD_DEPLOY_REPOSITORY=Saifer88/saas-gestionale-deploy` e il secret
+   `PROD_DEPLOY_DISPATCH_TOKEN` con un token fine-grained limitato al repository
+   privato e permesso Contents read/write. Una volta verificati stack, backup,
+   accessi e configurazione, imposta la variabile `ENABLE_PROD_DEPLOY=true`.
+3. I successivi tag stabili `vX.Y.Z` avviano il deploy solo dopo il successo di
+   entrambe le immagini. Il runner verifica tag, commit e risultati CI,
+   aggiorna soltanto `gestionale-prod`, conserva le altre variabili e controlla
+   gli health endpoint prod. Non pubblica tag più vecchi di `IMAGE_TAG`
+   corrente; ripetere la stessa versione è consentito. Il rollback richiede un
+   intervento manuale e una valutazione delle migrazioni database: non ripristina
+   automaticamente schema o dati. Mantieni i tag immutabili e proteggi le
+   credenziali del repository privato.
+4. Controlla l'esito in **Actions → Deploy prod** del repository privato:
+   la notifica riuscita nella CI dell'app non garantisce il deploy. Un errore
+   dopo l'aggiornamento non esegue rollback automatici; controlla i container.
+   Se cambia `stack.yml`, aggiornalo anche in Portainer.
 
 #### Dev su rete privata e deploy automatico
 
@@ -288,7 +333,8 @@ Per abilitare il deploy dopo entrambe le immagini:
    Portainer se i package sono privati. Il deploy automatico aggiorna lo stack
    esistente; non lo crea e non sostituisce il suo file Compose.
 2. Crea un repository GitHub **privato** separato. Copia nella sua radice
-   `deploy/portainer/deploy-runner/deploy-dev.mjs` e
+   `deploy/portainer/deploy-runner/deploy-dev.mjs`,
+   `deploy/portainer/deploy-runner/portainer.mjs` e
    `deploy/portainer/deploy-runner/.github/workflows/deploy-dev.yml`,
    mantenendo il percorso `.github/workflows/`. Committa sul branch predefinito.
 3. Crea uno stack Portainer separato con `deploy/portainer/runner-stack.yml`.

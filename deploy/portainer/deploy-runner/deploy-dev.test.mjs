@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { createConnection, createServer } from 'node:net';
 import test from 'node:test';
-import { deploy, startPortainerTunnel } from './deploy-dev.mjs';
+import { deploy } from './deploy-dev.mjs';
+import { startPortainerTunnel } from './portainer.mjs';
 
 const sha = 'a'.repeat(40);
 const env = {
