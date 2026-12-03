@@ -1,6 +1,7 @@
 package com.pirris.service;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -28,6 +29,9 @@ public class BootstrapAdmin {
 
     @ConfigProperty(name = "gestionale.bootstrap-admin.password")
     Optional<String> password;
+
+    @ConfigProperty(name = "gestionale.auth.temp-password-hours", defaultValue = "72")
+    long tempPasswordHours;
 
     @Inject
     Validator validator;
@@ -70,13 +74,15 @@ public class BootstrapAdmin {
         }
 
         StudioModel studio = new StudioModel();
-        studio.name = "Studio Paola";
+        studio.name = "Studio Admin";
         studio.persist();
 
         account.studioId = studio.id;
         account.displayName = "Admin";
         account.role = AccountRole.ADMIN;
         account.passwordHash = BcryptUtil.bcryptHash(secret);
+        account.mustChangePassword = true;
+        account.tempPasswordExpiresAt = LocalDateTime.now().plusHours(tempPasswordHours);
         account.persist();
         return true;
     }

@@ -2,9 +2,11 @@ package com.pirris.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
@@ -48,10 +50,16 @@ class BootstrapAdminTest {
         AccountModel admin = AccountModel.find("email", "admin@example.com").firstResult();
         assertEquals(AccountRole.ADMIN, admin.role);
         assertTrue(admin.active);
-        assertTrue(((StudioModel) StudioModel.findById(admin.studioId)).active);
-        assertFalse(auth.login(new LoginRequest("admin@example.com", "initial-password")).mustChangePassword());
+        StudioModel studio = (StudioModel) StudioModel.findById(admin.studioId);
+        assertTrue(studio.active);
+        assertEquals("Studio Admin", studio.name);
+        assertTrue(admin.mustChangePassword);
+        assertTrue(admin.tempPasswordExpiresAt.isAfter(LocalDateTime.now()));
+        assertTrue(auth.login(new LoginRequest("admin@example.com", "initial-password")).mustChangePassword());
 
         auth.changePassword(admin.id, new ChangePasswordRequest("initial-password", "changed-password"));
+        assertFalse(admin.mustChangePassword);
+        assertNull(admin.tempPasswordExpiresAt);
         bootstrap.initialize(Optional.of("admin@example.com"), Optional.of("initial-password"));
 
         assertEquals(1, AccountModel.count());

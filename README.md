@@ -181,8 +181,9 @@ Cambiare la coppia invalida tutte le sottoscrizioni dei dispositivi (gli utenti 
 riattivare le notifiche).
 
 ### Variabili dello stack
-Template unico per dev e prod: `deploy/portainer/stack.yml`; esempio in
-`deploy/portainer/stack.env.example`.
+Template unico per dev e prod: `deploy/portainer/stack.yml`; esempi in
+`deploy/portainer/stack.env.example` (dev) e
+`deploy/portainer/stack.prod.env.example` (prod).
 
 | Variabile | Obbligatoria | Default | Descrizione |
 |-----------|:---:|---------|-------------|
@@ -221,6 +222,46 @@ Aggiornare manualmente: per dev imposta `IMAGE_TAG=master` e usa **Update the
 stack** con *Re-pull image*. Per prod cambia `IMAGE_TAG` alla nuova versione e
 aggiorna. `IMAGE_TAG` vale per app e frontend, che escono con gli stessi tag.
 Il deploy automatico dev descritto sotto usa invece il tag del commit.
+
+#### Preparazione produzione sulla LAN
+
+Per prod sullo stesso host di dev usa uno stack distinto, ad esempio
+`gestionale-prod`, e [`deploy/portainer/stack.prod.env.example`](deploy/portainer/stack.prod.env.example).
+Rispetto alle porte dev documentate (`20201` e `20205`), l'esempio usa
+`WEB_PORT=20202` e `APP_PORT=20206`. Verifica sul server che siano libere e
+che l'IP sia corretto: `192.168.1.2` nell'esempio è da sostituire se necessario.
+L'interfaccia sarà su `http://<IP-LAN>:20202`, le API dirette su
+`http://<IP-LAN>:20206`. Database e backup non pubblicano porte. Limita entrambe
+le porte alla LAN/VPN fidata tramite firewall; Docker può pubblicarle su tutte
+le interfacce. Se le API dirette non servono, blocca l'accesso a `20206`.
+
+**HTTP su IP non cifra password, token o dati, inclusa l'anamnesi.** Non usarlo
+con dati reali su una rete non protetta: prima del rilascio operativo predisponi
+HTTPS attendibile oppure un accesso tramite VPN adeguatamente protetta.
+Anche attraverso VPN, HTTP su un IP LAN non è normalmente un contesto sicuro
+per il browser: installazione PWA, service worker e notifiche push possono non
+funzionare finché non è disponibile HTTPS attendibile.
+
+1. Pubblica una release seguendo il flusso sotto e attendi il successo di test,
+   build e smoke test **di entrambe** le immagini. Imposta `IMAGE_TAG` alla
+   versione completa effettivamente pubblicata, identica per app e frontend;
+   non usare `master` in produzione.
+2. Crea `gestionale-prod` in Portainer con lo stesso `stack.yml` e le variabili
+   dell'esempio prod. Imposta password PostgreSQL e coppie JWT/VAPID nuove e
+   distinte da dev, un contatto VAPID reale e `CORS_ORIGINS` con l'origine
+   effettiva. Non condividere né committare i segreti.
+3. Usa volumi nuovi e separati da dev: il database prod parte vuoto e Liquibase
+   crea lo schema. Imposta temporaneamente entrambe le variabili del primo admin
+   descritte sotto; non copiare il database o i volumi dev.
+4. Dopo il deploy verifica stato e log dei container, health e login tramite il
+   frontend, poi rimuovi le variabili bootstrap e ricrea il container app.
+   Verifica che il backup sia stato prodotto e prova il ripristino su un
+   database separato; conserva anche una copia protetta fuori dall'host, perché
+   il volume backup locale non protegge dalla perdita del server.
+5. Quando sarà disponibile un dominio con HTTPS, aggiorna il reverse proxy e
+   `CORS_ORIGINS` all'origine effettiva; verifica nuovamente accesso, PWA e
+   notifiche. Non cambiare le chiavi VAPID senza prevedere la riattivazione
+   delle sottoscrizioni.
 
 #### Dev su rete privata e deploy automatico
 
@@ -305,9 +346,11 @@ Per creare il primo amministratore, imposta entrambe le variabili
 `BOOTSTRAP_ADMIN_EMAIL` e `BOOTSTRAP_ADMIN_PASSWORD` nello stack Portainer.
 Scegli una password unica di almeno 8 caratteri e non oltre 72 byte UTF-8.
 Al primo avvio, se il database non contiene account, l'app crea lo studio
-`Studio Paola` e l'admin; la password viene salvata solo come hash e non viene
-scritta nei log. Se esiste già qualsiasi account, anche disattivato, non
-viene creato né modificato nulla: queste variabili non reimpostano le credenziali.
+`Studio Admin` e l'admin; la password viene salvata solo come hash, non viene
+scritta nei log ed è temporanea: al primo accesso deve essere cambiata entro
+72 ore (configurabili con `gestionale.auth.temp-password-hours`). Se esiste già
+qualsiasi account, anche disattivato, non viene creato né modificato nulla:
+queste variabili non reimpostano le credenziali.
 Se ne è impostata una sola, l'avvio fallisce. Le variabili sono facoltative:
 senza entrambe non avviene alcuna inizializzazione.
 
