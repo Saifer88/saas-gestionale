@@ -225,6 +225,11 @@ stack** con *Re-pull image*. Per prod cambia `IMAGE_TAG` alla nuova versione e
 aggiorna. `IMAGE_TAG` vale per app e frontend, che escono con gli stessi tag.
 Il deploy automatico dev descritto sotto usa invece il tag del commit.
 
+L'immagine backend include un healthcheck Docker su `/q/health/ready`: Portainer
+mostra `healthy` quando Quarkus e la connessione al database sono pronti, oppure
+`unhealthy` dopo ripetuti errori. Lo stato non riavvia automaticamente il
+container. Il controllo sarà disponibile dopo il deploy di una nuova immagine.
+
 #### Preparazione produzione sulla LAN
 
 Per prod sullo stesso host di dev usa uno stack distinto, ad esempio

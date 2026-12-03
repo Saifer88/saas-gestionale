@@ -127,4 +127,22 @@ if docker logs "$APP" 2>&1 | grep -E "NoSuchAlgorithm|NoSuchProvider|Push to .* 
 fi
 echo "push: key 200, subscribe 201, test 200"
 
+wait_for_health() {
+  local expected="$1"
+  for _ in $(seq 1 50); do
+    if [ "$(docker inspect --format '{{.State.Health.Status}}' "$APP")" = "$expected" ]; then
+      echo "Docker health: $expected"
+      return
+    fi
+    sleep 3
+  done
+  fail "Docker health did not become $expected"
+}
+
+wait_for_health healthy
+docker stop --time 2 "$DB" >/dev/null
+wait_for_health unhealthy
+docker start "$DB" >/dev/null
+wait_for_health healthy
+
 echo "SMOKE OK"
