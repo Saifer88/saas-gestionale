@@ -898,4 +898,9 @@
             <column name="last_appointment_service_id" type="UUID"/>
         </addColumn>
     </changeSet>
+    <changeSet id="studio-backup-import-retry" author="gestionale">
+        <addColumn tableName="studio">
+            <column name="backup_import_hash" type="VARCHAR(64)"/>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

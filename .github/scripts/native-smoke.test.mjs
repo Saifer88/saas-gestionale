@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { test } from 'node:test'
+
+function runSmoke(mode) {
+  const dir = mkdtempSync(join(tmpdir(), 'native-smoke-test-'))
+  const command = (name, body) =>
+    writeFileSync(join(dir, name), `#!/usr/bin/env bash\nset -eu\n${body}\n`, { mode: 0o755 })
+  try {
+    command('docker', `
+case "$1" in
+  logs)
+    if [ "$SMOKE_LOG_MODE" != missing ]; then
+      echo "Web Push self-check OK (VAPID signature and aes128gcm encryption)."
+    fi
+    # More than a pipe buffer: grep -q must not interrupt this producer.
+    for ((i=0; i<20000; i++)); do
+      printf 'Startup log line %s: database migrations and application configuration\\n' "$i"
+    done
+    if [ "$SMOKE_LOG_MODE" = crypto ]; then
+      echo "NoSuchAlgorithm: simulated crypto failure"
+    fi
+    ;;
+  inspect) cat "$SMOKE_TEST_DIR/health" ;;
+  stop) echo unhealthy > "$SMOKE_TEST_DIR/health" ;;
+  start) echo healthy > "$SMOKE_TEST_DIR/health" ;;
+esac`)
+    command('curl', `
+output=""
+url=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) output="$2"; shift ;;
+    http://*) url="$1" ;;
+  esac
+  shift
+done
+code=200
+body='{}'
+case "$url" in
+  */auth/login) body='{"accessToken":"smoke-token","mustChangePassword":true}' ;;
+  */auth/change-password) body='{"accessToken":"smoke-token","mustChangePassword":false}' ;;
+  */swagger-ui/) code=404 ;;
+  */push/subscriptions) code=201 ;;
+esac
+if [ -n "$output" ]; then printf '%s' "$body" > "$output"; fi
+printf '%s' "$code"`)
+    writeFileSync(join(dir, 'health'), 'healthy\n')
+    return spawnSync('bash', ['.github/scripts/native-smoke.sh', 'test-image'], {
+      cwd: new URL('../..', import.meta.url),
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        SMOKE_TEST_DIR: dir,
+        SMOKE_LOG_MODE: mode,
+      },
+      encoding: 'utf8',
+      maxBuffer: 8 * 1024 * 1024,
+      timeout: 30_000,
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+test('native smoke accepts a successful push self-check in large Docker logs', () => {
+  const result = runSmoke('success')
+  assert.ifError(result.error)
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /SMOKE OK/)
+})
+
+test('native smoke rejects logs without the push self-check', () => {
+  const result = runSmoke('missing')
+  assert.ifError(result.error)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /SMOKE FAIL: Web Push self-check not OK/)
+})
+
+test('native smoke still rejects push crypto errors', () => {
+  const result = runSmoke('crypto')
+  assert.ifError(result.error)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /SMOKE FAIL: Web Push crypto error/)
+})

@@ -1,7 +1,6 @@
 /**
  * Payment methods of the backend enum (`PaymentMethod`) with the Swift accounting default
- * (`PaymentMethod.defaultsToBlack`: cash is "in nero" unless changed). Swift Stripe/PayPal do
- * not exist on the backend (still open in BACKEND_GAPS.md).
+ * (`PaymentMethod.defaultsToBlack`: cash is "in nero" unless changed).
  */
 import i18n from 'i18next'
 import type { PaymentMethod } from '@/api/types'
@@ -11,6 +10,8 @@ export const PAYMENT_METHODS = [
   'CARD',
   'TRANSFER',
   'OTHER',
+  'STRIPE',
+  'PAYPAL',
 ] as const satisfies readonly PaymentMethod[]
 
 export const DEFAULT_PAYMENT_METHOD: PaymentMethod = 'CASH'
@@ -24,7 +25,6 @@ export function defaultsToBlack(method: PaymentMethod): boolean {
   return method === 'CASH'
 }
 
-/** "Contanti" / "Carta" / "Bonifico" / "Altro". */
 export function paymentMethodLabel(method: PaymentMethod): string {
   return i18n.t(`common:paymentMethods.${method}`)
 }

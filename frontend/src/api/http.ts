@@ -96,6 +96,15 @@ async function readApiError(response: Response): Promise<ApiError | null> {
   }
 }
 
+export async function throwApiError(response: Response, auth = true): Promise<never> {
+  const apiError = await readApiError(response)
+  if (response.status === 401 && auth) expireSession()
+  if (response.status === 403 && apiError?.code === PASSWORD_CHANGE_REQUIRED && auth) {
+    requirePasswordChange()
+  }
+  throw new ApiRequestError(response.status, apiError, `HTTP ${response.status}`)
+}
+
 /**
  * Calls `/api<path>`: bearer auth, JSON in/out, `undefined` for 204/empty bodies,
  * {@link ApiRequestError} for non-2xx (401 also ends the session).
@@ -122,14 +131,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     throw new NetworkError(error)
   }
 
-  if (!response.ok) {
-    const apiError = await readApiError(response)
-    if (response.status === 401 && auth) expireSession()
-    if (response.status === 403 && apiError?.code === PASSWORD_CHANGE_REQUIRED && auth) {
-      requirePasswordChange()
-    }
-    throw new ApiRequestError(response.status, apiError, `HTTP ${response.status}`)
-  }
+  if (!response.ok) return throwApiError(response, auth)
 
   if (response.status === 204) return undefined as T
   const text = await response.text()

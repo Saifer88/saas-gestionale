@@ -57,6 +57,11 @@ beforeEach(() => {
 })
 
 describe('package handlers', () => {
+  it.each(['STRIPE', 'PAYPAL'] as const)('round-trips a %s payment', async (paymentMethod) => {
+    const pkg = await purchasePackage(purchase({ paymentMethod }))
+    expect((await getPackage(pkg.id)).paymentMethod).toBe(paymentMethod)
+  })
+
   it('lists packages newest first with derived credits', async () => {
     const list = await listPackages()
     expect(list).toHaveLength(7)

@@ -485,6 +485,41 @@ Flusso:
 - Quando prod è stabile, merge manuale di `release/1.2` su `master`.
 
 ### Backup
+#### Import da Paola Gestionale
+
+Dal pannello amministratore, in **Studi**, usa **Importa nuovo studio** e inserisci nome del
+nuovo studio, fuso orario dell'archivio, file cifrato `.paolabackup` (massimo 100 MB)
+e password del backup. Sono supportati il contenitore cifrato v1 e gli archivi
+interni v2–v6. L'import crea uno studio separato, senza utenti e senza modificare
+gli altri studi. Assegna poi gli account al nuovo studio dal pannello admin.
+
+- Importa clienti e preferenze, servizi e tariffe, pacchetti, lezioni e presenze,
+  corsi e iscrizioni, indisponibilità e spese. Stripe e PayPal restano distinti.
+- I pacchetti importati sono utilizzabili solo con **Pacchetto ereditato**. Le
+  lezioni e i corsi associati a quei pacchetti vengono collegati allo stesso servizio;
+  il nome storico del servizio e il luogo della lezione restano nelle note.
+  I corsi con più giorni diventano un corso settimanale per giorno. I riferimenti
+  opzionali a vecchie tariffe o pacchetti non più presenti vengono scollegati.
+- Fatture e movimenti contabili storici non vengono importati. Il SaaS ricava
+  saldi e crediti dai propri dati. Le date sono convertite nel fuso scelto.
+
+Il salvataggio è atomico. Se la risposta si interrompe, riprova dallo stesso
+modulo senza cambiare file, nome o fuso: il tentativo riutilizza lo stesso
+identificativo. Se hai già chiuso il modulo, controlla prima l'elenco degli
+studi: un nuovo modulo avvia un nuovo import.
+
+**Dev su Portainer:** imposta `BACKUP_IMPORT_ENABLED=true` e
+`BACKUP_IMPORT_ALLOW_HTTP=true` nelle variabili dello stack e aggiornalo.
+L'import su HTTP è solo per la LAN privata, con backup sintetici e password di
+prova: la password e il token di accesso non sono protetti dal trasporto.
+
+**Produzione:** lascia entrambe le variabili a `false` finché l'accesso è in HTTP.
+Quando sarà disponibile un ingresso esclusivamente HTTPS e le porte dirette
+di frontend e backend non saranno raggiungibili dagli utenti, imposta solo
+`BACKUP_IMPORT_ENABLED=true`. L'ingresso deve consentire un corpo multipart
+di almeno 96 MiB sulla sola rotta di importazione.
+
+#### Backup PostgreSQL
 Il servizio `backup` (`prodrigestivill/postgres-backup-local`) esegue un `pg_dump`
 pianificato nel volume `pgbackups` (`/backups/daily|weekly|monthly`, più
 `/backups/last/<db>-latest.sql.gz`) con la retention delle variabili `BACKUP_KEEP_*`.

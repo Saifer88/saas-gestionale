@@ -180,10 +180,10 @@ describe('SessionEditor', () => {
         'true',
       )
     }
-    // Lorenzo is set to Nero explicitly: switching to card keeps it; Elena follows the method.
+    // Lorenzo is set to Nero explicitly: switching to PayPal keeps it; Elena follows the method.
     await user.click(within(accounting[0]!).getByRole('radio', { name: 'Bianco' }))
     await user.click(within(accounting[0]!).getByRole('radio', { name: 'Nero' }))
-    await pickOption(user, within(dialog).getByLabelText('Modalità di pagamento'), 'CARD')
+    await pickOption(user, within(dialog).getByLabelText('Modalità di pagamento'), 'PAYPAL')
     expect(within(accounting[1]!).getByRole('radio', { name: 'Bianco' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -198,14 +198,14 @@ describe('SessionEditor', () => {
       expect.objectContaining({
         clientId: clients.lorenzo,
         priceCents: 5000,
-        paymentMethod: 'CARD',
+        paymentMethod: 'PAYPAL',
         black: true,
       }),
       expect.objectContaining({
         clientId: clients.elena,
         priceCents: 5000,
         packageId: null,
-        paymentMethod: 'CARD',
+        paymentMethod: 'PAYPAL',
         black: false,
       }),
     ])

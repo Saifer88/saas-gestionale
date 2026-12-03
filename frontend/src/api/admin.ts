@@ -1,4 +1,5 @@
-import { apiFetch } from './http'
+import { loadSession } from '@/auth/session'
+import { apiFetch, apiUrl, NetworkError, throwApiError } from './http'
 import type {
   AdminAccount,
   AdminAccountCreate,
@@ -74,6 +75,69 @@ export function listAdminStudios(
 /** `POST /api/admin/studios` → 201. */
 export function createAdminStudio(draft: AdminStudioDraft): Promise<AdminStudio> {
   return apiFetch<AdminStudio>('/admin/studios', { method: 'POST', body: draft })
+}
+
+export const MAX_STUDIO_BACKUP_BYTES = 100_000_000
+
+export function canImportAdminStudio(allowHttp = false): boolean {
+  if (allowHttp && window.location.protocol === 'http:') return true
+  if (!window.isSecureContext) return false
+  const { protocol, hostname } = window.location
+  const localDev =
+    import.meta.env.DEV &&
+    protocol === 'http:' &&
+    (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]')
+  return protocol === 'https:' || localDev
+}
+
+export function getAdminStudioHttpImportAllowed(signal?: AbortSignal): Promise<boolean> {
+  return apiFetch<boolean>('/admin/studios/import', { signal })
+}
+
+interface AdminStudioImport {
+  name: string
+  timeZone: string
+  password: string
+  backup: File
+  requestId: Uuid
+}
+
+/** Multipart upload: let the browser supply the boundary rather than using the JSON transport. */
+export async function importAdminStudio({
+  name,
+  timeZone,
+  password,
+  backup,
+  requestId,
+}: AdminStudioImport, allowHttp = false): Promise<AdminStudio> {
+  if (!canImportAdminStudio(allowHttp)) throw new Error('Studio import requires a secure context')
+
+  const body = new FormData()
+  body.set('name', name)
+  body.set('timeZone', timeZone)
+  body.set('password', password)
+  body.set('backup', backup)
+  body.set('requestId', requestId)
+
+  const headers = new Headers({ Accept: 'application/json' })
+  const session = loadSession()
+  if (session) headers.set('Authorization', `Bearer ${session.accessToken}`)
+
+  let response: Response
+  try {
+    response = await fetch(apiUrl('/admin/studios/import'), {
+      method: 'POST',
+      body,
+      headers,
+      cache: 'no-store',
+      redirect: 'error',
+    })
+  } catch (error) {
+    throw new NetworkError(error)
+  }
+
+  if (!response.ok) return throwApiError(response)
+  return (await response.json()) as AdminStudio
 }
 
 /** `PUT /api/admin/studios/{id}`. */

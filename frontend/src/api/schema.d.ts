@@ -331,6 +331,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/studios/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Is Http Import Allowed */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": boolean;
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Import Backup */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        name?: string;
+                        timeZone?: string;
+                        password?: string;
+                        /** Format: binary */
+                        backup?: string;
+                        requestId?: components["schemas"]["UUID"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Studio importato */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminStudioDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/studios/{id}": {
         parameters: {
             query?: never;
@@ -3446,7 +3513,7 @@ export interface components {
             black?: boolean;
         };
         /** @enum {string} */
-        PaymentMethod: "CASH" | "CARD" | "TRANSFER" | "OTHER";
+        PaymentMethod: "CASH" | "CARD" | "TRANSFER" | "OTHER" | "STRIPE" | "PAYPAL";
         Period: {
             anchor?: components["schemas"]["LocalDate"];
             weekStart?: components["schemas"]["LocalDate"];

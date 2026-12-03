@@ -91,7 +91,9 @@
     "CASH": "Contanti",
     "CARD": "Carta",
     "TRANSFER": "Bonifico",
-    "OTHER": "Altro"
+    "OTHER": "Altro",
+    "STRIPE": "Stripe",
+    "PAYPAL": "PayPal"
   },
   "sessionStatus": {
     "PROVISIONAL": "Provvisorio",

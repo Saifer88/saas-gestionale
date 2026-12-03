@@ -31,7 +31,9 @@ public abstract class AuditedModel extends BaseModel {
         if (createdAt == null) {
             createdAt = now;
         }
-        updatedAt = now;
+        if (updatedAt == null) {
+            updatedAt = now;
+        }
     }
 
     @PreUpdate

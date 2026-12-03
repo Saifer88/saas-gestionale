@@ -116,6 +116,22 @@
     "saveFailedTitle": "Impossibile salvare",
     "unavailable": "Questo studio non è più disponibile."
   },
+  "studioImport": {
+    "title": "Importa nuovo studio",
+    "httpWarning": "Connessione HTTP: usa solo backup sintetici e password di prova. La password viaggia in chiaro sulla rete.",
+    "description": "Crea un nuovo studio da un backup cifrato senza modificare gli studi esistenti. Il registro contabile e le fatture non vengono importati. I pacchetti importati sono utilizzabili solo con il servizio «Pacchetto ereditato».",
+    "file": "Archivio di backup",
+    "fileHint": "File .paolabackup, massimo 100 MB (100.000.000 byte).",
+    "password": "Password del backup",
+    "passwordRequired": "Inserisci la password del backup.",
+    "invalidFile": "Seleziona un file .paolabackup non vuoto.",
+    "largeFile": "Il backup supera il limite di 100 MB.",
+    "disabled": "L’importazione dei backup non è abilitata sul server.",
+    "rejected": "Importazione rifiutata. Verifica la password del backup, il file e i dati dello studio.",
+    "submit": "Importa",
+    "importing": "Importazione…",
+    "done": "Studio importato"
+  },
   "deactivateAccount": {
     "title": "Disattivare {{name}}?",
     "body": "L'utente perde subito l'accesso e le notifiche push dei suoi dispositivi vengono rimosse. I dati restano e potrai riattivarlo.",

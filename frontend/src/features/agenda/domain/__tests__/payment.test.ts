@@ -13,6 +13,8 @@ describe('payment methods', () => {
       'Carta',
       'Bonifico',
       'Altro',
+      'Stripe',
+      'PayPal',
     ])
     expect(DEFAULT_PAYMENT_METHOD).toBe('CASH')
   })
@@ -21,9 +23,11 @@ describe('payment methods', () => {
     expect(PAYMENT_METHODS.filter(defaultsToBlack)).toEqual(['CASH'])
   })
 
-  it('rejects the Swift-only methods', () => {
+  it('accepts API payment methods, not raw Swift or unknown tokens', () => {
     expect(isPaymentMethod('CARD')).toBe(true)
-    expect(isPaymentMethod('PAYPAL')).toBe(false)
-    expect(isPaymentMethod('STRIPE')).toBe(false)
+    expect(isPaymentMethod('STRIPE')).toBe(true)
+    expect(isPaymentMethod('PAYPAL')).toBe(true)
+    expect(isPaymentMethod('bankTransfer')).toBe(false)
+    expect(isPaymentMethod('unknown')).toBe(false)
   })
 })

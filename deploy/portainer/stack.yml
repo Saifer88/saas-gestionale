@@ -59,6 +59,8 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?VAPID_PRIVATE_KEY is required}
       VAPID_SUBJECT: ${VAPID_SUBJECT:?VAPID_SUBJECT is required (mailto:...)}
       PUSH_TEST_ENDPOINT: ${PUSH_TEST_ENDPOINT:-false}
+      BACKUP_IMPORT_ENABLED: ${BACKUP_IMPORT_ENABLED:-false}
+      BACKUP_IMPORT_ALLOW_HTTP: ${BACKUP_IMPORT_ALLOW_HTTP:-false}
 
   web:
     image: ghcr.io/saifer88/saas-gestionale-frontend:${IMAGE_TAG:?IMAGE_TAG is required (master for dev, X.Y.Z for prod)}

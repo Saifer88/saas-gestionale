@@ -155,6 +155,11 @@ describe('calendar', () => {
 })
 
 describe('sessions', () => {
+  it.each(['STRIPE', 'PAYPAL'] as const)('round-trips a %s payment', async (paymentMethod) => {
+    const session = await createSession(draft({ participants: [participant({ paymentMethod })] }))
+    expect((await getSession(session.id)).participants[0]?.paymentMethod).toBe(paymentMethod)
+  })
+
   it('creates a session (201) and answers 404 for unknown ids', async () => {
     const created = await createSession(draft())
     expect(created).toMatchObject({ status: 'PLANNED', serviceId: services.personal })

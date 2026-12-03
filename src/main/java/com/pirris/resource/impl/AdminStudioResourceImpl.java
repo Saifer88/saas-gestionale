@@ -4,16 +4,20 @@ import java.util.List;
 import java.util.UUID;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
+import org.jboss.resteasy.reactive.NoCache;
 
 import com.pirris.dto.admin.AdminStudioDraftDto;
 import com.pirris.dto.admin.AdminStudioDto;
 import com.pirris.resource.AdminStudioResource;
+import com.pirris.service.AdminStudioImportService;
 import com.pirris.service.AdminStudioService;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Response;
+import io.smallrye.common.annotation.Blocking;
 
 /**
  * Implementation of {@link AdminStudioResource}; {@code @Path} repeated as required by
@@ -27,6 +31,9 @@ public class AdminStudioResourceImpl implements AdminStudioResource {
     AdminStudioService service;
 
     @Inject
+    AdminStudioImportService importer;
+
+    @Inject
     JsonWebToken jwt;
 
     @Override
@@ -38,6 +45,21 @@ public class AdminStudioResourceImpl implements AdminStudioResource {
     public Response create(AdminStudioDraftDto request) {
         return Response.status(Response.Status.CREATED)
                 .entity(service.create(AdminActor.id(jwt), request)).build();
+    }
+
+    @Override
+    @NoCache
+    public boolean isHttpImportAllowed() {
+        return importer.isHttpAllowed();
+    }
+
+    @Override
+    @Blocking
+    public Response importBackup(String name, String timeZone, String password, FileUpload backup, UUID requestId) {
+        return Response.status(Response.Status.CREATED)
+                .entity(importer.importBackup(AdminActor.id(jwt), requestId, name, timeZone, password,
+                        backup == null ? null : backup.uploadedFile(), backup == null ? 0 : backup.size()))
+                .build();
     }
 
     @Override

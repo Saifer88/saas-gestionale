@@ -1,8 +1,19 @@
-import { AlertTriangle, Building2, Plus, Search, SearchX, UserRound, XCircle } from 'lucide-react'
+import {
+  AlertTriangle,
+  Building2,
+  Plus,
+  Search,
+  SearchX,
+  Upload,
+  UserRound,
+  XCircle,
+} from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { adminKeys, canImportAdminStudio, getAdminStudioHttpImportAllowed } from '@/api/admin'
 import type { AdminAccount, AdminStatusFilter, AdminStudio } from '@/api/types'
 import { sessionAccountId } from '@/auth/session'
 import { useAuth } from '@/auth/useAuth'
@@ -19,6 +30,7 @@ import { AccountRow, ACCOUNT_COLUMNS } from './AccountRow'
 import { filterAccounts, filterStudios } from './domain/filter'
 import { adminErrorMessage } from './errors'
 import { StudioEditor, STUDIO_PARAM } from './StudioEditor'
+import { StudioImport } from './StudioImport'
 import { StudioRow, STUDIO_COLUMNS } from './StudioRow'
 import { TemporaryPasswordDialog, type TemporaryPasswordInfo } from './TemporaryPasswordDialog'
 import {
@@ -76,6 +88,7 @@ export function AdminUsersPage() {
   const [query, setQuery] = useState('')
   const [pending, setPending] = useState<Pending | null>(null)
   const [temporary, setTemporary] = useState<TemporaryPasswordInfo | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
 
   const setTab = (next: Tab) => {
@@ -162,6 +175,15 @@ export function AdminUsersPage() {
   }
 
   const isAccounts = tab === 'accounts'
+  const secureImport = canImportAdminStudio()
+  const httpImport = useQuery({
+    queryKey: [...adminKeys.studios(), 'http-import-allowed'],
+    queryFn: ({ signal }) => getAdminStudioHttpImportAllowed(signal),
+    enabled: !isAccounts && !secureImport && window.location.protocol === 'http:',
+    retry: false,
+  })
+  const allowHttpImport = !secureImport && httpImport.data === true
+  const showImport = !isAccounts && canImportAdminStudio(allowHttpImport)
   const source = isAccounts ? accounts : studios
   const visibleCount = isAccounts ? visibleAccounts.length : visibleStudios.length
   const openNew = () => {
@@ -333,16 +355,30 @@ export function AdminUsersPage() {
         title={t('title')}
         subtitle={t('subtitle')}
         actions={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-link"
-            aria-label={newLabel}
-            title={newLabel}
-            onClick={openNew}
-          >
-            <Plus className="size-6" aria-hidden="true" />
-          </Button>
+          <>
+            {showImport && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-link"
+                aria-label={t('studioImport.title')}
+                title={t('studioImport.title')}
+                onClick={() => setImportOpen(true)}
+              >
+                <Upload className="size-5" aria-hidden="true" />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-link"
+              aria-label={newLabel}
+              title={newLabel}
+              onClick={openNew}
+            >
+              <Plus className="size-6" aria-hidden="true" />
+            </Button>
+          </>
         }
       >
         <SegmentedControl
@@ -432,6 +468,9 @@ export function AdminUsersPage() {
       </div>
       <AccountEditor selfId={selfId} onTemporaryPassword={setTemporary} />
       <StudioEditor />
+      {importOpen && showImport && (
+        <StudioImport allowHttp={allowHttpImport} onClose={() => setImportOpen(false)} />
+      )}
       {confirm}
       <TemporaryPasswordDialog
         info={temporary}

@@ -10,7 +10,9 @@ public enum PaymentMethod {
     CASH("cash"),
     CARD("card"),
     TRANSFER("transfer"),
-    OTHER("other");
+    OTHER("other"),
+    STRIPE("stripe"),
+    PAYPAL("paypal");
 
     private final String raw;
 

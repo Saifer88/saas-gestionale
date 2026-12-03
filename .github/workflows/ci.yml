@@ -129,9 +129,9 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
-      - name: Deploy runner tests
+      - name: Deployment and smoke script tests
         working-directory: .
-        run: node --test deploy/portainer/deploy-runner/deploy-dev.test.mjs deploy/portainer/deploy-runner/deploy-prod.test.mjs
+        run: node --test deploy/portainer/deploy-runner/deploy-dev.test.mjs deploy/portainer/deploy-runner/deploy-prod.test.mjs .github/scripts/native-smoke.test.mjs
       - name: Backend gaps documented
         run: npm run check:gaps
       - name: Build

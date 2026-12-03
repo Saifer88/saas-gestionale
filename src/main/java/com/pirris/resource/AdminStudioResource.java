@@ -3,6 +3,12 @@ package com.pirris.resource;
 import java.util.List;
 import java.util.UUID;
 
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestForm;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
+
 import com.pirris.dto.admin.AdminStudioDraftDto;
 import com.pirris.dto.admin.AdminStudioDto;
 
@@ -34,6 +40,19 @@ public interface AdminStudioResource {
 
     @POST
     Response create(@Valid AdminStudioDraftDto request);
+
+    @GET
+    @Path("/import")
+    boolean isHttpImportAllowed();
+
+    @POST
+    @Path("/import")
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @APIResponse(responseCode = "201", description = "Studio importato",
+            content = @Content(schema = @Schema(implementation = AdminStudioDto.class)))
+    Response importBackup(@RestForm("name") String name, @RestForm("timeZone") String timeZone,
+            @RestForm("password") String password, @RestForm("backup") FileUpload backup,
+            @RestForm("requestId") UUID requestId);
 
     @GET
     @Path("/{id}")

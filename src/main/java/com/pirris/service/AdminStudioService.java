@@ -77,11 +77,18 @@ public class AdminStudioService {
 
     @Transactional
     public AdminStudioDto create(UUID actorId, AdminStudioDraftDto req) {
+        return createImported(actorId, null, req, null);
+    }
+
+    AdminStudioDto createImported(UUID actorId, UUID id, AdminStudioDraftDto req, String importHash) {
         StudioModel studio = new StudioModel();
+        studio.id = id;
+        studio.backupImportHash = importHash;
         studio.name = req.name().trim();
         studio.timeZone = validZone(req.timeZone(), DEFAULT_ZONE);
         studio.persist();
-        audit.log(actorId, AdminAuditAction.STUDIO_CREATE, AdminAuditTarget.STUDIO, studio.id, "name, timeZone");
+        audit.log(actorId, AdminAuditAction.STUDIO_CREATE, AdminAuditTarget.STUDIO, studio.id,
+                importHash == null ? "name, timeZone" : "import Paola Gestionale");
         return toDto(studio, null);
     }
 
@@ -161,7 +168,7 @@ public class AdminStudioService {
         return "%" + escaped + "%";
     }
 
-    private static String validZone(String zone, String fallback) {
+    static String validZone(String zone, String fallback) {
         if (zone == null || zone.isBlank()) {
             return fallback;
         }

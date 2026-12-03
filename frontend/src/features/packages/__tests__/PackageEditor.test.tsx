@@ -86,8 +86,8 @@ describe('PackageEditor', () => {
     expect(within(dialog).getByLabelText('Ultimo giorno utilizzabile')).toHaveValue(
       todayLocalDate(),
     )
-    // Card → "Bianco" (the method drives the accounting until touched).
-    await pickOption(user, within(dialog).getByLabelText('Modalità di pagamento'), 'CARD')
+    // Stripe → "Bianco" (the method drives the accounting until touched).
+    await pickOption(user, within(dialog).getByLabelText('Modalità di pagamento'), 'STRIPE')
     expect(within(dialog).getByRole('radio', { name: 'Bianco' })).toBeChecked()
     await user.type(within(dialog).getByLabelText('Prezzo totale del pacchetto (€)'), '400')
     await user.click(within(dialog).getByRole('button', { name: 'Registra' }))
@@ -112,7 +112,7 @@ describe('PackageEditor', () => {
       capacity: 10,
       expiresOn: `${todayLocalDate()}T23:59:59`,
       notes: '',
-      paymentMethod: 'CARD',
+      paymentMethod: 'STRIPE',
       invoiceDate: null,
       black: false,
     })

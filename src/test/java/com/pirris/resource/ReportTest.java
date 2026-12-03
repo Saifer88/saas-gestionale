@@ -93,6 +93,22 @@ class ReportTest {
                 .extract().path("id");
     }
 
+    @Test
+    void reportsStripeAndPayPalAsSeparateMethods() {
+        String clientId = createClient("Payment methods");
+        createPackage(clientId, 12000, "stripe", false, "2040-06-05T09:00:00");
+        createSession("2040-06-06T09:00:00", "COMPLETED", 60, row(clientId, 5000, true, "paypal", false, null));
+        createSession("2040-06-07T09:00:00", "COMPLETED", 60, row(clientId, 2500, false, "STRIPE", false, null));
+
+        given().queryParam("from", "2040-06-01").queryParam("to", "2040-06-30")
+                .when().get("/api/report")
+                .then().statusCode(200)
+                .body("income.byMethod.method", contains("CASH", "CARD", "TRANSFER", "OTHER", "STRIPE", "PAYPAL"))
+                .body("income.byMethod.amountCents", contains(0, 0, 0, 0, 12000, 5000))
+                .body("income.unpaidCents", is(2500))
+                .body("income.blackCents", is(0));
+    }
+
     private static void createExpense(String date, long amountCents, boolean personal) {
         given().contentType(ContentType.JSON)
                 .body("""
@@ -185,8 +201,8 @@ class ReportTest {
                 .body("to", is("2039-04-30"))
                 .body("granularity", is("MONTH"))
                 .body("income.totalCents", is(25500))
-                .body("income.byMethod.method", contains("CASH", "CARD", "TRANSFER", "OTHER"))
-                .body("income.byMethod.amountCents", contains(4000, 13000, 6000, 0))
+                .body("income.byMethod.method", contains("CASH", "CARD", "TRANSFER", "OTHER", "STRIPE", "PAYPAL"))
+                .body("income.byMethod.amountCents", contains(4000, 13000, 6000, 0, 0, 0))
                 .body("income.unpaidCents", is(2500))
                 .body("income.blackCents", is(9000))
                 .body("hours.sessions", is(3))

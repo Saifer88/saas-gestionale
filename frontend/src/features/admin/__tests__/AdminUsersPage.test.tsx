@@ -1,3 +1,4 @@
+import { File as NodeFile } from 'node:buffer'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -302,6 +303,10 @@ describe('AdminUsersPage: accounts', () => {
 })
 
 describe('AdminUsersPage: studios', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   async function openStudios(user: ReturnType<typeof userEvent.setup>) {
     renderAdmin()
     await loaded()
@@ -325,6 +330,110 @@ describe('AdminUsersPage: studios', () => {
     expect(studioNames()).toHaveLength(3)
     await user.type(screen.getByRole('searchbox', { name: 'Cerca studi' }), 'dismesso')
     expect(studioNames()).toEqual(['Studio Dismesso'])
+  })
+
+  it('does not offer backup import over HTTP unless the server opts in', async () => {
+    vi.stubGlobal('isSecureContext', false)
+    const checked = vi.fn()
+    server.use(
+      http.get('*/api/admin/studios/import', () => {
+        checked()
+        return HttpResponse.json(false)
+      }),
+    )
+    await openStudios(userEvent.setup())
+    await waitFor(() => expect(checked).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'Importa nuovo studio' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nuovo studio' })).toBeEnabled()
+  })
+
+  it('uploads on opted-in HTTP without randomUUID, clears the password, and keeps the retry ID', async () => {
+    vi.stubGlobal('isSecureContext', false)
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
+    // Node's fetch needs its own multipart primitives rather than jsdom's.
+    const nativeForm = await new Response('', {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    }).formData()
+    vi.stubGlobal('FormData', nativeForm.constructor)
+    vi.stubGlobal('File', NodeFile)
+    const user = userEvent.setup()
+    const requestIds: string[] = []
+    const imported = {
+      id: '00c49297-1e5b-4ee3-89d1-4667ba11a198',
+      name: 'Studio dal backup',
+      timeZone: 'Europe/Rome',
+      active: true,
+      createdAt: '2026-01-01T00:00:00Z',
+    }
+    server.use(
+      http.get('*/api/admin/studios/import', () => HttpResponse.json(true)),
+      http.post('*/api/admin/studios/import', async ({ request }) => {
+        expect(request.headers.get('authorization')).toMatch(/^Bearer /)
+        expect(request.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/)
+        const form = await request.formData()
+        expect(form.get('name')).toBe(imported.name)
+        expect(form.get('timeZone')).toBe(imported.timeZone)
+        expect(form.get('password')).toBe('  password backup  ')
+        expect(form.get('backup')).toMatchObject({ name: 'export.paolabackup', size: 9 })
+        const requestId = form.get('requestId')
+        requestIds.push(typeof requestId === 'string' ? requestId : '')
+        if (requestIds.length === 1) return HttpResponse.error()
+        if (requestIds.length === 2) {
+          return HttpResponse.json(
+            { status: 400, message: 'Password errata o backup danneggiato.' },
+            { status: 400 },
+          )
+        }
+        getDb().studios.push(imported)
+        return HttpResponse.json({ ...imported, accountCount: 0, activeAccountCount: 0 })
+      }),
+    )
+
+    await openStudios(user)
+    await user.click(await screen.findByRole('button', { name: 'Importa nuovo studio' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Importa nuovo studio' })
+    expect(sheet).toHaveAccessibleDescription(
+      /registro contabile e le fatture.*solo con il servizio «Pacchetto ereditato».*solo backup sintetici/i,
+    )
+    const name = within(sheet).getByLabelText('Nome dello studio')
+    const file = within(sheet).getByLabelText('Archivio di backup')
+    const password = within(sheet).getByLabelText('Password del backup')
+    const submit = within(sheet).getByRole('button', { name: 'Importa' })
+    await user.type(name, ' Studio dal backup ')
+    const oversize = new File(['x'], 'large.paolabackup')
+    Object.defineProperty(oversize, 'size', { value: 100_000_001 })
+    await user.upload(file, oversize)
+    await user.click(submit)
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('supera il limite di 100 MB')
+    expect(requestIds).toHaveLength(0)
+
+    await user.upload(file, new File(['encrypted'], 'export.paolabackup'))
+    await user.type(password, '  password backup  ')
+    await user.click(submit)
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+      'Impossibile contattare il server',
+    )
+    expect(requestIds).toHaveLength(1)
+    expect(password).toHaveValue('')
+    await user.click(submit)
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Inserisci la password')
+    await user.type(password, '  password backup  ')
+    await user.click(submit)
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+      'Verifica la password del backup',
+    )
+    expect(password).toHaveValue('')
+    await user.type(password, '  password backup  ')
+    await user.click(submit)
+    await waitFor(() => {
+      expect(studioNames()).toContain(imported.name)
+    })
+    expect(screen.queryByRole('dialog', { name: 'Importa nuovo studio' })).not.toBeInTheDocument()
+    expect(requestIds).toEqual([
+      expect.stringMatching(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i),
+      requestIds[0],
+      requestIds[0],
+    ])
   })
 
   it('creates and edits a studio, validating the time zone', async () => {

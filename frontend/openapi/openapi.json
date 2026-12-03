@@ -1248,7 +1248,7 @@
       },
       "PaymentMethod" : {
         "type" : "string",
-        "enum" : [ "CASH", "CARD", "TRANSFER", "OTHER" ]
+        "enum" : [ "CASH", "CARD", "TRANSFER", "OTHER", "STRIPE", "PAYPAL" ]
       },
       "Period" : {
         "type" : "object",
@@ -2230,6 +2230,68 @@
           }
         },
         "summary" : "Create",
+        "tags" : [ "Admin Studio Resource Impl" ]
+      }
+    },
+    "/api/admin/studios/import" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "boolean"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Is Http Import Allowed",
+        "tags" : [ "Admin Studio Resource Impl" ]
+      },
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "name" : {
+                    "type" : "string"
+                  },
+                  "timeZone" : {
+                    "type" : "string"
+                  },
+                  "password" : {
+                    "type" : "string"
+                  },
+                  "backup" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  },
+                  "requestId" : {
+                    "$ref" : "#/components/schemas/UUID"
+                  }
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Studio importato",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminStudioDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Import Backup",
         "tags" : [ "Admin Studio Resource Impl" ]
       }
     },

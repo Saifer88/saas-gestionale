@@ -111,7 +111,8 @@ echo "overview: 200"
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/q/swagger-ui/")"
 [ "$code" = "404" ] || fail "/q/swagger-ui/ returned $code, expected 404 in prod"
 echo "swagger-ui: 404"
-docker logs "$APP" 2>&1 | grep -q "Web Push self-check OK" || fail "Web Push self-check not OK in native mode"
+app_logs="$(docker logs "$APP" 2>&1)"
+grep -q "Web Push self-check OK" <<<"$app_logs" || fail "Web Push self-check not OK in native mode"
 echo "push self-check: OK"
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$BASE/api/push/vapid-public-key")"
 [ "$code" = "200" ] || fail "GET /api/push/vapid-public-key returned $code"
@@ -122,7 +123,8 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/push/subscript
 code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/push/test" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"type":"dailySummary"}')"
 [ "$code" = "200" ] || fail "POST /api/push/test returned $code"
-if docker logs "$APP" 2>&1 | grep -E "NoSuchAlgorithm|NoSuchProvider|Push to .* failed: .*(Security|Crypto|Algorithm)" >&2; then
+app_logs="$(docker logs "$APP" 2>&1)"
+if grep -E "NoSuchAlgorithm|NoSuchProvider|Push to .* failed: .*(Security|Crypto|Algorithm)" <<<"$app_logs" >&2; then
   fail "Web Push crypto error in native mode"
 fi
 echo "push: key 200, subscribe 201, test 200"

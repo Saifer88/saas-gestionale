@@ -22,7 +22,7 @@ What is still open, by area. The rows fixed in the push-overview phase are liste
 | Spese     | —                                                                       | optional server-side totals                                                                  |
 | Servizi   | —                                                                       | — (notes only)                                                                               |
 | Agenda    | —                                                                       | completion 400 with client UUID, no `allowOverlap`/swap, free slots granularity, concurrency |
-| Pacchetti | —                                                                       | `PaymentMethod` without Stripe/PayPal, expiry semantics (`T23:59:59`), concurrency           |
+| Pacchetti | —                                                                       | Expiry semantics (`T23:59:59`), concurrency                                                |
 | Corsi     | —                                                                       | one weekday per course, concurrency                                                          |
 | Auth      | `GET /api/auth/me`, `POST /api/auth/refresh` (not mocked yet, not used) | —                                                                                            |
 
@@ -70,7 +70,6 @@ and checks the actual UTF-8 request size before saving. Only new attachments cou
 | Endpoint / field                   | Needed by                                                      | Current mock                                              | Notes                                                                                                                                                                                                               |
 | ---------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Expiry semantics                   | Package editor "Ultimo giorno utilizzabile" (inclusive, Swift) | Mock compares `expiresOn < sessionStart` like the backend | The UI always sends `expiresOn = <last day>T23:59:59`, so the last day stays usable. A `LocalDate` "last usable day" column would be clearer. TIME expiry = purchase day + 1/3/6 months (Swift), sent the same way. |
-| `PaymentMethod` STRIPE / PAYPAL    | Package and session payment method                             | Mock enum `CASH`, `CARD`, `TRANSFER`, `OTHER`             | Swift also has Stripe and PayPal (PayPal not "in nero" by default). The UI offers the backend enum only.                                                                                                            |
 | Optimistic concurrency on packages | Package editor                                                 | None: last write wins                                     | Same as Clienti.                                                                                                                                                                                                    |
 
 ## Corsi

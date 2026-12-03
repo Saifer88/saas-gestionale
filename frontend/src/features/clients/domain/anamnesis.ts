@@ -1,3 +1,5 @@
+import { randomUuid } from '@/lib/uuid'
+
 /**
  * Versioned anamnesis stored as JSON inside `client.anamnesis`: port of Swift `Anamnesis` /
  * `AnamnesisHistory` (paola_gestionale/Sources/PaolaCore/Anamnesis.swift).
@@ -118,15 +120,6 @@ export function dateToSwiftSeconds(date: Date): number {
   return date.getTime() / 1000 - SWIFT_EPOCH_OFFSET
 }
 
-function randomUuid(): string {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID().toUpperCase()
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`.toUpperCase()
-}
-
 /**
  * Deterministic upper-case UUID (v4 layout) from a text. Legacy formats have no id: deriving it
  * from the content keeps it the same on every parse, so editing a legacy version replaces it
@@ -157,7 +150,13 @@ function stableUuid(text: string): string {
 
 /** Swift `Anamnesis()`: new id, dated now, no values. */
 export function newVersion(now: Date = new Date()): AnamnesisVersion {
-  return { id: randomUuid(), date: dateToSwiftSeconds(now), title: '', values: {}, attachments: [] }
+  return {
+    id: randomUuid().toUpperCase(),
+    date: dateToSwiftSeconds(now),
+    title: '',
+    values: {},
+    attachments: [],
+  }
 }
 
 // ---- field access ----
@@ -411,7 +410,7 @@ export async function fileToAttachment(file: File): Promise<AnamnesisAttachment>
   const data = dataUrl.slice(dataUrl.indexOf(',') + 1)
   if (base64ByteLength(data) > MAX_ATTACHMENT_BYTES) throw new AttachmentTooLargeError(file.name)
   return {
-    id: randomUuid(),
+    id: randomUuid().toUpperCase(),
     fileName: file.name,
     contentType: file.type || 'application/octet-stream',
     data,

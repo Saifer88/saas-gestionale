@@ -31,4 +31,7 @@ public class StudioModel extends AuditedModel {
      */
     @Column(name = "time_zone", nullable = false, length = 64)
     public String timeZone = "Europe/Rome";
+
+    @Column(name = "backup_import_hash", length = 64, updatable = false)
+    public String backupImportHash;
 }
