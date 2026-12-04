@@ -52,6 +52,7 @@ function pkg(purchasedOn: string, priceCents: number, black: boolean): LessonPac
     serviceId: 'svc',
     purchasedOn,
     priceCents,
+    paid: true,
     capacity: 10,
     expiresOn: null,
     notes: '',

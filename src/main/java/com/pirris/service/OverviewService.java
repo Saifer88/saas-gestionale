@@ -13,6 +13,7 @@ import com.pirris.model.SessionParticipantModel;
 import com.pirris.model.enums.SessionStatus;
 import com.pirris.repository.SessionParticipantRepository;
 import com.pirris.repository.TrainingSessionRepository;
+import com.pirris.repository.LessonPackageRepository;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -28,7 +29,7 @@ import jakarta.inject.Inject;
  *   <li><b>Forecast</b>: Σ {@code priceCents} of participants without a package
  *   in PLANNED sessions (PROVISIONAL excluded) starting from the reference day
  *   on, with no end bound.</li>
- *   <li><b>Unpaid by client</b>: completed single lessons not yet paid, per
+ *   <li><b>Unpaid by client</b>: completed single lessons and packages not yet paid, per
  *   client, largest total first, then by name (all time).</li>
  *   <li>Net hourly rate and the conversion table do not depend on the period.</li>
  * </ul>
@@ -42,6 +43,8 @@ public class OverviewService {
     SessionParticipantRepository participants;
     @Inject
     OverviewFinanceService finance;
+    @Inject
+    LessonPackageRepository packages;
 
     /**
      * @param reference the "today" the forecast refers to
@@ -74,7 +77,7 @@ public class OverviewService {
     }
 
     /**
-     * Completed, unpaid single lessons grouped by client (same set as the client
+     * Unpaid completed single lessons and packages grouped by client (same set as the client
      * balance), largest total first, then by client name; zero-price rows (e.g.
      * course occurrences without a package) are ignored.
      */
@@ -84,10 +87,19 @@ public class OverviewService {
                 .filter(p -> p.priceCents > 0)
                 .collect(Collectors.groupingBy(p -> p.clientId));
         Map<UUID, String> names = finance.clientNames();
-        return byClient.entrySet().stream()
+        Map<UUID, Long> totals = byClient.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey,
+                        e -> e.getValue().stream().mapToLong(p -> p.priceCents).sum()));
+        for (var p : packages.listUnpaid(null)) {
+            if (p.priceCents > 0) {
+                totals.merge(p.clientId, p.priceCents, Long::sum);
+            }
+        }
+        return totals.entrySet().stream()
                 .map(e -> new OverviewDto.UnpaidByClient(e.getKey(),
-                        (int) e.getValue().stream().map(p -> p.sessionId).distinct().count(),
-                        e.getValue().stream().mapToLong(p -> p.priceCents).sum()))
+                        (int) byClient.getOrDefault(e.getKey(), List.of()).stream()
+                                .map(p -> p.sessionId).distinct().count(),
+                        e.getValue()))
                 .sorted(Comparator.comparingLong(OverviewDto.UnpaidByClient::totalCents).reversed()
                         .thenComparing(u -> names.getOrDefault(u.clientId(), ""))
                         .thenComparing(u -> u.clientId().toString()))

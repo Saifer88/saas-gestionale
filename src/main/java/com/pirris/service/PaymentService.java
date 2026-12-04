@@ -43,8 +43,8 @@ import jakarta.inject.Inject;
  * <ul>
  *   <li><b>Balance</b>: {@code chargesCents} = completed single lessons (paid +
  *   unpaid) + packages; {@code paymentsCents} = paid completed single lessons +
- *   packages (paid at purchase); {@code balanceCents} = charges − payments, i.e.
- *   the unpaid completed single lessons ("da saldare", {@link AccountService#balance}).</li>
+ *   paid packages; {@code balanceCents} = charges − payments, i.e. unpaid
+ *   completed single lessons and packages ({@link AccountService#balance}).</li>
  *   <li><b>Balances</b>: every non-archived client (also at 0) plus archived
  *   clients that still owe or are owed something, by last name, first name.</li>
  *   <li><b>Statement</b>: the client history ({@link AccountService#history}) in
@@ -185,7 +185,8 @@ public class PaymentService {
         long lessonPayments = lessons.stream().filter(p -> p.paid).mapToLong(p -> p.priceCents).sum();
         long packageCents = clientPackages.stream().mapToLong(p -> p.priceCents).sum();
         long charges = lessonCharges + packageCents;
-        long payments = lessonPayments + packageCents;
+        long packagePayments = clientPackages.stream().filter(p -> p.paid).mapToLong(p -> p.priceCents).sum();
+        long payments = lessonPayments + packagePayments;
         return new ClientBalanceDto(clientId, charges, payments, charges - payments);
     }
 }

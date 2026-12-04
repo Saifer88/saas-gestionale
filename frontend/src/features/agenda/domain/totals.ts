@@ -2,8 +2,8 @@
  * Period totals, port of Swift `AgendaContent.accountingTotals` / `scheduledMinutes`, with the
  * backend model: the Bianco/Nero flag lives on each participant (Swift: on the session).
  *
- * - visible sessions except CANCELLED/NO_SHOW: every participant without a package (already
- *   paid with the purchase), split by the participant `black`;
+ * - visible sessions except CANCELLED/NO_SHOW: every participant without a package
+ *   (covered lessons are accounted for at package purchase), split by the participant `black`;
  * - packages purchased in the period, split by their `black`.
  */
 import type { CalendarSlot, LessonPackage } from '@/api/types'

@@ -33,6 +33,25 @@ const closeTemporaryPassword = async (dialog: Locator) => {
 }
 
 test.describe('Utenti e studi: navigation and access', () => {
+  test('an open settings tab reads the new account’s preferences after a studio switch', async ({
+    page,
+    context,
+  }) => {
+    await login(page, '/impostazioni')
+    const weekends = page.getByRole('switch', { name: 'Mostra sabato e domenica' })
+    await weekends.click()
+    await expect(weekends).toBeChecked()
+
+    const other = await context.newPage()
+    await other.goto('/impostazioni')
+    await signOut(other)
+    await expect(page).toHaveURL(/\/login\?next=/)
+    await signInAs(other, 'luca@palestra.it', 'qualunque')
+    await expect(page).toHaveURL(/\/impostazioni$/)
+    await expect(weekends).toBeVisible()
+    await expect(weekends).not.toBeChecked()
+  })
+
   test('an admin reaches it from the Menu / sidebar, never from the bottom bar', async ({
     page,
   }, testInfo) => {

@@ -910,4 +910,13 @@
             </column>
         </addColumn>
     </changeSet>
+    <changeSet id="package-paid" author="gestionale">
+        <addColumn tableName="lesson_package">
+            <column name="is_paid" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addDefaultValue tableName="lesson_package" columnName="is_paid"
+                         columnDataType="BOOLEAN" defaultValueBoolean="false"/>
+    </changeSet>
 </databaseChangeLog>

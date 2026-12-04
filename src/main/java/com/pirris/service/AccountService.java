@@ -29,8 +29,8 @@ import jakarta.inject.Inject;
  * <ul>
  *   <li><b>Client balance</b> ("da saldare") = Σ {@code priceCents} of the
  *   client's single lessons (participants without a package) whose session is
- *   COMPLETED and that are not paid ({@code paid = false}). Packages are charged
- *   and paid at purchase, so they net to 0. Lessons covered by a package
+ *   COMPLETED and that are not paid ({@code paid = false}), plus unpaid package
+ *   prices. Paid packages net to 0. Lessons covered by a package
  *   generate no charge.</li>
  *   <li><b>Income ("incasso", potential)</b> in a range = Σ {@code priceCents} of
  *   single lessons of COMPLETED sessions starting in the range (paid + unpaid)
@@ -53,30 +53,33 @@ public class AccountService {
 
     /** Outstanding balance of one client (positive = owed by the client). */
     public long balance(UUID clientId) {
-        return participants.listCompletedSingleLessons(clientId, false).stream()
-                .mapToLong(p -> p.priceCents)
-                .sum();
+        return outstanding(clientId).balanceCents();
     }
 
     record Outstanding(long balanceCents, int lessonCount) {}
 
     Outstanding outstanding(UUID clientId) {
         var lessons = participants.listCompletedSingleLessons(clientId, false);
-        return new Outstanding(lessons.stream().mapToLong(p -> p.priceCents).sum(),
+        long unpaidPackages = packages.listUnpaid(clientId).stream().mapToLong(p -> p.priceCents).sum();
+        return new Outstanding(lessons.stream().mapToLong(p -> p.priceCents).sum() + unpaidPackages,
                 (int) lessons.stream().filter(p -> p.priceCents > 0).map(p -> p.sessionId).distinct().count());
     }
 
     /** Outstanding balance per client for the whole studio, from one query; clients with nothing owed are absent. */
     public Map<UUID, Long> balances() {
-        return participants.listCompletedSingleLessons(null, false).stream()
+        Map<UUID, Long> balances = participants.listCompletedSingleLessons(null, false).stream()
                 .collect(Collectors.groupingBy(p -> p.clientId, Collectors.summingLong(p -> p.priceCents)));
+        for (LessonPackageModel p : packages.listUnpaid(null)) {
+            balances.merge(p.clientId, p.priceCents, Long::sum);
+        }
+        return balances;
     }
 
     /**
      * Account timeline of one client, newest first: a charge ({@code lesson}) for
      * each completed single lesson at the session start plus its payment
      * ({@code lesson_payment}) when paid, and a purchase ({@code package}) with
-     * its payment ({@code package_payment}) for each package at the purchase
+     * its payment ({@code package_payment}) when paid, at the purchase
      * date. The amounts sum to {@link #balance(UUID)}.
      */
     public List<ClientDetailDto.HistoryEntry> history(UUID clientId) {
@@ -101,8 +104,10 @@ public class AccountService {
         for (LessonPackageModel lessonPackage : packages.listByClient(clientId)) {
             entries.add(new ClientDetailDto.HistoryEntry(lessonPackage.purchasedOn, "package",
                     "Acquisto pacchetto", lessonPackage.priceCents));
-            entries.add(new ClientDetailDto.HistoryEntry(lessonPackage.purchasedOn, "package_payment",
-                    "Pagamento pacchetto", -lessonPackage.priceCents));
+            if (lessonPackage.paid) {
+                entries.add(new ClientDetailDto.HistoryEntry(lessonPackage.purchasedOn, "package_payment",
+                        "Pagamento pacchetto", -lessonPackage.priceCents));
+            }
         }
         // Stable chronological sort keeps each charge before its payment; then newest first.
         entries.sort(Comparator.comparing(ClientDetailDto.HistoryEntry::date,

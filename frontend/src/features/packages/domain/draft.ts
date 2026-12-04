@@ -43,6 +43,7 @@ export interface PackageFormValues {
   /** TIME on purchase: 1/3/6 months from the start day. `null` on edit (explicit `expiryDay`). */
   durationMonths: TimeDuration | null
   price: string
+  paid: boolean
   paymentMethod: PaymentMethod
   black: boolean
   /** The user chose Bianco/Nero: the method no longer drives it (Swift `accountingEdited`). */
@@ -76,6 +77,7 @@ export function initialPackageValues({
     expiryDay: today,
     durationMonths: 1,
     price: '',
+    paid: false,
     paymentMethod: DEFAULT_PAYMENT_METHOD,
     black: defaultsToBlack(DEFAULT_PAYMENT_METHOD),
     accountingTouched: false,
@@ -96,6 +98,7 @@ export function packageToValues(pkg: LessonPackage): PackageFormValues {
     expiryDay: pkg.expiresOn ? pkg.expiresOn.slice(0, 10) : purchaseDay,
     durationMonths: null,
     price: editableMoney(pkg.priceCents),
+    paid: pkg.paid,
     paymentMethod: pkg.paymentMethod,
     black: pkg.black,
     accountingTouched: true,
@@ -206,6 +209,7 @@ export function toPurchaseDto(values: PackageFormValues): PackagePurchaseDraft {
     // Swift `startOfDay(purchasedOn)`.
     purchasedOn: `${values.purchaseDay}T00:00:00`,
     priceCents,
+    paid: values.paid,
     expiresOn: expiresOn(values),
     notes: values.notes.trim(),
     paymentMethod: values.paymentMethod,
@@ -228,6 +232,7 @@ export function toUpdateDto(values: PackageFormValues, pkg: LessonPackage): Pack
   return {
     purchasedOn: sameDay ? pkg.purchasedOn : `${values.purchaseDay}T00:00:00`,
     priceCents,
+    paid: values.paid,
     capacity: values.kind === 'LESSONS' ? values.capacity : pkg.capacity,
     expiresOn: expiresOn(values),
     notes: values.notes.trim(),

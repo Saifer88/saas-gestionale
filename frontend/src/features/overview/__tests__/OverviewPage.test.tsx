@@ -5,7 +5,7 @@ import { routes } from '@/app/router'
 import type { Overview } from '@/api/types'
 import { server } from '@/mocks/node'
 import { buildOverview } from '@/mocks/handlers/overview'
-import { getDb } from '@/mocks/db'
+import { getDb, mutateDb } from '@/mocks/db'
 import { seedIds } from '@/mocks/seed'
 import { PRIVACY_STORAGE_KEY } from '@/privacy/privacy'
 import { renderRoutes, signIn } from '@/test/utils'
@@ -219,6 +219,31 @@ describe('OverviewPage', () => {
       first?.searchParams.get('reference')?.slice(0, 7),
     )
     expect(screen.getByTestId('period-today')).toBeEnabled()
+  })
+
+  it('links package-only debts to packages instead of opening the lesson settlement', async () => {
+    mutateDb((db) => {
+      const pkg = db.packages[0]
+      if (!pkg) throw new Error('Missing package fixture')
+      db.packages.push({
+        ...pkg,
+        id: 'unpaid-package',
+        clientId: seedIds.clients.beatrice,
+        priceCents: 35000,
+        paid: false,
+        inLegacyHistory: false,
+      })
+    })
+    renderOverview({ desktop: true })
+    const unpaid = await screen.findByTestId('overview-unpaid')
+    const row = await within(unpaid).findByRole('row', { name: /Beatrice Lombardi/ })
+    expect(row).toHaveTextContent('350,00')
+    expect(row).toHaveTextContent('Pacchetti da pagare')
+    expect(within(row).queryByRole('button', { name: /^Salda / })).not.toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: 'Pacchetti' })).toHaveAttribute(
+      'href',
+      `/pacchetti?cliente=${seedIds.clients.beatrice}`,
+    )
   })
 
   it('"Salda" lists the lessons, confirms and the client leaves the list', async () => {

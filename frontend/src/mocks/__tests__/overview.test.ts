@@ -57,6 +57,7 @@ function scenario(): MockDb {
         clientId: B,
         purchasedOn: '2026-05-02T09:00:00',
         priceCents: 30_000,
+        paid: true,
         capacity: 10,
         black: false,
       },
@@ -75,6 +76,21 @@ function expense(id: string, date: string, amountCents: number, kind: string, pe
 
 describe('buildOverview (hand-computed scenario)', () => {
   const overview = buildOverview(scenario(), new Date(2026, 4, 15))
+
+  it('includes unpaid packages in receivables without changing potential income or lesson counts', () => {
+    const db = scenario()
+    const pkg = db.packages[0]
+    if (!pkg) throw new Error('Missing package fixture')
+    pkg.paid = false
+    const unpaid = buildOverview(db, new Date(2026, 4, 15))
+    expect(unpaid.unpaidByClient).toEqual([
+      { clientId: B, sessionCount: 0, totalCents: 30_000 },
+      { clientId: A, sessionCount: 1, totalCents: 5000 },
+    ])
+    expect(unpaid.income).toEqual(overview.income)
+    pkg.paid = true
+    expect(buildOverview(db, new Date(2026, 4, 15)).unpaidByClient).toEqual(overview.unpaidByClient)
+  })
 
   it('has the Monday-based periods of the anchor', () => {
     expect(overview.period).toEqual({

@@ -33,7 +33,7 @@ public record ReportDto(
     /**
      * {@code totalCents} = potential income (completed single lessons, paid and
      * unpaid, plus packages purchased in the range). Paid single lessons go to the
-     * participant's method, packages to the package's method, unpaid single lessons
+     * participant's method, paid packages to the package's method, unpaid lessons and packages
      * to {@code unpaidCents}: Σ {@code byMethod} + {@code unpaidCents} = {@code totalCents}.
      * {@code byMethod} lists every {@link PaymentMethod} in enum order, zero included.
      * {@code blackCents} = the same income items flagged black, already in the total.

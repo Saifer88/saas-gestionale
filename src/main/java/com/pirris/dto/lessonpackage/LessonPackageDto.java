@@ -18,6 +18,7 @@ public record LessonPackageDto(
         UUID serviceId,
         LocalDateTime purchasedOn,
         long priceCents,
+        boolean paid,
         int capacity,
         LocalDateTime expiresOn,
         String notes,

@@ -991,6 +991,9 @@
       "LessonPackageDto" : {
         "type" : "object",
         "properties" : {
+          "paid" : {
+            "type" : "boolean"
+          },
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
@@ -1185,6 +1188,9 @@
         "type" : "object",
         "required" : [ "clientId", "serviceId", "paymentMethod", "kind" ],
         "properties" : {
+          "paid" : {
+            "type" : "boolean"
+          },
           "clientId" : {
             "$ref" : "#/components/schemas/UUID"
           },
@@ -1227,6 +1233,9 @@
       "PackageUpdateDraftDto" : {
         "type" : "object",
         "properties" : {
+          "paid" : {
+            "type" : "boolean"
+          },
           "purchasedOn" : {
             "$ref" : "#/components/schemas/LocalDateTime"
           },

@@ -33,6 +33,7 @@ function addFreshPackage(): string {
       serviceId: seedIds.services.personal,
       purchasedOn: `${todayLocalDate()}T00:00:00`,
       priceCents: 20000,
+      paid: true,
       capacity: 5,
       expiresOn: null,
       notes: '',
@@ -90,6 +91,8 @@ describe('PackageEditor', () => {
     await pickOption(user, within(dialog).getByLabelText('Modalità di pagamento'), 'STRIPE')
     expect(within(dialog).getByRole('radio', { name: 'Bianco' })).toBeChecked()
     await user.type(within(dialog).getByLabelText('Prezzo totale del pacchetto (€)'), '400')
+    expect(within(dialog).getByRole('switch', { name: 'Pagato' })).not.toBeChecked()
+    await user.click(within(dialog).getByRole('switch', { name: 'Pagato' }))
     await user.click(within(dialog).getByRole('button', { name: 'Registra' }))
 
     const confirm = await screen.findByRole('alertdialog', {
@@ -109,6 +112,7 @@ describe('PackageEditor', () => {
       kind: 'LESSONS',
       purchasedOn: `${todayLocalDate()}T00:00:00`,
       priceCents: 40000,
+      paid: true,
       capacity: 10,
       expiresOn: `${todayLocalDate()}T23:59:59`,
       notes: '',
@@ -140,7 +144,8 @@ describe('PackageEditor', () => {
     await user.type(within(dialog).getByLabelText('Prezzo totale del pacchetto (€)'), '300')
     await user.click(within(dialog).getByRole('button', { name: 'Registra' }))
     const confirm = await screen.findByRole('alertdialog')
-    await user.click(within(confirm).getByRole('button', { name: 'Conferma pacchetto e incasso' }))
+    expect(confirm).toHaveTextContent('senza registrare un pagamento')
+    await user.click(within(confirm).getByRole('button', { name: 'Conferma pacchetto da pagare' }))
     await waitForClosed()
 
     expect(bodies).toHaveLength(1)

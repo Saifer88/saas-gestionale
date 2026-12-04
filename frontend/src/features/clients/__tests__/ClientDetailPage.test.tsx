@@ -185,9 +185,9 @@ describe('ClientDetailPage', () => {
     await user.type(within(dialog).getByLabelText('Prezzo totale del pacchetto (€)'), '250')
     await user.click(within(dialog).getByRole('button', { name: 'Registra' }))
     const confirm = await screen.findByRole('alertdialog', {
-      name: 'Registrare pacchetto e incasso?',
+      name: 'Registrare il pacchetto da pagare?',
     })
-    await user.click(within(confirm).getByRole('button', { name: 'Conferma pacchetto e incasso' }))
+    await user.click(within(confirm).getByRole('button', { name: 'Conferma pacchetto da pagare' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Assegna pacchetto' })).not.toBeInTheDocument()
     })

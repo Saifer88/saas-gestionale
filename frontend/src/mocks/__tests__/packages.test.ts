@@ -22,6 +22,7 @@ function purchase(overrides: Partial<PackagePurchaseDraft> = {}): PackagePurchas
     serviceId: services.pilates,
     purchasedOn: formatLocalDateTime(new Date()),
     priceCents: 20000,
+    paid: true,
     capacity: 5,
     expiresOn: null,
     notes: '',
@@ -37,6 +38,7 @@ function update(pkg: LessonPackage, overrides = {}) {
   return {
     purchasedOn: pkg.purchasedOn,
     priceCents: pkg.priceCents,
+    paid: pkg.paid,
     capacity: pkg.capacity,
     expiresOn: pkg.expiresOn,
     notes: pkg.notes,
@@ -57,6 +59,24 @@ beforeEach(() => {
 })
 
 describe('package handlers', () => {
+  it.each(['LESSONS', 'TIME'] as const)('tracks debt and conditional payments for %s packages', async (kind) => {
+    const before = await getClient(clients.beatrice)
+    const pkg = await purchasePackage(purchase({
+      paid: false,
+      kind,
+      expiresOn: kind === 'TIME' ? '2099-12-31T23:59:59' : null,
+    }))
+    const unpaid = await getClient(clients.beatrice)
+    expect(unpaid.balanceCents).toBe(before.balanceCents + pkg.priceCents)
+    expect(unpaid.unpaidLessonCount).toBe(before.unpaidLessonCount)
+    expect(unpaid.history.filter((e) => e.type === 'package_payment')).toHaveLength(0)
+    await updatePackage(pkg.id, update(pkg, { paid: true }))
+    expect((await getPackage(pkg.id)).paid).toBe(true)
+    expect((await getClient(clients.beatrice)).balanceCents).toBe(before.balanceCents)
+    await updatePackage(pkg.id, update(pkg, { paid: false }))
+    expect((await getClient(clients.beatrice)).balanceCents).toBe(before.balanceCents + pkg.priceCents)
+  })
+
   it.each(['STRIPE', 'PAYPAL'] as const)('round-trips a %s payment', async (paymentMethod) => {
     const pkg = await purchasePackage(purchase({ paymentMethod }))
     expect((await getPackage(pkg.id)).paymentMethod).toBe(paymentMethod)
@@ -116,6 +136,15 @@ describe('package handlers', () => {
       ['package_payment', -20000],
       ['package', 20000],
     ])
+  })
+
+  it('updates debt when toggling a legacy seed package already represented in history', async () => {
+    const pkg = await getPackage(packages.martina)
+    const before = await getClient(pkg.clientId)
+    await updatePackage(pkg.id, update(pkg, { paid: false }))
+    expect((await getClient(pkg.clientId)).balanceCents).toBe(before.balanceCents + pkg.priceCents)
+    await updatePackage(pkg.id, update(pkg, { paid: true }))
+    expect((await getClient(pkg.clientId)).balanceCents).toBe(before.balanceCents)
   })
 
   it('edits a package (GAP) but not below the used lessons', async () => {

@@ -91,7 +91,9 @@
   },
   "unpaid": {
     "title": "Da incassare",
-    "empty": "Nessuna lezione completata da incassare.",
+    "empty": "Nessuna lezione completata o pacchetto da incassare.",
+    "packages": "Pacchetti da pagare",
+    "managePackages": "Pacchetti",
     "lessons_one": "{{count}} lezione",
     "lessons_other": "{{count}} lezioni",
     "countLabel_one": "{{count}} cliente",

@@ -22,6 +22,7 @@ function pkg(overrides: Partial<LessonPackage> = {}): LessonPackage {
     serviceId: PERSONAL,
     purchasedOn: '2025-03-01T10:00:00',
     priceCents: 40000,
+    paid: true,
     capacity: 10,
     expiresOn: null,
     notes: '',

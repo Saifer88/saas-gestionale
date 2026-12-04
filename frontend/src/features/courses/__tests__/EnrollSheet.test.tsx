@@ -56,6 +56,7 @@ describe('EnrollSheet', () => {
         serviceId: services.pilates,
         purchasedOn: '2020-01-01T10:00:00',
         priceCents: 10000,
+        paid: true,
         capacity: 5,
         expiresOn: null,
         notes: '',

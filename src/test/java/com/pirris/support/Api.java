@@ -55,7 +55,7 @@ public final class Api {
     public String lessonsPackage(String clientId, String serviceId, int capacity) {
         return json("""
                 {"clientId":"%s","serviceId":"%s","priceCents":10000,"capacity":%d,
-                 "paymentMethod":"CARD","kind":"LESSONS"}""".formatted(clientId, serviceId, capacity))
+                 "paymentMethod":"CARD","paid":true,"kind":"LESSONS"}""".formatted(clientId, serviceId, capacity))
                 .when().post("/api/packages").then().statusCode(201).extract().path("id");
     }
 
@@ -63,7 +63,7 @@ public final class Api {
     public String timePackage(String clientId, String serviceId, String expiresOn) {
         return json("""
                 {"clientId":"%s","serviceId":"%s","priceCents":10000,"paymentMethod":"CARD","kind":"TIME",
-                 "expiresOn":"%s"}""".formatted(clientId, serviceId, expiresOn))
+                 "expiresOn":"%s","paid":true}""".formatted(clientId, serviceId, expiresOn))
                 .when().post("/api/packages").then().statusCode(201).extract().path("id");
     }
 

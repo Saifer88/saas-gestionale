@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { addMinutes } from 'date-fns'
 import { useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { isApiRequestError, NetworkError } from '@/api/http'
@@ -20,6 +21,7 @@ import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { paymentMethodLabel } from '@/features/agenda/domain/payment'
+import { PaidToggle } from '@/features/agenda/SessionCard'
 import { sessionStatusLabel } from '@/features/agenda/domain/status'
 import { SectionCard } from '@/features/clients/ClientSections'
 import { useLocale } from '@/i18n'
@@ -34,6 +36,7 @@ import {
   usePackageNames,
   usePackageSessions,
   PACKAGE_PARAM,
+  useUpdatePackage,
 } from './usePackages'
 
 interface ListState {
@@ -194,6 +197,7 @@ function PackageDetailContent({ pkg, back }: { pkg: LessonPackage; back: ReactNo
   const names = usePackageNames()
   const sessions = usePackageSessions(pkg.id)
   const editor = useSearchParamSheet(PACKAGE_PARAM)
+  const update = useUpdatePackage()
   const [now] = useState(() => new Date())
 
   const clientName = names.clientName(pkg.clientId)
@@ -316,6 +320,44 @@ function PackageDetailContent({ pkg, back }: { pkg: LessonPackage; back: ReactNo
               </InfoRow>
               <InfoRow label={t('detail.rows.paymentMethod')}>
                 {paymentMethodLabel(pkg.paymentMethod)}
+              </InfoRow>
+              <InfoRow label={t('detail.rows.paid')}>
+                <span className="inline-flex items-center gap-2">
+                  {pkg.paid ? t('payment.paid') : t('payment.unpaid')}
+                  <PaidToggle
+                    participant={pkg}
+                    name={clientName}
+                    disabled={update.isPending}
+                    onToggle={() => {
+                      update.mutate(
+                        {
+                          id: pkg.id,
+                          draft: {
+                            purchasedOn: pkg.purchasedOn,
+                            priceCents: pkg.priceCents,
+                            paid: !pkg.paid,
+                            capacity: pkg.capacity,
+                            expiresOn: pkg.expiresOn,
+                            notes: pkg.notes,
+                            paymentMethod: pkg.paymentMethod,
+                            black: pkg.black,
+                          },
+                        },
+                        {
+                          onError: (error) => {
+                            toast.error(
+                              isApiRequestError(error)
+                                ? error.message
+                                : error instanceof NetworkError
+                                  ? t('common:errors.network')
+                                  : t('common:errors.generic'),
+                            )
+                          },
+                        },
+                      )
+                    }}
+                  />
+                </span>
               </InfoRow>
               <InfoRow label={t('detail.rows.accounting')}>
                 {pkg.black ? t('common:accounting.black') : t('common:accounting.white')}

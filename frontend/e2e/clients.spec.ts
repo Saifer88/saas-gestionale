@@ -212,8 +212,8 @@ test.describe('clienti', () => {
     await expectNoA11yViolations(page)
     await purchase.getByRole('button', { name: 'Registra' }).click()
     await page
-      .getByRole('alertdialog', { name: 'Registrare pacchetto e incasso?' })
-      .getByRole('button', { name: 'Conferma pacchetto e incasso' })
+      .getByRole('alertdialog', { name: 'Registrare il pacchetto da pagare?' })
+      .getByRole('button', { name: 'Conferma pacchetto da pagare' })
       .click()
     await expect(purchase).toBeHidden()
     await expect(page.getByText('Pacchetto registrato')).toBeVisible()

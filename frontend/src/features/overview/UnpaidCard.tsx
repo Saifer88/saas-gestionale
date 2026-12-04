@@ -11,8 +11,8 @@ import { CARD, SectionTitle } from './parts'
 import { SettleSheet, type SettleTarget } from './SettleSheet'
 
 /**
- * Da incassare (Swift `unpaidGroup`): per client, the completed single lessons not paid yet, with
- * the "Salda" action. A real table (client, amount, action); the warning icon and the word
+ * Da incassare: unpaid completed single lessons and packages per client.
+ * A real table (client, amount, action); the warning icon and the word
  * "Da incassare" carry the meaning, not the red amount alone.
  */
 export function UnpaidCard({
@@ -67,7 +67,9 @@ export function UnpaidCard({
                       >
                         <span className="block truncate text-[0.9375rem] font-medium">{name}</span>
                         <span className="block text-sm font-normal text-muted-foreground">
-                          {t('unpaid.lessons', { count: row.sessionCount })}
+                          {row.sessionCount > 0
+                            ? t('unpaid.lessons', { count: row.sessionCount })
+                            : t('unpaid.packages')}
                         </span>
                       </Link>
                     </th>
@@ -80,19 +82,27 @@ export function UnpaidCard({
                       />
                     </td>
                     <td className="py-2 pr-3 pl-2 text-right">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-11 min-w-[4.5rem] rounded-xl px-3"
-                        data-testid="overview-settle"
-                        aria-label={t('unpaid.settle.buttonLabel', { name })}
-                        title={t('unpaid.settle.help', { name })}
-                        onClick={() => {
-                          setTarget({ clientId: row.clientId, name })
-                        }}
-                      >
-                        {t('unpaid.settle.button')}
-                      </Button>
+                      {row.sessionCount === 0 ? (
+                        <Button asChild variant="outline" className="h-11 rounded-xl px-3">
+                          <Link to={`/pacchetti?cliente=${row.clientId}`}>
+                            {t('unpaid.managePackages')}
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-11 min-w-[4.5rem] rounded-xl px-3"
+                          data-testid="overview-settle"
+                          aria-label={t('unpaid.settle.buttonLabel', { name })}
+                          title={t('unpaid.settle.help', { name })}
+                          onClick={() => {
+                            setTarget({ clientId: row.clientId, name })
+                          }}
+                        >
+                          {t('unpaid.settle.button')}
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 )

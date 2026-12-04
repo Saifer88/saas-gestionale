@@ -136,7 +136,7 @@ export async function importAdminStudio({
     throw new NetworkError(error)
   }
 
-  if (!response.ok) return throwApiError(response)
+  if (!response.ok) return throwApiError(response, session?.accessToken)
   return (await response.json()) as AdminStudio
 }
 

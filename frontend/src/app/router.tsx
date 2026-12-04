@@ -1,22 +1,10 @@
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
 import { ForcedPasswordPage } from '@/auth/ForcedPasswordPage'
 import { LoginPage } from '@/auth/LoginPage'
 import { FORCED_PASSWORD_PATH } from '@/auth/next'
 import { RequireAdmin } from '@/auth/RequireAdmin'
 import { RequireAuth } from '@/auth/RequireAuth'
-import { AdminUsersPage } from '@/features/admin/AdminUsersPage'
-import { AgendaPage } from '@/features/agenda/AgendaPage'
-import { ClientDetailPage } from '@/features/clients/ClientDetailPage'
-import { ClientSessionsPage } from '@/features/clients/ClientSessionsPage'
-import { ClientsIndex, ClientsLayout } from '@/features/clients/ClientsLayout'
-import { CourseDetailPage } from '@/features/courses/CourseDetailPage'
-import { CoursesIndex, CoursesLayout } from '@/features/courses/CoursesLayout'
-import { ExpensesPage } from '@/features/expenses/ExpensesPage'
-import { PackageDetailPage } from '@/features/packages/PackageDetailPage'
-import { OverviewPage } from '@/features/overview/OverviewPage'
-import { PackagesIndex, PackagesLayout } from '@/features/packages/PackagesLayout'
-import { ServicesPage } from '@/features/services/ServicesPage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
+import { ListSkeleton } from '@/components/app/ListSkeleton'
 import { AppShell } from './AppShell'
 import { MorePage } from './MorePage'
 import { NotFound } from './NotFound'
@@ -36,6 +24,7 @@ export const routes: RouteObject[] = [
   },
   {
     path: '/',
+    HydrateFallback: ListSkeleton,
     element: (
       <RequireAuth>
         <AppShell />
@@ -44,44 +33,118 @@ export const routes: RouteObject[] = [
     errorElement: <RouteError />,
     children: [
       { index: true, element: <Navigate to={DEFAULT_PATH} replace /> },
-      { path: 'panoramica', element: <OverviewPage /> },
-      { path: 'agenda', element: <AgendaPage /> },
+      {
+        path: 'panoramica',
+        lazy: async () => ({
+          Component: (await import('@/features/overview/OverviewPage')).OverviewPage,
+        }),
+      },
+      {
+        path: 'agenda',
+        lazy: async () => ({
+          Component: (await import('@/features/agenda/AgendaPage')).AgendaPage,
+        }),
+      },
       {
         path: 'clienti',
-        element: <ClientsLayout />,
+        lazy: async () => ({
+          Component: (await import('@/features/clients/ClientsLayout')).ClientsLayout,
+        }),
         children: [
-          { index: true, element: <ClientsIndex /> },
-          { path: ':clientId', element: <ClientDetailPage /> },
-          { path: ':clientId/appuntamenti', element: <ClientSessionsPage /> },
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('@/features/clients/ClientsLayout')).ClientsIndex,
+            }),
+          },
+          {
+            path: ':clientId',
+            lazy: async () => ({
+              Component: (await import('@/features/clients/ClientDetailPage')).ClientDetailPage,
+            }),
+          },
+          {
+            path: ':clientId/appuntamenti',
+            lazy: async () => ({
+              Component: (await import('@/features/clients/ClientSessionsPage')).ClientSessionsPage,
+            }),
+          },
         ],
       },
       {
         path: 'corsi',
-        element: <CoursesLayout />,
+        lazy: async () => ({
+          Component: (await import('@/features/courses/CoursesLayout')).CoursesLayout,
+        }),
         children: [
-          { index: true, element: <CoursesIndex /> },
-          { path: ':courseId', element: <CourseDetailPage /> },
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('@/features/courses/CoursesLayout')).CoursesIndex,
+            }),
+          },
+          {
+            path: ':courseId',
+            lazy: async () => ({
+              Component: (await import('@/features/courses/CourseDetailPage')).CourseDetailPage,
+            }),
+          },
         ],
       },
       {
         path: 'pacchetti',
-        element: <PackagesLayout />,
+        lazy: async () => ({
+          Component: (await import('@/features/packages/PackagesLayout')).PackagesLayout,
+        }),
         children: [
-          { index: true, element: <PackagesIndex /> },
-          { path: ':packageId', element: <PackageDetailPage /> },
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('@/features/packages/PackagesLayout')).PackagesIndex,
+            }),
+          },
+          {
+            path: ':packageId',
+            lazy: async () => ({
+              Component: (await import('@/features/packages/PackageDetailPage')).PackageDetailPage,
+            }),
+          },
         ],
       },
-      { path: 'spese', element: <ExpensesPage /> },
-      { path: 'servizi', element: <ServicesPage /> },
+      {
+        path: 'spese',
+        lazy: async () => ({
+          Component: (await import('@/features/expenses/ExpensesPage')).ExpensesPage,
+        }),
+      },
+      {
+        path: 'servizi',
+        lazy: async () => ({
+          Component: (await import('@/features/services/ServicesPage')).ServicesPage,
+        }),
+      },
       {
         path: 'utenti',
         element: (
           <RequireAdmin>
-            <AdminUsersPage />
+            <Outlet />
           </RequireAdmin>
         ),
+        children: [
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('@/features/admin/AdminUsersPage')).AdminUsersPage,
+            }),
+          },
+        ],
       },
-      { path: 'impostazioni', element: <SettingsPage /> },
+      {
+        path: 'impostazioni',
+        lazy: async () => ({
+          Component: (await import('@/features/settings/SettingsPage')).SettingsPage,
+        }),
+      },
       { path: 'altro', element: <MorePage /> },
       { path: '*', element: <NotFound /> },
     ],

@@ -1,11 +1,57 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { getClient } from '@/api/clients'
+import { getPackage } from '@/api/packages'
 import { mutateDb } from '@/mocks/db'
+import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
 import { todayLocalDate } from '@/lib/dates'
 import { renderPackages } from './helpers'
 
 describe('PackageDetailPage', () => {
+  it('toggles payment without changing credits and refreshes the client debt', async () => {
+    const user = userEvent.setup()
+    const { router } = renderPackages(`/pacchetti/${seedIds.packages.giulia}`)
+    await screen.findByRole('heading', { level: 1, name: 'Pacchetto a tempo' })
+    const before = await getClient(seedIds.clients.giulia)
+    const pkg = await getPackage(seedIds.packages.giulia)
+    const toggle = screen.getByRole('button', { name: 'Pagato: Giulia Esposito' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(toggle)
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'false'))
+    expect((await getClient(pkg.clientId)).balanceCents).toBe(before.balanceCents + pkg.priceCents)
+    expect(await getPackage(pkg.id)).toMatchObject({
+      paid: false,
+      usedCredits: pkg.usedCredits,
+      remainingCredits: pkg.remainingCredits,
+      expiresOn: pkg.expiresOn,
+    })
+    expect(router.state.location.pathname).toBe(`/pacchetti/${pkg.id}`)
+    await user.click(toggle)
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'))
+    expect((await getClient(pkg.clientId)).balanceCents).toBe(before.balanceCents)
+  })
+
+  it('keeps the original status and notifies when changing payment fails', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.put('/api/packages/:id', () =>
+        HttpResponse.json(
+          { status: 400, error: 'Bad Request', message: 'Pagamento non aggiornato' },
+          { status: 400 },
+        ),
+      ),
+    )
+    renderPackages(`/pacchetti/${seedIds.packages.martina}`)
+    const toggle = await screen.findByRole('button', { name: 'Pagato: Martina Rossi' })
+    await user.click(toggle)
+    expect(await screen.findByText('Pagamento non aggiornato')).toBeInTheDocument()
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect((await getPackage(seedIds.packages.martina)).paid).toBe(true)
+  })
+
   it('shows counters, uses (completed) apart from bookings, and links', async () => {
     const id = seedIds.packages.martina
     renderPackages(`/pacchetti/${id}`)
@@ -65,6 +111,7 @@ describe('PackageDetailPage', () => {
         serviceId: seedIds.services.personal,
         purchasedOn: `${todayLocalDate()}T00:00:00`,
         priceCents: 20000,
+        paid: true,
         capacity: 5,
         expiresOn: null,
         notes: 'Regalo di compleanno',

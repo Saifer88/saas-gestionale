@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { Check, ChevronRight, Euro } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { LessonPackage } from '@/api/types'
@@ -139,6 +139,22 @@ export function PackageRow({
             </p>
             <PackageBadges pkg={pkg} now={now} />
           </div>
+          <span
+            role="img"
+            aria-label={pkg.paid ? t('payment.paid') : t('payment.unpaid')}
+            className={cn(
+              'grid size-7 shrink-0 place-items-center rounded-full',
+              pkg.paid
+                ? 'bg-success text-success-foreground'
+                : 'border-2 border-warning bg-card text-warning',
+            )}
+          >
+            {pkg.paid ? (
+              <Check className="size-4" strokeWidth={3} aria-hidden="true" />
+            ) : (
+              <Euro className="size-4" strokeWidth={2.25} aria-hidden="true" />
+            )}
+          </span>
           <ChevronRight
             className="size-4 shrink-0 text-muted-foreground/70 lg:hidden"
             aria-hidden="true"

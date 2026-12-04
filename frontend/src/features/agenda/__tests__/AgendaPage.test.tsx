@@ -29,7 +29,7 @@ describe('AgendaPage — period summary', () => {
   it('does not present a failed calendar as an empty period', async () => {
     server.use(http.get(`${API}/agenda`, () => new HttpResponse(null, { status: 503 })))
     renderAgenda('/agenda')
-    const totals = within(screen.getByTestId('period-totals'))
+    const totals = within(await screen.findByTestId('period-totals'))
     expect(await totals.findByText('Riepilogo non disponibile.')).toBeVisible()
     expect(totals.queryByText(/0 appuntamenti|0,00/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Riprova' })).toBeVisible()
@@ -37,7 +37,7 @@ describe('AgendaPage — period summary', () => {
 
   it('shows zero for a genuinely empty period with no distribution', async () => {
     renderAgenda('/agenda?vista=giorno&data=2038-01-02', { desktop: true })
-    const totals = within(screen.getByTestId('period-totals'))
+    const totals = within(await screen.findByTestId('period-totals'))
     expect(await totals.findByText(/0 appuntamenti/)).toBeVisible()
     expect(await totals.findByRole('img', { name: 'Nessun importo da ripartire.' })).toBeVisible()
     expect(totals.getAllByText(/0,00/)).toHaveLength(3)
@@ -54,7 +54,7 @@ describe('AgendaPage — period summary', () => {
     )
     server.use(http.get(`${API}/packages`, () => new HttpResponse(null, { status: 503 })))
     renderAgenda('/agenda?vista=giorno', { desktop: true })
-    const totals = within(screen.getByTestId('period-totals'))
+    const totals = within(await screen.findByTestId('period-totals'))
     expect(await totals.findByText(/2 appuntamenti/)).toBeVisible()
     expect(totals.getByText('Importi non disponibili per questo periodo.')).toBeVisible()
     expect(totals.queryByTestId('totals-ratio')).not.toBeInTheDocument()

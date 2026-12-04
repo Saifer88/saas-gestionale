@@ -20,6 +20,7 @@ public record PackagePurchaseDraftDto(
         @NotNull UUID serviceId,
         LocalDateTime purchasedOn,
         @PositiveOrZero long priceCents,
+        boolean paid,
         @Positive Integer capacity,
         LocalDateTime expiresOn,
         String notes,

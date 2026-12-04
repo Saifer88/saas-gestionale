@@ -628,6 +628,7 @@ function business(now: Date): Business {
       invoiceDate: null,
       black: seed.black ?? false,
       kind: seed.kind,
+      paid: true,
       ...(seed.legacy ? { inLegacyHistory: true } : {}),
     })
   }

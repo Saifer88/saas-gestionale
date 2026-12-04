@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router'
@@ -41,18 +41,16 @@ export function signIn(
   return session
 }
 
-export function Providers({ children, client }: { children: ReactNode; client?: QueryClient }) {
+export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider>
       <PrivacyProvider>
-        <QueryClientProvider client={client ?? createTestQueryClient()}>
-          <AuthProvider>
-            <TooltipProvider>
-              {children}
-              <Toaster />
-            </TooltipProvider>
-          </AuthProvider>
-        </QueryClientProvider>
+        <AuthProvider createClient={createTestQueryClient}>
+          <TooltipProvider>
+            {children}
+            <Toaster />
+          </TooltipProvider>
+        </AuthProvider>
       </PrivacyProvider>
     </ThemeProvider>
   )

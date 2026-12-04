@@ -1,4 +1,9 @@
-import { expireSession, loadSession, PASSWORD_CHANGE_REQUIRED, requirePasswordChange } from '@/auth/session'
+import {
+  expireSession,
+  loadSession,
+  PASSWORD_CHANGE_REQUIRED,
+  requirePasswordChange,
+} from '@/auth/session'
 import type { ApiError } from './types'
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
@@ -96,11 +101,15 @@ async function readApiError(response: Response): Promise<ApiError | null> {
   }
 }
 
-export async function throwApiError(response: Response, auth = true): Promise<never> {
+export async function throwApiError(
+  response: Response,
+  requestToken: string | undefined,
+): Promise<never> {
   const apiError = await readApiError(response)
-  if (response.status === 401 && auth) expireSession()
-  if (response.status === 403 && apiError?.code === PASSWORD_CHANGE_REQUIRED && auth) {
-    requirePasswordChange()
+  if (requestToken && requestToken === loadSession()?.accessToken) {
+    if (response.status === 401) expireSession()
+    if (response.status === 403 && apiError?.code === PASSWORD_CHANGE_REQUIRED)
+      requirePasswordChange()
   }
   throw new ApiRequestError(response.status, apiError, `HTTP ${response.status}`)
 }
@@ -131,7 +140,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     throw new NetworkError(error)
   }
 
-  if (!response.ok) return throwApiError(response, auth)
+  if (!response.ok) return throwApiError(response, session?.accessToken)
 
   if (response.status === 204) return undefined as T
   const text = await response.text()

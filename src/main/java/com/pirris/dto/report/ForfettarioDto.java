@@ -8,7 +8,7 @@ package com.pirris.dto.report;
  * <ul>
  *   <li>{@code revenueCents} (cash principle) = Σ price of paid single lessons
  *   (COMPLETED session starting in the year, no package, not black) + Σ price of
- *   packages purchased in the year, not black.</li>
+ *   paid packages purchased in the year, not black.</li>
  *   <li>{@code blackCents} = the same basis flagged black, excluded from every
  *   figure below.</li>
  *   <li>{@code taxableCents} = pct(revenue, coefficient).</li>

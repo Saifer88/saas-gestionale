@@ -31,6 +31,11 @@ public class LessonPackageRepository extends TenantRepository<LessonPackageModel
                 Map.of("cid", clientId)).list();
     }
 
+    public List<LessonPackageModel> listUnpaid(UUID clientId) {
+        return queryForTenant(clientId == null ? "paid = false" : "paid = false and clientId = :cid",
+                null, clientId == null ? Map.of() : Map.of("cid", clientId)).list();
+    }
+
     /** Packages purchased in {@code [from, to)}, by purchase date. */
     public List<LessonPackageModel> listPurchasedBetween(LocalDateTime from, LocalDateTime to) {
         return queryForTenant("purchasedOn >= :from and purchasedOn < :to", Sort.by("purchasedOn"),

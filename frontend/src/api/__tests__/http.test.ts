@@ -100,6 +100,18 @@ describe('apiFetch', () => {
     expect(shouldRetry(0, new ApiRequestError(404, null, 'HTTP 404'))).toBe(false)
   })
 
+  it('does not sign out a new account for a 401 from the previous token', async () => {
+    signIn()
+    server.use(
+      http.get('*/api/clients', () => {
+        signIn(3600, { accountId: 'other-account', studioId: 'other-studio' })
+        return new HttpResponse(null, { status: 401 })
+      }),
+    )
+    await expect(apiFetch('/clients')).rejects.toMatchObject({ status: 401 })
+    expect(localStorage.getItem(SESSION_STORAGE_KEY)).toContain('other-studio')
+  })
+
   it('wraps transport failures in NetworkError', async () => {
     server.use(http.get('*/api/down', () => HttpResponse.error()))
     await expect(apiFetch('/down')).rejects.toBeInstanceOf(NetworkError)

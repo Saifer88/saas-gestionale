@@ -123,6 +123,7 @@ export const packageHandlers = [
         serviceId: service.id,
         purchasedOn: draft.purchasedOn ?? nowLocal(),
         priceCents: draft.priceCents ?? 0,
+        paid: draft.paid ?? false,
         capacity: draft.capacity ?? 10,
         expiresOn: draft.expiresOn ?? null,
         notes: draft.notes ?? '',
@@ -165,6 +166,7 @@ export const packageEditHandlers = [
       }
       pkg.purchasedOn = draft.purchasedOn ?? pkg.purchasedOn
       pkg.priceCents = draft.priceCents ?? pkg.priceCents
+      pkg.paid = draft.paid ?? pkg.paid
       pkg.expiresOn = draft.expiresOn ?? null
       pkg.notes = draft.notes ?? pkg.notes
       pkg.paymentMethod = draft.paymentMethod ?? pkg.paymentMethod

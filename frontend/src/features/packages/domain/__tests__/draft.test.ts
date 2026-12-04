@@ -33,6 +33,7 @@ const stored: LessonPackage = {
   serviceId: SERVICE,
   purchasedOn: '2025-01-10T17:00:00',
   priceCents: 40000,
+  paid: true,
   capacity: 10,
   expiresOn: '2025-06-30T23:59:59',
   notes: 'Rinnovo',
@@ -57,6 +58,7 @@ describe('package draft', () => {
       paymentMethod: 'CASH',
       black: true,
       accountingTouched: false,
+      paid: false,
       purchaseDay: '2025-03-12',
     })
     expect(initialPackageValues({ kind: 'TIME', clientId: CLIENT, now: NOW })).toMatchObject({
@@ -134,6 +136,7 @@ describe('package draft', () => {
       kind: 'LESSONS',
       purchasedOn: '2025-03-12T00:00:00',
       priceCents: 40000,
+      paid: false,
       capacity: 10,
       expiresOn: null,
       notes: 'Promo',
@@ -172,6 +175,7 @@ describe('package draft', () => {
     expect(toUpdateDto({ ...edit, price: '380' }, stored)).toEqual({
       purchasedOn: '2025-01-10T17:00:00',
       priceCents: 38000,
+      paid: true,
       capacity: 10,
       expiresOn: '2025-06-30T23:59:59',
       notes: 'Rinnovo',

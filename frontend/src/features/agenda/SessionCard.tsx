@@ -248,7 +248,7 @@ export function PaidToggle({
   disabled,
   onToggle,
 }: {
-  participant: SessionParticipant
+  participant: Pick<SessionParticipant, 'paid'>
   name: string
   disabled?: boolean
   onToggle: () => void

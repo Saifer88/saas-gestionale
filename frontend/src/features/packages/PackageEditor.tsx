@@ -87,7 +87,7 @@ interface PackageEditorProps {
 
 /**
  * Package editor sheet: Swift `PackageEditor`. `?pacchetto=new` (+ `tipo`, `cliente`)
- * registers a purchase after the "Registrare pacchetto e incasso?" confirmation;
+ * registers a purchase after confirming its price and payment status;
  * `?pacchetto=edit` on `/pacchetti/:packageId` edits it (PUT) or deletes it (DELETE).
  */
 export function PackageEditor({ clientId: fixedClientId, onSaved }: PackageEditorProps = {}) {
@@ -285,11 +285,11 @@ export function PackageEditor({ clientId: fixedClientId, onSaved }: PackageEdito
         onOpenChange={(open) => {
           if (!open) setConfirming(null)
         }}
-        title={t('editor.confirmIncome.title')}
-        description={t('editor.confirmIncome.body', {
+        title={t(confirming?.paid ? 'editor.confirmIncome.title' : 'editor.confirmUnpaid.title')}
+        description={t(confirming?.paid ? 'editor.confirmIncome.body' : 'editor.confirmUnpaid.body', {
           price: formatAmount(confirmCents ?? 0),
         })}
-        confirmLabel={t('editor.confirmIncome.confirm')}
+        confirmLabel={t(confirming?.paid ? 'editor.confirmIncome.confirm' : 'editor.confirmUnpaid.confirm')}
         onConfirm={() => {
           if (confirming) void register(confirming)
           setConfirming(null)
@@ -728,6 +728,13 @@ function PackageEditorForm({
             }}
           />
         </Field>
+        <SwitchRow
+          label={t('editor.fields.paid')}
+          checked={values.paid}
+          onCheckedChange={(paid) => {
+            change({ ...values, paid })
+          }}
+        />
         <Field label={t('editor.fields.paymentMethod')} htmlFor={ids.method}>
           <FormSelect
             id={ids.method}

@@ -7,6 +7,7 @@ import com.pirris.dto.report.ReportDto;
 import com.pirris.dto.report.ReportGranularity;
 import com.pirris.resource.ReportResource;
 import com.pirris.service.ReportService;
+import com.pirris.service.StudioTime;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -26,17 +27,21 @@ public class ReportResourceImpl implements ReportResource {
     @Inject
     ReportService reportService;
 
+    @Inject
+    StudioTime studioTime;
+
     @Override
     public ReportDto report(LocalDate from, LocalDate to, ReportGranularity granularity) {
-        LocalDate today = LocalDate.now();
-        return reportService.report(
-                from != null ? from : today.withDayOfYear(1),
-                to != null ? to : today.withMonth(12).withDayOfMonth(31),
-                granularity != null ? granularity : ReportGranularity.MONTH);
+        if (from == null || to == null) {
+            LocalDate today = studioTime.today();
+            from = from != null ? from : today.withDayOfYear(1);
+            to = to != null ? to : today.withMonth(12).withDayOfMonth(31);
+        }
+        return reportService.report(from, to, granularity != null ? granularity : ReportGranularity.MONTH);
     }
 
     @Override
     public ForfettarioDto forfettario(Integer year) {
-        return reportService.forfettario(year != null ? year : LocalDate.now().getYear());
+        return reportService.forfettario(year != null ? year : studioTime.today().getYear());
     }
 }

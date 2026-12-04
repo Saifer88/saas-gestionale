@@ -85,8 +85,9 @@ public record OverviewDto(
     }
 
     /**
-     * Completed single lessons not paid yet, per client (all time), largest
-     * total first: {@code sessionCount} distinct sessions, {@code totalCents} their price.
+     * Unpaid completed single lessons and packages, per client (all time), largest
+     * total first. {@code sessionCount} counts distinct lessons only;
+     * {@code totalCents} includes the unpaid package prices.
      */
     public record UnpaidByClient(
             UUID clientId,

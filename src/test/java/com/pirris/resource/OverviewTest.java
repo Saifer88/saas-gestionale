@@ -63,7 +63,7 @@ class OverviewTest {
         return given().contentType(ContentType.JSON)
                 .body("""
                         {"clientId":"%s","serviceId":"%s","purchasedOn":"%s","priceCents":%d,"capacity":5,
-                         "paymentMethod":"CARD","kind":"LESSONS"}
+                         "paymentMethod":"CARD","paid":true,"kind":"LESSONS"}
                         """.formatted(clientId, service(), purchasedOn, priceCents))
                 .when().post("/api/packages")
                 .then().statusCode(201)

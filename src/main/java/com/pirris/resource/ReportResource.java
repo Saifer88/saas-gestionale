@@ -29,8 +29,8 @@ public interface ReportResource {
      * Report figures over {@code [from, to]} (inclusive days). 400 when
      * {@code from} is after {@code to}.
      *
-     * @param from        optional ISO date; defaults to 1 January of the current year
-     * @param to          optional ISO date; defaults to 31 December of the current year
+     * @param from        optional ISO date; defaults to 1 January of the studio's current year
+     * @param to          optional ISO date; defaults to 31 December of the studio's current year
      * @param granularity optional WEEK | MONTH bucket of the income-vs-expenses series; defaults to MONTH
      */
     @GET
@@ -40,7 +40,7 @@ public interface ReportResource {
     /**
      * Forfettario estimate for one calendar year.
      *
-     * @param year optional; defaults to the current year
+     * @param year optional; defaults to the studio's current year
      */
     @GET
     @Path("/forfettario")

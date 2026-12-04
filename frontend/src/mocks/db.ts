@@ -108,7 +108,11 @@ function load(): MockDb | null {
   if (!raw) return null
   try {
     const parsed = JSON.parse(raw) as Partial<MockDb>
-    return parsed.accounts && parsed.studios ? (parsed as MockDb) : null
+    if (!parsed.accounts || !parsed.studios) return null
+    for (const pkg of parsed.packages ?? []) {
+      if (!Object.hasOwn(pkg, 'paid')) pkg.paid = true
+    }
+    return parsed as MockDb
   } catch {
     return null
   }

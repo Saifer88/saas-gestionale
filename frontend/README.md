@@ -130,6 +130,12 @@ schermata (es. Agenda) usano i tre puntini verticali (`EllipsisVertical`).
 | `/spese`, `/servizi`, `/impostazioni` | Fase 1                            | sheet `spesa`, `servizio`                                                                                                                                                                              |
 
 Clienti, Pacchetti e Corsi sopra `lg` sono master–detail (elenco 360px a sinistra).
+Le pagine delle sezioni sono caricate su richiesta dal router; il service worker
+continua a precaricare i relativi file statici per l'uso offline della shell.
+
+La cache delle API e le bozze dei moduli sono isolate per account, studio e ruolo.
+Il cambio di identità in un'altra scheda riparte con una cache vuota anche se la
+pagina aperta rimane la stessa.
 
 **Utenti e studi** (`/utenti`, `src/features/admin`, solo ruolo `admin`): sezione del gruppo
 «Applicazione», prima di Impostazioni; non è mai nella barra in basso (si apre da «Menu»/`/altro` o
@@ -177,6 +183,15 @@ per il proprio account. La vista Settimana usa le frecce per cambiare settimana.
 l'ultimo appuntamento creato: servizio, orario se libero, durata, prezzo e pacchetto se
 ancora utilizzabile. Un servizio impostato esplicitamente nella scheda cliente e un orario
 scelto dalla griglia hanno la precedenza.
+
+**Pagamento pacchetti**: i nuovi pacchetti partono «Da pagare»; quelli precedenti
+all'aggiornamento restano «Pagati». Lista, dettaglio e modulo mostrano lo stato con la
+stessa icona delle lezioni. Il dettaglio permette di cambiarlo senza modificare i crediti.
+I pacchetti non pagati aumentano il dovuto del cliente e non figurano tra i pagamenti
+per metodo o nel regime forfettario; come le lezioni completate non pagate, rimangono
+negli incassi potenziali e nell'importo non pagato dei report. «Da incassare» in
+Panoramica include anche questi pacchetti; se non ci sono lezioni da saldare,
+il pulsante «Pacchetti» apre quelli del cliente.
 
 **Agenda, pagamenti**: per ogni partecipante la card (mobile) e il dettaglio mostrano quanto
 paga. Chi paga la lezione vede prezzo e chip «Pagato» (toggle con casella vuota/spuntata, nome accessibile

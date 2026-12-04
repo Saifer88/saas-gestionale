@@ -26,10 +26,10 @@ async function pickClient(
   await expect(editor.getByTestId('client-combobox-selected')).toContainText(name)
 }
 
-async function confirmIncome(page: Page) {
-  const confirm = page.getByRole('alertdialog', { name: 'Registrare pacchetto e incasso?' })
+async function confirmPurchase(page: Page) {
+  const confirm = page.getByRole('alertdialog', { name: 'Registrare il pacchetto da pagare?' })
   await expect(confirm).toBeVisible()
-  await confirm.getByRole('button', { name: 'Conferma pacchetto e incasso' }).click()
+  await confirm.getByRole('button', { name: 'Conferma pacchetto da pagare' }).click()
 }
 
 test.describe('pacchetti', () => {
@@ -99,7 +99,7 @@ test.describe('pacchetti', () => {
     await expectNoA11yViolations(page)
 
     await editor.getByRole('button', { name: 'Registra' }).click()
-    await confirmIncome(page)
+    await confirmPurchase(page)
     await expect(editor).toBeHidden()
     await expect(rows(page)).toHaveCount(8)
     const created = row(page, 'Lorenzo Ricci')
@@ -132,7 +132,7 @@ test.describe('pacchetti', () => {
     await expect(editor.getByTestId('time-expiry')).toHaveText(expected)
     await editor.getByLabel('Prezzo totale del pacchetto (€)').fill('480')
     await editor.getByRole('button', { name: 'Registra' }).click()
-    await confirmIncome(page)
+    await confirmPurchase(page)
     await expect(editor).toBeHidden()
     const created = row(page, 'Chiara Marino')
     await expect(created).toContainText('A tempo')
@@ -173,5 +173,43 @@ test.describe('pacchetti', () => {
     if (!isMobile(testInfo)) {
       await expect(row(page, 'Martina Rossi')).toContainText('380,00')
     }
+  })
+
+  test('unpaid package persists and toggling payment updates the customer balance', async ({ page }) => {
+    await login(page, '/pacchetti')
+    const editor = await openPurchase(page, 'Pacchetto a lezioni')
+    await pickClient(page, editor, 'beatrice', 'Beatrice Lombardi')
+    await pickOption(editor.getByLabel('Servizio'), { label: 'Personal training' })
+    await expect(editor.getByRole('switch', { name: 'Pagato' })).not.toBeChecked()
+    await editor.getByLabel('Prezzo totale del pacchetto (€)').fill('350')
+    await editor.getByRole('button', { name: 'Registra' }).click()
+    await confirmPurchase(page)
+    await expect(editor).toBeHidden()
+    const created = row(page, 'Beatrice Lombardi')
+    await expect(created.getByRole('img', { name: 'Da pagare' })).toBeVisible()
+    await created.click()
+    const toggle = page.getByRole('button', { name: 'Pagato: Beatrice Lombardi' })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const packageUrl = page.url()
+    await page.reload()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await page.getByRole('article').getByRole('link', { name: 'Beatrice Lombardi' }).click()
+    await expect(page.getByTestId('client-balance')).toContainText('350,00')
+
+    await page.goto('/panoramica')
+    const due = page.getByTestId('overview-unpaid-row').filter({ hasText: 'Beatrice Lombardi' })
+    await expect(due).toContainText('350,00')
+    await due.getByRole('link', { name: 'Pacchetti', exact: true }).click()
+    await row(page, 'Beatrice Lombardi').click()
+    await expect(page).toHaveURL(new RegExp(new URL(packageUrl).pathname))
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await page.reload()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('article').getByRole('link', { name: 'Beatrice Lombardi' }).click()
+    await expect(page.getByTestId('client-balance')).toContainText('Saldo in pari')
+    await page.goto('/panoramica')
+    await expect(page.getByTestId('overview-unpaid')).toBeVisible()
+    await expect(due).toHaveCount(0)
   })
 })

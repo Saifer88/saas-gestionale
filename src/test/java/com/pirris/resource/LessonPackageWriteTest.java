@@ -12,6 +12,7 @@ import java.util.UUID;
 import com.pirris.model.ClientModel;
 import com.pirris.model.LessonPackageModel;
 import com.pirris.model.TrainingServiceModel;
+import com.pirris.model.enums.PackageKind;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -20,6 +21,8 @@ import io.quarkus.test.security.jwt.Claim;
 import io.quarkus.test.security.jwt.JwtSecurity;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * Package purchase (POST /api/packages): happy path with enums as Java names,
@@ -75,6 +78,7 @@ class LessonPackageWriteTest {
                 .body("clientId", is(clientId))
                 .body("serviceId", is(serviceId))
                 .body("priceCents", is(25000))
+                .body("paid", is(false))
                 .body("capacity", is(8))
                 .body("notes", is("mensile"))
                 .body("paymentMethod", is("CARD"))
@@ -107,6 +111,72 @@ class LessonPackageWriteTest {
                 .when().post("/api/packages")
                 .then().statusCode(400)
                 .body("error", is("Validation Failed"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(PackageKind.class)
+    void paymentStatusUpdatesDebtHistoryAndReports(PackageKind kind) {
+        String clientId = createClient("Pagamento " + kind);
+        String serviceId = createService("Pagamento " + kind);
+        int year = kind == PackageKind.LESSONS ? 2051 : 2052;
+        String purchasedOn = year + "-01-10T09:00:00";
+        String id = given().contentType(ContentType.JSON)
+                .body("""
+                        {"clientId":"%s","serviceId":"%s","priceCents":25000,"capacity":8,
+                         "purchasedOn":"%s","expiresOn":"%s-12-31T23:59:59",
+                         "paymentMethod":"CARD","black":false,"kind":"%s"}
+                        """.formatted(clientId, serviceId, purchasedOn, year, kind))
+                .when().post("/api/packages").then().statusCode(201)
+                .body("paid", is(false)).extract().path("id");
+
+        assertPackageAccounting(clientId, year, false);
+        for (boolean paid : new boolean[] { true, false }) {
+            given().contentType(ContentType.JSON).body("""
+                    {"purchasedOn":"%s","priceCents":25000,"capacity":8,
+                     "expiresOn":"%s-12-31T23:59:59","notes":"Pagamento",
+                     "paymentMethod":"CARD","black":false,"paid":%s}
+                    """.formatted(purchasedOn, year, paid))
+                    .when().put("/api/packages/{id}", id).then().statusCode(200)
+                    .body("paid", is(paid)).body("remainingCredits", is(8));
+            given().when().get("/api/packages/{id}", id).then().statusCode(200)
+                    .body("paid", is(paid));
+            assertPackageAccounting(clientId, year, paid);
+            if (paid) {
+                given().contentType(ContentType.JSON).body("""
+                        {"priceCents":25000,"capacity":8,"expiresOn":"%s-12-31T23:59:59",
+                         "paymentMethod":"CARD","black":false}
+                        """.formatted(year))
+                        .when().put("/api/packages/{id}", id).then().statusCode(200)
+                        .body("paid", is(true));
+            }
+        }
+    }
+
+    private static void assertPackageAccounting(String clientId, int year, boolean paid) {
+        int debt = paid ? 0 : 25000;
+        given().when().get("/api/clients/{id}", clientId).then().statusCode(200)
+                .body("balanceCents", is(debt)).body("unpaidLessonCount", is(0))
+                .body("history.size()", is(paid ? 2 : 1));
+        given().when().get("/api/clients").then().statusCode(200)
+                .body("find { it.id == '%s' }.balanceCents".formatted(clientId), is(debt));
+        given().when().get("/api/payments/clients/{id}/balance", clientId).then().statusCode(200)
+                .body("chargesCents", is(25000)).body("paymentsCents", is(paid ? 25000 : 0))
+                .body("balanceCents", is(debt));
+        given().when().get("/api/payments/clients/{id}/statement", clientId).then().statusCode(200)
+                .body("closingBalanceCents", is(debt));
+        var overview = given().when().get("/api/overview").then().statusCode(200)
+                .body("unpaidByClient.findAll { it.clientId == '%s' }.size()".formatted(clientId), is(paid ? 0 : 1));
+        if (!paid) {
+            overview.body("unpaidByClient.find { it.clientId == '%s' }.totalCents".formatted(clientId), is(debt))
+                    .body("unpaidByClient.find { it.clientId == '%s' }.sessionCount".formatted(clientId), is(0));
+        }
+        given().queryParam("from", year + "-01-01").queryParam("to", year + "-12-31")
+                .when().get("/api/report").then().statusCode(200)
+                .body("income.totalCents", is(25000)).body("income.unpaidCents", is(debt))
+                .body("income.byMethod.find { it.method == 'CARD' }.amountCents", is(paid ? 25000 : 0))
+                .body("incomeVsExpenses.totals.incomeCents", is(25000));
+        given().queryParam("year", year).when().get("/api/report/forfettario").then().statusCode(200)
+                .body("revenueCents", is(paid ? 25000 : 0));
     }
 
     @Test

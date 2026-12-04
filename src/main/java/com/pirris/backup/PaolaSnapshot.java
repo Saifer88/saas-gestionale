@@ -265,6 +265,7 @@ public class PaolaSnapshot {
             model.priceCents = cents(row, "priceCents");
             model.notes = text(row, "notes", Integer.MAX_VALUE, "");
             model.invoiceDate = date(row, "invoiceDate", zone, true);
+            model.paid = flag(row, "isPaid", true);
             model.paymentMethod = payment(row);
             model.black = flag(row, "isBlack", false);
             model.createdAt = model.purchasedOn;

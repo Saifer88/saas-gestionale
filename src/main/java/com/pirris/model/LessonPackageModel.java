@@ -39,6 +39,9 @@ public class LessonPackageModel extends TenantModel {
     @Column(name = "price_cents", nullable = false)
     public long priceCents = 0;
 
+    @Column(name = "is_paid", nullable = false)
+    public boolean paid = false;
+
     /** Number of lessons for a {@code LESSONS} package. */
     @Column(name = "capacity", nullable = false)
     public int capacity = 10;

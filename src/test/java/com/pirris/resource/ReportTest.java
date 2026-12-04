@@ -3,7 +3,11 @@ package com.pirris.resource;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -14,13 +18,19 @@ import com.pirris.model.SessionParticipantModel;
 import com.pirris.model.TrainingServiceModel;
 import com.pirris.model.TrainingSessionModel;
 import com.pirris.model.enums.SessionStatus;
+import com.pirris.service.StudioTime;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.jwt.Claim;
 import io.quarkus.test.security.jwt.JwtSecurity;
 import io.restassured.http.ContentType;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -68,7 +78,7 @@ class ReportTest {
         return given().contentType(ContentType.JSON)
                 .body("""
                         {"clientId":"%s","serviceId":"%s","purchasedOn":"%s","priceCents":%d,"capacity":5,
-                         "paymentMethod":"%s","black":%s,"kind":"LESSONS"}
+                         "paymentMethod":"%s","black":%s,"paid":true,"kind":"LESSONS"}
                         """.formatted(clientId, service(), purchasedOn, priceCents, paymentMethod, black))
                 .when().post("/api/packages")
                 .then().statusCode(201)
@@ -283,11 +293,38 @@ class ReportTest {
     }
 
     @Test
-    void defaultsAreApplied() {
+    void defaultsFollowTheStudioCalendarYear() {
+        StudioTime time = mock(StudioTime.class);
+        when(time.today()).thenReturn(LocalDate.of(2088, 1, 1));
+        QuarkusMock.installMockForType(time, StudioTime.class);
         given().when().get("/api/report")
                 .then().statusCode(200)
+                .body("from", is("2088-01-01"))
+                .body("to", is("2088-12-31"))
                 .body("granularity", is("MONTH"));
         given().when().get("/api/report/forfettario")
-                .then().statusCode(200);
+                .then().statusCode(200)
+                .body("year", is(2088));
+    }
+
+    @Inject
+    EntityManagerFactory entityManagerFactory;
+
+    @Test
+    void weeklyReportReadsTheRangeOnlyOnce() {
+        ensureDataset();
+        Statistics stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        boolean enabled = stats.isStatisticsEnabled();
+        stats.setStatisticsEnabled(true);
+        try {
+            long before = stats.getQueryExecutionCount();
+            given().queryParam("from", "2039-03-01").queryParam("to", "2039-04-30").queryParam("granularity", "WEEK")
+                    .when().get("/api/report")
+                    .then().statusCode(200)
+                    .body("incomeVsExpenses.periods.incomeCents", contains(14000, 2500, 0, 0, 0, 9000, 0, 0, 0));
+            assertEquals(4, stats.getQueryExecutionCount() - before, "sessions, participants, packages and expenses");
+        } finally {
+            stats.setStatisticsEnabled(enabled);
+        }
     }
 }

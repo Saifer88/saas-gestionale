@@ -16,6 +16,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 public record PackageUpdateDraftDto(
         LocalDateTime purchasedOn,
         @PositiveOrZero long priceCents,
+        Boolean paid,
         @Positive Integer capacity,
         LocalDateTime expiresOn,
         String notes,

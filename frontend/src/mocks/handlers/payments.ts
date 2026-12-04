@@ -20,7 +20,10 @@ function balanceOf(db: MockDb, clientId: string): ClientBalance {
   const lessonCharges = lessons.reduce((sum, p) => sum + p.priceCents, 0)
   const lessonPayments = lessons.filter((p) => p.paid).reduce((sum, p) => sum + p.priceCents, 0)
   const chargesCents = lessonCharges + packageCents
-  const paymentsCents = lessonPayments + packageCents
+  const packagePayments = db.packages
+    .filter((p) => p.clientId === clientId && p.paid)
+    .reduce((sum, p) => sum + p.priceCents, 0)
+  const paymentsCents = lessonPayments + packagePayments
   return { clientId, chargesCents, paymentsCents, balanceCents: chargesCents - paymentsCents }
 }
 

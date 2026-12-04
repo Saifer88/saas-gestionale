@@ -4,6 +4,10 @@
   "newLessons": "Pacchetto a lezioni",
   "newTime": "Pacchetto a tempo",
   "backToList": "Pacchetti",
+  "payment": {
+    "paid": "Pagato",
+    "unpaid": "Da pagare"
+  },
   "label": {
     "lessons_one": "Pacchetto da {{capacity}} · {{price}} · {{count}} residuo",
     "lessons_other": "Pacchetto da {{capacity}} · {{price}} · {{count}} residui",
@@ -57,6 +61,7 @@
       "startedOn": "Data di avvio",
       "price": "Prezzo",
       "paymentMethod": "Modalità di pagamento",
+      "paid": "Pagamento",
       "accounting": "Contabilità",
       "expiry": "Ultimo giorno utilizzabile",
       "service": "Servizio",
@@ -65,7 +70,7 @@
     "unlimited": "Sedute illimitate fino alla scadenza",
     "noExpiry": "Nessuna scadenza",
     "clientAccount": "Movimenti e saldo cliente",
-    "clientAccountFooter": "I nuovi pacchetti registrano l'incasso all'acquisto. Per i pacchetti precedenti all'aggiornamento rimangono i movimenti storici, senza incassi retroattivi. Nessun rinnovo automatico.",
+    "clientAccountFooter": "I pacchetti da pagare aumentano il dovuto del cliente. Segnali come pagati per registrare il pagamento alla data di acquisto, come per le lezioni completate. Nessun rinnovo automatico.",
     "usesEmpty": "Nessuna lezione utilizzata. Le prenotazioni non riducono le lezioni residue.",
     "bookingsFooter": "Le prenotazioni non riducono le lezioni residue.",
     "bookingsEmpty": "Nessuna prenotazione futura con questo pacchetto.",
@@ -74,7 +79,7 @@
   "editor": {
     "newTitle": "Assegna pacchetto",
     "editTitle": "Modifica pacchetto",
-    "description": "Pacchetto personale prepagato, a lezioni o a tempo, per un servizio.",
+    "description": "Pacchetto personale, a lezioni o a tempo, per un servizio.",
     "register": "Registra",
     "registering": "Registrazione…",
     "unavailable": "Il pacchetto non è più disponibile.",
@@ -101,6 +106,7 @@
       "computedExpiry": "Scadenza",
       "price": "Prezzo totale del pacchetto (€)",
       "paymentMethod": "Modalità di pagamento",
+      "paid": "Pagato",
       "accounting": "Contabilità",
       "purchasedOn": "Data di acquisto",
       "startedOn": "Data di avvio",
@@ -125,9 +131,9 @@
       "time": "Il pacchetto a tempo è valido fino alla scadenza, con sedute illimitate."
     },
     "footers": {
-      "purchase": "La registrazione contabilizza subito il prezzo totale come incasso alla data di acquisto. Verifica importo e data prima di confermare.",
+      "purchase": "Se non è pagato, il prezzo si aggiunge al dovuto del cliente. Se è pagato, il pagamento viene registrato alla data di acquisto.",
       "consumption": "Le lezioni sono scalate al completamento degli appuntamenti, senza ulteriori incassi. Nessun rinnovo automatico.",
-      "edit": "Le modifiche a prezzo e data aggiornano anche l'incasso registrato all'acquisto. Le lezioni già utilizzate restano invariate.",
+      "edit": "Prezzo, data e stato di pagamento aggiornano il saldo del cliente e gli incassi. Le lezioni già utilizzate restano invariate.",
       "deleteUsed": "Non eliminabile: ha lezioni già utilizzate. L'eliminazione altererebbe lo storico delle sedute completate.",
       "delete": "L'eliminazione rimuove il pacchetto e l'incasso registrato all'acquisto. Operazione consentita solo senza lezioni utilizzate."
     },
@@ -135,6 +141,11 @@
       "title": "Registrare pacchetto e incasso?",
       "body": "Verrà registrato un incasso di {{price}} alla data di acquisto. Non è un trasferimento di denaro.",
       "confirm": "Conferma pacchetto e incasso"
+    },
+    "confirmUnpaid": {
+      "title": "Registrare il pacchetto da pagare?",
+      "body": "Il prezzo di {{price}} si aggiungerà al dovuto del cliente, senza registrare un pagamento.",
+      "confirm": "Conferma pacchetto da pagare"
     },
     "delete": {
       "action": "Elimina pacchetto",

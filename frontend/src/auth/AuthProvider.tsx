@@ -1,8 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { login as loginRequest } from '@/api/auth'
+import { createQueryClient } from '@/api/queryClient'
 import type { TokenResponse } from '@/api/types'
 import { detachDeviceOnLogout, rebindDeviceAfterLogin } from '@/features/notifications/push'
 import { AuthContext, type AuthContextValue } from './context'
@@ -14,6 +15,7 @@ import {
   saveSession,
   SESSION_EXPIRED_EVENT,
   SESSION_STORAGE_KEY,
+  sessionAccountId,
   sessionFromToken,
   type Session,
 } from './session'
@@ -21,9 +23,19 @@ import {
 /** setTimeout cannot wait longer than ~24.8 days. */
 const MAX_TIMEOUT = 2 ** 31 - 1
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+interface QueryScopeProps {
+  children: ReactNode
+  createClient?: () => QueryClient
+}
+
+function QueryScope({ children, createClient = createQueryClient }: QueryScopeProps) {
+  const [client] = useState(createClient)
+  useEffect(() => () => client.clear(), [client])
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+
+export function AuthProvider({ children, createClient }: QueryScopeProps) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const [session, setSession] = useState<Session | null>(() => loadSession())
   const [signedOut, setSignedOut] = useState(false)
 
@@ -48,7 +60,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onExpired = () => {
       setSession(null)
-      queryClient.clear()
       toast.error(t('errors.sessionExpired'), {
         id: 'session-expired',
         description: t('errors.sessionExpiredBody'),
@@ -58,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
     }
-  }, [queryClient, t])
+  }, [t])
 
   // 403 PASSWORD_CHANGE_REQUIRED from any request: the stored session is now flagged.
   useEffect(() => {
@@ -73,7 +84,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Login/logout in another tab of the app.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === SESSION_STORAGE_KEY || event.key === null) setSession(loadSession())
+      if (event.key === SESSION_STORAGE_KEY || event.key === null) {
+        const next = loadSession()
+        if (next) setSignedOut(false)
+        setSession(next)
+      }
     }
     window.addEventListener('storage', onStorage)
     return () => {
@@ -103,13 +118,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearSession()
     setSignedOut(true)
     setSession(null)
-    queryClient.clear()
-  }, [queryClient])
+  }, [])
 
   const value = useMemo<AuthContextValue>(
     () => ({ session, signedOut, login, replaceSession, logout }),
     [session, signedOut, login, replaceSession, logout],
   )
 
-  return <AuthContext value={value}>{children}</AuthContext>
+  // Remount observers and drafts too; late mutation callbacks retain only the old client.
+  const scope = session
+    ? JSON.stringify([
+        session.studioId,
+        session.role,
+        sessionAccountId(session) ?? session.accessToken,
+      ])
+    : 'anonymous'
+  return (
+    <AuthContext value={value}>
+      <QueryScope key={scope} createClient={createClient}>
+        {children}
+      </QueryScope>
+    </AuthContext>
+  )
 }

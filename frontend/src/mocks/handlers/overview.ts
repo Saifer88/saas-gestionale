@@ -208,6 +208,12 @@ function unpaidByClient(db: MockDb): Overview['unpaidByClient'] {
     entry.total += p.priceCents
     unpaid.set(p.clientId, entry)
   }
+  for (const pkg of db.packages) {
+    if (pkg.paid || pkg.priceCents <= 0) continue
+    const entry = unpaid.get(pkg.clientId) ?? { sessions: new Set<string>(), total: 0 }
+    entry.total += pkg.priceCents
+    unpaid.set(pkg.clientId, entry)
+  }
   return [...unpaid.entries()]
     .map(([clientId, { sessions, total }]) => ({
       clientId,

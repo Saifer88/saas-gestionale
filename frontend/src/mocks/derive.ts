@@ -163,6 +163,7 @@ export function toPackageDto(db: MockDb, pkg: MockPackage): LessonPackage {
     serviceId: pkg.serviceId,
     purchasedOn: pkg.purchasedOn,
     priceCents: pkg.priceCents,
+    paid: pkg.paid,
     capacity: pkg.capacity,
     expiresOn: pkg.expiresOn,
     notes: pkg.notes,
@@ -403,11 +404,19 @@ export function derivedHistory(db: MockDb, clientId: Uuid): HistoryEntry[] {
     }
   }
   for (const pkg of db.packages.filter((p) => p.clientId === clientId).sort(byPurchaseDesc)) {
-    if (pkg.inLegacyHistory) continue
+    if (pkg.inLegacyHistory) {
+      // Historical entries are fixed; reflect changes from the original paid state.
+      if (!pkg.paid) {
+        entries.push(entry(pkg.purchasedOn, 'package', 'Pacchetto da pagare', pkg.priceCents))
+      }
+      continue
+    }
     entries.push(entry(pkg.purchasedOn, 'package', 'Acquisto pacchetto', pkg.priceCents))
-    entries.push(
-      entry(pkg.purchasedOn, 'package_payment', 'Pagamento pacchetto', 0 - pkg.priceCents),
-    )
+    if (pkg.paid) {
+      entries.push(
+        entry(pkg.purchasedOn, 'package_payment', 'Pagamento pacchetto', 0 - pkg.priceCents),
+      )
+    }
   }
   // Stable chronological sort keeps each charge before its payment; then newest first.
   entries.sort((a, b) => wall(a.date) - wall(b.date))

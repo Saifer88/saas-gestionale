@@ -3506,6 +3506,7 @@ export interface components {
             auth: string;
         };
         LessonPackageDto: {
+            paid?: boolean;
             id?: components["schemas"]["UUID"];
             clientId?: components["schemas"]["UUID"];
             serviceId?: components["schemas"]["UUID"];
@@ -3585,6 +3586,7 @@ export interface components {
         /** @enum {string} */
         PackageKind: "LESSONS" | "TIME";
         PackagePurchaseDraftDto: {
+            paid?: boolean;
             clientId: components["schemas"]["UUID"];
             serviceId: components["schemas"]["UUID"];
             purchasedOn?: components["schemas"]["LocalDateTime"];
@@ -3600,6 +3602,7 @@ export interface components {
             kind: components["schemas"]["PackageKind"];
         };
         PackageUpdateDraftDto: {
+            paid?: boolean;
             purchasedOn?: components["schemas"]["LocalDateTime"];
             /** Format: int64 */
             priceCents?: number;

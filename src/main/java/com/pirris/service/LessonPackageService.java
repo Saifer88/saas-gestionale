@@ -28,7 +28,7 @@ import jakarta.transaction.Transactional;
 
 /**
  * Business logic for the Pacchetti view: list (per client), detail and
- * purchase of prepaid packages. All data access goes through tenant-aware
+ * purchase and payment status of packages. All data access goes through tenant-aware
  * repositories; a referenced client is resolved in the current studio first.
  *
  * <p>Used and remaining credits are <b>derived</b> by {@link PackageService}
@@ -128,6 +128,9 @@ public class LessonPackageService {
             lessonPackage.capacity = draft.capacity();
         }
         lessonPackage.priceCents = draft.priceCents();
+        if (draft.paid() != null) {
+            lessonPackage.paid = draft.paid();
+        }
         lessonPackage.expiresOn = draft.expiresOn();
         lessonPackage.notes = draft.notes() == null ? "" : draft.notes();
         lessonPackage.paymentMethod = draft.paymentMethod();

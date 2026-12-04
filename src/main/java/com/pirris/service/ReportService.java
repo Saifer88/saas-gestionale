@@ -7,9 +7,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -39,8 +41,8 @@ import jakarta.inject.Inject;
  * <ul>
  *   <li><b>Income by method</b>: total = {@link AccountService#potentialIncomeCents};
  *   paid single lessons (no package, {@code paid}) to the participant's method,
- *   packages purchased in the range to the package's method, unpaid single
- *   lessons to {@code unpaidCents}; {@code blackCents} = those items flagged black.</li>
+ *   paid packages purchased in the range to the package's method, unpaid lessons
+ *   and packages to {@code unpaidCents}; {@code blackCents} = those items flagged black.</li>
  *   <li><b>Hours worked</b>: COMPLETED sessions starting in the range (a group or
  *   course session once) and Σ {@code durationMinutes}.</li>
  *   <li><b>Time slots</b>: the same sessions grouped by start hour, the full
@@ -52,16 +54,13 @@ import jakarta.inject.Inject;
  *   {@code personal}, counted once at their date (recurring ones not expanded);
  *   net = income − business expenses.</li>
  *   <li><b>Forfettario</b> (calendar year, estimate): revenue = paid single lessons
- *   + packages purchased, black excluded (shown apart); taxable = revenue ×
+ *   + paid packages purchased, black excluded (shown apart); taxable = revenue ×
  *   coefficient; INPS = taxable × INPS rate; tax = (taxable − INPS) × tax rate;
  *   each step rounded half-up. Parameters from {@code gestionale.forfettario.*}.</li>
  * </ul>
  */
 @ApplicationScoped
 public class ReportService {
-
-    @Inject
-    AccountService account;
 
     @Inject
     TrainingSessionRepository sessions;
@@ -101,20 +100,24 @@ public class ReportService {
 
         List<TrainingSessionModel> completed = sessions.listByStatusStartingBetween(SessionStatus.COMPLETED,
                 start, end);
-        List<SessionParticipantModel> singles = participants
-                .listBySessions(completed.stream().map(s -> s.id).toList()).stream()
-                .filter(p -> p.packageId == null)
-                .toList();
-        List<LessonPackageModel> bought = packages.listPurchasedBetween(start, end);
+        Map<LocalDate, PeriodAmounts> amounts = new HashMap<>();
+        Map<UUID, PeriodAmounts> periodBySession = new HashMap<>();
+        for (TrainingSessionModel session : completed) {
+            LocalDate key = periodStart(session.startDate.toLocalDate(), granularity);
+            periodBySession.put(session.id, amounts.computeIfAbsent(key, k -> new PeriodAmounts()));
+        }
 
-        long total = account.potentialIncomeCents(start, end);
         Map<PaymentMethod, Long> byMethod = new EnumMap<>(PaymentMethod.class);
         for (PaymentMethod method : PaymentMethod.values()) {
             byMethod.put(method, 0L);
         }
         long unpaid = 0;
         long black = 0;
-        for (SessionParticipantModel p : singles) {
+        for (SessionParticipantModel p : participants.listBySessions(periodBySession.keySet())) {
+            if (p.packageId != null) {
+                continue;
+            }
+            periodBySession.get(p.sessionId).income += p.priceCents;
             if (p.paid) {
                 byMethod.merge(p.paymentMethod, p.priceCents, Long::sum);
             } else {
@@ -124,12 +127,40 @@ public class ReportService {
                 black += p.priceCents;
             }
         }
-        for (LessonPackageModel p : bought) {
-            byMethod.merge(p.paymentMethod, p.priceCents, Long::sum);
+        for (LessonPackageModel p : packages.listPurchasedBetween(start, end)) {
+            LocalDate key = periodStart(p.purchasedOn.toLocalDate(), granularity);
+            amounts.computeIfAbsent(key, k -> new PeriodAmounts()).income += p.priceCents;
+            if (p.paid) {
+                byMethod.merge(p.paymentMethod, p.priceCents, Long::sum);
+            } else {
+                unpaid += p.priceCents;
+            }
             if (p.black) {
                 black += p.priceCents;
             }
         }
+        for (ExpenseModel expense : expenses.listInRange(start, end)) {
+            LocalDate key = periodStart(expense.date.toLocalDate(), granularity);
+            PeriodAmounts bucket = amounts.computeIfAbsent(key, k -> new PeriodAmounts());
+            if (expense.personal) {
+                bucket.personal += expense.amountCents;
+            } else {
+                bucket.business += expense.amountCents;
+            }
+        }
+        List<ReportDto.PeriodRow> periods = new ArrayList<>();
+        PeriodAmounts totals = new PeriodAmounts();
+        for (LocalDate key = periodStart(from, granularity); !key.isAfter(to);) {
+            LocalDate next = granularity == ReportGranularity.WEEK ? key.plusWeeks(1) : key.plusMonths(1);
+            LocalDate last = next.minusDays(1);
+            PeriodAmounts bucket = amounts.computeIfAbsent(key, k -> new PeriodAmounts());
+            periods.add(bucket.row(key.isBefore(from) ? from : key, last.isAfter(to) ? to : last));
+            totals.income += bucket.income;
+            totals.business += bucket.business;
+            totals.personal += bucket.personal;
+            key = next;
+        }
+        long total = totals.income;
         ReportDto.IncomeByMethod income = new ReportDto.IncomeByMethod(total,
                 byMethod.entrySet().stream()
                         .map(e -> new ReportDto.MethodAmount(e.getKey(), e.getValue()))
@@ -154,20 +185,8 @@ public class ReportService {
                         .divide(BigDecimal.valueOf(minutes), 0, RoundingMode.HALF_UP)
                         .longValueExact();
 
-        List<ExpenseModel> rangeExpenses = expenses.listInRange(start, end);
-        List<ReportDto.PeriodRow> periods = new ArrayList<>();
-        for (LocalDate[] bucket : buckets(from, to, granularity)) {
-            LocalDateTime bucketStart = bucket[0].atStartOfDay();
-            LocalDateTime bucketEnd = bucket[1].plusDays(1).atStartOfDay();
-            List<ExpenseModel> inBucket = rangeExpenses.stream()
-                    .filter(e -> !e.date.isBefore(bucketStart) && e.date.isBefore(bucketEnd))
-                    .toList();
-            periods.add(row(bucket[0], bucket[1], account.potentialIncomeCents(bucketStart, bucketEnd), inBucket));
-        }
-        ReportDto.PeriodRow totals = row(from, to, total, rangeExpenses);
-
         return new ReportDto(from, to, granularity, income, hours, timeSlots, averageHourlyRate,
-                new ReportDto.IncomeVsExpenses(periods, totals));
+                new ReportDto.IncomeVsExpenses(periods, totals.row(from, to)));
     }
 
     /** Forfettario estimate for the calendar year {@code [year-01-01, (year+1)-01-01)}. */
@@ -194,6 +213,9 @@ public class ReportService {
             }
         }
         for (LessonPackageModel p : bought) {
+            if (!p.paid) {
+                continue;
+            }
             if (p.black) {
                 black += p.priceCents;
             } else {
@@ -208,27 +230,18 @@ public class ReportService {
                 revenueThresholdCents, revenueThresholdCents - revenue, revenue > revenueThresholdCents);
     }
 
-    private static ReportDto.PeriodRow row(LocalDate periodStart, LocalDate periodEnd, long incomeCents,
-            List<ExpenseModel> periodExpenses) {
-        long business = periodExpenses.stream().filter(e -> !e.personal).mapToLong(e -> e.amountCents).sum();
-        long personal = periodExpenses.stream().filter(e -> e.personal).mapToLong(e -> e.amountCents).sum();
-        return new ReportDto.PeriodRow(periodStart, periodEnd, incomeCents, business, personal,
-                incomeCents - business);
+    private static LocalDate periodStart(LocalDate date, ReportGranularity granularity) {
+        return granularity == ReportGranularity.WEEK ? date.with(DayOfWeek.MONDAY) : date.withDayOfMonth(1);
     }
 
-    /** Weeks (Monday–Sunday) or calendar months intersecting {@code [from, to]}, clipped to it; inclusive days. */
-    private static List<LocalDate[]> buckets(LocalDate from, LocalDate to, ReportGranularity granularity) {
-        List<LocalDate[]> buckets = new ArrayList<>();
-        LocalDate bucketStart = from;
-        while (!bucketStart.isAfter(to)) {
-            LocalDate next = granularity == ReportGranularity.WEEK
-                    ? bucketStart.with(DayOfWeek.MONDAY).plusWeeks(1)
-                    : bucketStart.withDayOfMonth(1).plusMonths(1);
-            LocalDate bucketEnd = next.minusDays(1).isAfter(to) ? to : next.minusDays(1);
-            buckets.add(new LocalDate[] { bucketStart, bucketEnd });
-            bucketStart = next;
+    private static final class PeriodAmounts {
+        long income;
+        long business;
+        long personal;
+
+        ReportDto.PeriodRow row(LocalDate from, LocalDate to) {
+            return new ReportDto.PeriodRow(from, to, income, business, personal, income - business);
         }
-        return buckets;
     }
 
     /** {@code round_half_up(amount × bps / 10000)}. */

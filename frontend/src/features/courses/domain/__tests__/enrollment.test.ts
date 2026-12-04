@@ -25,6 +25,7 @@ function pkg(id: string, overrides: Partial<LessonPackage> = {}): LessonPackage 
     serviceId: PILATES,
     purchasedOn: '2025-02-01T10:00:00',
     priceCents: 30000,
+    paid: true,
     capacity: 10,
     expiresOn: null,
     notes: '',

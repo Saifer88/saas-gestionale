@@ -15,7 +15,10 @@ export function useUpdateAgendaPreferences() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (showWeekends: boolean) =>
-      apiFetch<AgendaPreferences>('/agenda/preferences', { method: 'PUT', body: { showWeekends } }),
+      apiFetch<AgendaPreferences>('/agenda/preferences', {
+        method: 'PUT',
+        body: { showWeekends } satisfies AgendaPreferences,
+      }),
     onSuccess: (preferences) => queryClient.setQueryData(key, preferences),
   })
 }
