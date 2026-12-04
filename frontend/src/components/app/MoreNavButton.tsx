@@ -1,28 +1,85 @@
-import { Menu } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
-import { COMPACT_TABS_QUERY, MORE_PATH } from '@/app/sections'
-import { useMediaQuery } from '@/lib/useMediaQuery'
+import { Link, useLocation } from 'react-router'
+import { activeSectionIndex, sections, sectionsForRole } from '@/app/sections'
+import { useAuth } from '@/auth/useAuth'
+import { Button } from '@/components/ui/button'
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from '@/components/ui/drawer'
+import { cn } from '@/lib/cn'
+import { useIsDesktop } from '@/lib/useMediaQuery'
 
-/**
- * Header button (< lg) to the `/altro` page, which lists the sections that are not tabs
- * (Corsi, Impostazioni). Uses the hamburger icon (a list of sections) so it is not confused
- * with the ellipsis of the "Altro" tab or of screen overflow menus. Hidden on the compact bar,
- * where "Altro" is already a tab.
- */
 export function MoreNavButton() {
+  return useIsDesktop() ? null : <MobileMenu />
+}
+
+function MobileMenu() {
   const { t } = useTranslation()
-  const compact = useMediaQuery(COMPACT_TABS_QUERY)
-  if (compact) return null
+  const { session } = useAuth()
+  const { pathname } = useLocation()
+  const [open, setOpen] = useState(false)
+  const active = sections[activeSectionIndex(pathname)]?.id
   return (
-    <Link
-      to={MORE_PATH}
-      viewTransition
-      aria-label={t('nav.menu')}
-      data-testid="more-nav-button"
-      className="pressable grid size-11 place-items-center rounded-full text-muted-foreground transition-colors duration-150 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-    >
-      <Menu className="size-6" strokeWidth={1.9} aria-hidden="true" />
-    </Link>
+    <Drawer direction="right" open={open} onOpenChange={setOpen}>
+      <DrawerTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('nav.menu')}
+          data-testid="more-nav-button"
+          className="size-11 rounded-full text-muted-foreground"
+        >
+          <Menu className="size-6" strokeWidth={1.9} aria-hidden="true" />
+        </Button>
+      </DrawerTrigger>
+      <DrawerContent className="pt-safe pb-safe">
+        <DrawerHeader className="flex-row items-center justify-between border-b">
+          <DrawerTitle>{t('nav.menu')}</DrawerTitle>
+          <DrawerDescription className="sr-only">{t('more.subtitle')}</DrawerDescription>
+          <DrawerClose asChild>
+            <Button variant="ghost" size="icon" aria-label={t('actions.close')}>
+              <X aria-hidden="true" />
+            </Button>
+          </DrawerClose>
+        </DrawerHeader>
+        <nav
+          aria-label={t('nav.main')}
+          data-testid="mobile-navigation"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
+        >
+          <ul className="space-y-1">
+            {sectionsForRole(session?.role).map((section) => {
+              const Icon = section.icon
+              return (
+                <li key={section.id}>
+                  <Link
+                    to={section.path}
+                    aria-current={section.id === active ? 'page' : undefined}
+                    className={cn(
+                      'flex min-h-12 items-center gap-3 rounded-xl px-3 text-[1.0625rem] font-medium transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+                      section.id === active && 'bg-secondary text-secondary-foreground',
+                    )}
+                    onClick={() => {
+                      setOpen(false)
+                    }}
+                  >
+                    <Icon className="size-5 shrink-0" aria-hidden="true" />
+                    {t(section.labelKey)}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+      </DrawerContent>
+    </Drawer>
   )
 }

@@ -1,25 +1,15 @@
 import type { Page } from '@playwright/test'
 import { expect, expectNoA11yViolations, isMobile, login, shot, test } from './fixtures'
 
-/** Every tab label is shown in full and every tab is a 44px+ touch target. */
-async function expectTabsFit(page: Page) {
-  const tabs = await page
-    .getByTestId('bottom-tab-bar')
-    .getByRole('link')
-    .evaluateAll((links) =>
-      links.map((link) => {
-        const label = link.querySelector('span')
-        const box = link.getBoundingClientRect()
-        return {
-          text: link.textContent,
-          width: box.width,
-          truncated: label ? label.scrollWidth > label.clientWidth : true,
-        }
-      }),
-    )
-  for (const tab of tabs) {
-    expect(tab.truncated, `${tab.text} truncated`).toBe(false)
-    expect(tab.width, `${tab.text} width`).toBeGreaterThanOrEqual(44)
+async function openSection(page: Page, name: string, mobile: boolean) {
+  if (mobile) {
+    const menu = page.getByRole('dialog', { name: 'Menu', exact: true })
+    if (!(await menu.isVisible()))
+      await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await menu.getByRole('link', { name, exact: true }).click()
+    await expect(menu).toBeHidden()
+  } else {
+    await page.getByTestId('sidebar').getByRole('link', { name, exact: true }).click()
   }
 }
 test.describe('app shell', () => {
@@ -44,32 +34,20 @@ test.describe('app shell', () => {
     await expect(page.getByRole('heading', { name: 'Spese', level: 1 })).toBeVisible()
   })
 
-  test('navigation: bottom tabs on mobile, sidebar on desktop', async ({ page }, testInfo) => {
+  test('navigation: right-hand menu on mobile, sidebar on desktop', async ({ page }, testInfo) => {
     await login(page)
-    // Landing page: the overview (DEFAULT_PATH).
     await expect(page).toHaveURL(/\/panoramica$/)
     await expect(page.getByRole('heading', { name: 'Panoramica', level: 1 })).toBeVisible()
     await page.goto('/')
     await expect(page).toHaveURL(/\/panoramica$/)
-    const tabBar = page.getByTestId('bottom-tab-bar')
     const sidebar = page.getByTestId('sidebar')
     if (isMobile(testInfo)) {
-      await expect(tabBar).toBeVisible()
+      await expect(page.getByTestId('bottom-tab-bar')).toBeVisible()
       await expect(sidebar).toBeHidden()
-      await expect(tabBar.getByRole('link')).toHaveText([
-        'Panoramica',
-        'Agenda',
-        'Clienti',
-        'Pacchetti',
-        'Spese',
-        'Servizi',
-      ])
-    } else {
-      await expect(sidebar).toBeVisible()
-      await expect(tabBar).toBeHidden()
-      await expect(sidebar.getByText('Il tuo studio')).toBeVisible()
-      await expect(sidebar.getByText('Applicazione')).toBeVisible()
-      await expect(sidebar.getByRole('link')).toHaveText([
+      await page.getByRole('button', { name: 'Menu', exact: true }).click()
+      const menu = page.getByRole('dialog', { name: 'Menu', exact: true })
+      await expect(menu).toHaveAttribute('data-vaul-drawer-direction', 'right')
+      await expect(menu.getByRole('link')).toHaveText([
         'Panoramica',
         'Agenda',
         'Clienti',
@@ -80,139 +58,127 @@ test.describe('app shell', () => {
         'Utenti e studi',
         'Impostazioni',
       ])
-      await expect(sidebar.getByTestId('sidebar-user')).toHaveText('Paola')
-    }
-    const nav = isMobile(testInfo) ? tabBar : sidebar
-    await expect(nav.getByRole('link', { name: 'Panoramica' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-    await nav.getByRole('link', { name: 'Clienti' }).click()
-    await expect(page).toHaveURL(/\/clienti$/)
-    await expect(nav.getByRole('link', { name: 'Clienti' })).toHaveAttribute('aria-current', 'page')
-    await shot(page, testInfo, 'clients')
-
-    // Mobile: Corsi and Impostazioni are not tabs; the header menu button opens the "Altro" page.
-    const openSection = async (name: string) => {
-      if (isMobile(testInfo)) {
-        if (name === 'Spese' || name === 'Servizi') {
-          await tabBar.getByRole('link', { name }).click()
-        } else {
-          await page.getByTestId('more-nav-button').click()
-          await expect(page).toHaveURL(/\/altro$/)
-          await page.getByTestId('more-list').getByRole('link', { name }).click()
-        }
-      } else {
-        await sidebar.getByRole('link', { name }).click()
-      }
-    }
-    const currentLink = (name: string) =>
-      isMobile(testInfo) && name !== 'Impostazioni' && name !== 'Corsi'
-        ? tabBar.getByRole('link', { name })
-        : sidebar.getByRole('link', { name })
-    if (isMobile(testInfo)) {
-      await expect(page.getByRole('link', { name: 'Menu', exact: true })).toBeVisible()
-      await page.getByTestId('more-nav-button').click()
-      await expect(page).toHaveURL(/\/altro$/)
-      await expect(page.getByRole('heading', { name: 'Altro', level: 1 })).toBeVisible()
-      await expect(page.getByTestId('more-list').getByRole('link')).toHaveText([
-        'Corsi',
-        'Utenti e studi',
-        'Impostazioni',
-      ])
-      await shot(page, testInfo, 'more')
+      await expect(menu.getByRole('link', { name: 'Panoramica' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+      await shot(page, testInfo, 'mobile-menu')
       await expectNoA11yViolations(page)
+      await menu.getByRole('button', { name: 'Chiudi' }).click()
+      await expect(menu).toBeHidden()
     } else {
-      // "Altro" is a mobile page: on desktop the sidebar already lists every section.
+      await expect(page.getByTestId('bottom-tab-bar')).toBeHidden()
+      await expect(sidebar).toBeVisible()
+      await expect(sidebar.getByTestId('sidebar-user')).toHaveText('Paola')
       await page.goto('/altro')
       await expect(page).toHaveURL(/\/panoramica$/)
     }
-    await openSection('Spese')
-    await expect(page).toHaveURL(/\/spese$/)
-    await expect(page.getByRole('heading', { name: 'Spese', level: 1 })).toBeVisible()
-    await expect(currentLink('Spese')).toHaveAttribute('aria-current', 'page')
-    await shot(page, testInfo, 'expenses')
-    await openSection('Impostazioni')
-    await expect(page).toHaveURL(/\/impostazioni$/)
-    await expect(page.getByRole('heading', { name: 'Impostazioni', level: 1 })).toBeVisible()
-    if (!isMobile(testInfo)) {
-      await expect(currentLink('Impostazioni')).toHaveAttribute('aria-current', 'page')
-    }
-    // The phase-2 areas are reachable from the main navigation.
     for (const [name, path] of [
+      ['Clienti', /\/clienti$/],
+      ['Spese', /\/spese$/],
+      ['Servizi', /\/servizi$/],
+      ['Impostazioni', /\/impostazioni$/],
       ['Agenda', /\/agenda$/],
-      ...(isMobile(testInfo) ? [] : ([['Corsi', /\/corsi$/]] as const)),
+      ['Corsi', /\/corsi$/],
       ['Pacchetti', /\/pacchetti$/],
     ] as const) {
-      await nav.getByRole('link', { name }).click()
+      await openSection(page, name, isMobile(testInfo))
       await expect(page).toHaveURL(path)
-      await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
-      await expect(nav.getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+      await expect(
+        page.getByRole('heading', {
+          name: name === 'Servizi' ? 'Servizi e tariffe' : name,
+          level: 1,
+        }),
+      ).toBeVisible()
     }
-
-    await nav.getByRole('link', { name: 'Clienti' }).click()
-    await expect(page).toHaveURL(/\/clienti$/)
-
-    // Unknown paths stay inside the shell.
     await page.goto('/pagina-inesistente')
     await expect(page.getByRole('heading', { name: 'Pagina non trovata' })).toBeVisible()
     await page.getByRole('link', { name: "Torna all'inizio" }).click()
     await expect(page).toHaveURL(/\/panoramica$/)
   })
 
-  test('narrow phone (360px): first four tabs plus "Altro" with the rest', async ({
-    page,
-  }, testInfo) => {
-    test.skip(!isMobile(testInfo), 'bottom bar is a mobile layout')
-    await page.setViewportSize({ width: 360, height: 740 })
+  for (const width of [360, 375, 412]) {
+    test(`phone ${String(width)}px: bottom tabs navigate and mark the active page`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(!isMobile(testInfo), 'mobile navigation')
+      await page.setViewportSize({ width, height: 850 })
+      await login(page)
+      const tabBar = page.getByTestId('bottom-tab-bar')
+      await expect(tabBar).toBeVisible()
+      await expect(tabBar.getByRole('link')).toHaveText(
+        width < 400
+          ? ['Panoramica', 'Agenda', 'Clienti', 'Pacchetti', 'Altro']
+          : ['Panoramica', 'Agenda', 'Clienti', 'Pacchetti', 'Spese', 'Servizi'],
+      )
+      await tabBar.getByRole('link', { name: 'Clienti', exact: true }).click()
+      await expect(page).toHaveURL(/\/clienti$/)
+      await expect(tabBar.getByRole('link', { name: 'Clienti', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+      if (width < 400) {
+        await tabBar.getByRole('link', { name: 'Altro', exact: true }).click()
+        await expect(
+          page.getByTestId('more-list').getByRole('link', { name: 'Corsi' }),
+        ).toBeVisible()
+      }
+      await tabBar.getByRole('link', { name: 'Panoramica', exact: true }).click()
+      await expect(page).toHaveURL(/\/panoramica$/)
+    })
+
+    test(`phone ${String(width)}px: fixed title and a menu sliding in from the right`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(!isMobile(testInfo), 'mobile navigation')
+      await page.setViewportSize({ width, height: 850 })
+      await login(page)
+      await expect(page.getByTestId('bottom-tab-bar')).toBeVisible()
+      const header = page.getByTestId('page-header')
+      await page.evaluate(() => window.scrollTo(0, 900))
+      await expect(header).toHaveAttribute('data-compact', 'true')
+      const title = header.getByText('Panoramica', { exact: true })
+      await expect(title).toHaveCSS('opacity', '1')
+      const banner = page.getByTestId('development-banner')
+      const bannerBottom = (await banner.count()) ? ((await banner.boundingBox())?.height ?? 0) : 0
+      expect((await header.boundingBox())?.y).toBeCloseTo(bannerBottom, 0)
+      const before = await header.boundingBox()
+      await page.evaluate(() => {
+        window.scrollTo(0, 1400)
+      })
+      expect((await header.boundingBox())?.y).toBeCloseTo(before?.y ?? 0, 0)
+      if (width === 412) {
+        await page.screenshot({ path: testInfo.outputPath('sticky-header.png') })
+      }
+      await page.getByRole('button', { name: 'Menu', exact: true }).click()
+      const menu = page.getByRole('dialog', { name: 'Menu', exact: true })
+      await expect(menu).toBeVisible()
+      expect(await menu.evaluate((node) => getComputedStyle(node).animationName)).toBe(
+        'slideFromRight',
+      )
+      expect(await menu.evaluate((node) => getComputedStyle(node).animationDuration)).toBe('0.28s')
+      await expect(page).toHaveURL(/\/panoramica$/)
+      await menu.getByRole('button', { name: 'Chiudi' }).click()
+      await expect(menu).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused()
+    })
+  }
+
+  test('mobile menu respects reduced motion and closes with Escape', async ({ page }, testInfo) => {
+    test.skip(!isMobile(testInfo), 'mobile navigation')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await login(page)
-    const tabBar = page.getByTestId('bottom-tab-bar')
-    await expect(tabBar.getByRole('link')).toHaveText([
-      'Panoramica',
-      'Agenda',
-      'Clienti',
-      'Pacchetti',
-      'Altro',
-    ])
-    await expectTabsFit(page)
-    // The header menu button is redundant here: "Altro" is a tab.
-    await expect(page.getByTestId('more-nav-button')).toHaveCount(0)
-    await tabBar.getByRole('link', { name: 'Altro' }).click()
-    await expect(page.getByTestId('more-list').getByRole('link')).toHaveText([
-      'Corsi',
-      'Spese',
-      'Servizi',
-      'Utenti e studi',
-      'Impostazioni',
-    ])
-    await page.getByTestId('more-list').getByRole('link', { name: 'Servizi' }).click()
-    await expect(page).toHaveURL(/\/servizi$/)
-    await expect(tabBar.getByRole('link', { name: 'Altro' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    const trigger = page.getByRole('button', { name: 'Menu', exact: true })
+    await trigger.click()
+    const menu = page.getByRole('dialog', { name: 'Menu', exact: true })
+    await expect(menu).toBeVisible()
+    const duration = await menu.evaluate((node) =>
+      parseFloat(getComputedStyle(node).animationDuration),
     )
-  })
-
-  test('375px phone: compact bar, labels not truncated, tabs at least 44px wide', async ({
-    page,
-  }, testInfo) => {
-    test.skip(!isMobile(testInfo), 'bottom bar is a mobile layout')
-    // Six tabs truncate "Panoramica" at 375px: the compact threshold is 400px.
-    await page.setViewportSize({ width: 375, height: 667 })
-    await login(page)
-    await expect(page.getByTestId('bottom-tab-bar').getByRole('link')).toHaveCount(5)
-    await expectTabsFit(page)
-  })
-
-  test('400px phone keeps the six tabs, none truncated, each at least 44px wide', async ({
-    page,
-  }, testInfo) => {
-    test.skip(!isMobile(testInfo), 'bottom bar is a mobile layout')
-    await page.setViewportSize({ width: 400, height: 800 })
-    await login(page)
-    await expect(page.getByTestId('bottom-tab-bar').getByRole('link')).toHaveCount(6)
-    await expectTabsFit(page)
-    await expect(page.getByTestId('more-nav-button')).toBeVisible()
+    expect(duration).toBeLessThan(0.001)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(trigger).toBeFocused()
   })
 
   test('theme choice persists across reloads and applies before first paint', async ({

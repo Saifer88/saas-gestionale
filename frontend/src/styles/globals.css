@@ -319,3 +319,11 @@
   animation-duration: var(--duration-drawer);
   transition-duration: var(--duration-drawer);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='drawer-content'][data-vaul-drawer],
+  [data-slot='drawer-overlay'][data-vaul-overlay] {
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
+  }
+}

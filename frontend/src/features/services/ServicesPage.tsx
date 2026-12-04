@@ -176,7 +176,7 @@ export function ServicesPage() {
           </Button>
         }
       />
-      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mt-2 border-b bg-background/85 pt-1 pb-3 backdrop-blur-xl backdrop-saturate-150">
+      <div className="sticky top-[calc(var(--app-banner-height,0px)+3.5rem+env(safe-area-inset-top))] z-20 -mt-2 border-b bg-background/85 pt-1 pb-3 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto max-w-[1200px] px-4 lg:px-8">
           <div className="relative lg:max-w-md">
             <Search

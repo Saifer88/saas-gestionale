@@ -17,7 +17,7 @@ interface PageHeaderProps {
   media?: ReactNode
   /** `id` of the large `<h1>` (for `aria-labelledby`). */
   titleId?: string
-  /** Hide the mobile "Altro" menu button (shown on pages without a back button). */
+  /** Hide mobile navigation on the legacy menu page. */
   hideMoreButton?: boolean
   className?: string
 }
@@ -38,6 +38,7 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(false)
 
   useEffect(() => {
@@ -47,8 +48,10 @@ export function PageHeader({
       ([entry]) => {
         if (entry) setCompact(!entry.isIntersecting)
       },
-      // The sticky bar is ~3.5rem tall (plus the safe area): treat the title as hidden under it.
-      { rootMargin: '-64px 0px 0px 0px', threshold: 0 },
+      {
+        rootMargin: `-${barRef.current?.getBoundingClientRect().bottom ?? 64}px 0px 0px 0px`,
+        threshold: 0,
+      },
     )
     observer.observe(node)
     return () => {
@@ -59,9 +62,11 @@ export function PageHeader({
   return (
     <>
       <div
+        ref={barRef}
+        data-testid="page-header"
         data-compact={compact || undefined}
         className={cn(
-          'pt-safe sticky top-0 z-30 border-b border-transparent bg-background/80 backdrop-blur-xl backdrop-saturate-150 transition-[border-color] duration-150 data-[compact]:border-border',
+          'pt-safe sticky top-[var(--app-banner-height,0px)] z-30 border-b border-transparent bg-background/80 backdrop-blur-xl backdrop-saturate-150 transition-[border-color] duration-150 data-[compact]:border-border',
           className,
         )}
       >
@@ -78,9 +83,8 @@ export function PageHeader({
           </p>
           <div className="flex min-w-11 items-center justify-end gap-1">
             {actions}
-            {/* < lg: on every page, also those with a back button (no Menu button there). */}
             <PrivacyToggle className="lg:hidden" />
-            {!leading && !hideMoreButton && <MoreNavButton />}
+            {!hideMoreButton && <MoreNavButton />}
           </div>
         </div>
       </div>

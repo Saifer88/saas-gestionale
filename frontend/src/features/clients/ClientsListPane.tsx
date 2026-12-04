@@ -155,7 +155,7 @@ export function ClientsListPane({
           </Button>
         }
       />
-      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mt-2 border-b bg-background/85 px-4 pt-1 pb-3 backdrop-blur-xl backdrop-saturate-150 lg:px-4">
+      <div className="sticky top-[calc(var(--app-banner-height,0px)+3.5rem+env(safe-area-inset-top))] z-20 -mt-2 border-b bg-background/85 px-4 pt-1 pb-3 backdrop-blur-xl backdrop-saturate-150 lg:px-4">
         <div className="relative">
           <Search
             className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-muted-foreground"

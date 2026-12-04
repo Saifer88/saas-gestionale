@@ -90,7 +90,7 @@ test.describe('PWA', () => {
     await context.setOffline(true)
     try {
       await page.goto('/clienti')
-      await expect(page.getByRole('navigation', { name: 'Navigazione principale' })).toBeVisible()
+      await expect(page.locator('#main')).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Clienti', level: 1 })).toBeVisible()
     } finally {
       await context.setOffline(false)

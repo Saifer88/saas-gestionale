@@ -4,11 +4,7 @@ import { cn } from '@/lib/cn'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { activeMobileTabIndex, COMPACT_TABS_QUERY, mobileTabsFor } from './sections'
 
-/**
- * Mobile/tablet navigation (< lg): 56px + safe area, sliding indicator on the active tab.
- * Panoramica, Agenda, Clienti, Pacchetti, Spese, Servizi. On narrow screens (< 400px) the first
- * four plus "Altro"; the other sections are always reachable from the header menu button.
- */
+/** Mobile navigation: six tabs, or the first four and "Altro" below 400px. */
 export function BottomTabBar() {
   const { t } = useTranslation()
   const { pathname } = useLocation()

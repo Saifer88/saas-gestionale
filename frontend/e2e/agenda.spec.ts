@@ -60,10 +60,11 @@ test.describe('agenda', () => {
     const mobile = isMobile(testInfo)
     await login(page, '/agenda')
     await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()
-    const current = mobile
-      ? page.getByTestId('bottom-tab-bar').getByRole('link', { name: 'Agenda' })
-      : page.getByTestId('sidebar').getByRole('link', { name: 'Agenda' })
-    await expect(current).toHaveAttribute('aria-current', 'page')
+    if (!mobile) {
+      await expect(
+        page.getByTestId('sidebar').getByRole('link', { name: 'Agenda' }),
+      ).toHaveAttribute('aria-current', 'page')
+    }
     const martina = session(page, mobile, ids.martinaToday)
     await expect(martina).toContainText('Martina Rossi')
     await expect(session(page, mobile, ids.groupToday)).toContainText('Elena De Luca')

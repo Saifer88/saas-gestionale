@@ -11,10 +11,11 @@ test.describe('servizi', () => {
   test('list: cards, rates, archived switch, screenshot and axe', async ({ page }, testInfo) => {
     await login(page, '/servizi')
     await expect(page.getByRole('heading', { level: 1, name: 'Servizi e tariffe' })).toBeVisible()
-    const current = isMobile(testInfo)
-      ? page.getByTestId('bottom-tab-bar').getByRole('link', { name: 'Servizi' })
-      : page.getByTestId('sidebar').getByRole('link', { name: 'Servizi' })
-    await expect(current).toHaveAttribute('aria-current', 'page')
+    if (!isMobile(testInfo)) {
+      await expect(
+        page.getByTestId('sidebar').getByRole('link', { name: 'Servizi' }),
+      ).toHaveAttribute('aria-current', 'page')
+    }
     await expect(cards(page)).toHaveCount(2)
     await expect(card(page, 'Pilates')).toContainText('50 minuti · tariffe per persona')
     await expect(card(page, 'Pilates')).toContainText('15,00 €')

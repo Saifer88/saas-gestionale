@@ -95,6 +95,7 @@ describe('privacy guard', () => {
     expect(found).toEqual([
       'clients.json:editor.rateOption',
       'packages.json:editor.confirmIncome.body',
+      'packages.json:editor.confirmUnpaid.body',
       'packages.json:label.lessons_one',
       'packages.json:label.lessons_other',
       'packages.json:row.purchase',

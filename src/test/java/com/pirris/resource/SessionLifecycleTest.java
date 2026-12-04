@@ -64,7 +64,7 @@ class SessionLifecycleTest {
         return given().contentType(ContentType.JSON)
                 .body("""
                         {"clientId":"%s","serviceId":"%s","priceCents":9000,"capacity":%d,"expiresOn":%s,
-                         "paymentMethod":"CARD","kind":"%s"}
+                         "paymentMethod":"CARD","paid":true,"kind":"%s"}
                         """.formatted(clientId, service(), capacity,
                         expiresOn == null ? "null" : "\"" + expiresOn + "\"", kind))
                 .when().post("/api/packages")

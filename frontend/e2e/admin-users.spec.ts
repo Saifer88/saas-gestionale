@@ -57,23 +57,26 @@ test.describe('Utenti e studi: navigation and access', () => {
   }, testInfo) => {
     await login(page)
     if (isMobile(testInfo)) {
-      const tabBar = page.getByTestId('bottom-tab-bar')
-      await expect(tabBar.getByRole('link')).toHaveText([
+      await expect(page.getByTestId('bottom-tab-bar')).toBeVisible()
+      await expect(
+        page.getByTestId('bottom-tab-bar').getByRole('link', { name: 'Utenti e studi' }),
+      ).toHaveCount(0)
+      await page.getByTestId('more-nav-button').click()
+      await expect(page.getByTestId('mobile-navigation').getByRole('link')).toHaveText([
         'Panoramica',
         'Agenda',
         'Clienti',
+        'Corsi',
         'Pacchetti',
         'Spese',
         'Servizi',
-      ])
-      await page.getByTestId('more-nav-button').click()
-      await expect(page).toHaveURL(/\/altro$/)
-      await expect(page.getByTestId('more-list').getByRole('link')).toHaveText([
-        'Corsi',
         'Utenti e studi',
         'Impostazioni',
       ])
-      await page.getByTestId('more-list').getByRole('link', { name: 'Utenti e studi' }).click()
+      await page
+        .getByTestId('mobile-navigation')
+        .getByRole('link', { name: 'Utenti e studi' })
+        .click()
     } else {
       const sidebar = page.getByTestId('sidebar')
       await sidebar.getByRole('link', { name: 'Utenti e studi' }).click()
@@ -94,11 +97,17 @@ test.describe('Utenti e studi: navigation and access', () => {
     page,
   }, testInfo) => {
     await signInAs(page, 'luca@palestra.it', 'qualunque')
-    await expect(page.getByRole('navigation', { name: 'Navigazione principale' })).toBeVisible()
+    await expect(page.locator('#main')).toBeVisible()
     if (isMobile(testInfo)) {
       await page.getByTestId('more-nav-button').click()
-      await expect(page.getByTestId('more-list').getByRole('link')).toHaveText([
+      await expect(page.getByTestId('mobile-navigation').getByRole('link')).toHaveText([
+        'Panoramica',
+        'Agenda',
+        'Clienti',
         'Corsi',
+        'Pacchetti',
+        'Spese',
+        'Servizi',
         'Impostazioni',
       ])
     } else {

@@ -15,7 +15,7 @@ export async function login(page: Page, next?: string) {
   await page.getByLabel('Email').fill(demo.email)
   await page.getByLabel('Password', { exact: true }).fill(demo.password)
   await page.getByRole('button', { name: 'Accedi', exact: true }).click()
-  await expect(page.getByRole('navigation', { name: 'Navigazione principale' })).toBeVisible()
+  await expect(page.locator('#main')).toBeVisible()
 }
 
 /** Full-page screenshot to `${SCREENSHOT_DIR}/<project>-<name>.png`. */

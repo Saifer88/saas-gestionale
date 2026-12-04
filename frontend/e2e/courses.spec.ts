@@ -10,8 +10,7 @@ const rows = (page: Page) => page.getByTestId('course-row')
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name })
 
 /**
- * Back to the course list. Corsi is not a tab on phones: from a detail page the header's back
- * button ("Corsi") leads there; from other pages the header menu opens the "Altro" page.
+ * Back to the course list through its detail back button or the mobile navigation drawer.
  */
 async function openCourses(page: Page, mobile: boolean) {
   if (mobile) {
@@ -20,8 +19,7 @@ async function openCourses(page: Page, mobile: boolean) {
       await back.click()
     } else {
       await page.getByTestId('more-nav-button').click()
-      await expect(page).toHaveURL(/\/altro$/)
-      await page.getByTestId('more-list').getByRole('link', { name: 'Corsi' }).click()
+      await page.getByTestId('mobile-navigation').getByRole('link', { name: 'Corsi' }).click()
     }
   } else {
     await page.getByTestId('sidebar').getByRole('link', { name: 'Corsi' }).click()

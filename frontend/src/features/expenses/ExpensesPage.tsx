@@ -157,7 +157,7 @@ export function ExpensesPage() {
         <ExpenseTotals
           summary={summary}
           now={now}
-          className="mb-7 lg:sticky lg:top-[calc(3.5rem+env(safe-area-inset-top)+1rem)] lg:col-start-2 lg:row-start-1 lg:mb-0"
+          className="mb-7 lg:sticky lg:top-[calc(var(--app-banner-height,0px)+3.5rem+env(safe-area-inset-top)+1rem)] lg:col-start-2 lg:row-start-1 lg:mb-0"
         />
         <div className="min-w-0 lg:col-start-1 lg:row-start-1">{body}</div>
       </div>

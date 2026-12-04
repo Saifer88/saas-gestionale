@@ -107,16 +107,19 @@ frontend/
 
 ### Aree, route e sheet
 
-Sotto `lg` la barra in basso ha 6 tab: Panoramica, Agenda, Clienti, Pacchetti, Spese, Servizi;
-Corsi e Impostazioni si aprono dal pulsante «Menu» nell'header (`/altro`). Sotto 400px (le
-sei etichette non ci stanno: a 375px «Panoramica» viene troncata) restano i primi quattro più
-«Altro» (`/altro`: Spese, Servizi, Corsi, Impostazioni). Sopra `lg` la sidebar elenca tutte le
-aree, Panoramica per prima. La pagina iniziale è `/panoramica` (`DEFAULT_PATH`), come l'app
-Swift che si apre sulla panoramica.
+Sotto `lg` la barra inferiore mostra Panoramica, Agenda, Clienti, Pacchetti, Spese e Servizi.
+Sotto 400px mostra i primi quattro tab e «Altro» (`/altro`).
+Il pulsante «Menu» nell'header,
+anche nelle schede di dettaglio e sui telefoni stretti, apre tutte le sezioni in un pannello
+che scorre da destra. La selezione chiude il pannello; sono disponibili anche chiusura
+esplicita, tocco sullo sfondo ed Escape. Le animazioni rispettano il movimento ridotto.
+Il titolo compatto rimane visibile durante lo scorrimento, sotto l'eventuale banner DEV
+(la sua altezza viene misurata per evitare sovrapposizioni).
+Sopra `lg` la sidebar resta invariata. `/altro` rimane disponibile per i vecchi link.
+La pagina iniziale è `/panoramica` (`DEFAULT_PATH`).
 
-Un'icona, un significato: il tab «Altro» usa i tre puntini orizzontali (`Ellipsis`, con
-etichetta); il pulsante nell'header (< `lg`, nascosto se «Altro» è già un tab) usa
-l'hamburger (`Menu`, nome accessibile «Menu») e apre `/altro`; i menu di azioni di una
+Un'icona, un significato: il pulsante nell'header (< `lg`) usa
+l'hamburger (`Menu`, nome accessibile «Menu»); i menu di azioni di una
 schermata (es. Agenda) usano i tre puntini verticali (`EllipsisVertical`).
 
 | Route                                 | Pagina                            | Parametri URL                                                                                                                                                                                          |
@@ -138,8 +141,8 @@ Il cambio di identità in un'altra scheda riparte con una cache vuota anche se l
 pagina aperta rimane la stessa.
 
 **Utenti e studi** (`/utenti`, `src/features/admin`, solo ruolo `admin`): sezione del gruppo
-«Applicazione», prima di Impostazioni; non è mai nella barra in basso (si apre da «Menu»/`/altro` o
-dalla sidebar) e `sectionsForRole` la toglie ai `user`. Un `user` che apre l'URL vede la vista 403
+«Applicazione», prima di Impostazioni; si apre da «Menu»/`/altro` o
+dalla sidebar e `sectionsForRole` la toglie ai `user`. Un `user` che apre l'URL vede la vista 403
 (`RequireAdmin`); il backend risponde 403 comunque. Due schede (`?scheda=studi`; default Utenti) con
 ricerca, filtro di stato (`?stato=active|inactive|all`; default Tutti per gli utenti, Attivi per gli
 studi) e sheet `?utente=new|<id>` / `?studio=new|<id>`. «Elimina» è **disattiva/riattiva** (mai

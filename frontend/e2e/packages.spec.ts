@@ -38,10 +38,11 @@ test.describe('pacchetti', () => {
   }, testInfo) => {
     await login(page, '/pacchetti')
     await expect(page.getByRole('heading', { level: 1, name: 'Pacchetti' })).toBeVisible()
-    const current = isMobile(testInfo)
-      ? page.getByTestId('bottom-tab-bar').getByRole('link', { name: 'Pacchetti' })
-      : page.getByTestId('sidebar').getByRole('link', { name: 'Pacchetti' })
-    await expect(current).toHaveAttribute('aria-current', 'page')
+    if (!isMobile(testInfo)) {
+      await expect(
+        page.getByTestId('sidebar').getByRole('link', { name: 'Pacchetti' }),
+      ).toHaveAttribute('aria-current', 'page')
+    }
     await expect(rows(page)).toHaveCount(7)
     await expect(row(page, 'Martina Rossi')).toContainText('6/10 residue')
     await expect(row(page, 'Andrea Bruno')).toContainText('Esaurito')

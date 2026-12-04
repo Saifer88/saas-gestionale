@@ -3,18 +3,17 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { PageHeader } from '@/components/app/PageHeader'
-import { useIsDesktop, useMediaQuery } from '@/lib/useMediaQuery'
-import { COMPACT_TABS_QUERY, DEFAULT_PATH, moreSectionsFor } from './sections'
+import { useIsDesktop } from '@/lib/useMediaQuery'
+import { DEFAULT_PATH, sectionsForRole } from './sections'
 
 /**
- * `/altro` (mobile "Altro" tab): the sections that do not fit the tab bar. On ≥ lg the
- * sidebar lists every section, so the page redirects to the default one.
+ * Legacy `/altro` links still list every section on mobile; desktop uses the sidebar.
  */
 export function MorePage() {
   const { t } = useTranslation()
   const isDesktop = useIsDesktop()
   const { session } = useAuth()
-  const moreSections = moreSectionsFor(useMediaQuery(COMPACT_TABS_QUERY), session?.role)
+  const moreSections = sectionsForRole(session?.role)
   if (isDesktop) return <Navigate to={DEFAULT_PATH} replace />
 
   return (

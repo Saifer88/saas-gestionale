@@ -4,7 +4,7 @@ import { BottomTabBar } from './BottomTabBar'
 import { OfflineBanner } from './OfflineBanner'
 import { Sidebar } from './Sidebar'
 
-/** Authenticated layout: sidebar ≥ lg, bottom tab bar < lg. */
+/** Authenticated layout: desktop sidebar, mobile tabs and header menu. */
 export function AppShell() {
   const { t } = useTranslation()
   return (
