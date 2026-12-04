@@ -55,6 +55,8 @@
   "about": {
     "title": "Informazioni",
     "version": "Versione",
+    "devVersion": "Dev · {{commit}}",
+    "packageVersion": "{{version}} (versione del pacchetto)",
     "mode": "Dati",
     "modeMock": "Simulati (demo)",
     "modeLive": "Server"

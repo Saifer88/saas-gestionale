@@ -304,6 +304,8 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
 - Nome installato: `Gestionale Dev` per le build con `VITE_BUILD_REF=master`,
   `Gestionale` per i tag di produzione e le build senza ref.
 - Aggiornamenti: `registerType: 'prompt'`, un toast "Nuova versione disponibile" con "Aggiorna".
+- Impostazioni → Informazioni mostra il tag della release installata oppure, in dev, il
+  commit breve. Se mancano i metadati di distribuzione, indica la versione del pacchetto.
 - Android/desktop Chromium: "Installa app" in Impostazioni usa `beforeinstallprompt`.
 - iOS/iPadOS (Safari 16.4+): le push funzionano **solo** con l'app aggiunta alla schermata Home
   (Condividi → Aggiungi alla schermata Home) e aperta da lì; nel browser Impostazioni mostra

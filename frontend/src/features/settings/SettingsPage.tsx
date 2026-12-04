@@ -195,7 +195,11 @@ export function SettingsPage() {
                     label={t('about.version')}
                     value={
                       <span className="tabular">
-                        {buildInfo.kind === 'release' ? buildInfo.version : __APP_VERSION__}
+                        {buildInfo.kind === 'release'
+                          ? buildInfo.version
+                          : buildInfo.kind === 'dev'
+                            ? t('about.devVersion', { commit: buildInfo.commit })
+                            : t('about.packageVersion', { version: __APP_VERSION__ })}
                       </span>
                     }
                   />
