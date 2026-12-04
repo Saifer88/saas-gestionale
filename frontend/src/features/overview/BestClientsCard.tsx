@@ -28,7 +28,6 @@ function Podium({
             <li key={entry.clientId} data-testid="overview-best-row">
               <Link
                 to={`/clienti/${entry.clientId}`}
-                viewTransition
                 className="pressable flex min-h-12 items-center gap-3 px-4 py-2 transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
                 {/* The place is a number, never only a medal colour. */}

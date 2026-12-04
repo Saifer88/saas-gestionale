@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatCents } from '@/lib/money'
+import { useMediaQuery } from '@/lib/useMediaQuery'
 import { AMOUNT_MASK, PEEK_MS } from '@/privacy/privacy'
 import { useAmountsHidden } from '@/privacy/usePrivacy'
 type Tone = 'default' | 'muted' | 'positive' | 'negative' | 'warning' | 'primary'
@@ -16,6 +17,7 @@ const tones: Record<Tone, string> = {
 }
 interface MoneyTextProps {
   cents: number
+  animate?: boolean
   wholeEuros?: boolean
   /** Prefix `+` on positive amounts (history entries). */
   signed?: boolean
@@ -38,6 +40,7 @@ interface MoneyTextProps {
  */
 export function MoneyText({
   cents,
+  animate,
   wholeEuros,
   signed,
   absolute,
@@ -50,6 +53,7 @@ export function MoneyText({
     return (
       <VisibleAmount
         cents={cents}
+        animate={animate}
         wholeEuros={wholeEuros}
         signed={signed}
         absolute={absolute}
@@ -94,7 +98,42 @@ function formatAmount(
 function resolveTone(tone: Tone | 'auto', cents: number): Tone {
   return tone === 'auto' ? (cents > 0 ? 'positive' : cents < 0 ? 'negative' : 'muted') : tone
 }
-function VisibleAmount(props: RenderProps) {
+function CountingAmount({ props, locale }: { props: RenderProps; locale: string }) {
+  const motion = useMediaQuery('(prefers-reduced-motion: no-preference)')
+  const current = useRef(0)
+  const [shown, setShown] = useState(0)
+  const target = props.cents
+  useLayoutEffect(() => {
+    if (!motion) {
+      current.current = target
+      setShown(target)
+      return
+    }
+    const from = current.current
+    if (from === target) return
+    const start = performance.now()
+    let frame: number
+    function tick(now: number) {
+      const progress = Math.min(1, Math.max(0, (now - start) / 200))
+      current.current = Math.round(target + (from - target) * (1 - progress) ** 2)
+      setShown(current.current)
+      if (progress < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [target, motion])
+  const final = formatAmount(props, locale)
+  if (!motion || shown === target) return <>{final}</>
+  return (
+    <span className="inline-grid">
+      <span className="col-start-1 row-start-1 opacity-0">{final}</span>
+      <span aria-hidden="true" className="col-start-1 row-start-1 text-right">
+        {formatAmount({ ...props, cents: shown }, locale)}
+      </span>
+    </span>
+  )
+}
+function VisibleAmount(props: RenderProps & { animate?: boolean }) {
   const locale = useLocale()
   return (
     <span
@@ -104,7 +143,11 @@ function VisibleAmount(props: RenderProps) {
         props.className,
       )}
     >
-      {formatAmount(props, locale)}
+      {props.animate ? (
+        <CountingAmount props={props} locale={locale} />
+      ) : (
+        formatAmount(props, locale)
+      )}
     </span>
   )
 }

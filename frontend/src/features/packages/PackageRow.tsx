@@ -19,7 +19,6 @@ interface PackageRowProps {
   now: Date
   selected?: boolean
   /** Route fade (mobile: list → detail is a page change). */
-  viewTransition?: boolean
 }
 
 /** Status badges of a package: "Scaduto" (last day passed), "Esaurito" (no lessons left). */
@@ -90,7 +89,6 @@ export function PackageRow({
   to,
   now,
   selected = false,
-  viewTransition,
 }: PackageRowProps) {
   const { t } = useTranslation('packages')
   const locale = useLocale()
@@ -101,7 +99,6 @@ export function PackageRow({
       <Link
         to={to}
         state={LIST_STATE}
-        viewTransition={viewTransition}
         aria-current={selected ? 'page' : undefined}
         data-testid="package-row"
         className={cn(

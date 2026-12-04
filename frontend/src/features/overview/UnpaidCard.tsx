@@ -44,6 +44,7 @@ export function UnpaidCard({
               </div>
               <MoneyText
                 cents={total}
+                animate
                 wholeEuros
                 tone="negative"
                 className="text-xl font-semibold"
@@ -57,7 +58,6 @@ export function UnpaidCard({
                     <div className="flex items-center justify-between gap-3">
                       <Link
                         to={`/clienti/${row.clientId}`}
-                        viewTransition
                         className="min-w-0 truncate rounded-sm py-1 text-[0.9375rem] font-semibold hover:underline"
                       >
                         {name}

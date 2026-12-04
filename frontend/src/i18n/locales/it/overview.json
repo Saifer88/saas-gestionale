@@ -2,6 +2,14 @@
   "title": "Panoramica",
   "loadError": "Impossibile caricare la panoramica.",
   "comparison": "Il mese in cifre",
+  "composition": {
+    "net": "Quello che resta degli incassi dopo spese, imposte e contributi.",
+    "income": "Gli incassi sono il totale di partenza, non una quota da aggiungere alle altre.",
+    "expenses": "I costi dell’attività del mese, incluse le commissioni di pagamento. Le spese personali sono escluse.",
+    "taxes": "Rivalsa INPS, imposte e contributi INPS del mese.",
+    "shortfall": "La parte tratteggiata indica i costi non coperti dagli incassi.",
+    "empty": "Nessun incasso o costo nel mese."
+  },
   "taxes": "Tasse",
   "taxesDetail": "Rivalsa INPS, imposte e INPS",
   "current": "Situazione di oggi",

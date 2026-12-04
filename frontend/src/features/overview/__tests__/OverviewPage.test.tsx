@@ -468,35 +468,43 @@ describe('OverviewPage', () => {
     expect(links[1]).toHaveTextContent('1 disponibile1 prenotata0 fatte')
   })
 
-  it('compares monthly amounts on one scale without creation shortcuts', async () => {
+  it('divides income into selectable net, costs and taxes without counting income twice', async () => {
     serve(
       payload({
         income: { ...payload().income, monthCents: 50000 },
         expenses: { ...payload().expenses, monthCents: 25000 },
         netProfit: {
-          month: { ...breakdown(-50000), rivalsaCents: 1000, inpsCents: 2000, taxCents: 7000 },
+          month: { ...breakdown(15000), rivalsaCents: 1000, inpsCents: 2000, taxCents: 7000 },
           year: breakdown(0),
         },
       }),
     )
     renderOverview()
-    const income = await screen.findByTestId('overview-income-month')
-    const terms = within(screen.getByRole('figure', { name: 'Il mese in cifre' })).getAllByRole(
-      'term',
+    const bar = within(await screen.findByTestId('month-composition'))
+    expect(bar.getByRole('button', { name: 'Netto' })).toHaveStyle({ width: '30%' })
+    expect(bar.getByRole('button', { name: 'Spese' })).toHaveStyle({ width: '50%' })
+    const taxes = bar.getByRole('button', { name: 'Tasse' })
+    expect(taxes).toHaveStyle({ width: '20%' })
+    await userEvent.click(taxes)
+    expect(taxes).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Rivalsa INPS, imposte e contributi INPS del mese.')).toBeVisible()
+  })
+
+  it('shows uncovered costs rather than a negative segment when income is zero', async () => {
+    serve(
+      payload({
+        income: { ...payload().income, monthCents: 0 },
+        expenses: { ...payload().expenses, monthCents: 2500 },
+        netProfit: {
+          month: { ...breakdown(-2500), rivalsaCents: 0, inpsCents: 0, taxCents: 0 },
+          year: breakdown(0),
+        },
+      }),
     )
-    for (const [index, label] of ['Netto', 'Incassi', 'Spese', 'Tasse'].entries()) {
-      expect(terms[index]).toHaveTextContent(label)
-    }
-    expect(income.querySelector('[style*="width"]')).toHaveStyle({ left: '50%', width: '50%' })
-    expect(
-      screen.getByTestId('overview-expenses-month').querySelector('[style*="width"]'),
-    ).toHaveStyle({ left: '50%', width: '25%' })
-    const taxes = screen.getByTestId('overview-taxes-month')
-    expect(taxes).toHaveTextContent('100,00')
-    expect(taxes.querySelector('[style*="width"]')).toHaveStyle({ left: '50%', width: '10%' })
-    expect(
-      screen.getByTestId('overview-net-result-month').querySelector('[style*="width"]'),
-    ).toHaveStyle({ left: '0%', width: '50%' })
-    expect(screen.queryByRole('navigation', { name: 'Scorciatoie' })).not.toBeInTheDocument()
+    renderOverview()
+    const bar = within(await screen.findByTestId('month-composition'))
+    expect(bar.getByRole('button', { name: 'Spese' })).toHaveStyle({ width: '100%' })
+    expect(bar.queryByRole('button', { name: 'Netto' })).not.toBeInTheDocument()
+    expect(screen.getByText(/La parte tratteggiata/)).toBeVisible()
   })
 })

@@ -255,39 +255,7 @@
   }
 }
 
-/* Route change: 200ms fade + 4px rise of the page area only (View Transitions API,
-   no-op where unsupported). The shell (tab bar, sidebar) stays still. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
-.route-page {
-  view-transition-name: page;
-}
-::view-transition-old(page) {
-  animation: 120ms var(--ease-out) both vt-fade-out;
-}
-::view-transition-new(page) {
-  animation: 200ms var(--ease-out) both vt-rise-in;
-}
-
-@keyframes vt-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes vt-rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(page),
-  ::view-transition-new(page) {
-    animation: none;
-  }
   .pressable:active:not(:disabled) {
     transform: none;
   }
@@ -325,5 +293,22 @@
   [data-slot='drawer-overlay'][data-vaul-overlay] {
     animation-duration: 0.01ms;
     transition-duration: 0.01ms;
+  }
+}
+@keyframes data-bar-fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .data-bar {
+    animation: data-bar-fill 200ms ease-out;
+  }
+  .data-bar-segment {
+    transition: width 200ms ease-out;
   }
 }

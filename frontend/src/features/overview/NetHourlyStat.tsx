@@ -22,7 +22,7 @@ export function NetHourlyStat({ cents }: { cents: number | null }) {
       <p className="flex items-baseline gap-1 font-semibold text-foreground">
         {available ? (
           <>
-            <MoneyText cents={cents} />
+            <MoneyText cents={cents} animate />
             <span className="text-sm font-normal text-muted-foreground">{t('hourly.unit')}</span>
           </>
         ) : (

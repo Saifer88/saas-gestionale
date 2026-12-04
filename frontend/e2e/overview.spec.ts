@@ -101,6 +101,30 @@ test.describe('panoramica', () => {
     await expectNoA11yViolations(page)
   })
 
+  test('page entry follows navigation and respects reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.addInitScript(() => {
+      const animate = Element.prototype.animate
+      Element.prototype.animate = function (...args) {
+        const animation = animate.apply(this, args)
+        if (this instanceof HTMLElement && this.tagName === 'MAIN')
+          this.dataset.testEntries = String(Number(this.dataset.testEntries ?? 0) + 1)
+        return animation
+      }
+    })
+    await login(page)
+    const main = page.locator('#main')
+    await expect(main).toHaveAttribute('data-test-entries', /\d+/)
+    const before = Number(await main.getAttribute('data-test-entries'))
+    const agenda = page.locator('a[href="/agenda"]:visible').first()
+    await agenda.click()
+    await expect(main).toHaveAttribute('data-test-entries', String(before + 1))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goBack()
+    await expect(page.getByTestId('overview-period')).toBeVisible()
+    await expect(main).toHaveAttribute('data-test-entries', String(before + 1))
+  })
+
   test('screenshots and privacy mode: visible, then hidden with no amount left', async ({
     page,
   }, testInfo) => {
@@ -229,13 +253,46 @@ test.describe('panoramica', () => {
     await expect(
       page.getByRole('link', { name: /^Nuovo (appuntamento|cliente|pacchetto)$/ }),
     ).toHaveCount(0)
-    const bars = page
-      .getByRole('figure')
-      .filter({ hasText: 'Il mese in cifre' })
-      .locator('[style*="width"]')
+    const bar = page.getByTestId('month-composition')
     await setHidden(page, false)
-    await expect(bars).toHaveCount(4)
+    await expect(bar).toBeVisible()
+    const figure = page.getByRole('figure', { name: 'Il mese in cifre' })
+    await expect(figure.getByText(/^Netto\b/)).toHaveCount(1)
+    await page
+      .getByRole('figure', { name: 'Il mese in cifre' })
+      .getByRole('button', { name: /^Spese .+/ })
+      .click()
+    await expect(page.getByText(/I costi dell’attività del mese/)).toBeVisible()
     await setHidden(page, true)
-    await expect(bars).toHaveCount(0)
+    await expect(bar).toHaveCount(0)
+  })
+
+  test('monthly figures count toward the exact amount without delaying accessible values', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await login(page)
+    await setHidden(page, true)
+    const now = await page.evaluate(() => Date.now())
+    await page.clock.install({ time: now })
+    await page.clock.pauseAt(now + 1000)
+    const toggle = page.locator('[data-testid="privacy-toggle"]:visible')
+    await toggle.evaluate((button) => (button as HTMLElement).click())
+    const figure = page.getByRole('figure', { name: 'Il mese in cifre' })
+    const counter = figure.locator('.inline-grid').first()
+    const final = await counter.locator('.opacity-0').innerText()
+    const visible = counter.locator('[aria-hidden=true]')
+    const start = await visible.innerText()
+    await page.clock.runFor(96)
+    const halfway = await visible.innerText()
+    expect(halfway).not.toBe(start)
+    expect(halfway).not.toBe(final)
+    const bar = page.getByTestId('month-composition')
+    await expect(bar).toHaveCSS('animation-duration', '0.2s')
+    await page.clock.runFor(120)
+    await expect(counter).toHaveCount(0)
+    await expect(figure.getByText(final, { exact: true }).first()).toBeVisible()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(bar).toHaveCSS('animation-name', 'none')
   })
 })

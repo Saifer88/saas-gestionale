@@ -180,7 +180,12 @@ a tutto il resto, e `http.ts` allinea la sessione). Il cambio password restituis
 **Panoramica** (`src/features/overview`, `GET /api/overview?reference=<oggi>&anchor=<mese>`,
 `POST /api/payments/clients/{id}/settle`): il mese selezionato si apre con il netto, seguito da incassi, spese e tasse
 (rivalsa INPS + imposte + INPS),
-affiancati dalle cifre esatte e da barre sulla stessa scala, nascoste in modalità privacy. Segue
+con cifre esatte e una barra interattiva che ripartisce gli incassi tra netto, spese e tasse.
+Il netto si seleziona direttamente dall’importo principale.
+Gli importi di riepilogo e le barre raggiungono il valore finale in 200 ms, senza attese
+in sequenza. Con «Riduci movimento» i valori appaiono subito.
+Se i costi superano gli incassi, la quota scoperta è tratteggiata. In modalità privacy
+la barra è nascosta. Segue
 il gruppo «a oggi»: «Da incassare» mostra totale, numero di clienti e i primi tre saldi, con
 la possibilità di espandere l'elenco. Il saldo comprende lezioni e pacchetti; l'incasso delle
 lezioni conferma solo i partecipanti elencati, per l'importo esatto, e non salda i pacchetti.

@@ -15,11 +15,10 @@ interface ClientRowProps {
   to: string
   selected?: boolean
   /** Route fade (mobile: list → detail is a page change). */
-  viewTransition?: boolean
 }
 
 /** One row of the Clienti list: Swift `ClientsView` row. */
-export function ClientRow({ client, to, selected = false, viewTransition }: ClientRowProps) {
+export function ClientRow({ client, to, selected = false }: ClientRowProps) {
   const { t } = useTranslation('clients')
   const due = client.balanceCents > 0
   return (
@@ -27,7 +26,6 @@ export function ClientRow({ client, to, selected = false, viewTransition }: Clie
       <Link
         to={to}
         state={LIST_STATE}
-        viewTransition={viewTransition}
         aria-current={selected ? 'page' : undefined}
         data-testid="client-row"
         className={cn(

@@ -48,14 +48,14 @@ function RatioBar({ totals, className }: { totals: AccountingTotals; className?:
       }
       data-testid="totals-ratio"
       className={cn(
-        'flex h-2 overflow-hidden rounded-full ring-1 ring-muted-foreground/50 ring-inset',
+        'data-bar flex h-2 overflow-hidden rounded-full ring-1 ring-muted-foreground/50 ring-inset',
         totals.total > 0 ? 'bg-[#111111]' : 'bg-muted',
         className,
       )}
     >
       {totals.total > 0 && (
         <span
-          className="h-full bg-white transition-[width] duration-300 ease-out motion-reduce:transition-none"
+          className="data-bar-segment h-full bg-white"
           style={{ width: `${String(white)}%` }}
         />
       )}
@@ -70,7 +70,7 @@ function TotalsRows({ totals }: { totals: AccountingTotals }) {
       <div className="flex items-baseline justify-between gap-6">
         <dt className="text-[0.9375rem] font-semibold">{t('totals.total')}</dt>
         <dd>
-          <MoneyText cents={totals.total} className="font-semibold" />
+          <MoneyText cents={totals.total} animate className="font-semibold" />
         </dd>
       </div>
       <div className="flex items-baseline justify-between gap-6 text-sm">
@@ -79,7 +79,7 @@ function TotalsRows({ totals }: { totals: AccountingTotals }) {
           {t('totals.white')}
         </dt>
         <dd>
-          <MoneyText cents={totals.white} />
+          <MoneyText cents={totals.white} animate />
         </dd>
       </div>
       <div className="flex items-baseline justify-between gap-6 text-sm">
@@ -88,7 +88,7 @@ function TotalsRows({ totals }: { totals: AccountingTotals }) {
           {t('totals.black')}
         </dt>
         <dd>
-          <MoneyText cents={totals.black} />
+          <MoneyText cents={totals.black} animate />
         </dd>
       </div>
     </dl>
@@ -175,7 +175,7 @@ export function PeriodTotals({
         <span className="flex items-baseline gap-1.5">
           <span className="text-sm font-medium text-muted-foreground">{t('totals.total')}</span>
           {available ? (
-            <MoneyText cents={totals.total} peek={false} className="font-semibold" />
+            <MoneyText cents={totals.total} animate peek={false} className="font-semibold" />
           ) : (
             <span
               className="font-semibold text-muted-foreground"

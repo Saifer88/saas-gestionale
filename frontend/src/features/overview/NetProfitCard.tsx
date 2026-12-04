@@ -54,7 +54,7 @@ function BreakdownPeriod({
         >
           {/* The sign is an icon and a word, not only a colour; neither shows while hidden. */}
           {!hidden && <Icon className="size-5 text-muted-foreground" aria-hidden="true" />}
-          <MoneyText cents={breakdown.netCents} tone="auto" />
+          <MoneyText cents={breakdown.netCents} animate tone="auto" />
           {!hidden && <span className="sr-only">{profit ? t('net.profit') : t('net.loss')}</span>}
         </p>
         <InfoTip

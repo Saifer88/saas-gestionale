@@ -27,7 +27,6 @@ export function MorePage() {
               <li key={section.id} className="border-b last:border-b-0">
                 <Link
                   to={section.path}
-                  viewTransition
                   className="pressable flex min-h-14 items-center gap-3.5 px-4 text-[1.0625rem] font-medium transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 >
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground">

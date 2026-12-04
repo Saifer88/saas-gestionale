@@ -40,7 +40,6 @@ export function BottomTabBar() {
             <Link
               key={tab.id}
               to={tab.path}
-              viewTransition
               aria-current={isActive ? 'page' : undefined}
               className={cn(
                 'pressable flex min-w-0 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',

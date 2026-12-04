@@ -19,11 +19,11 @@ function CreditsBar({ pkg }: { pkg: LessonPackage }) {
   ] as const
   return (
     <>
-      <span aria-hidden="true" className="my-2 flex h-2 overflow-hidden rounded-full">
+      <span aria-hidden="true" className="data-bar my-2 flex h-2 overflow-hidden rounded-full">
         {segments.map(({ key, count, color }) => (
           <span
             key={key}
-            className={color}
+            className={`data-bar-segment ${color}`}
             style={{
               width: `${(100 * Math.min(count, key === 'booked' ? left : pkg.capacity)) / pkg.capacity}%`,
             }}

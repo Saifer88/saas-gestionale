@@ -98,7 +98,6 @@ export function Sidebar() {
                       <NavLink
                         to={section.path}
                         title={collapsed ? t(section.labelKey) : undefined}
-                        viewTransition
                         className={({ isActive }) =>
                           cn(
                             'flex h-10 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',

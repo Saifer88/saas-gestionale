@@ -14,7 +14,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { SwitchRow } from '@/features/clients/form'
-import { useIsDesktop } from '@/lib/useMediaQuery'
 import { isAvailable } from './domain/status'
 import { PackageRow } from './PackageRow'
 import {
@@ -78,7 +77,6 @@ export function NewPackageMenu({ trigger }: { trigger?: ReactNode }) {
  */
 export function PackagesListPane({ selectedId, className }: PackagesListPaneProps) {
   const { t } = useTranslation(['packages', 'common'])
-  const isDesktop = useIsDesktop()
   const packages = usePackages()
   const names = usePackageNames()
   const { clientId, onlyAvailable, setClientId, setOnlyAvailable } = usePackageFilters()
@@ -148,7 +146,6 @@ export function PackagesListPane({ selectedId, className }: PackagesListPaneProp
             serviceName={names.serviceName(pkg.serviceId)}
             to={`/pacchetti/${pkg.id}${filterSearch}`}
             selected={pkg.id === selectedId}
-            viewTransition={!isDesktop}
           />
         ))}
       </ul>

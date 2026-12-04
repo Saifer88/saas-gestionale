@@ -130,7 +130,6 @@ export function ClientsListPane({
             client={client}
             to={`/clienti/${client.id}${filterSearch}`}
             selected={client.id === selectedId}
-            viewTransition={!isDesktop}
           />
         ))}
       </ul>

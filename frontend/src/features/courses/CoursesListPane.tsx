@@ -9,7 +9,6 @@ import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
 import { SwitchRow } from '@/features/clients/form'
 import { cn } from '@/lib/cn'
-import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { courseSchedule } from './domain/format'
 import {
@@ -68,7 +67,6 @@ interface CourseRowProps {
   serviceName: string
   to: string
   selected: boolean
-  viewTransition?: boolean
 }
 
 /** One row of the Corsi list (Swift `courseRow` + service, enrollments and inactive badge). */
@@ -78,14 +76,12 @@ function CourseRow({
   serviceName,
   to,
   selected,
-  viewTransition,
 }: CourseRowProps) {
   return (
     <li className="group">
       <Link
         to={to}
         state={LIST_STATE}
-        viewTransition={viewTransition}
         aria-current={selected ? 'page' : undefined}
         data-testid="course-row"
         className={cn(
@@ -130,7 +126,6 @@ function CourseRow({
  */
 export function CoursesListPane({ selectedId }: { selectedId?: string }) {
   const { t } = useTranslation(['courses', 'common'])
-  const isDesktop = useIsDesktop()
   const { includeInactive, setIncludeInactive } = useCourseFilters()
   const filterSearch = useCourseFilterSearch()
   const courses = useCourses(includeInactive)
@@ -181,7 +176,6 @@ export function CoursesListPane({ selectedId }: { selectedId?: string }) {
             serviceName={lookups.serviceName(course.serviceId)}
             to={`/corsi/${course.id}${filterSearch}`}
             selected={course.id === selectedId}
-            viewTransition={!isDesktop}
           />
         ))}
       </ul>

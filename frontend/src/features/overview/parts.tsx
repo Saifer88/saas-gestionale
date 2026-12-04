@@ -55,7 +55,7 @@ export function FigureTiles({
         >
           <dt className="text-sm text-muted-foreground">{figure.label}</dt>
           <dd className="mt-1 text-xl font-semibold">
-            <MoneyText cents={figure.cents} />
+            <MoneyText cents={figure.cents} animate />
           </dd>
         </div>
       ))}

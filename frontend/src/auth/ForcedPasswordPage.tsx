@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { ScreenMain } from '@/app/ScreenMain'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Logo, Wordmark } from '@/components/app/Logo'
 import { Button } from '@/components/ui/button'
@@ -23,7 +24,7 @@ export function ForcedPasswordPage() {
   }
   return (
     <div className="pt-safe pb-safe pl-safe pr-safe flex min-h-dvh flex-col bg-background">
-      <main className="flex flex-1 flex-col items-center justify-center px-6 py-10">
+      <ScreenMain className="flex flex-1 flex-col items-center justify-center px-6 py-10">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex flex-col items-center text-center">
             <Logo size={56} className="mb-4" />
@@ -52,7 +53,7 @@ export function ForcedPasswordPage() {
             {t('forced.logout')}
           </Button>
         </div>
-      </main>
+      </ScreenMain>
     </div>
   )
 }

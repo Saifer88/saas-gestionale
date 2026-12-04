@@ -3,6 +3,7 @@ import { Eye, EyeOff, Info, Loader2 } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { ScreenMain } from '@/app/ScreenMain'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { ApiRequestError, NetworkError } from '@/api/http'
@@ -106,7 +107,7 @@ export function LoginPage() {
       </aside>
 
       {/* Form */}
-      <main className="flex flex-1 flex-col items-center justify-center px-6 py-10">
+      <ScreenMain className="flex flex-1 flex-col items-center justify-center px-6 py-10">
         <div className="w-full max-w-sm">
           <div className="mb-10 flex flex-col items-center text-center lg:hidden">
             <Logo size={72} className="mb-5" />
@@ -217,7 +218,7 @@ export function LoginPage() {
             </div>
           )}
         </div>
-      </main>
+      </ScreenMain>
     </div>
   )
 }

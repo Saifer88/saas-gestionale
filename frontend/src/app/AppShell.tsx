@@ -3,6 +3,7 @@ import { Outlet, ScrollRestoration } from 'react-router'
 import { BottomTabBar } from './BottomTabBar'
 import { OfflineBanner } from './OfflineBanner'
 import { Sidebar } from './Sidebar'
+import { ScreenMain } from './ScreenMain'
 
 /** Authenticated layout: desktop sidebar, mobile tabs and header menu. */
 export function AppShell() {
@@ -18,13 +19,13 @@ export function AppShell() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <OfflineBanner />
-        <main
+        <ScreenMain
           id="main"
           tabIndex={-1}
-          className="route-page pl-safe pr-safe flex-1 pb-[calc(var(--tabbar-height)+env(safe-area-inset-bottom)+1.5rem)] outline-none lg:pb-10"
+          className="pl-safe pr-safe flex-1 pb-[calc(var(--tabbar-height)+env(safe-area-inset-bottom)+1.5rem)] outline-none lg:pb-10"
         >
           <Outlet />
-        </main>
+        </ScreenMain>
       </div>
       <BottomTabBar />
       <ScrollRestoration />

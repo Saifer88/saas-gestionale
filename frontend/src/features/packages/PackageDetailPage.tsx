@@ -152,7 +152,7 @@ function UsageBar({ pkg }: { pkg: LessonPackage }) {
       className="h-2.5 overflow-hidden rounded-full bg-muted"
     >
       <div
-        className="h-full rounded-full bg-success transition-[width] duration-300 ease-out"
+        className="data-bar data-bar-segment h-full rounded-full bg-success"
         style={{ width: `${String(percent)}%` }}
       />
     </div>
