@@ -9,6 +9,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import com.pirris.model.enums.PaymentMethod;
+import com.pirris.model.enums.PaymentMethodConverter;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -73,6 +76,10 @@ public class ClientModel extends TenantModel {
 
     @Column(name = "last_appointment_service_id")
     public UUID lastAppointmentServiceId;
+
+    @Convert(converter = PaymentMethodConverter.class)
+    @Column(name = "preferred_payment_method_raw", nullable = false)
+    public PaymentMethod preferredPaymentMethod = PaymentMethod.CASH;
 
     @Column(name = "preferred_package_id")
     public UUID preferredPackageId;

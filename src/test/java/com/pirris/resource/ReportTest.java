@@ -116,7 +116,8 @@ class ReportTest {
                 .body("income.byMethod.method", contains("CASH", "CARD", "TRANSFER", "OTHER", "STRIPE", "PAYPAL"))
                 .body("income.byMethod.amountCents", contains(0, 0, 0, 0, 12000, 5000))
                 .body("income.unpaidCents", is(2500))
-                .body("income.blackCents", is(0));
+                .body("income.blackCents", is(0))
+                .body("incomeVsExpenses.totals.businessExpensesCents", is(205));
     }
 
     private static void createExpense(String date, long amountCents, boolean personal) {
@@ -229,21 +230,21 @@ class ReportTest {
                 .body("incomeVsExpenses.periods[0].periodStart", is("2039-03-01"))
                 .body("incomeVsExpenses.periods[0].periodEnd", is("2039-03-31"))
                 .body("incomeVsExpenses.periods[0].incomeCents", is(16500))
-                .body("incomeVsExpenses.periods[0].businessExpensesCents", is(1200))
+                .body("incomeVsExpenses.periods[0].businessExpensesCents", is(1350))
                 .body("incomeVsExpenses.periods[0].personalExpensesCents", is(0))
-                .body("incomeVsExpenses.periods[0].netCents", is(15300))
+                .body("incomeVsExpenses.periods[0].netCents", is(15150))
                 .body("incomeVsExpenses.periods[1].periodStart", is("2039-04-01"))
                 .body("incomeVsExpenses.periods[1].periodEnd", is("2039-04-30"))
                 .body("incomeVsExpenses.periods[1].incomeCents", is(9000))
-                .body("incomeVsExpenses.periods[1].businessExpensesCents", is(500))
+                .body("incomeVsExpenses.periods[1].businessExpensesCents", is(552))
                 .body("incomeVsExpenses.periods[1].personalExpensesCents", is(3000))
-                .body("incomeVsExpenses.periods[1].netCents", is(8500))
+                .body("incomeVsExpenses.periods[1].netCents", is(8448))
                 .body("incomeVsExpenses.totals.periodStart", is("2039-03-01"))
                 .body("incomeVsExpenses.totals.periodEnd", is("2039-04-30"))
                 .body("incomeVsExpenses.totals.incomeCents", is(25500))
-                .body("incomeVsExpenses.totals.businessExpensesCents", is(1700))
+                .body("incomeVsExpenses.totals.businessExpensesCents", is(1902))
                 .body("incomeVsExpenses.totals.personalExpensesCents", is(3000))
-                .body("incomeVsExpenses.totals.netCents", is(23800));
+                .body("incomeVsExpenses.totals.netCents", is(23598));
     }
 
     @Test
@@ -257,7 +258,7 @@ class ReportTest {
                 .body("incomeVsExpenses.periods[0].periodStart", is("2039-03-01"))
                 .body("incomeVsExpenses.periods[0].periodEnd", is("2039-03-06"))
                 .body("incomeVsExpenses.periods[0].incomeCents", is(14000))
-                .body("incomeVsExpenses.periods[0].businessExpensesCents", is(0))
+                .body("incomeVsExpenses.periods[0].businessExpensesCents", is(150))
                 .body("incomeVsExpenses.periods[1].periodStart", is("2039-03-07"))
                 .body("incomeVsExpenses.periods[1].periodEnd", is("2039-03-12"))
                 .body("incomeVsExpenses.periods[1].incomeCents", is(2500))

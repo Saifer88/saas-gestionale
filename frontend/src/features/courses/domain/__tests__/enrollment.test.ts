@@ -14,6 +14,7 @@ function client(id: string, overrides: Partial<ClientSummary> = {}): ClientSumma
     email: '',
     archived: false,
     balanceCents: 0,
+    preferredPaymentMethod: 'CASH',
     ...overrides,
   }
 }
@@ -35,6 +36,7 @@ function pkg(id: string, overrides: Partial<LessonPackage> = {}): LessonPackage 
     kind: 'LESSONS',
     usedCredits: 0,
     remainingCredits: 10,
+    bookedCredits: 0,
     ...overrides,
   }
 }

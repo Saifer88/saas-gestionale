@@ -1,14 +1,22 @@
 {
   "title": "Panoramica",
   "loadError": "Impossibile caricare la panoramica.",
-  "shortcuts": {
-    "label": "Scorciatoie",
-    "appointment": "Appuntamento",
-    "appointmentLabel": "Nuovo appuntamento",
-    "client": "Cliente",
-    "clientLabel": "Nuovo cliente",
-    "package": "Pacchetto",
-    "packageLabel": "Nuovo pacchetto"
+  "comparison": "Il mese in cifre",
+  "taxes": "Tasse",
+  "taxesDetail": "Rivalsa INPS, imposte e INPS",
+  "current": "Situazione di oggi",
+  "activePackages": {
+    "title": "Pacchetti attivi",
+    "empty": "Nessun pacchetto attivo con lezioni residue.",
+    "error": "Impossibile caricare i pacchetti attivi.",
+    "available_one": "{{count}} disponibile",
+    "available_other": "{{count}} disponibili",
+    "booked_one": "{{count}} prenotata",
+    "booked_other": "{{count}} prenotate",
+    "used_one": "{{count}} fatta",
+    "used_other": "{{count}} fatte",
+    "overbooked_one": "{{count}} prenotazione oltre la capienza",
+    "overbooked_other": "{{count}} prenotazioni oltre la capienza"
   },
   "period": {
     "label": "Periodo",
@@ -63,6 +71,7 @@
   "hourly": {
     "title": "Netto paga oraria",
     "unit": "/ h",
+    "allTime": "tutto lo storico",
     "unavailable": "Non disponibile",
     "help": "Incassato per ora lavorata su tutte le lezioni completate."
   },

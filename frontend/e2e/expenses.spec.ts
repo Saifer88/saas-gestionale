@@ -68,12 +68,12 @@ test.describe('spese', () => {
     const recurring = page.getByRole('region', { name: 'Ricorrenti mensili' })
     const oneTime = page.getByRole('region', { name: 'Una tantum' })
     await expect(recurring.getByTestId('expense-row')).toHaveCount(3)
-    await expect(oneTime.getByTestId('expense-row')).toHaveCount(13)
+    await expect(oneTime.getByTestId('expense-row')).toHaveCount(14)
     await expect(row(page, 'Affitto studio')).toContainText('Dal ')
     await expect(page.getByTestId('expense-totals-business')).toContainText('Spese attività')
     await expect(page.getByTestId('expense-totals-personal')).toContainText('Spese personali')
 
-    const fee = row(page, 'Commissione pagamento con carta')
+    const fee = row(page, 'Commissione Carta · pacchetto').filter({ hasText: '5,70' })
     await expect(fee).toContainText('Commissione automatica')
     await expect(fee.getByRole('button')).toHaveCount(0)
 
@@ -83,7 +83,7 @@ test.describe('spese', () => {
 
   test('create one-time, recurring and personal: totals change', async ({ page }, testInfo) => {
     await login(page, '/spese')
-    await expect(rows(page)).toHaveCount(16)
+    await expect(rows(page)).toHaveCount(17)
     const before = await totals(page)
 
     // Invalid amount first (Swift Money.parse message), then a valid one.
@@ -123,7 +123,7 @@ test.describe('spese', () => {
 
   test('recurring with an end date: stops counting after it; back to "Mai"', async ({ page }) => {
     await login(page, '/spese')
-    await expect(rows(page)).toHaveCount(16)
+    await expect(rows(page)).toHaveCount(17)
     const before = await totals(page)
     // Previous month only: first and last day of last month (browser time zone).
     const [start, end] = await page.evaluate(() => {
@@ -189,15 +189,15 @@ test.describe('spese', () => {
 
   test('delete with undo', async ({ page }) => {
     await login(page, '/spese')
-    await expect(rows(page)).toHaveCount(16)
+    await expect(rows(page)).toHaveCount(17)
     await row(page, 'Detersivi e igienizzanti')
       .getByRole('button', { name: 'Elimina spesa' })
       .click()
     await expect(page.getByText('Spesa eliminata')).toBeVisible()
     await expect(row(page, 'Detersivi e igienizzanti')).toHaveCount(0)
-    await expect(rows(page)).toHaveCount(15)
+    await expect(rows(page)).toHaveCount(16)
     await page.getByRole('button', { name: 'Annulla' }).click()
     await expect(row(page, 'Detersivi e igienizzanti')).toHaveCount(1)
-    await expect(rows(page)).toHaveCount(16)
+    await expect(rows(page)).toHaveCount(17)
   })
 })

@@ -30,7 +30,7 @@ describe('ExpenseEditor', () => {
       'aria-invalid',
       'true',
     )
-    expect(getDb().expenses).toHaveLength(16)
+    expect(getDb().expenses).toHaveLength(15)
   })
 
   it('rejects thousands separators and three decimals, then saves integer cents', async () => {
@@ -46,7 +46,7 @@ describe('ExpenseEditor', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
       expect(await within(dialog).findByText(AMOUNT_ERROR)).toBeInTheDocument()
       expect(amount).toHaveAttribute('aria-invalid', 'true')
-      expect(getDb().expenses).toHaveLength(16)
+      expect(getDb().expenses).toHaveLength(15)
     }
 
     await user.clear(amount)
@@ -189,7 +189,7 @@ describe('ExpenseEditor', () => {
     })
   })
   it('does not open automatic fees', async () => {
-    const fee = mockExpense('Commissione pagamento con carta')
+    const fee = mockExpense('Commissione pagamento pacchetto')
     renderExpenses(`/spese?spesa=${fee.id}`)
     const dialog = await screen.findByRole('dialog', { name: 'Spesa' })
     expect(

@@ -31,7 +31,8 @@ describe('ExpensesPage', () => {
     ])
     expect(within(recurring).getAllByText(/^Dal /)).toHaveLength(3)
     const oneTime = screen.getByRole('region', { name: 'Una tantum' })
-    expect(within(oneTime).getAllByTestId('expense-row')).toHaveLength(13)
+    expect(within(oneTime).getAllByTestId('expense-row')).toHaveLength(14)
+    expect(within(oneTime).getAllByText('Commissione Carta · pacchetto')).toHaveLength(3)
     expect(within(oneTime).getAllByTestId('expense-row')[0]).toHaveTextContent(
       'Detersivi e igienizzanti',
     )
@@ -56,7 +57,7 @@ describe('ExpensesPage', () => {
   it('automatic fee rows have no edit or delete controls', async () => {
     renderExpenses()
     await screen.findByRole('region', { name: 'Una tantum' })
-    const fee = rowOf('Commissione pagamento con carta')
+    const fee = rowOf('Commissione Carta · pacchetto')
     expect(within(fee).queryAllByRole('button')).toHaveLength(0)
     expect(
       within(fee).getByText(
@@ -92,7 +93,7 @@ describe('ExpensesPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Annulla' }))
     await waitFor(() => {
-      expect(getDb().expenses).toHaveLength(16)
+      expect(getDb().expenses).toHaveLength(15)
     })
     const { id: _oldId, ...draft } = original
     expect(mockExpense('Tappetini pilates')).toMatchObject(draft)
@@ -104,6 +105,7 @@ describe('ExpensesPage', () => {
   it('shows the empty state without expenses', async () => {
     mutateDb((db) => {
       db.expenses = []
+      db.packages = []
     })
     renderExpenses()
     expect(await screen.findByText('Nessuna spesa')).toBeInTheDocument()

@@ -140,12 +140,21 @@ export function participantsOf(db: MockDb, sessionId: Uuid): SessionParticipant[
  * `excludeSessionId`. TIME packages count too (the backend counts every completed use).
  */
 export function usedCredits(db: MockDb, packageId: Uuid, excludeSessionId: Uuid | null = null) {
-  const completed = new Set(
+  return countCredits(db, packageId, ['COMPLETED'], excludeSessionId)
+}
+
+function countCredits(
+  db: MockDb,
+  packageId: Uuid,
+  statuses: readonly MockDb['sessions'][number]['status'][],
+  excludeSessionId: Uuid | null = null,
+) {
+  const sessions = new Set(
     db.sessions
-      .filter((s) => s.status === 'COMPLETED' && s.id !== excludeSessionId)
+      .filter((s) => statuses.includes(s.status) && s.id !== excludeSessionId)
       .map((s) => s.id),
   )
-  return db.participants.filter((p) => p.packageId === packageId && completed.has(p.sessionId))
+  return db.participants.filter((p) => p.packageId === packageId && sessions.has(p.sessionId))
     .length
 }
 
@@ -173,6 +182,7 @@ export function toPackageDto(db: MockDb, pkg: MockPackage): LessonPackage {
     kind: pkg.kind,
     usedCredits: used,
     remainingCredits: pkg.capacity - used,
+    bookedCredits: countCredits(db, pkg.id, ['PLANNED', 'PROVISIONAL']),
   }
 }
 
@@ -459,6 +469,7 @@ export function clientDetail(db: MockDb, client: MockClient): ClientDetail {
 
 export function clientSummary(db: MockDb, client: MockClient): ClientSummary {
   return {
+    preferredPaymentMethod: client.preferredPaymentMethod ?? 'CASH',
     id: client.id,
     firstName: client.firstName,
     lastName: client.lastName,

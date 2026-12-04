@@ -40,14 +40,34 @@ backend e frontend insieme (chiavi VAPID generate in `config/vapid/`, `PUSH_TEST
 | `npm run lint` / `npm run typecheck`          | ESLint (typescript-eslint strict, jsx-a11y) / `tsc -b`                                                                                                                                                                     |
 | `npm test`                                    | Vitest una volta (`npm run test:watch` in watch)                                                                                                                                                                           |
 | `npm run test:e2e`                            | Playwright su 4 progetti: `mobile-light`, `mobile-dark`, `desktop-light`, `desktop-dark`. Avvia da solo `build:mock` + `preview:mock`. `SCREENSHOT_DIR=<dir>` salva gli screenshot lì (default `test-results/screenshots`) |
+| `npm run test:e2e:postgres`                   | Smoke Chromium su ogni PR: PWA compilata senza mock, backend Quarkus e PostgreSQL 16 usa e getta. |
 | `npm run check:gaps`                          | Fallisce se un endpoint simulato non è nello snapshot OpenAPI né in `BACKEND_GAPS.md`                                                                                                                                      |
 | `npm run gen:api`                             | Rigenera `src/api/schema.d.ts` da `openapi/openapi.json`                                                                                                                                                                   |
 | `npm run gen:icons`                           | Rigenera le icone PWA da `public/logo.svg` e il badge notifiche da `public/notification-badge.svg`                                                                                                                                                                    |
 | `npm run format`                              | Prettier                                                                                                                                                                                                                   |
 
 La prima volta, per gli e2e: `node_modules/.bin/playwright install chromium`.
-Playwright non gira in CI (solo lint, typecheck, unit test, `check:gaps`, build): lancialo
-in locale prima di un merge che tocca la UI.
+La suite mock a quattro progetti resta locale. Il job PR `pwa-postgres-smoke` fa il login con
+l’admin di bootstrap e cambia la password. Prepara cliente e servizio via API, assegna dalla
+PWA un pacchetto da due lezioni, pianifica una sessione via API e la completa dall’agenda.
+Controlla nella PWA `2/2` prima e `1/2` anche dopo il ricaricamento.
+
+Per riprodurlo dalla root (JDK 21, Node 24, Docker), usare **un database vuoto dedicato per
+ogni esecuzione**. Playwright avvia e arresta Quarkus (`18084`, chiavi JWT effimere) e
+Vite preview (`4184`); la porta `55484` è riservata al database di test:
+
+```bash
+./mvnw -B package -DskipTests
+cd frontend
+npm ci
+npx playwright install chromium
+docker run --rm -d --name pwa-smoke-db -p 127.0.0.1:55484:5432 \
+  -e POSTGRES_USER=gestionale -e POSTGRES_PASSWORD=smoke -e POSTGRES_DB=postgres postgres:16-alpine
+# Attendere "accepting connections" prima di eseguire il test.
+docker exec pwa-smoke-db pg_isready -h 127.0.0.1 -U gestionale -d postgres
+npm run test:e2e:postgres
+docker stop pwa-smoke-db
+```
 
 ### Rigenerare i tipi API
 
@@ -124,7 +144,7 @@ schermata (es. Agenda) usano i tre puntini verticali (`EllipsisVertical`).
 
 | Route                                 | Pagina                            | Parametri URL                                                                                                                                                                                          |
 | ------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/panoramica`                         | Panoramica (Swift `OverviewView`) | scorciatoie verso `/agenda?appuntamento=new`, `/clienti?editor=new`, `/pacchetti?pacchetto=new&tipo=lezioni`                                                                                           |
+| `/panoramica`                         | Panoramica | Confronto mensile, situazione di oggi e dettagli; dai pacchetti attivi si apre il singolo pacchetto. |
 | `/agenda`                             | Agenda giorno / settimana / mese  | `vista=giorno\|settimana\|mese`, `data=YYYY-MM-DD`, `stato`, `q`; sheet `sessione=<id>`, `appuntamento=new\|<id>` (+ `inizio=YYYY-MM-DDTHH:mm`, `cliente`), `sposta=<id>`, `indisponibilita=new\|<id>` |
 | `/clienti`, `/clienti/:id`            | Elenco e scheda cliente           | `filtro`; sheet `editor`, `anamnesi`, `appuntamento=new` e `pacchetto=new` (azioni rapide, cliente fisso)                                                                                              |
 | `/clienti/:id/appuntamenti`           | Storico appuntamenti del cliente  | `stato` (tutti gli stati, anche Annullata)                                                                                                                                                             |
@@ -158,12 +178,17 @@ a tutto il resto, e `http.ts` allinea la sessione). Il cambio password restituis
 `luca@palestra.it` (user); un'email sconosciuta entra come Paola, come prima.
 
 **Panoramica** (`src/features/overview`, `GET /api/overview?reference=<oggi>&anchor=<mese>`,
-`POST /api/payments/clients/{id}/settle`): le informazioni della Panoramica Swift. Scorciatoie; poi
+`POST /api/payments/clients/{id}/settle`): il mese selezionato si apre con il netto, seguito da incassi, spese e tasse
+(rivalsa INPS + imposte + INPS),
+affiancati dalle cifre esatte e da barre sulla stessa scala, nascoste in modalità privacy. Segue
 il gruppo «a oggi»: «Da incassare» mostra totale, numero di clienti e i primi tre saldi, con
 la possibilità di espandere l'elenco. Il saldo comprende lezioni e pacchetti; l'incasso delle
 lezioni conferma solo i partecipanti elencati, per l'importo esatto, e non salda i pacchetti.
-Segue «Netto paga oraria»;
-poi il selettore del mese (`?mese=<scarto>`, ‹ › e «Oggi») con incassi e spese (settimana, mese,
+«Pacchetti attivi» mostra solo pacchetti a lezioni già acquistati, non scaduti e non esauriti.
+La barra distingue disponibili (verde petrolio), prenotate (rame: pianificate o provvisorie) e fatte
+(grigio); le prenotazioni oltre capienza sono segnalate senza rendere negative le disponibili.
+«Netto paga oraria» resta una metrica storica, in formato compatto sotto l’utile netto;
+il dettaglio del periodo (`?mese=<scarto>`, ‹ › e «Oggi») conserva incassi e spese (settimana, mese,
 anno, previsti/futuri), utile netto reale (mese e anno: neri, bianchi, rivalsa INPS, INPS,
 imposte, spese, netto), spese personali e bilancio personale, migliori clienti (top 3 mese/anno);
 infine la tabella Conversioni (lordo → contanti/bianco/carta/Stripe, riga libera calcolata nel
@@ -174,7 +199,7 @@ gruppo del mese a sinistra (8/12), Conversioni a tutta larghezza e aperta. Tutti
 anche nei popover, passano da `MoneyText`; con gli importi nascosti segno, icona e parola
 utile/perdita non compaiono. Rimossi: appuntamenti di oggi/domani e contatori settimanali. Non
 portate: note generali (non richieste). La pagina riutilizza l'anagrafica clienti, senza
-caricare corsi o pacchetti; il catalogo servizi serve solo aprendo il dettaglio dell'incasso.
+caricare corsi; la lista pacchetti comprende i contatori delle prenotazioni. Il catalogo servizi serve solo aprendo il dettaglio dell'incasso.
 
 **Agenda desktop**: trascina una scheda programmata o provvisoria nella griglia Giorno o
 Settimana per spostarla a intervalli di mezz'ora, mantenendo la durata. `Esc` annulla lo
@@ -198,6 +223,12 @@ tocca la maniglia e usa **Sposta**. Le frecce cambiano la settimana visualizzata
 l'ultimo appuntamento creato: servizio, orario se libero, durata, prezzo e pacchetto se
 ancora utilizzabile. Un servizio impostato esplicitamente nella scheda cliente e un orario
 scelto dalla griglia hanno la precedenza.
+Un pacchetto importato già usato per il cliente viene riproposto insieme al suo servizio
+tecnico se ha ancora crediti ed è valido alla data della lezione.
+
+Il metodo di pagamento è condiviso tra nuovi appuntamenti e nuovi acquisti di pacchetti
+per lo stesso cliente. Il salvataggio di una lezione coperta da pacchetto non lo sovrascrive.
+In assenza di una scelta precedente il modulo propone Contanti.
 
 **Pagamento pacchetti**: i nuovi pacchetti partono «Da pagare»; quelli precedenti
 all'aggiornamento restano «Pagati». Lista, dettaglio e modulo mostrano lo stato con la

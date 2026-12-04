@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +37,7 @@ import com.pirris.model.enums.PackageKind;
 import com.pirris.model.enums.PaymentMethod;
 import com.pirris.model.enums.SessionStatus;
 import com.pirris.resource.error.BusinessRuleException;
+import com.pirris.service.ReceiptExpenses;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -79,6 +81,7 @@ public class PaolaSnapshot {
         private final Map<UUID, ServiceRateModel> rates = new HashMap<>();
         private final Map<UUID, LessonPackageModel> packages = new HashMap<>();
         private final Map<UUID, TrainingSessionModel> sessions = new HashMap<>();
+        private final Map<String, String> feeKeys = new HashMap<>();
         private final UUID inherited;
         private final Set<Booking> completedUses = new HashSet<>();
 
@@ -129,6 +132,7 @@ public class PaolaSnapshot {
 
             sourceClients.forEach((id, row) -> clients.put(id, client(row)));
             sourcePackages.forEach((id, row) -> packages.put(id, lessonPackage(row)));
+            packages.forEach((id, p) -> feeKeys.put(ReceiptExpenses.packageKey(id), ReceiptExpenses.packageKey(p.id)));
             Set<UUID> clientsWithPreference = new HashSet<>();
             preferences.values().forEach(row -> {
                 UUID clientId = uuid(row, "clientID", false);
@@ -144,7 +148,10 @@ public class PaolaSnapshot {
                 UUID clientId = uuid(row, "clientID", false);
                 require(attendance.add(new Membership(sessionId, clientId)), "partecipanti lezione duplicati");
                 attended.add(sessionId);
-                participants.add(participant(row, sessionId, clientId));
+                var member = participant(row, sessionId, clientId);
+                participants.add(member);
+                feeKeys.put(ReceiptExpenses.sessionKey(sessionId, clientId),
+                        ReceiptExpenses.sessionKey(member.sessionId, member.clientId));
             }
             require(attended.equals(sourceSessions.keySet()), "lezione senza partecipanti");
             verifyUses();
@@ -393,6 +400,11 @@ public class PaolaSnapshot {
             model.date = date(row, "date", zone, false);
             model.amountCents = cents(row, "amountCents");
             model.sourceKey = text(row, "sourceKey", 255, "");
+            String key = model.sourceKey.toLowerCase(Locale.ROOT);
+            if (key.startsWith(ReceiptExpenses.PREFIX + "package:") || key.startsWith(ReceiptExpenses.PREFIX + "session:")) {
+                // Import assigns fresh UUIDs. Keep detached historical fees distinct from live receipts.
+                model.sourceKey = feeKeys.getOrDefault(key, ReceiptExpenses.PREFIX + "historical:" + model.id);
+            }
             model.personal = flag(row, "isPersonal", false);
             model.kind = switch (text(row, "kindRaw", 50, "oneTime")) {
                 case "oneTime" -> ExpenseKind.ONE_TIME;

@@ -109,10 +109,11 @@ class ClientWriteTest {
         String other = api.client("Secondo", "Partecipante");
 
         api.session("2031-06-10T18:30:00", "PLANNED", serviceId,
-                Api.participant(clientId, 0, packageId), Api.participant(other, 2500, null));
+                Api.participant(clientId, 0, packageId), Api.participant(other, 2500, null).replace("CASH", "STRIPE"));
 
         api.req().when().get("/api/clients/{id}", clientId).then().statusCode(200)
                 .body("lastAppointmentServiceId", is(serviceId))
+                .body("preferredPaymentMethod", is("CARD"))
                 .body("preferredPackageId", is(packageId))
                 .body("preferredTime", is("18:30:00"))
                 .body("preferredDurationMinutes", is(45))
@@ -121,6 +122,7 @@ class ClientWriteTest {
                 .body("preferredRateId", is(rateId));
         api.req().when().get("/api/clients/{id}", other).then().statusCode(200)
                 .body("lastAppointmentServiceId", nullValue())
+                .body("preferredPaymentMethod", is("STRIPE"))
                 .body("preferredTime", nullValue());
     }
 

@@ -43,6 +43,7 @@ const stored: LessonPackage = {
   kind: 'LESSONS',
   usedCredits: 4,
   remainingCredits: 6,
+  bookedCredits: 0,
 }
 
 describe('package draft', () => {

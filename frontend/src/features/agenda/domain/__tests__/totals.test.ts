@@ -62,6 +62,7 @@ function pkg(purchasedOn: string, priceCents: number, black: boolean): LessonPac
     kind: 'LESSONS',
     usedCredits: 0,
     remainingCredits: 10,
+    bookedCredits: 0,
   }
 }
 

@@ -18,28 +18,28 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 /**
- * Business logic for the Spese view. All data access goes through
- * {@link ExpenseRepository}, so every operation is confined to the current
- * studio. Entity/DTO conversion is delegated to {@link ExpenseMapper}.
+ * Studio-scoped manual expense writes and the combined manual/receipt read model.
  */
 @ApplicationScoped
 public class ExpenseService {
 
     @Inject
     ExpenseRepository expenses;
+    @Inject
+    ReceiptExpenses receiptExpenses;
 
     @Inject
     ExpenseMapper mapper;
 
     /** Prefix of the automatic payment-fee expenses (read-only). */
-    public static final String FEE_PREFIX = "expense:fee:";
+    public static final String FEE_PREFIX = ReceiptExpenses.PREFIX;
 
     /**
      * Expenses of the studio, newest first, optionally restricted to a date
      * range. Both bounds are inclusive calendar days; either may be null.
      */
     public List<ExpenseDto> list(LocalDate from, LocalDate to) {
-        return mapper.toDtos(expenses.listInRange(
+        return mapper.toDtos(receiptExpenses.list(
                 from != null ? from.atStartOfDay() : null,
                 to != null ? to.plusDays(1).atStartOfDay() : null));
     }
@@ -98,7 +98,7 @@ public class ExpenseService {
     }
 
     static boolean isFee(String sourceKey) {
-        return sourceKey != null && sourceKey.startsWith(FEE_PREFIX);
+        return sourceKey != null && sourceKey.regionMatches(true, 0, FEE_PREFIX, 0, FEE_PREFIX.length());
     }
     /** A recurring expense cannot end before its first occurrence day (400); ignored for other kinds. */
     private static void checkEndDate(ExpenseDraftDto draft) {
@@ -111,6 +111,8 @@ public class ExpenseService {
 
     private ExpenseModel requireExpense(UUID id) {
         return expenses.findByIdForTenant(id)
+                .filter(e -> !isFee(e.sourceKey))
+                .or(() -> receiptExpenses.list(null, null).stream().filter(e -> e.id.equals(id)).findFirst())
                 .orElseThrow(() -> NotFoundException.of("Expense", id));
     }
 }

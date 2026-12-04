@@ -3246,6 +3246,7 @@ export interface components {
             preferredServiceId?: components["schemas"]["UUID"];
             preferredRateId?: components["schemas"]["UUID"];
             lastAppointmentServiceId?: components["schemas"]["UUID"];
+            preferredPaymentMethod?: components["schemas"]["PaymentMethod"];
             preferredPackageId?: components["schemas"]["UUID"];
             preferredTime?: components["schemas"]["LocalTime"];
             /** Format: int32 */
@@ -3285,6 +3286,7 @@ export interface components {
             totalCents?: number;
         };
         ClientSummaryDto: {
+            preferredPaymentMethod?: components["schemas"]["PaymentMethod"];
             id?: components["schemas"]["UUID"];
             firstName?: string;
             lastName?: string;
@@ -3399,7 +3401,16 @@ export interface components {
         };
         DailySummary: {
             enabled?: boolean;
-            time: string;
+            /**
+             * Format: int32
+             * @description Minutes before the first lesson (0, 5, 15, 30 or 60; default 30).
+             */
+            minutesBefore?: number;
+            /**
+             * @deprecated
+             * @description Legacy HH:mm preference; does not schedule delivery.
+             */
+            time?: string;
             includeAmount?: boolean;
         };
         Entry: {
@@ -3525,6 +3536,8 @@ export interface components {
             usedCredits?: number;
             /** Format: int32 */
             remainingCredits?: number;
+            /** Format: int32 */
+            bookedCredits?: number;
         };
         LessonStart: {
             enabled?: boolean;

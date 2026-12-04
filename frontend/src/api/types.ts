@@ -315,7 +315,7 @@ export interface ApiError {
 export interface NotificationPreferences {
   lessonStart: { enabled: boolean; minutesBefore: number }
   /** `includeAmount`: the summary body carries the expected income (decided server-side). */
-  dailySummary: { enabled: boolean; time: string; includeAmount: boolean }
+  dailySummary: { enabled: boolean; minutesBefore: number; time?: string; includeAmount: boolean }
 }
 /** `GET /api/push/vapid-public-key`; `testEnabled`: `POST /api/push/test` answers (not 404). */
 export type VapidPublicKey = Wire<Schemas['VapidKeyDto']>

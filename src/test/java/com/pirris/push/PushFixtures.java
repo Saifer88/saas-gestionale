@@ -1,7 +1,6 @@
 package com.pirris.push;
 
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.UUID;
 
 import com.pirris.model.ClientModel;
@@ -39,7 +38,7 @@ final class PushFixtures {
     }
 
     static void prefs(UUID studioId, UUID accountId, boolean lessonStart, int minutes, boolean summary,
-            LocalTime time, boolean includeAmount) {
+            int summaryLead, boolean includeAmount) {
         QuarkusTransaction.requiringNew().run(() -> {
             NotificationPreferenceModel p = new NotificationPreferenceModel();
             p.studioId = studioId;
@@ -47,7 +46,7 @@ final class PushFixtures {
             p.lessonStartEnabled = lessonStart;
             p.lessonStartMinutesBefore = minutes;
             p.dailySummaryEnabled = summary;
-            p.dailySummaryTime = time;
+            p.dailySummaryMinutesBefore = summaryLead;
             p.dailySummaryIncludeAmount = includeAmount;
             p.persist();
         });

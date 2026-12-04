@@ -59,6 +59,7 @@ function pkg(overrides: Partial<LessonPackage> = {}): LessonPackage {
     kind: 'LESSONS',
     usedCredits: 4,
     remainingCredits: 6,
+    bookedCredits: 0,
     ...overrides,
   }
 }
@@ -260,6 +261,36 @@ describe('proposeAppointment', () => {
         'Il pacchetto precedente è esaurito, scaduto o non disponibile: verifica la scelta prima di salvare.',
       )
     }
+  })
+
+  it('reuses the imported package and its service only when usable at the proposed date', () => {
+    const imported = {
+      ...service('imported', 'Pacchetto importato', 60, []),
+      importedPackagesOnly: true,
+    }
+    const options = input({
+      client: {
+        ...noPreferences,
+        preferredServiceId: PERSONAL,
+        lastAppointmentServiceId: imported.id,
+        preferredPackageId: 'pkg-1',
+        preferredDurationMinutes: 45,
+      },
+      services: [...services, imported],
+      packages: [pkg({ serviceId: imported.id, expiresOn: '2025-03-20T23:59:59' })],
+      presetStart: '2025-03-20T18:00:00',
+    })
+    expect(proposeAppointment(options)).toMatchObject({
+      serviceId: imported.id,
+      packageId: 'pkg-1',
+      durationMinutes: 45,
+      notices: [],
+    })
+    expect(proposeAppointment({ ...options, presetStart: '2025-03-21T18:00:00' })).toMatchObject({
+      serviceId: PERSONAL,
+      packageId: null,
+      durationMinutes: 60,
+    })
   })
 
   it('keeps a preset start and checks the package there, without time notices', () => {

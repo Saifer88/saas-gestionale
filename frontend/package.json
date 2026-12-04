@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:postgres": "playwright test --config playwright.postgres.config.ts",
     "gen:api": "openapi-typescript openapi/openapi.json -o src/api/schema.d.ts",
     "gen:icons": "pwa-assets-generator && pwa-assets-generator --config notification-assets.config.ts",
     "check:gaps": "node scripts/check-gaps.mjs",

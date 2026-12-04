@@ -27,6 +27,7 @@ import {
   fromWall,
   isValidDateTime,
   missing,
+  requireClient,
   requireCourse,
   requireService,
   requireSession,
@@ -176,6 +177,9 @@ function snapshotPreferences(db: MockDb, session: MockSession) {
   const first = db.participants.find((p) => p.sessionId === session.id)
   const client = first && db.clients.find((c) => c.id === first.clientId)
   if (!first || !client) return
+  for (const payer of db.participants.filter((p) => p.sessionId === session.id && !p.packageId)) {
+    requireClient(db, payer.clientId).preferredPaymentMethod = payer.paymentMethod
+  }
   client.lastAppointmentServiceId = session.serviceId
   client.preferredPackageId = first.packageId
   client.preferredTime = `${session.startDate.slice(11, 16)}:00`

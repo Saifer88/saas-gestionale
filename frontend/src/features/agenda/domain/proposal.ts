@@ -139,12 +139,37 @@ export function proposeAppointment({
   presetStart = null,
 }: ProposalInput): Proposal {
   const previous = snapshotOf(client, packages)
+  const previousImportedService = previous?.packageId
+    ? services.find(
+        (service) =>
+          service.id === previous.serviceId && service.importedPackagesOnly && !service.archived,
+      )
+    : undefined
   const active = services
     .filter((service) => !service.archived && !service.importedPackagesOnly)
     .sort(byServiceName)
   const configured = active.find((service) => service.id === client.preferredServiceId)
-  const service =
-    configured ?? active.find((item) => item.id === previous?.serviceId) ?? active[0] ?? null
+  const importedSchedule = previousImportedService
+    ? proposeSchedule(
+        previous?.durationMinutes ?? previousImportedService.durationMinutes ?? FALLBACK_DURATION,
+        previous?.time,
+        busy,
+        now,
+        presetStart,
+      )
+    : null
+  // An imported service can only be reused together with the saved, still usable package.
+  const reuseImported =
+    !!importedSchedule &&
+    compatiblePackages({
+      packages,
+      clientId: client.id,
+      serviceId: previousImportedService?.id ?? null,
+      at: importedSchedule.start,
+    }).some((pkg) => pkg.id === previous?.packageId)
+  const service = reuseImported
+    ? previousImportedService
+    : (configured ?? active.find((item) => item.id === previous?.serviceId) ?? active[0] ?? null)
   const sameService =
     previous !== null && previous.serviceId !== null && previous.serviceId === service?.id
   const options: ServiceRate[] = service ? activeRates(service) : []
@@ -166,7 +191,7 @@ export function proposeAppointment({
       ) ??
       options.find((option) => option.priceCents === price) ??
       null
-  } else if (configured) {
+  } else if (configured && service === configured) {
     if (client.preferredRateId !== null) {
       const preferred = options.find((option) => option.id === client.preferredRateId)
       if (preferred) {
@@ -183,30 +208,10 @@ export function proposeAppointment({
   const durationMinutes =
     (sameService ? previous.durationMinutes : null) ?? service?.durationMinutes ?? FALLBACK_DURATION
 
-  let start: LocalDateTime
-  if (presetStart) {
-    start = presetStart
-  } else {
-    const days = suggestedDays(now)
-    const candidates = days.flatMap((day) => availableHours(day, durationMinutes, busy, null, now))
-    let preferred: LocalDateTime | null = null
-    if (previous?.time != null) {
-      const nowValue = formatLocalDateTime(now)
-      for (const day of days) {
-        const candidate = at(day, previous.time)
-        if (candidate >= nowValue && isAvailable(candidate, durationMinutes, busy)) {
-          preferred = candidate
-          break
-        }
-      }
-    }
-    start = preferred ?? candidates[0] ?? roundedNow(now)
-    if (candidates.length === 0 && preferred === null) {
-      notices.push(notice('noQuickHours'))
-    } else if (previous?.time != null && preferred === null) {
-      notices.push(notice('previousTimeUnavailable'))
-    }
-  }
+  const { start, notices: scheduleNotices } = reuseImported
+    ? importedSchedule
+    : proposeSchedule(durationMinutes, previous?.time, busy, now, presetStart)
+  notices.push(...scheduleNotices)
 
   let packageId: Uuid | null = null
   if (previous?.packageId) {
@@ -229,6 +234,42 @@ export function proposeAppointment({
     start,
     notices,
   }
+}
+
+function proposeSchedule(
+  durationMinutes: number,
+  previousTime: number | null | undefined,
+  busy: readonly Busy[],
+  now: Date,
+  presetStart: LocalDateTime | null,
+) {
+  const notices: string[] = []
+  let start: LocalDateTime
+  if (presetStart) {
+    start = presetStart
+  } else {
+    const days = suggestedDays(now)
+    const candidates = days.flatMap((day) => availableHours(day, durationMinutes, busy, null, now))
+    let preferred: LocalDateTime | null = null
+    if (previousTime != null) {
+      const nowValue = formatLocalDateTime(now)
+      for (const day of days) {
+        const candidate = at(day, previousTime)
+        if (candidate >= nowValue && isAvailable(candidate, durationMinutes, busy)) {
+          preferred = candidate
+          break
+        }
+      }
+    }
+    start = preferred ?? candidates[0] ?? roundedNow(now)
+    if (candidates.length === 0 && preferred === null) {
+      notices.push(notice('noQuickHours'))
+    } else if (previousTime != null && preferred === null) {
+      notices.push(notice('previousTimeUnavailable'))
+    }
+  }
+
+  return { start, notices }
 }
 
 export interface ParticipantDefaults {

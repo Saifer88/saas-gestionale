@@ -57,6 +57,7 @@ public interface ClientMapper {
     @Mapping(target = "birthDate", source = "birthDate",
             nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "preferredPackageId", ignore = true)
+    @Mapping(target = "preferredPaymentMethod", ignore = true)
     @Mapping(target = "preferredTime", ignore = true)
     @Mapping(target = "preferredDurationMinutes", ignore = true)
     @Mapping(target = "preferredPriceCents", ignore = true)

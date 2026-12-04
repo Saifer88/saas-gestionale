@@ -22,7 +22,6 @@ import com.pirris.model.TrainingSessionModel;
 import com.pirris.model.enums.SessionStatus;
 import com.pirris.model.enums.PackageKind;
 import com.pirris.repository.ClientRepository;
-import com.pirris.repository.ExpenseRepository;
 import com.pirris.repository.LessonPackageRepository;
 import com.pirris.repository.SessionParticipantRepository;
 import com.pirris.repository.TrainingSessionRepository;
@@ -64,7 +63,7 @@ public class OverviewFinanceService {
     @Inject
     LessonPackageRepository packages;
     @Inject
-    ExpenseRepository expenses;
+    ReceiptExpenses expenses;
     @Inject
     ClientRepository clients;
     @Inject
@@ -102,7 +101,7 @@ public class OverviewFinanceService {
 
         List<Income> incomes = incomes(min(weekStart, yearStart), max(weekEnd, yearEnd));
 
-        List<ExpenseModel> allExpenses = expenses.listAllForTenant(Sort.by("date"));
+        List<ExpenseModel> allExpenses = expenses.list(null, null);
         OverviewDto.ExpenseCounters expenseCounters = new OverviewDto.ExpenseCounters(
                 ExpenseTotals.total(allExpenses, weekStart, weekEnd, false),
                 ExpenseTotals.total(allExpenses, monthStart, monthEnd, false),

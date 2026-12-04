@@ -24,7 +24,6 @@ import com.pirris.model.SessionParticipantModel;
 import com.pirris.model.TrainingSessionModel;
 import com.pirris.model.enums.PaymentMethod;
 import com.pirris.model.enums.SessionStatus;
-import com.pirris.repository.ExpenseRepository;
 import com.pirris.repository.LessonPackageRepository;
 import com.pirris.repository.SessionParticipantRepository;
 import com.pirris.repository.TrainingSessionRepository;
@@ -72,7 +71,7 @@ public class ReportService {
     LessonPackageRepository packages;
 
     @Inject
-    ExpenseRepository expenses;
+    ReceiptExpenses expenses;
 
     @ConfigProperty(name = "gestionale.forfettario.coefficient-bps", defaultValue = "7800")
     int coefficientBps;
@@ -102,7 +101,9 @@ public class ReportService {
                 start, end);
         Map<LocalDate, PeriodAmounts> amounts = new HashMap<>();
         Map<UUID, PeriodAmounts> periodBySession = new HashMap<>();
+        Map<UUID, LocalDateTime> dates = new HashMap<>();
         for (TrainingSessionModel session : completed) {
+            dates.put(session.id, session.startDate);
             LocalDate key = periodStart(session.startDate.toLocalDate(), granularity);
             periodBySession.put(session.id, amounts.computeIfAbsent(key, k -> new PeriodAmounts()));
         }
@@ -113,7 +114,8 @@ public class ReportService {
         }
         long unpaid = 0;
         long black = 0;
-        for (SessionParticipantModel p : participants.listBySessions(periodBySession.keySet())) {
+        var attendees = participants.listBySessions(periodBySession.keySet());
+        for (SessionParticipantModel p : attendees) {
             if (p.packageId != null) {
                 continue;
             }
@@ -127,7 +129,8 @@ public class ReportService {
                 black += p.priceCents;
             }
         }
-        for (LessonPackageModel p : packages.listPurchasedBetween(start, end)) {
+        var purchases = packages.listPurchasedBetween(start, end);
+        for (LessonPackageModel p : purchases) {
             LocalDate key = periodStart(p.purchasedOn.toLocalDate(), granularity);
             amounts.computeIfAbsent(key, k -> new PeriodAmounts()).income += p.priceCents;
             if (p.paid) {
@@ -139,7 +142,7 @@ public class ReportService {
                 black += p.priceCents;
             }
         }
-        for (ExpenseModel expense : expenses.listInRange(start, end)) {
+        for (ExpenseModel expense : expenses.project(start, end, purchases, attendees, dates)) {
             LocalDate key = periodStart(expense.date.toLocalDate(), granularity);
             PeriodAmounts bucket = amounts.computeIfAbsent(key, k -> new PeriodAmounts());
             if (expense.personal) {

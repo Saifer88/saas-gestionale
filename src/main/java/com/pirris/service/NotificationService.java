@@ -6,9 +6,12 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -53,12 +56,12 @@ import jakarta.inject.Inject;
  *   <li><b>Lesson start</b>: a PLANNED session is due for an account when
  *   {@code start - minutesBefore <= now < start + 5 min} (studio local time). The
  *   window stops a push for a lesson already over after downtime.</li>
- *   <li><b>Daily summary</b>: due once per studio-local day from the preferred
- *   time until 3 hours later. Lessons = sessions of the day that are PLANNED,
- *   PROVISIONAL or COMPLETED (a group lesson counts once). Expected earnings =
+ *   <li><b>Daily summary</b>: due once per studio-local lesson day, from the
+ *   configured lead before its first lesson until 3 hours later. Lessons =
+ *   sessions of the day that are PLANNED, PROVISIONAL or COMPLETED (a group lesson counts once). Expected earnings =
  *   sum of {@code priceCents} of participants WITHOUT a package in PLANNED or
  *   COMPLETED sessions of the day ({@code paid} and {@code black} ignored). A day
- *   without lessons is recorded as evaluated but nothing is sent.</li>
+ *   without lessons is not claimed or sent.</li>
  * </ul>
  *
  * <p>Lesson-start titles include client surnames, visible on the lock screen.
@@ -141,7 +144,8 @@ public class NotificationService {
         // One query for every lead time (max 60 min) and the grace window.
         List<TrainingSessionModel> upcoming = sessions.listByStatusStartingBetween(SessionStatus.PLANNED,
                 localNow.minusMinutes(GRACE_MINUTES), localNow.plusMinutes(61));
-        DayFacts facts = null;
+        Map<LocalDate, Optional<LocalDateTime>> firstStarts = new HashMap<>();
+        Map<LocalDate, DayFacts> facts = new HashMap<>();
 
         for (AccountModel account : accounts) {
             List<PushSubscriptionModel> subs = subsByAccount.get(account.id);
@@ -163,15 +167,18 @@ public class NotificationService {
             }
 
             if (prefs.dailySummaryEnabled) {
-                LocalDate day = localNow.toLocalDate();
-                if (isSummaryDue(localNow, prefs.dailySummaryTime)
-                        && claim(account.id, NotificationType.DAILY_SUMMARY, "daily:" + day, now)) {
-                    if (facts == null) {
-                        facts = dayFacts(day);
-                    }
-                    if (facts.lessons() > 0) {
-                        deliver(subs, dailySummaryPayload(day, facts),
-                                SUMMARY_TTL_SECONDS);
+                int lead = prefs.dailySummaryMinutesBefore;
+                // A lesson just after midnight may be due on the preceding evening.
+                LocalDate lastDay = now.plus(lead, ChronoUnit.MINUTES).atZone(zone).toLocalDate();
+                for (LocalDate day = localNow.toLocalDate(); !day.isAfter(lastDay); day = day.plusDays(1)) {
+                    var first = firstStarts.computeIfAbsent(day, d ->
+                            sessions.firstStartBetween(COUNTED, d.atStartOfDay(), d.plusDays(1).atStartOfDay()));
+                    if (first.isPresent() && isSummaryDue(now, first.get().atZone(zone).toInstant(), lead)
+                            && claim(account.id, NotificationType.DAILY_SUMMARY, "daily:" + day, now)) {
+                        DayFacts summary = facts.computeIfAbsent(day, this::dayFacts);
+                        if (summary.lessons() > 0) {
+                            deliver(subs, dailySummaryPayload(day, summary), SUMMARY_TTL_SECONDS);
+                        }
                     }
                 }
             }
@@ -183,10 +190,10 @@ public class NotificationService {
         return !now.isBefore(start.minusMinutes(minutesBefore)) && now.isBefore(start.plusMinutes(GRACE_MINUTES));
     }
 
-    /** From the preferred time of the local day until {@link #SUMMARY_WINDOW_HOURS} hours later. */
-    static boolean isSummaryDue(LocalDateTime now, java.time.LocalTime time) {
-        LocalDateTime from = now.toLocalDate().atTime(time);
-        return !now.isBefore(from) && now.isBefore(from.plusHours(SUMMARY_WINDOW_HOURS));
+    /** Use elapsed minutes across studio time-zone transitions. */
+    static boolean isSummaryDue(Instant now, Instant first, int lead) {
+        Instant from = first.minus(lead, ChronoUnit.MINUTES);
+        return !now.isBefore(from) && now.isBefore(from.plus(SUMMARY_WINDOW_HOURS, ChronoUnit.HOURS));
     }
 
     // ----------------------------------------------------------------- content

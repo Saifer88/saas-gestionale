@@ -91,8 +91,8 @@
       },
       "dailySummary": {
         "title": "Riepilogo della giornata",
-        "description": "Gli appuntamenti del giorno, ogni mattina.",
-        "option": "Orario",
+        "description": "Gli appuntamenti del giorno e l’incasso previsto.",
+        "option": "Anticipo sulla prima lezione",
         "test": "Prova: riepilogo"
       }
     },

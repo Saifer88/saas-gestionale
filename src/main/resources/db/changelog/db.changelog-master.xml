@@ -940,4 +940,11 @@
             <dropColumn tableName="training_service" columnName="imported_packages_only"/>
         </rollback>
     </changeSet>
+    <changeSet id="daily-summary-relative-lead" author="gestionale">
+        <addColumn tableName="notification_preference">
+            <column name="daily_summary_minutes_before" type="INTEGER" defaultValueNumeric="30">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

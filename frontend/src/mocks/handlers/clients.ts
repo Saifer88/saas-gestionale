@@ -153,6 +153,7 @@ export const clientHandlers = [
       preferredDurationMinutes: null,
       preferredPriceCents: null,
       lastAppointmentServiceId: null,
+      preferredPaymentMethod: 'CASH',
       joinedOn: draft.joinedOn ?? now,
       archived: false,
       legacyHistory: [],

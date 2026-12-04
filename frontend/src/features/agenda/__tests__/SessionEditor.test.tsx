@@ -99,11 +99,12 @@ describe('SessionEditor', () => {
     ).toBeInTheDocument()
   })
 
-  it('uses the system service only with an existing imported package', async () => {
+  it('reuses a saved imported package automatically and still requires it for the system service', async () => {
     mutateDb((db) => {
       const pkg = db.packages.find((p) => p.id === packages.martina)
       const original = db.services.find((s) => s.id === services.personal)
-      if (!pkg || !original) throw new Error('Missing package fixture')
+      const client = db.clients.find((c) => c.id === clients.martina)
+      if (!pkg || !original || !client) throw new Error('Missing package fixture')
       db.services.push({
         ...original,
         id: 'import-only',
@@ -111,6 +112,8 @@ describe('SessionEditor', () => {
         importedPackagesOnly: true,
       })
       pkg.serviceId = 'import-only'
+      client.lastAppointmentServiceId = 'import-only'
+      client.preferredPackageId = pkg.id
     })
     const { user, dialog } = await openNew()
     await pickClient(
@@ -120,7 +123,7 @@ describe('SessionEditor', () => {
       /Martina Rossi/,
     )
     const service = await within(dialog).findByLabelText('Servizio')
-    await pickOption(user, service, 'import-only')
+    await waitFor(() => expect(selectValue(service)).toBe('import-only'))
     const pkg = within(dialog).getByLabelText('Pacchetto in uso')
     expect(selectValue(pkg)).toBe(packages.martina)
     await pickOption(user, pkg, '')
@@ -246,6 +249,9 @@ describe('SessionEditor', () => {
   })
 
   it('an empty participant row is rejected with the Swift message', async () => {
+    mutateDb((db) => {
+      db.clients.find((c) => c.id === clients.lorenzo)!.preferredPaymentMethod = 'CARD'
+    })
     const requests = captureRequests()
     const { user, dialog } = await openNew()
     await pickClient(
@@ -253,6 +259,9 @@ describe('SessionEditor', () => {
       await within(dialog).findByRole('combobox', { name: 'Cliente' }),
       'lorenzo',
       /Lorenzo Ricci/,
+    )
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText('Modalità di pagamento')).toHaveTextContent('Carta'),
     )
     await waitFor(() => {
       expect(selectValue(within(dialog).getByLabelText('Servizio'))).toBe(services.personal)

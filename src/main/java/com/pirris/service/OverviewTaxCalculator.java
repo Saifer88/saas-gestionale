@@ -6,6 +6,7 @@ import java.math.RoundingMode;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.pirris.dto.overview.OverviewDto;
+import com.pirris.model.enums.PaymentMethod;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -62,12 +63,21 @@ public class OverviewTaxCalculator {
 
     /** "Carta": white minus the card fee. */
     public long card(long gross) {
-        return gross <= 0 ? 0 : whiteNet(gross) - fee(gross, cardFeeBps, cardFeeFixedCents);
+        return gross <= 0 ? 0 : whiteNet(gross) - receiptFee(gross, PaymentMethod.CARD);
     }
 
     /** "Stripe": white minus the Stripe fee. */
     public long stripe(long gross) {
-        return gross <= 0 ? 0 : whiteNet(gross) - fee(gross, stripeFeeBps, stripeFeeFixedCents);
+        return gross <= 0 ? 0 : whiteNet(gross) - receiptFee(gross, PaymentMethod.STRIPE);
+    }
+
+    long receiptFee(long gross, PaymentMethod method) {
+        if (gross <= 0) return 0;
+        return switch (method) {
+            case CARD -> fee(gross, cardFeeBps, cardFeeFixedCents);
+            case STRIPE -> fee(gross, stripeFeeBps, stripeFeeFixedCents);
+            default -> 0;
+        };
     }
 
     /** {@code round(gross × bps) + fixed}. */

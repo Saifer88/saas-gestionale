@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.pirris.model.TrainingSessionModel;
@@ -31,6 +32,14 @@ public class TrainingSessionRepository extends TenantRepository<TrainingSessionM
         return queryForTenant("status <> :cancelled and startDate >= :start and startDate < :end",
                 Sort.by("startDate"),
                 Map.of("cancelled", SessionStatus.CANCELLED, "start", start, "end", end)).list();
+    }
+
+    /** Earliest matching start without loading the entire lesson day. */
+    public Optional<LocalDateTime> firstStartBetween(Collection<SessionStatus> statuses,
+            LocalDateTime from, LocalDateTime to) {
+        return queryForTenant("status in :statuses and startDate >= :from and startDate < :to",
+                Sort.by("startDate"), Map.of("statuses", statuses, "from", from, "to", to))
+                .firstResultOptional().map(s -> s.startDate);
     }
 
     /** Sessions with the given status starting in {@code [from, to)}, by start time. */

@@ -88,7 +88,7 @@ test.describe('panoramica', () => {
       expect(unpaid.y).toBeLessThan(income.y)
       expect(income.y).toBeLessThan(expenses.y)
       expect(expenses.y).toBeLessThan(net.y)
-      expect(Math.abs(unpaid.x - income.x)).toBeLessThanOrEqual(1)
+      expect((await box(page, 'overview-period')).y).toBeLessThan(unpaid.y)
       await expect(page.getByTestId('conversions-toggle')).toHaveAttribute('aria-expanded', 'false')
     } else {
       // 12-column grid: Incassi | Spese side by side, "Da incassare" in the right column.
@@ -221,10 +221,21 @@ test.describe('panoramica', () => {
     ).toHaveCount(0)
   })
 
-  test('shortcut opens the appointment editor', async ({ page }) => {
+  test('monthly comparison respects privacy and creation shortcuts are absent', async ({
+    page,
+  }) => {
     await login(page)
-    await page.getByRole('link', { name: 'Nuovo appuntamento', exact: true }).click()
-    await expect(page).toHaveURL(/\/agenda\?appuntamento=new$/)
-    await expect(page.getByRole('dialog', { name: 'Nuovo appuntamento' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Pacchetti attivi' })).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: /^Nuovo (appuntamento|cliente|pacchetto)$/ }),
+    ).toHaveCount(0)
+    const bars = page
+      .getByRole('figure')
+      .filter({ hasText: 'Il mese in cifre' })
+      .locator('[style*="width"]')
+    await setHidden(page, false)
+    await expect(bars).toHaveCount(4)
+    await setHidden(page, true)
+    await expect(bars).toHaveCount(0)
   })
 })

@@ -7,6 +7,7 @@ import {
   updateExpense,
 } from '@/api/expenses'
 import type { Expense, ExpenseDraft, Uuid } from '@/api/types'
+import { overviewKeys } from '@/api/overview'
 
 /** All expenses (no range): totals and sections are derived client-side. */
 const listKey = expenseKeys.list()
@@ -38,7 +39,10 @@ export function useSaveExpense() {
     mutationFn: ({ id, draft }: { id: Uuid | null; draft: ExpenseDraft }) =>
       id ? updateExpense(id, draft) : createExpense(draft),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: expenseKeys.lists() })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: expenseKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: overviewKeys.all }),
+      ])
     },
   })
 }
@@ -63,7 +67,10 @@ export function useDeleteExpense() {
       if (context?.previous) queryClient.setQueryData(listKey, context.previous)
     },
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: expenseKeys.lists() })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: expenseKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: overviewKeys.all }),
+      ])
     },
   })
 }

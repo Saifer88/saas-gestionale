@@ -71,8 +71,11 @@ Due tipi, attivabili singolarmente per account (Impostazioni → Notifiche,
 - **Inizio lezione** (`lessonStart`): per le sessioni PLANNED, `minutesBefore` ∈
   {0, 5, 15, 30, 60} minuti prima (default 15); inviata ancora fino a 5 minuti dopo
   l'inizio se il job era fermo, mai dopo.
-- **Riepilogo giornata** (`dailySummary`): all'ora scelta (default 07:30, entro 3 ore,
-  una volta al giorno) nel fuso dello studio: numero di appuntamenti del giorno (PLANNED,
+- **Riepilogo giornata** (`dailySummary`): `minutesBefore` ∈ {0, 5, 15, 30, 60}
+  minuti prima della prima lezione del giorno nel fuso dello studio (default 30).
+  Se l'anticipo supera la mezzanotte, la notifica può arrivare la sera precedente.
+  Il job recupera entro 3 ore, al massimo una volta per giornata di lezione.
+  Il riepilogo contiene il numero di appuntamenti del giorno (PLANNED,
   PROVISIONAL, COMPLETED; un gruppo conta 1) e sempre il
   guadagno previsto = Σ prezzi dei partecipanti **senza pacchetto** delle sessioni PLANNED
   o COMPLETED del giorno (pagati o no, bianco/nero ignorato). Giorno senza appuntamenti:
@@ -83,6 +86,9 @@ Il riepilogo ha titolo «Oggi € 70,00 per 3 appuntamenti» e descrizione
 «inizi alle 08:00, finisci alle 13:00», con la fine calcolata includendo la durata delle sessioni.
 Gli incassi compaiono sempre, anche con gli importi nascosti nell'app; il vecchio campo API
 `includeAmount` resta accettato per compatibilità ma non modifica più il testo.
+Le preferenze esistenti passano a 30 minuti di anticipo, senza cambiare attivazioni
+o promemoria lezione. Il campo storico `dailySummary.time` resta leggibile e
+scrivibile dai vecchi client, ma non pianifica l'invio né azzera l'anticipo scelto.
 I cognomi e gli importi possono essere visibili a schermo bloccato.
 Nei payload (`{type,title,body,url,tag}`), `url` è un
 path dell'app (`/agenda?vista=giorno&data=…[&sessione=…]`). Il job
@@ -650,6 +656,15 @@ erDiagram
   singola derivano da `training_session` (completata) + `session_participant`; l'acquisto
   pacchetto da `lesson_package`; le spese da `expense`. Incassi automatici solo in due
   casi (acquisto pacchetto, lezione singola non coperta da pacchetto).
+- **Commissioni di incasso**: per ogni pacchetto pagato o partecipante pagante a una
+  lezione singola completata, su un prezzo positivo Carta costa 1,4% + 0,10 €,
+  Stripe 1,5% + 0,25 € (parte variabile arrotondata al centesimo, metà per eccesso).
+  Il gestionale non registra un timestamp di saldo separato: imputa la spesa alla
+  data di acquisto o di inizio lezione, anche per pagamenti registrati successivamente.
+  La commissione è una spesa attività una tantum, non modificabile, derivata
+  dall’incasso: compare una sola volta in Spese, report e netto, senza ridurre il
+  lordo né alterare il saldo cliente. Le chiavi `expense:fee:package:<id>` e
+  `expense:fee:session:<id>:<cliente>` identificano la stessa origine anche nei backup.
 - **Crediti pacchetto**: residui = `capacity − (partecipanti con quel pacchetto e sessione completata)`.
 - **Servizio del pacchetto**: ogni pacchetto ha un servizio obbligatorio (`service_id`) e paga
   solo sessioni con lo stesso servizio (sessione senza servizio → nessun pacchetto). Un

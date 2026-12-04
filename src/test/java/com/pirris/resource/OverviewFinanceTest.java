@@ -118,6 +118,58 @@ class OverviewFinanceTest {
     }
 
     @Test
+    void packageFeeFollowsPaidStatePriceMethodAndPurchaseMonth() {
+        Api api = Api.newStudio();
+        String pkg = pack(api, api.client("Ada", "Carta"), api.service("Studio"),
+                1250, 3, "2038-03-31T23:59:00", false);
+        String draft = """
+                {"priceCents":%d,"paymentMethod":"%s","paid":%s,"purchasedOn":"%s"}""";
+        String march = "2038-03-31T23:59:00";
+        String april = "2038-04-01T00:00:00";
+        api.req().get("/api/expenses").then().body("size()", is(0));
+        api.json(draft.formatted(1250, "CARD", true, march)).put("/api/packages/{id}", pkg).then().statusCode(200);
+        String id = api.req().get("/api/expenses").then().body("size()", is(1))
+                .body("[0].amountCents", is(28)).extract().path("[0].id");
+        api.json(draft.formatted(3300, "STRIPE", true, april)).put("/api/packages/{id}", pkg).then().statusCode(200);
+        api.req().get("/api/expenses?to=2038-03-31").then().body("size()", is(0));
+        api.req().get("/api/expenses?from=2038-04-01").then().body("size()", is(1))
+                .body("[0].id", is(id)).body("[0].amountCents", is(75));
+        api.json(draft.formatted(3300, "PAYPAL", true, april)).put("/api/packages/{id}", pkg).then().statusCode(200);
+        api.req().get("/api/expenses/{id}", id).then().statusCode(404);
+        api.json(draft.formatted(0, "CARD", true, april)).put("/api/packages/{id}", pkg).then().statusCode(200);
+        api.req().get("/api/expenses").then().body("size()", is(0));
+    }
+
+    @Test
+    void settlingASingleLessonCreatesOneReadOnlyFeeWithoutChangingGrossIncome() {
+        Api api = Api.newStudio();
+        String client = api.client("Ada", "Carta");
+        String service = api.service("Lezione");
+        String sessionId = session(api, service, "2038-03-08T10:00:00", "COMPLETED", 60,
+                row(client, 3300, false, false, null).replace("CASH", "STRIPE"));
+        String day = "/api/expenses?from=2038-03-08&to=2038-03-08";
+        int before = overview(api, "2038-03-10", null).body("expenses.monthCents", is(0))
+                .extract().path("netProfit.month.netCents");
+        String participant = api.req().get("/api/payments/clients/{id}/unpaid", client)
+                .then().statusCode(200).extract().path("[0].participantId");
+        for (int i = 0; i < 2; i++) {
+            api.json("{\"participantIds\":[\"" + participant + "\"]}")
+                    .post("/api/payments/clients/{id}/settle", client).then().statusCode(200);
+        }
+        String fee = api.req().get(day).then().statusCode(200).body("size()", is(1))
+                .body("[0].sourceKey", is("expense:fee:session:" + sessionId + ":" + client))
+                .body("[0].kind", is("ONE_TIME")).body("[0].personal", is(false))
+                .body("[0].amountCents", is(75)).extract().path("[0].id");
+        api.req().get("/api/expenses/{id}", fee).then().statusCode(200);
+        Api.newStudio().req().get("/api/expenses/{id}", fee).then().statusCode(404);
+        api.req().delete("/api/expenses/{id}", fee).then().statusCode(409);
+        overview(api, "2038-03-10", null).body("income.monthCents", is(3300))
+                .body("expenses.monthCents", is(75)).body("netProfit.month.netCents", is(before - 75));
+        api.req().delete("/api/agenda/sessions/{id}", sessionId).then().statusCode(204);
+        api.req().get("/api/expenses/{id}", fee).then().statusCode(404);
+    }
+
+    @Test
     void incomeExpensesNetProfitAndPersonalBalanceOnTheKnownDataset() {
         Api api = Api.newStudio();
         dataset(api);

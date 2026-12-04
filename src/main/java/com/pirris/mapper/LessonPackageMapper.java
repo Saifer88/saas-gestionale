@@ -24,7 +24,7 @@ public interface LessonPackageMapper {
     // ---- entity -> DTO (reads) ----
 
     /** Package with the derived counters computed by {@code PackageService}. */
-    LessonPackageDto toDto(LessonPackageModel lessonPackage, int usedCredits, int remainingCredits);
+    LessonPackageDto toDto(LessonPackageModel lessonPackage, int usedCredits, int remainingCredits, int bookedCredits);
 
     // ---- draft -> entity (writes) ----
 

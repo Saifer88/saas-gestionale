@@ -1,6 +1,7 @@
 package com.pirris.dto.client;
 
 import java.util.UUID;
+import com.pirris.model.enums.PaymentMethod;
 
 /**
  * One row of the Clienti list. A lightweight projection of a client used by the
@@ -22,5 +23,6 @@ public record ClientSummaryDto(
         String phone,
         String email,
         boolean archived,
+        PaymentMethod preferredPaymentMethod,
         long balanceCents) {
 }

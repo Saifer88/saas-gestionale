@@ -1,7 +1,7 @@
-import { AlertTriangle, CalendarPlus, Layers, UserPlus, type LucideIcon } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import type { Overview, Uuid } from '@/api/types'
 import { EmptyState } from '@/components/app/EmptyState'
 import { PageHeader } from '@/components/app/PageHeader'
@@ -13,10 +13,11 @@ import { useLocale } from '@/i18n'
 import { addMonthsLocal, formatLongDay, startOfDayLocal, toLocalDate } from '@/lib/dates'
 import { BestClientsCard } from './BestClientsCard'
 import { ConversionsCard } from './ConversionsCard'
-import { ExpensesCard, IncomeCard, PersonalCard } from './FinanceCards'
+import { ExpensesCard, IncomeCard, MonthlyComparison, PersonalCard } from './FinanceCards'
 import { NetHourlyStat } from './NetHourlyStat'
 import { NetProfitCard } from './NetProfitCard'
 import { PeriodSwitcher } from './PeriodSwitcher'
+import { ActivePackagesCard } from './ActivePackagesCard'
 import { UnpaidCard } from './UnpaidCard'
 import { useNow, useOverview } from './useOverview'
 
@@ -29,14 +30,6 @@ function parseOffset(raw: string | null): number {
   return Number.isInteger(value) && Math.abs(value) <= MAX_OFFSET ? value : 0
 }
 
-/**
- * Panoramica (Swift `OverviewView`): shortcuts, then what the user decides with. Mobile is one
- * column in reading order: the "as of today" group first (Da incassare, the action needed, and
- * Netto paga oraria), then the month stepper with the figures it drives (incassi, spese, utile
- * netto reale, spese personali, migliori clienti) and the conversions calculator last. Desktop
- * (≥1024px): same DOM order; the "today" group is the right column (4/12), the period group the
- * left (8/12), conversions full width. Keyboard order = reading order. `?mese=<offset>`.
- */
 export function OverviewPage() {
   const { t } = useTranslation(['overview', 'common'])
   const locale = useLocale()
@@ -87,6 +80,7 @@ export function OverviewPage() {
     body = (
       <OverviewBody
         data={overview.data}
+        now={now}
         clientName={(id) => clientNames.get(id)}
         offset={offset}
         month={new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1)}
@@ -98,63 +92,15 @@ export function OverviewPage() {
 
   return (
     <>
-      <PageHeader title={t('title')} subtitle={formatLongDay(now, locale)}>
-        <Shortcuts />
-      </PageHeader>
+      <PageHeader title={t('title')} subtitle={formatLongDay(now, locale)} />
       <div className="mx-auto max-w-[1200px] px-4 pb-8 lg:px-8">{body}</div>
     </>
   )
 }
 
-function Shortcuts() {
-  const { t } = useTranslation('overview')
-  const items: { to: string; icon: LucideIcon; label: string; short: string; testId: string }[] = [
-    {
-      to: '/agenda?appuntamento=new',
-      icon: CalendarPlus,
-      label: t('shortcuts.appointmentLabel'),
-      short: t('shortcuts.appointment'),
-      testId: 'shortcut-appointment',
-    },
-    {
-      to: '/clienti?editor=new',
-      icon: UserPlus,
-      label: t('shortcuts.clientLabel'),
-      short: t('shortcuts.client'),
-      testId: 'shortcut-client',
-    },
-    {
-      to: '/pacchetti?pacchetto=new&tipo=lezioni',
-      icon: Layers,
-      label: t('shortcuts.packageLabel'),
-      short: t('shortcuts.package'),
-      testId: 'shortcut-package',
-    },
-  ]
-  return (
-    <nav aria-label={t('shortcuts.label')}>
-      <ul className="grid grid-cols-3 gap-2.5 sm:flex sm:flex-wrap">
-        {items.map(({ to, icon: Icon, label, short, testId }) => (
-          <li key={testId}>
-            <Link
-              to={to}
-              viewTransition
-              aria-label={label}
-              data-testid={testId}
-              className="pressable flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border bg-card px-2 py-2 text-sm font-medium shadow-card transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:min-h-11 sm:flex-row sm:gap-2 sm:px-4"
-            >
-              <Icon className="size-5 text-link" strokeWidth={1.9} aria-hidden="true" />
-              <span aria-hidden="true">{short}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  )
-}
-
 interface BodyProps {
   data: Overview
+  now: Date
   clientName: (id: Uuid) => string | undefined
   offset: number
   month: Date
@@ -163,7 +109,8 @@ interface BodyProps {
   stale: boolean
 }
 
-function OverviewBody({ data, clientName, offset, month, onOffsetChange, stale }: BodyProps) {
+function OverviewBody({ data, now, clientName, offset, month, onOffsetChange, stale }: BodyProps) {
+  const { t } = useTranslation('overview')
   return (
     <div
       aria-busy={stale || undefined}
@@ -171,23 +118,28 @@ function OverviewBody({ data, clientName, offset, month, onOffsetChange, stale }
       className="grid grid-cols-1 gap-5 transition-opacity duration-150 data-[stale]:opacity-60 motion-reduce:transition-none lg:grid-cols-12 lg:items-start"
       data-stale={stale || undefined}
     >
-      {/*
-        DOM order = mobile reading order = tab order. First what is always "as of today" (amounts
-        to collect, net hourly rate), then the month stepper with the figures it drives. Desktop:
-        the "today" group is the right column (the Swift top-right box), the period group the left.
-      */}
-      <div className="min-w-0 space-y-5 lg:col-span-4 lg:col-start-9 lg:row-start-1">
-        <UnpaidCard unpaid={data.unpaidByClient} clientName={clientName} />
-        <NetHourlyStat cents={data.netHourlyCents} />
+      <div className="min-w-0 rounded-2xl border bg-card p-4 shadow-card sm:p-6 lg:col-span-8">
+        <PeriodSwitcher offset={offset} month={month} onChange={onOffsetChange} />
+        <MonthlyComparison
+          income={data.income.monthCents}
+          expenses={data.expenses.monthCents}
+          breakdown={data.netProfit.month}
+        />
       </div>
-      <div className="grid min-w-0 grid-cols-1 gap-5 lg:col-span-8 lg:col-start-1 lg:row-start-1 lg:grid-cols-2">
-        <div className="min-w-0 lg:col-span-2">
-          <PeriodSwitcher offset={offset} month={month} onChange={onOffsetChange} />
-        </div>
+      <aside
+        aria-label={t('current')}
+        className="min-w-0 space-y-5 rounded-2xl bg-muted/50 p-4 lg:col-span-4 lg:row-span-2"
+      >
+        <p className="text-sm font-semibold text-muted-foreground">{t('current')}</p>
+        <UnpaidCard unpaid={data.unpaidByClient} clientName={clientName} />
+        <ActivePackagesCard now={now} clientName={clientName} />
+      </aside>
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:col-span-8 lg:grid-cols-2">
         <IncomeCard income={data.income} />
         <ExpensesCard expenses={data.expenses} />
         <div className="min-w-0 lg:col-span-2">
           <NetProfitCard netProfit={data.netProfit} />
+          <NetHourlyStat cents={data.netHourlyCents} />
         </div>
         <div className="min-w-0 lg:col-span-2">
           <PersonalCard personal={data.personal} />

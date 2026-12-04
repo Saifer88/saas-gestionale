@@ -3,6 +3,7 @@ import { listUnpaidLessons, settleLessons } from '@/api/payments'
 import { toLocalDate } from '@/lib/dates'
 import { getDb, type MockDb } from '@/mocks/db'
 import { buildOverview } from '@/mocks/handlers/overview'
+import { receiptExpenses } from '@/mocks/receiptExpenses'
 import { signIn } from '@/test/utils'
 
 const A = 'client-a'
@@ -77,6 +78,25 @@ function expense(id: string, date: string, amountCents: number, kind: string, pe
 
 describe('buildOverview (hand-computed scenario)', () => {
   const overview = buildOverview(scenario(), new Date(2026, 4, 15))
+
+  it('reconciles one legacy snapshot, charges each paid electronic receipt, and removes stale fees', () => {
+    const db = scenario()
+    const pkg = db.packages[0]!
+    pkg.paymentMethod = 'CARD'
+    db.expenses.push({ ...db.expenses[0]!, id: 'legacy', sourceKey: 'EXPENSE:FEE:PACKAGE:PK1' })
+    const lesson = db.participants[0]!
+    lesson.paymentMethod = 'STRIPE'
+    const fees = () => receiptExpenses(db).filter((e) => e.sourceKey.startsWith('expense:fee:'))
+    expect(fees()).toMatchObject([{ id: 'legacy', amountCents: 430 }])
+    lesson.paid = true
+    expect(fees().map((e) => e.amountCents)).toEqual([430, 100])
+    const after = buildOverview(db, new Date(2026, 4, 15))
+    expect(after.expenses.monthCents).toBe(3530)
+    expect(after.netProfit.month.netCents).toBe(overview.netProfit.month.netCents - 530)
+    pkg.paid = false
+    lesson.paymentMethod = 'TRANSFER'
+    expect(fees()).toEqual([])
+  })
 
   it('includes unpaid packages in receivables without changing potential income or lesson counts', () => {
     const db = scenario()

@@ -122,12 +122,14 @@ class PackageCreditsTest {
                 .body("size()", is(1))
                 .body("[0].id", is(packageId))
                 .body("[0].usedCredits", is(1))
+                .body("[0].bookedCredits", is(1))
                 .body("[0].remainingCredits", is(2));
 
         postSession("2032-01-07T10:00:00", "CANCELLED", withPackage, 201);
         postSession("2032-01-08T10:00:00", "NO_SHOW", withPackage, 201);
         postSession("2032-01-09T10:00:00", "PROVISIONAL", withPackage, 201);
         assertCredits(packageId, 1, 2);
+        given().when().get("/api/packages/{id}", packageId).then().body("bookedCredits", is(2));
     }
 
     @Test

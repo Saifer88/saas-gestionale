@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -87,7 +86,7 @@ class NotificationSchedulerTest {
     /** Account with only lesson-start enabled, lead {@code minutes}. */
     private Identity lessonOnly(UUID studio, int minutes) {
         Identity id = TestTokens.newAccount(studio);
-        PushFixtures.prefs(studio, id.accountId(), true, minutes, false, LocalTime.of(7, 30), true);
+        PushFixtures.prefs(studio, id.accountId(), true, minutes, false, 30, true);
         return id;
     }
 
@@ -194,10 +193,10 @@ class NotificationSchedulerTest {
     void disabledTypesAndMissingSubscriptionSendNothing() {
         UUID studio = TestTokens.newStudio("Europe/Rome");
         Identity off = TestTokens.newAccount(studio);
-        PushFixtures.prefs(studio, off.accountId(), false, 15, false, LocalTime.of(9, 0), true);
+        PushFixtures.prefs(studio, off.accountId(), false, 15, false, 15, true);
         String epOff = PushFixtures.subscribe(studio, off.accountId());
         Identity summaryOnly = TestTokens.newAccount(studio);
-        PushFixtures.prefs(studio, summaryOnly.accountId(), false, 15, true, LocalTime.of(9, 0), true);
+        PushFixtures.prefs(studio, summaryOnly.accountId(), false, 15, true, 15, true);
         String epSummary = PushFixtures.subscribe(studio, summaryOnly.accountId());
         Identity noSub = TestTokens.newAccount(studio); // defaults: both enabled, no device
 
@@ -233,18 +232,17 @@ class NotificationSchedulerTest {
 
     // ----------------------------------------------------------- daily summary
 
-    /** Account with only the daily summary at {@code time}. */
-    private Identity summaryOnly(UUID studio, LocalTime time, boolean includeAmount) {
+    private Identity summaryOnly(UUID studio, int lead, boolean includeAmount) {
         Identity id = TestTokens.newAccount(studio);
-        PushFixtures.prefs(studio, id.accountId(), false, 15, true, time, includeAmount);
+        PushFixtures.prefs(studio, id.accountId(), false, 15, true, lead, includeAmount);
         return id;
     }
 
     @Test
     void summaryAmountsAndCounts() {
         UUID studio = TestTokens.newStudio("Europe/Rome");
-        Identity acc = summaryOnly(studio, LocalTime.of(7, 30), true);
-        Identity noAmount = summaryOnly(studio, LocalTime.of(7, 30), false);
+        Identity acc = summaryOnly(studio, 30, true);
+        Identity noAmount = summaryOnly(studio, 15, false);
         String ep = PushFixtures.subscribe(studio, acc.accountId());
         String epNoAmount = PushFixtures.subscribe(studio, noAmount.accountId());
         String secret = "Zebedeo" + UUID.randomUUID().toString().substring(0, 8);
@@ -259,7 +257,7 @@ class NotificationSchedulerTest {
         PushFixtures.participant(studio, completed, client, 2000, null);
         UUID provisional = PushFixtures.session(studio, day.atTime(12, 0), SessionStatus.PROVISIONAL);
         PushFixtures.participant(studio, provisional, client, 4000, null); // counted, no amount
-        UUID cancelled = PushFixtures.session(studio, day.atTime(15, 0), SessionStatus.CANCELLED);
+        UUID cancelled = PushFixtures.session(studio, day.atTime(7, 0), SessionStatus.CANCELLED);
         PushFixtures.participant(studio, cancelled, client, 9000, null); // excluded
         UUID tomorrow = PushFixtures.session(studio, day.plusDays(1).atTime(9, 0), SessionStatus.PLANNED);
         PushFixtures.participant(studio, tomorrow, client, 7000, null); // other day
@@ -268,6 +266,8 @@ class NotificationSchedulerTest {
         assertTrue(of(ep).isEmpty());
         scheduler.runOnce(at(day.atTime(7, 30), ROME));
         scheduler.runOnce(at(day.atTime(7, 31), ROME));
+        assertTrue(of(epNoAmount).isEmpty(), "each account has its own lead");
+        scheduler.runOnce(at(day.atTime(7, 45), ROME));
 
         assertEquals(1, of(ep).size());
         JsonNode p = of(ep).get(0);
@@ -293,14 +293,14 @@ class NotificationSchedulerTest {
     @Test
     void summaryRespectsDstDayInRome() {
         UUID studio = TestTokens.newStudio("Europe/Rome");
-        Identity acc = summaryOnly(studio, LocalTime.of(7, 30), true);
+        Identity acc = summaryOnly(studio, 30, true);
         String ep = PushFixtures.subscribe(studio, acc.accountId());
         LocalDate dst = LocalDate.of(2031, 3, 30); // clocks go forward at 02:00 local
-        PushFixtures.session(studio, dst.atTime(10, 0), SessionStatus.PLANNED);
-        // 07:30 CEST = 05:30 UTC on this day (06:30 UTC the day before)
-        scheduler.runOnce(Instant.parse("2031-03-30T05:29:00Z"));
+        PushFixtures.session(studio, dst.atTime(3, 15), SessionStatus.PLANNED);
+        // 30 elapsed minutes before 03:15 CEST is 01:45 CET.
+        scheduler.runOnce(Instant.parse("2031-03-30T00:44:00Z"));
         assertTrue(of(ep).isEmpty());
-        scheduler.runOnce(Instant.parse("2031-03-30T05:30:00Z"));
+        scheduler.runOnce(Instant.parse("2031-03-30T00:45:00Z"));
         assertEquals(1, of(ep).size());
         assertEquals("/agenda?vista=giorno&data=2031-03-30", of(ep).get(0).get("url").asText());
     }
@@ -308,14 +308,14 @@ class NotificationSchedulerTest {
     @Test
     void summaryUsesLatestEndIncludingDurationNotLatestStart() {
         UUID studio = TestTokens.newStudio("Europe/Rome");
-        Identity acc = summaryOnly(studio, LocalTime.of(7, 30), true);
+        Identity acc = summaryOnly(studio, 30, true);
         String ep = PushFixtures.subscribe(studio, acc.accountId());
         LocalDate day = LocalDate.of(2031, 3, 5);
         PushFixtures.session(studio, day.atTime(9, 0), SessionStatus.PLANNED, 360);
         PushFixtures.session(studio, day.atTime(12, 0), SessionStatus.PLANNED, 60);
         PushFixtures.session(studio, day.atTime(18, 0), SessionStatus.CANCELLED, 60);
 
-        scheduler.runOnce(at(day.atTime(7, 30), ROME));
+        scheduler.runOnce(at(day.atTime(8, 30), ROME));
 
         assertEquals("Oggi € 0,00 per 2 appuntamenti", of(ep).get(0).get("title").asText());
         assertEquals("inizi alle 09:00, finisci alle 15:00", of(ep).get(0).get("body").asText());
@@ -324,7 +324,7 @@ class NotificationSchedulerTest {
     @Test
     void summaryUsesStudioLocalDayInNewYork() {
         UUID studio = TestTokens.newStudio("America/New_York");
-        Identity acc = summaryOnly(studio, LocalTime.of(21, 0), true);
+        Identity acc = summaryOnly(studio, 30, true);
         String ep = PushFixtures.subscribe(studio, acc.accountId());
         LocalDate day = LocalDate.of(2031, 1, 15);
         UUID client = PushFixtures.client(studio, "N", "Y");
@@ -333,34 +333,40 @@ class NotificationSchedulerTest {
         UUID nextDay = PushFixtures.session(studio, day.plusDays(1).atTime(0, 0), SessionStatus.PLANNED);
         PushFixtures.participant(studio, nextDay, client, 99900, null);
 
-        // 21:00 EST on the 15th = 02:00 UTC on the 16th
-        scheduler.runOnce(Instant.parse("2031-01-16T02:00:00Z"));
+        // 23:00 EST on the 15th = 04:00 UTC on the 16th
+        scheduler.runOnce(Instant.parse("2031-01-16T04:00:00Z"));
         assertEquals(1, of(ep).size());
         JsonNode p = of(ep).get(0);
         assertEquals("/agenda?vista=giorno&data=2031-01-15", p.get("url").asText());
         assertEquals("Oggi € 15,00 per 1 appuntamento", p.get("title").asText());
         assertEquals("inizi alle 23:30, finisci alle 00:30", p.get("body").asText());
+        scheduler.runOnce(Instant.parse("2031-01-16T04:30:00Z"));
+        scheduler.runOnce(Instant.parse("2031-01-16T05:00:00Z"));
+        assertEquals(2, of(ep).size());
+        assertEquals("/agenda?vista=giorno&data=2031-01-16", of(ep).get(1).get("url").asText());
     }
 
     @Test
     void summaryNotSentAfterWindowOrOnZeroLessonDay() {
         UUID studio = TestTokens.newStudio("Europe/Rome");
-        Identity acc = summaryOnly(studio, LocalTime.of(7, 0), true);
+        Identity acc = summaryOnly(studio, 60, true);
         String ep = PushFixtures.subscribe(studio, acc.accountId());
         LocalDate empty = LocalDate.of(2031, 4, 1);
         PushFixtures.session(studio, empty.atTime(9, 0), SessionStatus.CANCELLED);
 
         scheduler.runOnce(at(empty.atTime(7, 0), ROME));
         assertTrue(of(ep).isEmpty(), "zero lessons: nothing sent");
-        assertEquals(1, PushFixtures.logCount(acc.accountId()), "evaluated day is logged");
+        assertEquals(0, PushFixtures.logCount(acc.accountId()), "no claim without a first lesson");
         PushFixtures.session(studio, empty.atTime(11, 0), SessionStatus.PLANNED);
         scheduler.runOnce(at(empty.atTime(8, 0), ROME));
-        assertTrue(of(ep).isEmpty(), "a lesson added later does not trigger a stale summary");
+        assertTrue(of(ep).isEmpty(), "new first lesson not yet due");
+        scheduler.runOnce(at(empty.atTime(10, 0), ROME));
+        assertEquals(1, of(ep).size());
 
         LocalDate next = LocalDate.of(2031, 4, 2);
         PushFixtures.session(studio, next.atTime(12, 0), SessionStatus.PLANNED);
-        scheduler.runOnce(at(next.atTime(10, 0), ROME));
-        assertTrue(of(ep).isEmpty(), "3 h window is over");
+        scheduler.runOnce(at(next.atTime(14, 0), ROME));
+        assertEquals(1, of(ep).size(), "3 h window is over");
     }
 
     // ---------------------------------------------------------------- delivery

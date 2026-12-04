@@ -310,6 +310,9 @@
           "lastAppointmentServiceId" : {
             "$ref" : "#/components/schemas/UUID"
           },
+          "preferredPaymentMethod" : {
+            "$ref" : "#/components/schemas/PaymentMethod"
+          },
           "preferredPackageId" : {
             "$ref" : "#/components/schemas/UUID"
           },
@@ -418,6 +421,9 @@
       "ClientSummaryDto" : {
         "type" : "object",
         "properties" : {
+          "preferredPaymentMethod" : {
+            "$ref" : "#/components/schemas/PaymentMethod"
+          },
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
@@ -720,15 +726,23 @@
           "enabled" : {
             "type" : "boolean"
           },
+          "minutesBefore" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Minutes before the first lesson (0, 5, 15, 30 or 60; default 30).",
+            "maximum" : 60,
+            "minimum" : 0
+          },
           "time" : {
             "type" : "string",
+            "description" : "Legacy HH:mm preference; does not schedule delivery.",
+            "deprecated" : true,
             "pattern" : "^([01]\\d|2[0-3]):[0-5]\\d$"
           },
           "includeAmount" : {
             "type" : "boolean"
           }
-        },
-        "required" : [ "time" ]
+        }
       },
       "Entry" : {
         "type" : "object",
@@ -1037,6 +1051,10 @@
             "format" : "int32"
           },
           "remainingCredits" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bookedCredits" : {
             "type" : "integer",
             "format" : "int32"
           }

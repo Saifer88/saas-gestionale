@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import {
+  DEFAULT_PAYMENT_METHOD,
   isPaymentMethod,
   PAYMENT_METHODS,
   paymentMethodLabel,
@@ -218,10 +219,14 @@ export function PackageEditor({ clientId: fixedClientId, onSaved }: PackageEdito
   } else {
     const activeClients = clients.data.filter((client) => !client.archived)
     const activeClientIds = new Set(activeClients.map((client) => client.id))
+    const preferredMethod = (id: Uuid | null) =>
+      activeClients.find((client) => client.id === id)?.preferredPaymentMethod ??
+      DEFAULT_PAYMENT_METHOD
     const initial = existing
       ? packageToValues(existing)
       : initialPackageValues({
           kind: kindParam,
+          paymentMethod: preferredMethod(prefillClient ?? null),
           // Swift `onAppear`: a prefilled client must be active.
           clientId: prefillClient && activeClientIds.has(prefillClient) ? prefillClient : null,
         })
@@ -234,6 +239,7 @@ export function PackageEditor({ clientId: fixedClientId, onSaved }: PackageEdito
         clientName={client ? fullName(client) : t('row.unknownClient')}
         services={services.data}
         activeClientIds={activeClientIds}
+        preferredMethod={preferredMethod}
         clientLocked={!existing && !!fixedClientId && activeClientIds.has(fixedClientId)}
         submitError={submitError}
         deleting={remove.isPending}
@@ -323,6 +329,7 @@ interface PackageEditorFormProps {
   clientName: string
   services: TrainingService[]
   activeClientIds: ReadonlySet<Uuid>
+  preferredMethod: (id: Uuid | null) => PaymentMethod
   /** New package for a fixed client: the picker shows the client without "Cambia". */
   clientLocked: boolean
   submitError: SubmitError | null
@@ -357,6 +364,7 @@ function PackageEditorForm({
   clientName,
   services,
   activeClientIds,
+  preferredMethod,
   clientLocked,
   submitError,
   deleting,
@@ -528,7 +536,10 @@ function PackageEditorForm({
                 invalid={!!errors.clientId}
                 aria-describedby={describedBy('clientId')}
                 onChange={(clientId) => {
-                  change({ ...values, clientId }, 'clientId')
+                  change(
+                    withPaymentMethod({ ...values, clientId }, preferredMethod(clientId)),
+                    'clientId',
+                  )
                 }}
               />
             </Field>

@@ -65,8 +65,14 @@ export function isTimeDuration(value: unknown): value is TimeDuration {
 export function initialPackageValues({
   kind = 'LESSONS',
   clientId = null,
+  paymentMethod = DEFAULT_PAYMENT_METHOD,
   now = new Date(),
-}: { kind?: PackageKind; clientId?: Uuid | null; now?: Date } = {}): PackageFormValues {
+}: {
+  kind?: PackageKind
+  clientId?: Uuid | null
+  paymentMethod?: PaymentMethod
+  now?: Date
+} = {}): PackageFormValues {
   const today = todayLocalDate(now)
   return {
     clientId,
@@ -78,8 +84,8 @@ export function initialPackageValues({
     durationMonths: 1,
     price: '',
     paid: false,
-    paymentMethod: DEFAULT_PAYMENT_METHOD,
-    black: defaultsToBlack(DEFAULT_PAYMENT_METHOD),
+    paymentMethod,
+    black: defaultsToBlack(paymentMethod),
     accountingTouched: false,
     purchaseDay: today,
     notes: '',

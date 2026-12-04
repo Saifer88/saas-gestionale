@@ -72,24 +72,25 @@ public class SessionParticipantRepository extends TenantRepository<SessionPartic
     }
 
     /**
-     * Participants using one of the given packages whose session is completed,
+     * Participants using one of the given packages whose session has a matching status,
      * optionally excluding one session ({@code excludeSessionId} nullable).
      * Empty when no package id is given.
      */
-    public List<SessionParticipantModel> listCompletedByPackages(Collection<UUID> packageIds,
+    public List<SessionParticipantModel> listByPackagesAndStatuses(Collection<UUID> packageIds, Collection<SessionStatus> statuses,
             UUID excludeSessionId) {
         if (packageIds == null || packageIds.isEmpty()) {
             return List.of();
         }
         Map<String, Object> params = new HashMap<>();
         params.put("pids", packageIds);
-        params.put("completed", SessionStatus.COMPLETED);
+        params.put("statuses", statuses);
         String extra = "";
         if (excludeSessionId != null) {
             extra = " and s.id <> :exclude";
             params.put("exclude", excludeSessionId);
         }
-        return queryForTenant("packageId in :pids and " + COMPLETED_SESSION.formatted(extra), null, params)
+        return queryForTenant("packageId in :pids and sessionId in (select s.id from TrainingSessionModel s"
+                + " where s.studioId = :sid and s.status in :statuses" + extra + ")", null, params)
                 .list();
     }
 

@@ -9,4 +9,5 @@
     <include file="db.changelog-master.xml" relativeToChangelogFile="true"/>
 
     <!-- Append explicit includes here, in order: migrations/0001-description.xml, ... -->
+    <include file="migrations/0001-client-payment-method.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

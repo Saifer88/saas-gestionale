@@ -27,7 +27,6 @@ import {
   updateServiceRate,
 } from '@/api/services'
 import type { ExpenseDraft } from '@/api/types'
-import { getDb } from '@/mocks/db'
 import { seedIds } from '@/mocks/seed'
 import { signIn } from '@/test/utils'
 
@@ -134,7 +133,7 @@ describe('expense handlers', () => {
 
   it('lists newest first and filters by inclusive from/to days', async () => {
     const all = await listExpenses()
-    expect(all.length).toBe(16)
+    expect(all.length).toBe(17)
     const dates = all.map((e) => e.date)
     expect([...dates].sort().reverse()).toEqual(dates)
 
@@ -185,9 +184,15 @@ describe('expense handlers', () => {
     expect(error.status).toBe(400)
   })
 
-  it('refuses to delete automatic fees', async () => {
-    const fee = getDb().expenses.find((e) => e.sourceKey.startsWith('expense:fee:'))!
+  it('projects a paid €400 card package as a read-only €5.70 fee; rejects forged sources', async () => {
+    const fee = (await listExpenses()).find((e) => e.amountCents === 570)!
+    expect(await getExpense(fee.id)).toEqual(fee)
+    expect(fee).toMatchObject({ kind: 'ONE_TIME', personal: false })
+    await expect(updateExpense(fee.id, expenseDraft())).rejects.toMatchObject({ status: 409 })
     await expect(deleteExpense(fee.id)).rejects.toMatchObject({ status: 409 })
+    await expect(
+      createExpense(expenseDraft({ sourceKey: fee.sourceKey.toUpperCase() })),
+    ).rejects.toMatchObject({ status: 400 })
   })
 })
 

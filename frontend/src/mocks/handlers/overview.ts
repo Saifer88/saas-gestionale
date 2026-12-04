@@ -12,6 +12,7 @@ import { transactionFee, whiteSteps } from '@/features/overview/domain/conversio
 import { parseLocalDate, startOfDayLocal, startOfWeekMonday, toLocalDate } from '@/lib/dates'
 import { getDb, type MockDb } from '../db'
 import { wall } from '../derive'
+import { feeParams, receiptExpenses } from '../receiptExpenses'
 import { API, apiError, latency, requireAuth } from './utils'
 
 /** `gestionale.overview.tax.*` defaults (basis points / cents). */
@@ -20,10 +21,7 @@ export const MOCK_TAX_PARAMS: ConversionParams = {
   coefficientBps: 7800,
   inpsRateBps: 2607,
   taxRateBps: 500,
-  cardFeeBps: 140,
-  cardFeeFixedCents: 10,
-  stripeFeeBps: 150,
-  stripeFeeFixedCents: 25,
+  ...feeParams,
 }
 
 const CONVERSION_GROSS = [60_000, 45_000, 6_000, 4_000]
@@ -250,7 +248,7 @@ export function buildOverview(db: MockDb, reference: Date, anchor: Date = refere
   const yearEnd = at(day.getFullYear() + 1, 0)
 
   const items = incomes(db)
-  const expenses = db.expenses
+  const expenses = receiptExpenses(db)
   const expenseCounters = {
     weekCents: expenseTotal(expenses, weekStart, weekEnd, false),
     monthCents: expenseTotal(expenses, monthStart, monthEnd, false),

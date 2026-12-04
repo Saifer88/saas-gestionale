@@ -101,6 +101,9 @@ public class LessonPackageService {
         lessonPackage.serviceId = service.id;
         lessonPackage.purchasedOn = draft.purchasedOn() != null ? draft.purchasedOn() : LocalDateTime.now();
         packages.persistForTenant(lessonPackage);
+        if (draft.paymentMethod() != null) {
+            client.preferredPaymentMethod = draft.paymentMethod();
+        }
         return packageService.toDto(lessonPackage);
     }
 

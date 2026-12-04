@@ -19,7 +19,7 @@ import jakarta.ws.rs.core.Response;
 @ApplicationScoped
 public class NotificationPreferenceService {
 
-    /** Allowed lead times of the lesson-start notification, in minutes. */
+    /** Allowed lead times for either notification, in minutes. */
     public static final Set<Integer> LEAD_TIMES = Set.of(0, 5, 15, 30, 60);
 
     @Inject
@@ -43,6 +43,11 @@ public class NotificationPreferenceService {
         if (!LEAD_TIMES.contains(dto.lessonStart().minutesBefore())) {
             throw new BusinessRuleException(Response.Status.BAD_REQUEST,
                     "lessonStart.minutesBefore must be one of 0, 5, 15, 30, 60");
+        }
+        Integer lead = dto.dailySummary().minutesBefore();
+        if (lead == null ? dto.dailySummary().time() == null : !LEAD_TIMES.contains(lead)) {
+            throw new BusinessRuleException(Response.Status.BAD_REQUEST,
+                    "dailySummary.minutesBefore must be one of 0, 5, 15, 30, 60");
         }
         UUID accountId = tenant.accountId();
         NotificationPreferenceModel row = preferences.findByAccount(accountId).orElse(null);

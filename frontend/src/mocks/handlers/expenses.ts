@@ -2,6 +2,8 @@ import { http, HttpResponse } from 'msw'
 import type { Expense, ExpenseDraft, ExpenseKind } from '@/api/types'
 import { parseLocalDateTime } from '@/lib/dates'
 import { getDb, mutateDb } from '../db'
+import { isAutomaticFee } from '@/features/expenses/domain/fees'
+import { receiptExpenses } from '../receiptExpenses'
 import {
   API,
   apiError,
@@ -55,9 +57,10 @@ function toExpense(id: string, draft: Partial<ExpenseDraft>): Expense {
   }
 }
 
-export function isAutomaticFee(sourceKey: string): boolean {
-  return sourceKey.toLowerCase().startsWith('expense:fee:')
-}
+const reserved = () =>
+  apiError(400, 'Bad Request', 'sourceKey riservata alle commissioni automatiche.')
+const readOnly = () =>
+  apiError(409, 'Conflict', 'Le commissioni automatiche non sono modificabili.')
 
 const newestFirst = (a: Expense, b: Expense) => b.date.localeCompare(a.date)
 
@@ -69,8 +72,8 @@ export const expenseHandlers = [
     const params = new URL(request.url).searchParams
     const from = params.get('from')
     const to = params.get('to')
-    const list = getDb()
-      .expenses.filter((expense) => {
+    const list = receiptExpenses(getDb())
+      .filter((expense) => {
         const day = expense.date.slice(0, 10)
         return (!from || day >= from) && (!to || day <= to)
       })
@@ -82,7 +85,7 @@ export const expenseHandlers = [
     await latency()
     const unauthorized = requireAuth(request)
     if (unauthorized) return unauthorized
-    const expense = getDb().expenses.find((e) => e.id === params.id)
+    const expense = receiptExpenses(getDb()).find((e) => e.id === params.id)
     return expense ? HttpResponse.json(expense) : notFound(NOT_FOUND)
   }),
 
@@ -93,6 +96,7 @@ export const expenseHandlers = [
     const draft = await jsonBody<ExpenseDraft>(request)
     const invalid = validate('create.draft', draft)
     if (invalid) return invalid
+    if (isAutomaticFee({ sourceKey: draft.sourceKey ?? '' })) return reserved()
     const expense = toExpense(uuid(), draft)
     mutateDb((db) => db.expenses.push(expense))
     return HttpResponse.json(expense, { status: 201 })
@@ -106,6 +110,10 @@ export const expenseHandlers = [
     const invalid = validate('update.draft', draft)
     if (invalid) return invalid
     const db = getDb()
+    const visible = receiptExpenses(db).find((e) => e.id === params.id)
+    if (!visible) return notFound(NOT_FOUND)
+    if (isAutomaticFee(visible)) return readOnly()
+    if (isAutomaticFee({ sourceKey: draft.sourceKey ?? '' })) return reserved()
     const index = db.expenses.findIndex((e) => e.id === params.id)
     if (index < 0) return notFound(NOT_FOUND)
     const updated = toExpense(String(params.id), draft)
@@ -119,12 +127,10 @@ export const expenseHandlers = [
     await latency()
     const unauthorized = requireAuth(request)
     if (unauthorized) return unauthorized
-    const expense = getDb().expenses.find((e) => e.id === params.id)
+    const expense = receiptExpenses(getDb()).find((e) => e.id === params.id)
     if (!expense) return notFound(NOT_FOUND)
     // Automatic fees are read-only (Swift `deleteExpense`).
-    if (isAutomaticFee(expense.sourceKey)) {
-      return apiError(409, 'Conflict', 'Le commissioni automatiche non possono essere eliminate.')
-    }
+    if (isAutomaticFee(expense)) return readOnly()
     mutateDb((db) => {
       db.expenses = db.expenses.filter((e) => e.id !== expense.id)
     })

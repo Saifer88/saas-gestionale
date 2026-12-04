@@ -197,6 +197,11 @@ public class AgendaService {
             return;
         }
         SessionParticipantDraftDto first = draft.participants().get(0);
+        for (var payer : draft.participants()) {
+            if (payer.packageId() == null && payer.paymentMethod() != null) {
+                requireClient(payer.clientId()).preferredPaymentMethod = payer.paymentMethod();
+            }
+        }
         ClientModel client = requireClient(first.clientId());
         client.lastAppointmentServiceId = session.serviceId;
         client.preferredPackageId = first.packageId();

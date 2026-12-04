@@ -27,7 +27,7 @@ public interface NotificationMapper {
 
     default NotificationPreferencesDto.DailySummary toDailySummary(NotificationPreferenceModel model) {
         return new NotificationPreferencesDto.DailySummary(model.dailySummaryEnabled,
-                model.dailySummaryTime.format(HH_MM), model.dailySummaryIncludeAmount);
+                model.dailySummaryMinutesBefore, model.dailySummaryTime.format(HH_MM), model.dailySummaryIncludeAmount);
     }
 
     /** Applies the DTO onto the (new or existing) row. */
@@ -35,7 +35,12 @@ public interface NotificationMapper {
         model.lessonStartEnabled = dto.lessonStart().enabled();
         model.lessonStartMinutesBefore = dto.lessonStart().minutesBefore();
         model.dailySummaryEnabled = dto.dailySummary().enabled();
-        model.dailySummaryTime = LocalTime.parse(dto.dailySummary().time(), HH_MM);
+        if (dto.dailySummary().minutesBefore() != null) {
+            model.dailySummaryMinutesBefore = dto.dailySummary().minutesBefore();
+        }
+        if (dto.dailySummary().time() != null) {
+            model.dailySummaryTime = LocalTime.parse(dto.dailySummary().time(), HH_MM);
+        }
         model.dailySummaryIncludeAmount = dto.dailySummary().includeAmount();
     }
 }

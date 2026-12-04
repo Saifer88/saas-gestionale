@@ -10,14 +10,15 @@ import jakarta.validation.constraints.NotNull;
 
 /**
  * Notification settings of one account (table {@code notification_preference}).
- * No row means the defaults (lesson start 15 minutes before, daily summary at
- * 07:30 with the amount).
+ * No row means the defaults: 15 minutes before each lesson, and 30 minutes
+ * before the first lesson for the daily summary.
  */
 @Entity
 @Table(name = "notification_preference")
 public class NotificationPreferenceModel extends TenantModel {
 
     public static final int DEFAULT_MINUTES_BEFORE = 15;
+    public static final int DEFAULT_SUMMARY_MINUTES_BEFORE = 30;
     public static final LocalTime DEFAULT_SUMMARY_TIME = LocalTime.of(7, 30);
 
     @NotNull
@@ -33,7 +34,10 @@ public class NotificationPreferenceModel extends TenantModel {
     @Column(name = "daily_summary_enabled", nullable = false)
     public boolean dailySummaryEnabled = true;
 
-    /** Local time of the studio at which the daily summary is due. */
+    @Column(name = "daily_summary_minutes_before", nullable = false)
+    public int dailySummaryMinutesBefore = DEFAULT_SUMMARY_MINUTES_BEFORE;
+
+    /** Retained for older preference clients; never used by the scheduler. */
     @NotNull
     @Column(name = "daily_summary_time", nullable = false)
     public LocalTime dailySummaryTime = DEFAULT_SUMMARY_TIME;

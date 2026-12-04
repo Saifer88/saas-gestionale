@@ -50,7 +50,11 @@ interface LegacyFlag {
 }
 
 /** A package without the derived counters. */
-export type MockPackage = Omit<LessonPackage, 'usedCredits' | 'remainingCredits'> & LegacyFlag
+export type MockPackage = Omit<
+  LessonPackage,
+  'usedCredits' | 'remainingCredits' | 'bookedCredits'
+> &
+  LegacyFlag
 
 /** A session without its participants (stored in `participants`). */
 export type MockSession = Omit<SessionDetail, 'participants'> & LegacyFlag

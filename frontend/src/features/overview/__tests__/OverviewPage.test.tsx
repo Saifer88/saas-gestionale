@@ -7,6 +7,7 @@ import { server } from '@/mocks/node'
 import { buildOverview } from '@/mocks/handlers/overview'
 import { getDb, mutateDb } from '@/mocks/db'
 import { seedIds } from '@/mocks/seed'
+import { addDays, toLocalDate } from '@/lib/dates'
 import { PRIVACY_STORAGE_KEY } from '@/privacy/privacy'
 import { renderRoutes, signIn } from '@/test/utils'
 
@@ -118,7 +119,7 @@ describe('OverviewPage', () => {
       'Spese',
       'Utile netto reale',
       'Spese personali',
-      'Netto paga oraria',
+      'Netto paga oraria · tutto lo storico',
       'Migliori clienti',
       'Conversioni',
       'Da incassare',
@@ -331,7 +332,7 @@ describe('OverviewPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('only fetches service names on opening settlement, without course or package lookups', async () => {
+  it('loads renewal packages once and only fetches service names on opening settlement', async () => {
     const user = userEvent.setup()
     const paths: string[] = []
     const record = ({ request }: { request: Request }) => {
@@ -343,10 +344,10 @@ describe('OverviewPage', () => {
       renderOverview()
       const action = (await screen.findAllByTestId('overview-settle'))[0]!
       await waitFor(() => expect(action).not.toHaveAccessibleName(/Cliente non disponibile/i))
-      expect(paths).toEqual([])
+      expect(paths).toEqual(['/api/packages'])
       await user.click(action)
       expect((await screen.findAllByTestId('settle-lesson')).length).toBeGreaterThan(0)
-      await waitFor(() => expect(paths).toEqual(['/api/services']))
+      await waitFor(() => expect(paths).toEqual(['/api/packages', '/api/services']))
     } finally {
       server.events.removeListener('request:start', record)
     }
@@ -427,20 +428,75 @@ describe('OverviewPage', () => {
     expect(screen.getByRole('button', { name: 'Riprova' })).toBeVisible()
   })
 
-  it('shortcuts open the existing editors', async () => {
+  it('shows only active lesson packages and separates completed, booked and free credits regardless of selected month', async () => {
+    const now = new Date()
+    const expiry = (days: number) => `${toLocalDate(addDays(now, days))}T23:59:59`
+    const base = {
+      ...getDb().packages[0]!,
+      purchasedOn: expiry(-14),
+      kind: 'LESSONS',
+      capacity: 2,
+      usedCredits: 1,
+      bookedCredits: 1,
+      expiresOn: null,
+    }
+    server.use(
+      http.get('*/api/packages', () =>
+        HttpResponse.json([
+          { ...base, id: 'last' },
+          { ...base, id: 'two', usedCredits: 0 },
+          { ...base, id: 'spent', usedCredits: 2 },
+          { ...base, id: 'future', purchasedOn: expiry(1) },
+          { ...base, id: 'expired', expiresOn: expiry(-1) },
+          ...[-1, 0, 7, 8].map((days) => ({
+            ...base,
+            id: `time-${days}`,
+            kind: 'TIME',
+            expiresOn: expiry(days),
+          })),
+        ]),
+      ),
+    )
+    renderOverview({ path: '/panoramica?mese=-1' })
+    const region = await screen.findByRole('region', { name: 'Pacchetti attivi' })
+    const links = await within(region).findAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/pacchetti/last',
+      '/pacchetti/two',
+    ])
+    expect(links[0]).toHaveTextContent('0 disponibili1 prenotata1 fatta')
+    expect(links[1]).toHaveTextContent('1 disponibile1 prenotata0 fatte')
+  })
+
+  it('compares monthly amounts on one scale without creation shortcuts', async () => {
+    serve(
+      payload({
+        income: { ...payload().income, monthCents: 50000 },
+        expenses: { ...payload().expenses, monthCents: 25000 },
+        netProfit: {
+          month: { ...breakdown(-50000), rivalsaCents: 1000, inpsCents: 2000, taxCents: 7000 },
+          year: breakdown(0),
+        },
+      }),
+    )
     renderOverview()
-    const nav = await screen.findByRole('navigation', { name: 'Scorciatoie' })
-    expect(within(nav).getByRole('link', { name: 'Nuovo appuntamento' })).toHaveAttribute(
-      'href',
-      '/agenda?appuntamento=new',
+    const income = await screen.findByTestId('overview-income-month')
+    const terms = within(screen.getByRole('figure', { name: 'Il mese in cifre' })).getAllByRole(
+      'term',
     )
-    expect(within(nav).getByRole('link', { name: 'Nuovo cliente' })).toHaveAttribute(
-      'href',
-      '/clienti?editor=new',
-    )
-    expect(within(nav).getByRole('link', { name: 'Nuovo pacchetto' })).toHaveAttribute(
-      'href',
-      '/pacchetti?pacchetto=new&tipo=lezioni',
-    )
+    for (const [index, label] of ['Netto', 'Incassi', 'Spese', 'Tasse'].entries()) {
+      expect(terms[index]).toHaveTextContent(label)
+    }
+    expect(income.querySelector('[style*="width"]')).toHaveStyle({ left: '50%', width: '50%' })
+    expect(
+      screen.getByTestId('overview-expenses-month').querySelector('[style*="width"]'),
+    ).toHaveStyle({ left: '50%', width: '25%' })
+    const taxes = screen.getByTestId('overview-taxes-month')
+    expect(taxes).toHaveTextContent('100,00')
+    expect(taxes.querySelector('[style*="width"]')).toHaveStyle({ left: '50%', width: '10%' })
+    expect(
+      screen.getByTestId('overview-net-result-month').querySelector('[style*="width"]'),
+    ).toHaveStyle({ left: '0%', width: '50%' })
+    expect(screen.queryByRole('navigation', { name: 'Scorciatoie' })).not.toBeInTheDocument()
   })
 })

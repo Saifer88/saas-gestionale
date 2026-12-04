@@ -133,6 +133,7 @@ export const packageHandlers = [
         kind: draft.kind ?? 'LESSONS',
       }
       db.packages.push(pkg)
+      if (draft.paymentMethod) client.preferredPaymentMethod = draft.paymentMethod
       return toPackageDto(db, pkg)
     })
     return result instanceof Response ? result : HttpResponse.json(result, { status: 201 })

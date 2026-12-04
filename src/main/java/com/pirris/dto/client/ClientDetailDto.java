@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
+import com.pirris.model.enums.PaymentMethod;
 
 /**
  * Full client profile for the Clienti detail view: personal data, medical
@@ -29,6 +30,7 @@ public record ClientDetailDto(
         UUID preferredServiceId,
         UUID preferredRateId,
         UUID lastAppointmentServiceId,
+        PaymentMethod preferredPaymentMethod,
         UUID preferredPackageId,
         LocalTime preferredTime,
         Integer preferredDurationMinutes,

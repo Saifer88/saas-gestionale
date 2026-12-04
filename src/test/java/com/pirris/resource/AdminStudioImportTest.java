@@ -75,7 +75,9 @@ class AdminStudioImportTest {
               "courseParticipants":[{"id":"%5$s","courseID":"%5$s","clientID":"%1$s","packageID":"%3$s"}],
               "blocks":[{"id":"%1$s","startDate":0,"endDate":3600,"title":"Chiuso"}],
               "expenses":[{"id":"%1$s","name":"Affitto","date":0,"amountCents":5000,"kindRaw":"monthlyRecurring",
-                           "createdAt":0,"updatedAt":0}],
+                           "createdAt":0,"updatedAt":0},
+                          {"id":"%5$s","name":"Commissione","date":0,"amountCents":205,
+                           "sourceKey":"EXPENSE:FEE:PACKAGE:%3$s","createdAt":0,"updatedAt":0}],
               "ledgerEntries":[{}],"invoices":[{}]}}
             """.formatted(CLIENT, SERVICE, PACK, SESSION, COURSE);
 
@@ -117,11 +119,15 @@ class AdminStudioImportTest {
         List<CourseModel> courses = CourseModel.list("studioId = ?1 order by weekday", id);
         assertEquals(List.of(1, 7), courses.stream().map(c -> c.weekday).toList());
         assertEquals(2, CourseParticipantModel.count("studioId", id));
-        ExpenseModel expense = ExpenseModel.find("studioId", id).firstResult();
+        ExpenseModel expense = ExpenseModel.find("studioId = ?1 and name = ?2", id, "Affitto").firstResult();
         assertEquals(ExpenseKind.RECURRING, expense.kind);
         assertEquals(0, InvoiceModel.count("studioId", id));
 
         String bearer = TestTokens.newAccount(id).bearer();
+        given().header("Authorization", bearer).get("/api/expenses").then().statusCode(200)
+                .body("size()", is(2))
+                .body("find { it.kind == 'ONE_TIME' }.sourceKey", is("expense:fee:package:" + pack.id))
+                .body("find { it.kind == 'ONE_TIME' }.amountCents", is(205));
         given().header("Authorization", bearer).delete("/api/services/" + legacy.id)
                 .then().statusCode(400).body("message", containsString("riservato"));
         given().header("Authorization", bearer).contentType("application/json")

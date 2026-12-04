@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import type { NotificationPreferences } from '@/api/types'
 import { getDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
+import { pickOption } from '@/test/select'
 import { renderWithProviders, signIn } from '@/test/utils'
 import { NotificationSettings } from '../NotificationSettings'
 import { defaultNotificationPreferences } from '../types'
@@ -51,7 +52,7 @@ describe('NotificationSettings', () => {
     expect(puts).toEqual([
       {
         ...defaultNotificationPreferences,
-        dailySummary: { enabled: false, time: '07:30', includeAmount: true },
+        dailySummary: { ...defaultNotificationPreferences.dailySummary, enabled: false },
       },
     ])
     expect(getDb().notificationPreferences.lessonStart).toEqual(
@@ -65,6 +66,24 @@ describe('NotificationSettings', () => {
       await screen.findByRole('switch', { name: 'Riepilogo della giornata' }),
     ).not.toBeChecked()
     expect(screen.getByRole('switch', { name: 'Inizio lezione' })).toBeChecked()
+  })
+
+  it('saves the summary lead independently of the lesson reminder', async () => {
+    const user = userEvent.setup()
+    // Simulate session storage written by the previous mock.
+    Reflect.deleteProperty(getDb().notificationPreferences.dailySummary, 'minutesBefore')
+    const first = renderWithProviders(<NotificationSettings />)
+    const label = { name: 'Anticipo sulla prima lezione' }
+    const select = await screen.findByRole('combobox', label)
+    expect(select).toHaveTextContent('30 minuti prima')
+    await pickOption(user, select, '1 ora prima')
+    await waitFor(() => expect(getDb().notificationPreferences.dailySummary.minutesBefore).toBe(60))
+    expect(getDb().notificationPreferences.lessonStart).toEqual(
+      defaultNotificationPreferences.lessonStart,
+    )
+    first.unmount()
+    renderWithProviders(<NotificationSettings />)
+    expect(await screen.findByRole('combobox', label)).toHaveTextContent('1 ora prima')
   })
 
   it('rolls back and warns when saving fails', async () => {

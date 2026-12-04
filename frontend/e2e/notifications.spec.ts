@@ -315,7 +315,7 @@ test.describe('notification settings', () => {
       )
       .toEqual({
         lessonStart: { enabled: true, minutesBefore: 15 },
-        dailySummary: { enabled: false, time: '07:30', includeAmount: true },
+        dailySummary: { enabled: false, minutesBefore: 30, time: '07:30', includeAmount: true },
       })
 
     await page.reload()

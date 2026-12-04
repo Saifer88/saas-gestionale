@@ -67,8 +67,6 @@ export const seedIds = {
     ilaria: 'c1e00000-0000-4000-8000-00000000000e',
   },
   sessions: {
-    fee: '5e550000-0000-4000-8000-000000000001',
-    participant: '9a710000-0000-4000-8000-000000000001',
     /** Today 09:00, PLANNED, Martina with her Personal package (a booking, no credit used). */
     martinaToday: '5e550000-0000-4000-8000-000000000010',
     /** Today 11:00, PROVISIONAL, Lorenzo single lesson 50 €. */
@@ -236,6 +234,7 @@ function client(now: Date, seed: ClientSeed): MockClient {
     preferredDurationMinutes: seed.preferredServiceId ? 60 : null,
     preferredPriceCents: null,
     lastAppointmentServiceId: null,
+    preferredPaymentMethod: 'CASH',
     joinedOn: ldt(joined),
     archived: seed.archived ?? false,
     legacyHistory,
@@ -537,7 +536,7 @@ function expense(
 function expenses(now: Date): Expense[] {
   expenseCounter = 0
   const lastYear = (month: number, day: number) => new Date(now.getFullYear() - 1, month, day)
-  const { sessions, packages } = seedIds
+  const { packages } = seedIds
   const list = [
     // Recurring (business + personal)
     expense('Affitto studio', lastYear(0, 1), 65000, { kind: 'RECURRING' }),
@@ -556,11 +555,8 @@ function expenses(now: Date): Expense[] {
     expense('Commercialista', lastYear(11, 5), 45000),
     expense('Stampa biglietti da visita', lastYear(8, 2), 3900),
     expense('Rinnovo dominio sito', lastYear(4, 9), 1990),
-    // Automatic fees (read-only in the UI)
-    expense('Commissione pagamento con carta', daysAgo(now, 2, 19), 95, {
-      sourceKey: `expense:fee:session:${sessions.fee}:${sessions.participant}`,
-    }),
-    expense('Commissione pagamento pacchetto', daysAgo(now, 12, 17), 450, {
+    // Imported snapshot of Sofia's €250 card receipt, not a second expense.
+    expense('Commissione pagamento pacchetto', daysAgo(now, 12, 17), 360, {
       sourceKey: `expense:fee:package:${packages.fee}`,
     }),
   ]
@@ -1014,7 +1010,7 @@ export function createSeed(now: Date = new Date()): MockDb {
     ...business(now),
     notificationPreferences: {
       lessonStart: { enabled: true, minutesBefore: 15 },
-      dailySummary: { enabled: true, time: '07:30', includeAmount: true },
+      dailySummary: { enabled: true, minutesBefore: 30, time: '07:30', includeAmount: true },
     },
     pushSubscriptions: [],
   }

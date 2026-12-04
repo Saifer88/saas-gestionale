@@ -125,6 +125,9 @@ describe('PackageEditor', () => {
   })
 
   it('TIME purchase: client prefilled from ?cliente=, computed expiry, no capacity', async () => {
+    mutateDb((db) => {
+      db.clients.find((c) => c.id === seedIds.clients.giulia)!.preferredPaymentMethod = 'STRIPE'
+    })
     const user = userEvent.setup()
     const bodies = capturePurchases()
     const dialog = await openEditor(
@@ -156,8 +159,8 @@ describe('PackageEditor', () => {
       kind: 'TIME',
       priceCents: 30000,
       expiresOn: `${lastDay}T23:59:59`,
-      paymentMethod: 'CASH',
-      black: true,
+      paymentMethod: 'STRIPE',
+      black: false,
     })
   })
 

@@ -27,5 +27,6 @@ public record LessonPackageDto(
         boolean black,
         PackageKind kind,
         int usedCredits,
-        int remainingCredits) {
+        int remainingCredits,
+        int bookedCredits) {
 }

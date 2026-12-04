@@ -11,7 +11,6 @@ import {
 import { getVapidPublicKey, pushKeys } from '@/api/push'
 import type { NotificationPreferences } from '@/api/types'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -26,8 +25,7 @@ import { cn } from '@/lib/cn'
 import { showTestNotification } from './push'
 import {
   notificationTypes,
-  TIME_PATTERN,
-  type LeadTime,
+  LEAD_TIMES,
   type NotificationTypeDefinition,
   type NotificationTypeKey,
 } from './types'
@@ -183,44 +181,6 @@ function DeviceRow() {
   )
 }
 
-function TimeOption({
-  id,
-  value,
-  onCommit,
-}: {
-  id: string
-  value: string
-  onCommit: (time: string) => void
-}) {
-  // Local draft: committing on every keystroke would PUT partial edits.
-  const [draft, setDraft] = useState(value)
-  const [synced, setSynced] = useState(value)
-  if (value !== synced) {
-    setSynced(value)
-    setDraft(value)
-  }
-  const commit = () => {
-    if (TIME_PATTERN.test(draft) && draft !== value) onCommit(draft)
-    else setDraft(value)
-  }
-  return (
-    <Input
-      id={id}
-      type="time"
-      step={60}
-      value={draft}
-      className="w-auto min-w-32 tabular"
-      onChange={(event) => {
-        setDraft(event.target.value)
-      }}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') commit()
-      }}
-    />
-  )
-}
-
 function TypeRow({
   definition,
   preferences,
@@ -231,8 +191,8 @@ function TypeRow({
   onChange: (patch: Record<string, unknown>) => void
 }) {
   const { t } = useTranslation('settings')
-  const { key, icon: Icon, option } = definition
-  const current = preferences[key] as { enabled: boolean } & Record<string, unknown>
+  const { key, icon: Icon } = definition
+  const current = preferences[key]
   const switchId = useId()
   const optionId = useId()
   const descriptionId = useId()
@@ -278,33 +238,23 @@ function TypeRow({
             <label htmlFor={optionId} className="text-[0.9375rem]">
               {t(`notifications.types.${key}.option`)}
             </label>
-            {option.kind === 'leadTime' ? (
-              <Select
-                value={String(current[option.field])}
-                onValueChange={(value) => {
-                  onChange({ [option.field]: Number(value) })
-                }}
-              >
-                <SelectTrigger id={optionId} className="min-w-44">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {option.values.map((minutes: LeadTime) => (
-                    <SelectItem key={minutes} value={String(minutes)}>
-                      {t(`notifications.leadTime.${minutes}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <TimeOption
-                id={optionId}
-                value={String(current[option.field])}
-                onCommit={(time) => {
-                  onChange({ [option.field]: time })
-                }}
-              />
-            )}
+            <Select
+              value={String(current.minutesBefore)}
+              onValueChange={(value) => {
+                onChange({ minutesBefore: Number(value) })
+              }}
+            >
+              <SelectTrigger id={optionId} className="min-w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LEAD_TIMES.map((minutes) => (
+                  <SelectItem key={minutes} value={String(minutes)}>
+                    {t(`notifications.leadTime.${minutes}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </div>

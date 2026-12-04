@@ -26,11 +26,10 @@ public class ExpenseRepository extends TenantRepository<ExpenseModel> {
     }
 
     /**
-     * Expenses of the current studio whose date falls in
-     * {@code [fromInclusive, toExclusive)}, newest first. Either bound may be
-     * null, meaning unbounded on that side.
+     * Expenses in the requested period, plus automatic snapshots: a snapshot may
+     * have a different date from its current receipt and must still match its ID.
      */
-    public List<ExpenseModel> listInRange(LocalDateTime fromInclusive, LocalDateTime toExclusive) {
+    public List<ExpenseModel> listForProjection(LocalDateTime fromInclusive, LocalDateTime toExclusive) {
         List<String> clauses = new ArrayList<>();
         Map<String, Object> params = new HashMap<>();
         if (fromInclusive != null) {
@@ -41,7 +40,8 @@ public class ExpenseRepository extends TenantRepository<ExpenseModel> {
             clauses.add("date < :to");
             params.put("to", toExclusive);
         }
-        String hql = clauses.isEmpty() ? null : String.join(" and ", clauses);
-        return queryForTenant(hql, Sort.descending("date"), params).list();
+        String hql = clauses.isEmpty() ? null
+                : "(" + String.join(" and ", clauses) + ") or lower(sourceKey) like 'expense:fee:%'";
+        return queryForTenant(hql, Sort.descending("date").and("id"), params).list();
     }
 }

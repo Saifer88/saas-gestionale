@@ -70,7 +70,12 @@ import {
   type SessionErrors,
   type SessionFormValues,
 } from './domain/draft'
-import { isPaymentMethod, PAYMENT_METHODS, paymentMethodLabel } from './domain/payment'
+import {
+  DEFAULT_PAYMENT_METHOD,
+  isPaymentMethod,
+  PAYMENT_METHODS,
+  paymentMethodLabel,
+} from './domain/payment'
 import { participantDefaults, proposeAppointment } from './domain/proposal'
 import { EDIT_LOCKED } from './domain/status'
 import { plusMinutesLocal } from './domain/suggestions'
@@ -449,6 +454,7 @@ function SessionForm({
         setValues((prev) => ({
           ...prev,
           serviceId: proposal.serviceId,
+          paymentMethod: client.preferredPaymentMethod ?? DEFAULT_PAYMENT_METHOD,
           durationMinutes: proposal.durationMinutes,
           ...splitStart(proposal.start),
           participants: prev.participants.map((participant, index) =>

@@ -29,6 +29,7 @@ class NotificationPreferencesTest {
                 .body("lessonStart.enabled", is(true))
                 .body("lessonStart.minutesBefore", is(15))
                 .body("dailySummary.enabled", is(true))
+                .body("dailySummary.minutesBefore", is(30))
                 .body("dailySummary.time", is("07:30"))
                 .body("dailySummary.includeAmount", is(true));
     }
@@ -58,6 +59,24 @@ class NotificationPreferencesTest {
                 .body("dailySummary.time", is("07:30"));
         as(otherStudio).when().get("/api/notifications/preferences").then().statusCode(200)
                 .body("lessonStart.minutesBefore", is(15));
+    }
+
+    @Test
+    void legacyPutDoesNotResetRelativeLead() {
+        Identity a = TestTokens.newStudioAccount();
+        String relative = """
+                {"lessonStart":{"enabled":true,"minutesBefore":5},
+                 "dailySummary":{"enabled":true,"minutesBefore":60,"includeAmount":false}}""";
+        as(a).contentType(ContentType.JSON).body(relative)
+                .when().put("/api/notifications/preferences").then().statusCode(200)
+                .body("dailySummary.minutesBefore", is(60));
+        as(a).contentType(ContentType.JSON).body(BODY.formatted(false, 0, true, "09:15", true))
+                .when().put("/api/notifications/preferences").then().statusCode(200);
+        as(a).when().get("/api/notifications/preferences").then().statusCode(200)
+                .body("dailySummary.minutesBefore", is(60))
+                .body("dailySummary.time", is("09:15"));
+        as(a).contentType(ContentType.JSON).body(relative.replace(":60", ":10"))
+                .when().put("/api/notifications/preferences").then().statusCode(400);
     }
 
     @Test
