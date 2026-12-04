@@ -44,8 +44,19 @@ Al primo avvio crea l'account `admin@example.com` / `admin` (personalizzabile co
 `config/vapid/vapid.env` (git-ignored), esportata a Quarkus insieme a
 `PUSH_TEST_ENDPOINT=true`. Ctrl-C ferma entrambi.
 
-Le nuove migrazioni Liquibase si aggiungono come change set, senza modificare quelli già
-applicati. La revisione delle schede cliente è una colonna aggiuntiva, inizializzata a
+**Migrazioni Liquibase progressive.** Il [changelog storico](src/main/resources/db/changelog/db.changelog-master.xml)
+resta immutato, anche nel percorso: Liquibase identifica ogni change set tramite file, autore e ID.
+Per ogni nuova modifica allo schema o ai dati:
+
+1. Crea `src/main/resources/db/changelog/migrations/NNNN-descrizione.xml`, partendo da `0001`
+   e usando il successivo numero libero. Usa un ID univoco e prevedi il passaggio dai dati già presenti.
+2. Aggiungi in fondo all’[indice](src/main/resources/db/changelog/db.changelog.xml)
+   `<include file="migrations/NNNN-descrizione.xml" relativeToChangelogFile="true"/>`.
+3. Dopo la pubblicazione non spostare o riscrivere il file: eventuali correzioni vanno in una
+   migrazione successiva. Non azzerare il database o i checksum per applicare un aggiornamento.
+
+Su un database vuoto viene applicata tutta la sequenza; su uno esistente solo i change set mancanti.
+La revisione delle schede cliente è una colonna aggiuntiva, inizializzata a
 zero anche per i record esistenti: non richiede un reset del DB. Distribuire il backend
 prima della PWA per rendere disponibile il nuovo endpoint dell'anamnesi.
 

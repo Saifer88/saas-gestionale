@@ -2,7 +2,7 @@
 -- GESTIONALE PAOLA - DATABASE SCHEMA
 -- =========================================================================
 -- La fonte di verità dello schema è il changelog Liquibase:
---     src/main/resources/db/changelog/db.changelog-master.xml
+--     src/main/resources/db/changelog/db.changelog.xml
 --
 -- Questo file NON è più mantenuto a mano (si disallineava facilmente).
 -- Per ottenere lo SQL aggiornato di creazione tabelle, generalo da Liquibase:
