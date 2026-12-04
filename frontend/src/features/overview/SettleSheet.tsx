@@ -5,7 +5,7 @@ import { MoneyText } from '@/components/app/MoneyText'
 import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { AgendaLookups } from '@/features/agenda/useAgenda'
+import { useServices } from '@/features/clients/useClients'
 import { useLocale } from '@/i18n'
 import { formatDateTime } from '@/lib/dates'
 import { useSettleLessons, useUnpaidLessons } from './useOverview'
@@ -22,15 +22,15 @@ export interface SettleTarget {
 export function SettleSheet({
   target,
   onClose,
-  lookups,
 }: {
   target: SettleTarget | null
   onClose: () => void
-  lookups: AgendaLookups
 }) {
   const { t } = useTranslation(['overview', 'common'])
   const locale = useLocale()
   const lessons = useUnpaidLessons(target?.clientId ?? null)
+  const services = useServices(target !== null)
+  const serviceNames = new Map(services.data?.map((service) => [service.id, service.name]))
   const settle = useSettleLessons()
   const items = lessons.data ?? []
   const total = items.reduce((sum, lesson) => sum + lesson.priceCents, 0)
@@ -65,10 +65,13 @@ export function SettleSheet({
         <Button
           type="button"
           data-testid="settle-confirm"
-          disabled={settle.isPending || lessons.isPending || items.length === 0}
+          disabled={settle.isPending || !lessons.isSuccess || items.length === 0}
           onClick={confirm}
         >
           {t('overview:unpaid.settle.confirm')}
+          {lessons.isSuccess && items.length > 0 && (
+            <MoneyText cents={total} peek={false} className="text-inherit" />
+          )}
         </Button>
       }
     >
@@ -98,7 +101,7 @@ export function SettleSheet({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[0.9375rem] font-medium">
-                      {lookups.serviceName(lesson.serviceId) ||
+                      {(lesson.serviceId && serviceNames.get(lesson.serviceId)) ??
                         t('overview:unpaid.settle.noService')}
                     </span>
                     <span className="tabular block text-sm text-muted-foreground">

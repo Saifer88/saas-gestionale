@@ -88,7 +88,7 @@ public class ServiceCatalogService {
      */
     @Transactional
     public TrainingServiceDto update(UUID id, TrainingServiceDraftDto draft) {
-        TrainingServiceModel service = requireService(id);
+        TrainingServiceModel service = requireEditable(id);
         if (draft.rates() != null) {
             List<ServiceRateModel> current = rates.listByServices(List.of(id), true);
             checkRateItems(draft.rates());
@@ -158,17 +158,17 @@ public class ServiceCatalogService {
     /** Archives a service (soft delete). */
     @Transactional
     public void archive(UUID id) {
-        requireService(id).archived = true;
+        requireEditable(id).archived = true;
     }
     /** Restores an archived service. */
     @Transactional
     public void restore(UUID id) {
-        requireService(id).archived = false;
+        requireEditable(id).archived = false;
     }
     /** Adds a rate to a service; 404 when the service is not in the studio, 400 on a duplicate name. */
     @Transactional
     public ServiceRateDto addRate(UUID serviceId, ServiceRateDraftDto draft) {
-        requireService(serviceId);
+        requireEditable(serviceId);
         checkDistinctName(serviceId, null, draft.name());
         ServiceRateModel rate = new ServiceRateModel();
         mapper.applyRateDraft(rate, draft);
@@ -226,9 +226,21 @@ public class ServiceCatalogService {
         return services.findByIdForTenant(id)
                 .orElseThrow(() -> NotFoundException.of("TrainingService", id));
     }
+
+    static void requireOrdinaryService(TrainingServiceModel service) {
+        if (service.importedPackagesOnly) {
+            throw new BusinessRuleException("Servizio di sistema riservato ai pacchetti importati.");
+        }
+    }
+
+    private TrainingServiceModel requireEditable(UUID id) {
+        TrainingServiceModel service = requireService(id);
+        requireOrdinaryService(service);
+        return service;
+    }
     /** A rate of the studio that belongs to {@code serviceId}; 404 otherwise. */
     private ServiceRateModel requireRate(UUID serviceId, UUID rateId) {
-        requireService(serviceId);
+        requireEditable(serviceId);
         return rates.findByIdForTenant(rateId)
                 .filter(rate -> rate.serviceId.equals(serviceId))
                 .orElseThrow(() -> NotFoundException.of("ServiceRate", rateId));

@@ -14,6 +14,7 @@ function service(
   archived = false,
 ): TrainingService {
   return {
+    importedPackagesOnly: false,
     id,
     name,
     description: '',

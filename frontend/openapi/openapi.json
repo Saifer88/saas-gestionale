@@ -1847,6 +1847,9 @@
           "archived" : {
             "type" : "boolean"
           },
+          "importedPackagesOnly" : {
+            "type" : "boolean"
+          },
           "rates" : {
             "type" : "array",
             "items" : {
@@ -1913,6 +1916,18 @@
           "sessionCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "lessonCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "packageCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "packageCents" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "totalCents" : {
             "type" : "integer",

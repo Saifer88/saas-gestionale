@@ -65,7 +65,10 @@ export function ServiceEditor({ onArchive }: ServiceEditorProps) {
 
   const target = sheet.current
   const mode = target === 'new' ? 'new' : 'edit'
-  const existing = mode === 'edit' ? services.data?.find((s) => s.id === target) : undefined
+  const existing =
+    mode === 'edit'
+      ? services.data?.find((s) => s.id === target && !s.importedPackagesOnly)
+      : undefined
   const unavailable = mode === 'edit' && (services.isError || (services.isSuccess && !existing))
   const ready = mode === 'new' || !!existing
 

@@ -3825,6 +3825,7 @@ export interface components {
             durationMinutes?: number;
             colorHex?: string;
             archived?: boolean;
+            importedPackagesOnly?: boolean;
             rates?: components["schemas"]["ServiceRateDto"][];
         };
         /** Format: uuid */
@@ -3848,6 +3849,12 @@ export interface components {
             clientId?: components["schemas"]["UUID"];
             /** Format: int32 */
             sessionCount?: number;
+            /** Format: int64 */
+            lessonCents?: number;
+            /** Format: int32 */
+            packageCount?: number;
+            /** Format: int64 */
+            packageCents?: number;
             /** Format: int64 */
             totalCents?: number;
         };

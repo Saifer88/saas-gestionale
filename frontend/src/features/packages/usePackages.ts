@@ -21,10 +21,11 @@ import { useServices } from '@/features/services/useServices'
  * Every package of the studio (newest purchase first). The client filter and "Solo pacchetti
  * con lezioni disponibili" run client-side, so they are instant.
  */
-export function usePackages() {
+export function usePackages(enabled = true) {
   return useQuery({
     queryKey: packageKeys.list(null),
     queryFn: ({ signal }) => listPackages(null, signal),
+    enabled,
   })
 }
 

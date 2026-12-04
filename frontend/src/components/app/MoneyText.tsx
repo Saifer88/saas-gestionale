@@ -16,6 +16,7 @@ const tones: Record<Tone, string> = {
 }
 interface MoneyTextProps {
   cents: number
+  wholeEuros?: boolean
   /** Prefix `+` on positive amounts (history entries). */
   signed?: boolean
   /** Show the absolute value (sign carried by a label, e.g. "Da saldare"). */
@@ -37,6 +38,7 @@ interface MoneyTextProps {
  */
 export function MoneyText({
   cents,
+  wholeEuros,
   signed,
   absolute,
   tone = 'default',
@@ -48,6 +50,7 @@ export function MoneyText({
     return (
       <VisibleAmount
         cents={cents}
+        wholeEuros={wholeEuros}
         signed={signed}
         absolute={absolute}
         tone={tone}
@@ -60,6 +63,7 @@ export function MoneyText({
   return peek ? (
     <PeekableMask
       cents={cents}
+      wholeEuros={wholeEuros}
       signed={signed}
       absolute={absolute}
       tone={maskTone}
@@ -69,15 +73,23 @@ export function MoneyText({
     <MaskedAmount tone={maskTone} className={className} />
   )
 }
-type RenderProps = Pick<MoneyTextProps, 'cents' | 'signed' | 'absolute' | 'className'> & {
+type RenderProps = Pick<
+  MoneyTextProps,
+  'cents' | 'wholeEuros' | 'signed' | 'absolute' | 'className'
+> & {
   tone: Tone | 'auto'
 }
 function formatAmount(
-  { cents, signed, absolute }: Pick<RenderProps, 'cents' | 'signed' | 'absolute'>,
+  {
+    cents,
+    signed,
+    absolute,
+    wholeEuros,
+  }: Pick<RenderProps, 'cents' | 'signed' | 'absolute' | 'wholeEuros'>,
   locale: string,
 ) {
   const value = absolute ? Math.abs(cents) : cents
-  return `${signed && value > 0 ? '+' : ''}${formatCents(value, locale)}`
+  return `${signed && value > 0 ? '+' : ''}${formatCents(value, locale, wholeEuros ? 0 : 2)}`
 }
 function resolveTone(tone: Tone | 'auto', cents: number): Tone {
   return tone === 'auto' ? (cents > 0 ? 'positive' : cents < 0 ? 'negative' : 'muted') : tone

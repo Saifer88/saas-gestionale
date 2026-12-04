@@ -13,6 +13,10 @@ function runSmoke(mode) {
     command('docker', `
 case "$1" in
   logs)
+    if [[ "$2" == smoke-push-* ]]; then
+      if [ "$SMOKE_LOG_MODE" != unreachable ]; then echo "push delivery: 410"; fi
+      exit 0
+    fi
     if [ "$SMOKE_LOG_MODE" != missing ]; then
       echo "Web Push self-check OK (VAPID signature and aes128gcm encryption)."
     fi
@@ -25,6 +29,7 @@ case "$1" in
     fi
     ;;
   inspect) cat "$SMOKE_TEST_DIR/health" ;;
+  port) echo 127.0.0.1:8080 ;;
   stop) echo unhealthy > "$SMOKE_TEST_DIR/health" ;;
   start) echo healthy > "$SMOKE_TEST_DIR/health" ;;
 esac`)
@@ -45,6 +50,14 @@ case "$url" in
   */auth/change-password) body='{"accessToken":"smoke-token","mustChangePassword":false}' ;;
   */swagger-ui/) code=404 ;;
   */push/subscriptions) code=201 ;;
+  */push/test)
+    if [ -f "$SMOKE_TEST_DIR/sent" ]; then
+      if [ "$SMOKE_LOG_MODE" != alwaysAccepted ]; then code=503; fi
+    elif [ "$SMOKE_LOG_MODE" = alwaysRejected ]; then
+      code=503
+    fi
+    touch "$SMOKE_TEST_DIR/sent"
+    ;;
 esac
 if [ -n "$output" ]; then printf '%s' "$body" > "$output"; fi
 printf '%s' "$code"`)
@@ -86,3 +99,16 @@ test('native smoke still rejects push crypto errors', () => {
   assert.equal(result.status, 1)
   assert.match(result.stderr, /SMOKE FAIL: Web Push crypto error/)
 })
+
+for (const [mode, error] of [
+  ['alwaysRejected', /returned 503, expected 200/],
+  ['alwaysAccepted', /returned 200, expected 503/],
+  ['unreachable', /push rejection did not reach the provider/],
+]) {
+  test(`native smoke rejects ${mode}`, () => {
+    const result = runSmoke(mode)
+    assert.ifError(result.error)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, error)
+  })
+}

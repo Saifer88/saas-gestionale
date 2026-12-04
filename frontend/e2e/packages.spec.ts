@@ -199,8 +199,8 @@ test.describe('pacchetti', () => {
 
     await page.goto('/panoramica')
     const due = page.getByTestId('overview-unpaid-row').filter({ hasText: 'Beatrice Lombardi' })
-    await expect(due).toContainText('350,00')
-    await due.getByRole('link', { name: 'Pacchetti', exact: true }).click()
+    await expect(due).toContainText(/350\s*€/)
+    await due.getByRole('link', { name: /Gestisci pacchetti per Beatrice Lombardi/ }).click()
     await row(page, 'Beatrice Lombardi').click()
     await expect(page).toHaveURL(new RegExp(new URL(packageUrl).pathname))
     await toggle.click()

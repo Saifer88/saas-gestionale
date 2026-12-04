@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import type { ClientRanking, Overview } from '@/api/types'
+import type { ClientRanking, Overview, Uuid } from '@/api/types'
 import { MoneyText } from '@/components/app/MoneyText'
-import type { AgendaLookups } from '@/features/agenda/useAgenda'
 import { cn } from '@/lib/cn'
 import { CARD, SectionTitle } from './parts'
 
@@ -10,12 +9,12 @@ function Podium({
   periodKey,
   label,
   ranking,
-  lookups,
+  clientName,
 }: {
   periodKey: 'month' | 'year'
   label: string
   ranking: ClientRanking[]
-  lookups: AgendaLookups
+  clientName: (id: Uuid) => string | undefined
 }) {
   const { t } = useTranslation('overview')
   return (
@@ -44,7 +43,7 @@ function Podium({
                 </span>
                 <span className="sr-only">{t('best.place', { rank: index + 1 })}</span>
                 <span className="min-w-0 flex-1 truncate text-[0.9375rem] font-medium">
-                  {lookups.knownClientName(entry.clientId) ?? t('unknownClient')}
+                  {clientName(entry.clientId) ?? t('unknownClient')}
                 </span>
                 <MoneyText cents={entry.totalCents} peek={false} className="text-[0.9375rem]" />
               </Link>
@@ -59,18 +58,28 @@ function Podium({
 /** Migliori clienti: podium (max 3) of the selected month and of the year. */
 export function BestClientsCard({
   best,
-  lookups,
+  clientName,
 }: {
   best: Overview['bestClients']
-  lookups: AgendaLookups
+  clientName: (id: Uuid) => string | undefined
 }) {
   const { t } = useTranslation('overview')
   return (
     <section aria-labelledby="overview-best-title" data-testid="overview-best">
       <SectionTitle id="overview-best-title">{t('best.title')}</SectionTitle>
       <div className={cn(CARD, 'grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0')}>
-        <Podium periodKey="month" label={t('best.month')} ranking={best.month} lookups={lookups} />
-        <Podium periodKey="year" label={t('best.year')} ranking={best.year} lookups={lookups} />
+        <Podium
+          periodKey="month"
+          label={t('best.month')}
+          ranking={best.month}
+          clientName={clientName}
+        />
+        <Podium
+          periodKey="year"
+          label={t('best.year')}
+          ranking={best.year}
+          clientName={clientName}
+        />
       </div>
       <p className="px-1 pt-2 text-sm leading-snug text-muted-foreground">{t('best.footer')}</p>
     </section>

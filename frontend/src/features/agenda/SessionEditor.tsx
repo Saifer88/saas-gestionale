@@ -36,6 +36,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Field, FormSection, FormSelect } from '@/features/clients/form'
 import { useAllClients } from '@/features/clients/useClients'
 import { usePackages } from '@/features/packages/usePackages'
+import { compatiblePackages } from '@/features/packages/domain/status'
 import { byServiceName } from '@/features/services/domain/search'
 import { useServices } from '@/features/services/useServices'
 import { useLocale } from '@/i18n'
@@ -381,9 +382,23 @@ function SessionForm({
   const selectableServices = useMemo(
     () =>
       services
-        .filter((service) => !service.archived || service.id === stored?.serviceId)
+        .filter(
+          (service) =>
+            service.id === stored?.serviceId ||
+            (!service.archived &&
+              (!service.importedPackagesOnly ||
+                values.participants.some(
+                  (p) =>
+                    compatiblePackages({
+                      packages,
+                      clientId: p.clientId,
+                      serviceId: service.id,
+                      at: start ?? values.day,
+                    }).length > 0,
+                ))),
+        )
         .sort(byServiceName),
-    [services, stored],
+    [services, stored, values.participants, values.day, start, packages],
   )
 
   const update = (change: (prev: SessionFormValues) => SessionFormValues) => {
@@ -531,6 +546,19 @@ function SessionForm({
     const at = start ?? `${values.day}T00:00:00`
     const configured = values.participants.map((participant, index) => {
       if (!service) return participant
+      if (service.importedPackagesOnly) {
+        const eligible = compatiblePackages({
+          packages,
+          clientId: participant.clientId,
+          serviceId,
+          at,
+        })
+        return {
+          ...participant,
+          packageId:
+            eligible.find((p) => p.id === participant.packageId)?.id ?? eligible[0]?.id ?? null,
+        }
+      }
       if (index === 0) {
         const rate = rateOptions(services, service.id)[0]
         return withDefaults(participant, {
@@ -586,6 +614,20 @@ function SessionForm({
     statusRef.current = 'PLANNED'
     if (readOnly) return
     const found = validateSession(values)
+    if (
+      services.some((s) => s.id === values.serviceId && s.importedPackagesOnly) &&
+      (!values.participants.some((p) => p.packageId) ||
+        values.participants.some(
+          (p) =>
+            !p.packageId &&
+            !(
+              stored?.serviceId === values.serviceId &&
+              stored.participants.some((old) => old.clientId === p.clientId && !old.packageId)
+            ),
+        ))
+    ) {
+      found.form = t('editor.importedPackageRequired')
+    }
     setErrors(found)
     if (hasSessionErrors(found)) {
       if (found.day) document.getElementById(`${id}-day`)?.focus()

@@ -104,7 +104,7 @@ public class CourseService {
     @Transactional
     public CourseDetailDto create(CourseDraftDto draft) {
         if (draft.serviceId() != null) {
-            requireService(draft.serviceId());
+            ServiceCatalogService.requireOrdinaryService(requireService(draft.serviceId()));
         }
         CourseModel course = new CourseModel();
         mapper.applyDraft(course, draft);
@@ -122,8 +122,8 @@ public class CourseService {
     public CourseDetailDto update(UUID id, CourseDraftDto draft) {
         CourseModel course = courses.findByIdForTenantForUpdate(id)
                 .orElseThrow(() -> NotFoundException.of("Course", id));
-        if (draft.serviceId() != null) {
-            requireService(draft.serviceId());
+        if (draft.serviceId() != null && !draft.serviceId().equals(course.serviceId)) {
+            ServiceCatalogService.requireOrdinaryService(requireService(draft.serviceId()));
         }
         if (draft.maxCapacity() != null
                 && draft.maxCapacity() < participants.countActiveByCourse(course.id)) {

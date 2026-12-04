@@ -162,9 +162,9 @@ public class ClientService {
 
     /** The preferred service/rate must belong to the studio, and the rate to the service. */
     private void checkPreferences(ClientDraftDto draft) {
-        if (draft.preferredServiceId() != null
-                && services.findByIdForTenant(draft.preferredServiceId()).isEmpty()) {
-            throw new BusinessRuleException("Servizio preferito inesistente.");
+        if (draft.preferredServiceId() != null) {
+            ServiceCatalogService.requireOrdinaryService(services.findByIdForTenant(draft.preferredServiceId())
+                    .orElseThrow(() -> new BusinessRuleException("Servizio preferito inesistente.")));
         }
         if (draft.preferredRateId() != null) {
             ServiceRateModel rate = rates.findByIdForTenant(draft.preferredRateId())

@@ -260,6 +260,11 @@ class OverviewFinanceTest {
                 row(b, 0, false, false, packageId)); // 4500 / 30'
         // sum 0: skipped, and its minutes do not count
         session(api, service, "2038-01-12T10:00:00", "COMPLETED", 60, row(a, 0, false, false, null));
+        String timed = api.json("""
+                {"clientId":"%s","serviceId":"%s","kind":"TIME","capacity":1,"priceCents":12000,
+                 "paymentMethod":"CARD","purchasedOn":"2038-01-01T00:00:00","expiresOn":"2038-02-01T00:00:00"}"""
+                .formatted(a, service)).post("/api/packages").then().statusCode(201).extract().path("id");
+        session(api, service, "2038-01-14T10:00:00", "COMPLETED", 60, row(a, 0, false, false, timed));
         // not completed: ignored
         session(api, service, "2038-01-13T10:00:00", "PLANNED", 60, row(a, 7000, false, false, null));
 
@@ -292,12 +297,19 @@ class OverviewFinanceTest {
         session(api, service, "2038-01-12T10:00:00", "COMPLETED", 60, row(big, 3000, false, false, null));
         session(api, service, "2038-01-13T10:00:00", "COMPLETED", 60, row(big, 500, false, false, null));
         session(api, service, "2038-01-14T10:00:00", "COMPLETED", 60, row(zeta, 400, true, false, null));
+        api.json("""
+                {"clientId":"%s","serviceId":"%s","purchasedOn":"2038-01-01T10:00:00","priceCents":8099,
+                 "capacity":5,"paymentMethod":"CARD","kind":"LESSONS","paid":false}""".formatted(big, service))
+                .when().post("/api/packages").then().statusCode(201);
 
         overview(api, "2038-03-10", null)
                 .body("unpaidByClient.size()", is(3))
                 .body("unpaidByClient[0].clientId", is(big))
                 .body("unpaidByClient[0].sessionCount", is(2))
-                .body("unpaidByClient[0].totalCents", is(3_500))
+                .body("unpaidByClient[0].lessonCents", is(3_500))
+                .body("unpaidByClient[0].packageCount", is(1))
+                .body("unpaidByClient[0].packageCents", is(8_099))
+                .body("unpaidByClient[0].totalCents", is(11_599))
                 .body("unpaidByClient[1].clientId", is(alfa))
                 .body("unpaidByClient[2].clientId", is(zeta));
     }

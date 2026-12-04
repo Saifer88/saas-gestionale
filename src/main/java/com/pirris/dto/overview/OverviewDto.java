@@ -92,6 +92,9 @@ public record OverviewDto(
     public record UnpaidByClient(
             UUID clientId,
             int sessionCount,
+            long lessonCents,
+            int packageCount,
+            long packageCents,
             long totalCents) {
     }
 

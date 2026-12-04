@@ -32,4 +32,7 @@ public class TrainingServiceModel extends TenantModel {
 
     @Column(name = "is_archived", nullable = false)
     public boolean archived = false;
+
+    @Column(name = "imported_packages_only", nullable = false)
+    public boolean importedPackagesOnly;
 }

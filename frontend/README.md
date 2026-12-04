@@ -159,8 +159,10 @@ a tutto il resto, e `http.ts` allinea la sessione). Il cambio password restituis
 
 **Panoramica** (`src/features/overview`, `GET /api/overview?reference=<oggi>&anchor=<mese>`,
 `POST /api/payments/clients/{id}/settle`): le informazioni della Panoramica Swift. Scorciatoie; poi
-il gruppo «a oggi»: «Da incassare» per cliente con «Salda» (sheet con le lezioni completate non
-pagate e «Conferma»: imposta `paid`, nessun incasso registrato a parte) e «Netto paga oraria»;
+il gruppo «a oggi»: «Da incassare» mostra totale, numero di clienti e i primi tre saldi, con
+la possibilità di espandere l'elenco. Il saldo comprende lezioni e pacchetti; l'incasso delle
+lezioni conferma solo i partecipanti elencati, per l'importo esatto, e non salda i pacchetti.
+Segue «Netto paga oraria»;
 poi il selettore del mese (`?mese=<scarto>`, ‹ › e «Oggi») con incassi e spese (settimana, mese,
 anno, previsti/futuri), utile netto reale (mese e anno: neri, bianchi, rivalsa INPS, INPS,
 imposte, spese, netto), spese personali e bilancio personale, migliori clienti (top 3 mese/anno);
@@ -171,16 +173,26 @@ Mobile: una colonna in quest'ordine (Conversioni chiusa); da `lg`: gruppo «a og
 gruppo del mese a sinistra (8/12), Conversioni a tutta larghezza e aperta. Tutti gli importi,
 anche nei popover, passano da `MoneyText`; con gli importi nascosti segno, icona e parola
 utile/perdita non compaiono. Rimossi: appuntamenti di oggi/domani e contatori settimanali. Non
-portate: note generali (non richieste).
+portate: note generali (non richieste). La pagina riutilizza l'anagrafica clienti, senza
+caricare corsi o pacchetti; il catalogo servizi serve solo aprendo il dettaglio dell'incasso.
 
 **Agenda desktop**: trascina una scheda programmata o provvisoria nella griglia Giorno o
 Settimana per spostarla a intervalli di mezz'ora, mantenendo la durata. `Esc` annulla lo
-spostamento; l'azione **Sposta** resta disponibile anche senza trascinamento.
+spostamento; l'azione **Sposta** resta disponibile anche senza trascinamento, nel menu `…`
+o con il tasto destro. La settimana occupa tutta la larghezza disponibile. **Riduci barra
+laterale** lascia visibili le icone e conserva la preferenza. Nei blocchi brevi o affiancati
+la griglia privilegia orario, servizio e partecipanti; apri il blocco per tutti i dettagli.
 
-**Agenda mobile**: nella vista Giorno trascina la maniglia di una lezione programmata o
+**Agenda mobile**: nella vista Giorno gli appuntamenti precedono il riepilogo economico.
+Ogni scheda mostra orario e servizio, poi i partecipanti con il prezzo o il contatore
+del pacchetto (es. `6/10` = sei lezioni residue su dieci). I pacchetti a tempo non hanno
+un contatore. Le note compaiono sotto i partecipanti solo quando presenti.
+Trascina la maniglia di una lezione programmata o
 provvisoria sull'orario desiderato; per cambiare giorno tocca la maniglia e usa **Sposta**.
 Il selettore mostra lunedì–venerdì; in Impostazioni → Agenda si può includere il weekend
-per il proprio account. La vista Settimana usa le frecce per cambiare settimana.
+per il proprio account. Nella vista Settimana trascina la maniglia, passa sul giorno di
+destinazione e rilascia sull'orario desiderato. Per spostare la lezione senza trascinarla,
+tocca la maniglia e usa **Sposta**. Le frecce cambiano la settimana visualizzata.
 
 **Nuovo appuntamento**: per il primo partecipante il modulo ripropone le scelte salvate con
 l'ultimo appuntamento creato: servizio, orario se libero, durata, prezzo e pacchetto se
@@ -193,17 +205,17 @@ stessa icona delle lezioni. Il dettaglio permette di cambiarlo senza modificare 
 I pacchetti non pagati aumentano il dovuto del cliente e non figurano tra i pagamenti
 per metodo o nel regime forfettario; come le lezioni completate non pagate, rimangono
 negli incassi potenziali e nell'importo non pagato dei report. «Da incassare» in
-Panoramica include anche questi pacchetti; se non ci sono lezioni da saldare,
-il pulsante «Pacchetti» apre quelli del cliente.
+Panoramica permette di aprire i pacchetti del cliente anche quando ci sono lezioni da incassare.
 
 **Agenda, pagamenti**: per ogni partecipante la card (mobile) e il dettaglio mostrano quanto
 paga. Chi paga la lezione vede prezzo e chip «Pagato» (toggle con casella vuota/spuntata, nome accessibile
-«Pagato: <nome>»); chi usa un pacchetto vede «Pacchetto · Pagato», automatico e non
-modificabile (derivato da `packageId`, mai scritto come `paid`). La contabilità dei paganti
+«Pagato: <nome>»); chi usa un pacchetto vede la copertura della lezione, senza che questo
+indichi che il pacchetto sia stato pagato. Il pagamento del pacchetto si gestisce da Pacchetti,
+non dal partecipante alla lezione. La contabilità dei paganti
 diretti è un chip «Nero» / «Bianco» (`data-testid="accounting-dot"`). Sulla griglia desktop
 il blocco mostra badge in sola lettura (prezzo, Pagato/Da pagare, Nero/Bianco) e il menu
-contestuale offre «Segna come pagato/non pagato» (con un solo pagante diretto) e «Imposta
-Nero/Bianco». Se uno slot arrivasse senza `participants` restano i soli nomi.
+contestuale offre «Segna come pagato/non pagato» per ciascun pagante diretto.
+Se uno slot arrivasse senza `participants` restano i soli nomi.
 
 **Spese ricorrenti, fine**: una spesa ricorrente ha «Fine: Mai | Fino al» (`endDate`,
 `null` = mai). Conta il primo di ogni mese da «Attiva dal» fino a `endDate` compreso; con

@@ -9,14 +9,14 @@ import {
   Dumbbell,
   Euro,
   ExternalLink,
-  Layers,
   Loader2,
+  MoreHorizontal,
   MoveRight,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { CalendarSlot, Uuid } from '@/api/types'
+import type { CalendarSlot, SessionParticipant, Uuid } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { MoneyText } from '@/components/app/MoneyText'
 import {
@@ -25,29 +25,34 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
-import { toLocalDate } from '@/lib/dates'
+import { formatTime, toLocalDate } from '@/lib/dates'
 import { canReschedule, sessionStatusLabel } from './domain/status'
 import {
   clockLabel,
   hourBounds,
   layoutColumn,
-  minutesOf,
   slotStarts,
   type HourBounds,
+  type Placed,
 } from './domain/layout'
 import { sameDay, touchesDay } from './domain/period'
-import { sessionPayment } from './domain/participantPayment'
 import { HATCH, slotTitle, statusTone, useBlockLabel } from './slot'
 import { timeRange } from './format'
-import { AccountingLabel } from './SessionCard'
+import { AccountingLabel, CompactPackageBadge } from './SessionCard'
 import { slotPeople, useSessionActions, type AgendaLookups } from './useAgenda'
 import { targetStart, useDragReschedule, type DragState } from './useDragReschedule'
 
-/** Plan "Agenda UX": 56px per hour, 60px time gutter. */
-export const HOUR_HEIGHT = 56
-const GUTTER = 60
-const MIN_BLOCK = 24
+/** Two pixels per minute leave space for participant rows without changing the time scale. */
+export const HOUR_HEIGHT = 120
+const GUTTER = 48
+const MIN_HEIGHT = 24
 
 const px = (minutes: number) => (minutes / 60) * HOUR_HEIGHT
 
@@ -104,8 +109,22 @@ export function WeekGrid({
   const bounds = hourBounds(days, [...sessions, ...timedBlocks])
   const height = (bounds.last + 1 - bounds.first) * HOUR_HEIGHT
   const hours = Array.from({ length: bounds.last + 1 - bounds.first }, (_, i) => bounds.first + i)
+  const dayLayouts = days.map((day) => ({
+    day,
+    placed: layoutColumn(
+      day,
+      [...timedBlocks, ...sessions.filter((s) => s.start.startsWith(toLocalDate(day)))],
+      bounds,
+      ((MIN_HEIGHT + 2) / HOUR_HEIGHT) * 60,
+    ),
+  }))
   const columns: CSSProperties = {
-    gridTemplateColumns: `${String(GUTTER)}px repeat(${String(days.length)}, minmax(8.5rem, 1fr))`,
+    gridTemplateColumns: [
+      `${GUTTER}px`,
+      ...dayLayouts.map(
+        ({ placed }) => `minmax(${Math.max(9, ...placed.map(({ lanes }) => lanes * 8))}rem, 1fr)`,
+      ),
+    ].join(' '),
   }
   const hasAllDay = days.some((day) => allDayBlocks.some((b) => touchesDay(b, day)))
   const weekday = (day: Date) =>
@@ -212,15 +231,14 @@ export function WeekGrid({
         </div>
 
         {/* Day columns */}
-        {days.map((day) => (
+        {dayLayouts.map(({ day, placed }) => (
           <DayColumn
             key={toLocalDate(day)}
             day={day}
             now={now}
             bounds={bounds}
             height={height}
-            sessions={sessions.filter((s) => s.start.startsWith(toLocalDate(day)))}
-            blocks={timedBlocks.filter((b) => touchesDay(b, day))}
+            placed={placed}
             lookups={lookups}
             conflicts={conflicts}
             onOpenSession={onOpenSession}
@@ -238,7 +256,8 @@ export function WeekGrid({
   )
 }
 
-interface DayColumnProps extends Omit<WeekGridProps, 'days' | 'busy'> {
+interface DayColumnProps extends Omit<WeekGridProps, 'days' | 'busy' | 'sessions' | 'blocks'> {
+  placed: Placed<CalendarSlot>[]
   day: Date
   now: Date
   bounds: HourBounds
@@ -274,7 +293,7 @@ function DropPreview({ drag, bounds }: { drag: DragState; bounds: HourBounds }) 
       )}
       style={{
         top: px(target.minutes - bounds.first * 60) + 1,
-        height: Math.max(px(drag.durationMinutes) - 2, MIN_BLOCK),
+        height: Math.max(MIN_HEIGHT, px(drag.durationMinutes) - 2),
       }}
     >
       <span className="tabular">{`${start.slice(11, 16)} – ${end}`}</span>
@@ -288,8 +307,7 @@ function DayColumn({
   now,
   bounds,
   height,
-  sessions,
-  blocks,
+  placed,
   lookups,
   conflicts,
   onOpenSession,
@@ -303,7 +321,6 @@ function DayColumn({
 }: DayColumnProps) {
   const { t } = useTranslation('agenda')
   const date = toLocalDate(day)
-  const placed = layoutColumn(day, [...blocks, ...sessions], bounds)
   const isToday = sameDay(day, now)
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
   const showNow = isToday && nowMinutes >= bounds.first * 60 && nowMinutes < (bounds.last + 1) * 60
@@ -340,7 +357,7 @@ function DayColumn({
         )
       })}
       {placed.map(({ item, top, height: span, lane, lanes }) => {
-        const blockHeight = Math.max(px(span) - 2, MIN_BLOCK)
+        const blockHeight = Math.max(MIN_HEIGHT, px(span) - 2)
         const style: CSSProperties = {
           top: px(top) + 1,
           height: blockHeight,
@@ -362,7 +379,6 @@ function DayColumn({
             key={item.id}
             slot={item}
             style={style}
-            narrow={lanes > 1}
             blockHeight={blockHeight}
             lookups={lookups}
             conflict={conflicts.has(item.id)}
@@ -386,7 +402,7 @@ function DayColumn({
           role="img"
           aria-label={t('grid.now')}
           data-testid="now-line"
-          className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-destructive"
+          className="pointer-events-none absolute inset-x-0 z-[1] h-0.5 bg-destructive"
           style={{ top: px(nowMinutes - bounds.first * 60) }}
         >
           <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-destructive" />
@@ -425,11 +441,16 @@ function BlockButton({
       )}
     >
       <Ban className="mt-0.5 size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="min-w-0">
+      <span
+        className={cn(
+          'min-w-0',
+          typeof style?.height === 'number' && style.height < 38 && 'flex items-baseline gap-1',
+        )}
+      >
         {slot.allDay ? (
           <span className="sr-only">{`${time} · `}</span>
         ) : (
-          <span className="tabular block font-semibold text-muted-foreground">{time}</span>
+          <span className="tabular block shrink-0 font-semibold text-muted-foreground">{time}</span>
         )}
         <span className="block truncate font-medium">{label}</span>
       </span>
@@ -437,18 +458,52 @@ function BlockButton({
   )
 }
 
-/**
- * Compact grid block: time, names, status icons and (when tall enough) read-only payment
- * badges: direct price, "Pagato"/"Da pagare", "Nero"/"Bianco". Click opens the detail; right
- * click (or the context-menu key) offers Apri / Completa / Conferma / Segna come pagato
- * (exactly one direct payer) / Imposta Nero-Bianco / Sposta / Elimina.
- */
+function GridBilling({
+  participant,
+  lookups,
+  roomy,
+}: {
+  participant: SessionParticipant
+  lookups: AgendaLookups
+  roomy: boolean
+}) {
+  const { t } = useTranslation('agenda')
+  if (participant.packageId)
+    return <CompactPackageBadge {...lookups.packageBalance(participant.packageId)} />
+  return (
+    <span className="inline-flex items-center gap-1">
+      <MoneyText cents={participant.priceCents} peek={false} className="font-medium" />
+      <span
+        role="img"
+        aria-label={participant.paid ? t('card.paidLabel') : t('card.unpaidLabel')}
+        className={cn(
+          'hidden size-4 place-items-center rounded-full @min-[10rem]:grid',
+          roomy && 'grid',
+          participant.paid
+            ? 'bg-success text-success-foreground'
+            : 'border-[1.5px] border-warning text-warning',
+        )}
+      >
+        {participant.paid ? (
+          <Check className="size-2.5" aria-hidden="true" />
+        ) : (
+          <Euro className="size-2.5" aria-hidden="true" />
+        )}
+      </span>
+      <AccountingLabel
+        black={participant.black}
+        size="sm"
+        className={roomy ? undefined : 'hidden @min-[10rem]:inline-flex'}
+      />
+    </span>
+  )
+}
+
 function SessionBlock({
   slot,
   style,
   lookups,
   conflict,
-  narrow,
   blockHeight,
   onOpen,
   onMove,
@@ -458,8 +513,6 @@ function SessionBlock({
 }: {
   slot: CalendarSlot
   style: CSSProperties
-  /** Shares the column with overlapping items: start time only. */
-  narrow: boolean
   blockHeight: number
   lookups: AgendaLookups
   conflict: boolean
@@ -479,15 +532,20 @@ function SessionBlock({
   const names = people.map((p) => p.name).join(', ')
   const title = slotTitle(slot, lookups)
   const time = timeRange(slot.start, slot.end)
-  const usesPackage = (slot.participants ?? []).some((p) => p.packageId !== null)
-  const short = blockHeight < 34
   const participants = slot.participants ?? []
-  const payment = slot.participants ? sessionPayment(participants) : null
   const directPayers = participants.filter((p) => p.packageId === null)
-  const soleDirect = directPayers.length === 1 ? directPayers[0] : undefined
-  const badges = blockHeight >= 50 && !narrow && payment !== null && participants.length > 0
-  const showTitle = !short && !narrow && blockHeight >= (badges ? 64 : 48)
-  const label = [time, title, names, sessionStatusLabel(status), conflict ? t('card.conflict') : '']
+  // Header (22px), borders/padding (6px), then complete 18px rows. Never paint a half row.
+  const rows = Math.max(0, Math.floor((blockHeight - 28) / 18))
+  const showNotes = blockHeight >= 28 + Math.max(people.length, 1) * 18 + 16
+  const roomy = blockHeight >= 50 + Math.max(people.length, 1) * 38 + (slot.notes ? 16 : 0)
+  const label = [
+    time,
+    title,
+    names || t('card.noClient'),
+    sessionStatusLabel(status),
+    conflict ? t('card.conflict') : '',
+    slot.notes,
+  ]
     .filter(Boolean)
     .join(' · ')
 
@@ -496,7 +554,10 @@ function SessionBlock({
 
   return (
     <div
-      className={cn('absolute z-10 transition-opacity duration-150', dragged && 'opacity-40')}
+      className={cn(
+        '@container absolute z-10 transition-opacity duration-150',
+        dragged && 'opacity-40',
+      )}
       style={style}
     >
       <ContextMenu>
@@ -512,27 +573,38 @@ function SessionBlock({
             onClick={(event) => onOpen(event)}
             onPointerDown={movable ? onDragStart : undefined}
             className={cn(
-              'flex h-full w-full flex-col overflow-hidden rounded-lg border px-2 py-0.5 text-left text-xs leading-[14px] shadow-xs outline-none transition-[box-shadow,transform] duration-150 hover:shadow-card focus-visible:ring-2 focus-visible:ring-ring',
+              'flex h-full w-full flex-col overflow-hidden rounded-lg border px-1.5 py-0.5 text-left text-xs leading-tight shadow-xs outline-none transition-shadow duration-150 hover:shadow-card focus-visible:ring-2 focus-visible:ring-ring',
               statusTone(slot),
               movable && 'select-none cursor-grab active:cursor-grabbing',
               slot.courseId && 'border-l-[3px] border-l-info-soft',
               status === 'NO_SHOW' && 'text-muted-foreground',
             )}
           >
-            <span className="flex w-full shrink-0 items-center gap-1">
-              <span className="tabular truncate font-semibold whitespace-nowrap">
-                {short || narrow ? clockLabel(minutesOf(slot.start)) : time}
-                {(short || narrow) && (
-                  <span className="sr-only">{` – ${clockLabel(minutesOf(slot.end))}`}</span>
-                )}
+            <span className="flex h-[22px] w-full shrink-0 items-center gap-1 pr-5">
+              <span className="tabular shrink-0 font-bold">
+                {formatTime(slot.start)}
+                <span
+                  className={cn(
+                    'sr-only @min-[12rem]:not-sr-only',
+                    roomy && '@min-[9rem]:not-sr-only',
+                  )}
+                >{` – ${formatTime(slot.end)}`}</span>
               </span>
-              <span className="ml-auto flex shrink-0 items-center gap-0.5">
+              {title && (
+                <span
+                  className={cn(
+                    'truncate font-medium text-muted-foreground',
+                    roomy && '@max-[14rem]:hidden',
+                  )}
+                  title={title}
+                >
+                  {title}
+                </span>
+              )}
+              <span className="ml-auto flex items-center gap-0.5">
                 {busy && <Loader2 className="size-3 motion-safe:animate-spin" aria-hidden="true" />}
                 {conflict && <AlertTriangle className="size-3 text-warning" aria-hidden="true" />}
                 {slot.courseId && <Dumbbell className="size-3 text-info-soft" aria-hidden="true" />}
-                {usesPackage && (
-                  <Layers className="size-3 text-muted-foreground" aria-hidden="true" />
-                )}
                 {status === 'COMPLETED' && (
                   <CheckCircle2 className="size-3.5 fill-success text-card" aria-hidden="true" />
                 )}
@@ -541,57 +613,57 @@ function SessionBlock({
                 )}
               </span>
             </span>
-            <span
-              className={cn(
-                'w-full shrink-0 truncate font-medium',
-                status === 'NO_SHOW' && 'line-through',
-                short && 'sr-only',
-              )}
-            >
-              <span className="sr-only"> · </span>
-              {names || t('card.noClient')}
-            </span>
-            {title && (
-              <span
-                className={cn(
-                  'w-full shrink-0 truncate text-muted-foreground',
-                  !showTitle && 'sr-only',
-                )}
-              >
-                <span className="sr-only"> · </span>
+            {title && roomy && (
+              <span className="mb-1 hidden h-[18px] w-full shrink-0 truncate font-medium text-muted-foreground @max-[14rem]:block">
                 {title}
               </span>
             )}
-            {badges && (
+            {people.map(({ name, participant, clientId }, index) => (
               <span
-                data-testid="block-payment"
-                className="flex w-full shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap [&>*]:shrink-0"
-              >
-                <span className="sr-only"> · </span>
-                {payment.hasDirect && (
-                  <MoneyText cents={payment.directCents} peek={false} className="font-medium" />
+                key={clientId}
+                className={cn(
+                  'flex h-[18px] w-full shrink-0 items-center gap-1.5 border-t border-border/50',
+                  roomy &&
+                    '@max-[14rem]:h-[38px] @max-[14rem]:flex-col @max-[14rem]:items-start @max-[14rem]:justify-center @max-[14rem]:gap-0.5',
+                  index >= rows && 'sr-only',
                 )}
+              >
                 <span
-                  role="img"
-                  aria-label={payment.allPaid ? t('card.paidLabel') : t('card.unpaidLabel')}
-                  data-testid="block-paid"
-                  data-paid={payment.allPaid}
+                  title={name}
                   className={cn(
-                    'grid size-4 place-items-center rounded-full',
-                    payment.allPaid
-                      ? 'bg-success text-success-foreground'
-                      : 'border-[1.5px] border-warning text-warning',
+                    'min-w-0 flex-1 truncate font-semibold @min-[26rem]:flex-initial',
+                    roomy &&
+                      '@max-[14rem]:w-full @max-[14rem]:flex-none @max-[14rem]:text-[0.8125rem]',
+                    status === 'NO_SHOW' && 'line-through',
                   )}
                 >
-                  {payment.allPaid ? (
-                    <Check className="size-2.5" strokeWidth={3.5} aria-hidden="true" />
-                  ) : (
-                    <Euro className="size-2.5" strokeWidth={2.5} aria-hidden="true" />
-                  )}
+                  {name}
                 </span>
-                {directPayers.map((participant) => (
-                  <AccountingLabel key={participant.id} black={participant.black} size="sm" />
-                ))}
+                {index === rows - 1 && people.length > rows && (
+                  <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+                    +{people.length - rows}
+                  </span>
+                )}
+                {participant && (
+                  <span data-testid="block-payment" className="shrink-0">
+                    <GridBilling participant={participant} lookups={lookups} roomy={roomy} />
+                  </span>
+                )}
+              </span>
+            ))}
+            {!people.length && (
+              <span className={cn('truncate text-warning', !rows && 'sr-only')}>
+                {t('card.noClient')}
+              </span>
+            )}
+            {slot.notes && (
+              <span
+                className={cn(
+                  'w-full shrink-0 truncate text-muted-foreground',
+                  !showNotes && 'sr-only',
+                )}
+              >
+                {slot.notes}
               </span>
             )}
             <span className="sr-only">
@@ -602,67 +674,23 @@ function SessionBlock({
             </span>
           </button>
         </ContextMenuTrigger>
-        <ContextMenuContent className="min-w-48">
-          <ContextMenuItem onSelect={() => onOpen()}>
-            <ExternalLink aria-hidden="true" />
-            {t('menu.open')}
-          </ContextMenuItem>
-          {status === 'PLANNED' && (
-            <ContextMenuItem
-              disabled={actions.isPending}
-              onSelect={() => {
-                void actions.run({
-                  type: 'complete',
-                  id: slot.id,
-                  start: slot.start,
-                  participants: slot.participants,
-                })
-              }}
-            >
-              <CheckCircle2 aria-hidden="true" />
-              {t('menu.complete')}
-            </ContextMenuItem>
-          )}
-          {status === 'PROVISIONAL' && (
-            <ContextMenuItem
-              disabled={actions.isPending}
-              onSelect={() => {
-                void actions.run({ type: 'status', id: slot.id, status: 'PLANNED' })
-              }}
-            >
-              <CalendarCheck aria-hidden="true" />
-              {t('menu.confirm')}
-            </ContextMenuItem>
-          )}
-          {soleDirect && (
-            <ContextMenuItem
-              disabled={actions.isPending}
-              onSelect={() => {
-                void actions.run({ type: 'paid', id: slot.id, participant: soleDirect })
-              }}
-            >
-              <CircleDollarSign aria-hidden="true" />
-              {soleDirect.paid ? t('menu.markUnpaid') : t('menu.markPaid')}
-            </ContextMenuItem>
-          )}
-          {canReschedule(status) && (
-            <ContextMenuItem onSelect={onMove}>
-              <MoveRight aria-hidden="true" />
-              {t('menu.move')}
-            </ContextMenuItem>
-          )}
-          <ContextMenuItem
-            variant="destructive"
-            disabled={actions.isPending}
-            onSelect={() => {
-              setDeleting(true)
-            }}
-          >
-            <Trash2 aria-hidden="true" />
-            {t('menu.delete')}
-          </ContextMenuItem>
-        </ContextMenuContent>
+        <ContextMenuContent className="min-w-48">{menuItems(ContextMenuItem)}</ContextMenuContent>
       </ContextMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={t('grid.actions', { time, name: names || title })}
+            title={t('grid.actions', { time, name: names || title })}
+            className="absolute top-px right-px grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MoreHorizontal aria-hidden="true" className="size-4" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48">
+          {menuItems(DropdownMenuItem)}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
@@ -681,4 +709,71 @@ function SessionBlock({
       />
     </div>
   )
+
+  function menuItems(Item: typeof ContextMenuItem) {
+    return (
+      <>
+        <Item onSelect={() => onOpen()}>
+          <ExternalLink aria-hidden="true" />
+          {t('menu.open')}
+        </Item>
+        {status === 'PLANNED' && (
+          <Item
+            disabled={actions.isPending}
+            onSelect={() => {
+              void actions.run({
+                type: 'complete',
+                id: slot.id,
+                start: slot.start,
+                participants: slot.participants,
+              })
+            }}
+          >
+            <CheckCircle2 aria-hidden="true" />
+            {t('menu.complete')}
+          </Item>
+        )}
+        {status === 'PROVISIONAL' && (
+          <Item
+            disabled={actions.isPending}
+            onSelect={() => {
+              void actions.run({ type: 'status', id: slot.id, status: 'PLANNED' })
+            }}
+          >
+            <CalendarCheck aria-hidden="true" />
+            {t('menu.confirm')}
+          </Item>
+        )}
+        {directPayers.map((participant) => (
+          <Item
+            key={participant.id}
+            disabled={actions.isPending}
+            onSelect={() => {
+              void actions.run({ type: 'paid', id: slot.id, participant })
+            }}
+          >
+            <CircleDollarSign aria-hidden="true" />
+            {participant.paid ? t('menu.markUnpaid') : t('menu.markPaid')}
+            {directPayers.length > 1 && ` · ${lookups.clientName(participant.clientId)}`}
+          </Item>
+        ))}
+        {canReschedule(status) && (
+          <Item onSelect={onMove}>
+            <MoveRight aria-hidden="true" />
+            {t('menu.move')}
+          </Item>
+        )}
+        <Item
+          variant="destructive"
+          disabled={actions.isPending}
+          onSelect={() => {
+            setDeleting(true)
+          }}
+        >
+          <Trash2 aria-hidden="true" />
+          {t('menu.delete')}
+        </Item>
+      </>
+    )
+  }
 }

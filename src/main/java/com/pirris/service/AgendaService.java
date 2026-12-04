@@ -174,7 +174,7 @@ public class AgendaService {
      */
     @Transactional
     public SessionDetailDto createSession(SessionDraftDto draft) {
-        checkReferences(draft);
+        checkReferences(draft, null);
         TrainingSessionModel session = new TrainingSessionModel();
         mapper.applySessionDraft(session, draft);
         scheduling.checkPlannedSlot(session);
@@ -212,7 +212,7 @@ public class AgendaService {
     @Transactional
     public SessionDetailDto updateSession(UUID id, SessionDraftDto draft) {
         TrainingSessionModel session = requireSession(id);
-        checkReferences(draft);
+        checkReferences(draft, session);
         SessionStatus before = session.status;
         LocalDateTime startBefore = session.startDate;
         mapper.applySessionDraft(session, draft);
@@ -243,6 +243,9 @@ public class AgendaService {
     public SessionParticipantDto addParticipant(UUID sessionId, SessionParticipantDraftDto draft) {
         TrainingSessionModel session = requireSession(sessionId);
         checkParticipantRefs(draft, session.startDate);
+        if (draft.packageId() == null && session.serviceId != null) {
+            ServiceCatalogService.requireOrdinaryService(requireService(session.serviceId));
+        }
         SessionParticipantModel participant = new SessionParticipantModel();
         mapper.applyParticipantDraft(participant, draft);
         participant.sessionId = session.id;
@@ -259,6 +262,10 @@ public class AgendaService {
         TrainingSessionModel session = requireSession(sessionId);
         SessionParticipantModel participant = requireParticipant(sessionId, participantId);
         checkParticipantRefs(draft, session.startDate);
+        if (draft.packageId() == null && session.serviceId != null &&
+                (participant.packageId != null || !participant.clientId.equals(draft.clientId()))) {
+            ServiceCatalogService.requireOrdinaryService(requireService(session.serviceId));
+        }
         mapper.applyParticipantDraft(participant, draft);
         sessionRules.checkPackageServices(session);
         sessionRules.enforceCompletion(session);
@@ -268,8 +275,9 @@ public class AgendaService {
     /** Removes a participant from a session (physical delete). */
     @Transactional
     public void removeParticipant(UUID sessionId, UUID participantId) {
-        requireSession(sessionId);
+        TrainingSessionModel session = requireSession(sessionId);
         participants.delete(requireParticipant(sessionId, participantId));
+        sessionRules.checkPackageServices(session);
     }
 
     // ---- unavailability ----
@@ -318,9 +326,22 @@ public class AgendaService {
         }
     }
 
-    private void checkReferences(SessionDraftDto draft) {
+    private void checkReferences(SessionDraftDto draft, TrainingSessionModel existing) {
         if (draft.serviceId() != null) {
-            requireService(draft.serviceId());
+            TrainingServiceModel service = requireService(draft.serviceId());
+            if (service.importedPackagesOnly) {
+                var previous = existing == null ? List.<SessionParticipantModel>of() : participants.listBySession(existing.id);
+                // Keep direct payers from mixed groups in the imported history, but never add new ones.
+                boolean sameService = existing != null && service.id.equals(existing.serviceId);
+                var allowed = previous.stream().filter(p -> sameService && p.packageId == null)
+                        .map(p -> p.clientId).collect(Collectors.toSet());
+                boolean invalid = draft.participants() == null
+                        ? previous.stream().anyMatch(p -> p.packageId == null && !allowed.contains(p.clientId))
+                        : draft.participants().stream().anyMatch(p -> p.packageId() == null && !allowed.contains(p.clientId()));
+                if (invalid) {
+                    ServiceCatalogService.requireOrdinaryService(service);
+                }
+            }
         }
         if (draft.courseId() != null) {
             requireCourse(draft.courseId());

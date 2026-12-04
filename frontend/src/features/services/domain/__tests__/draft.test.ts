@@ -27,6 +27,7 @@ function rate(id: string, overrides: Partial<ServiceRate> = {}): ServiceRate {
 
 function service(overrides: Partial<TrainingService> = {}): TrainingService {
   return {
+    importedPackagesOnly: false,
     id: 'svc',
     name: 'Pilates',
     description: 'Matwork',

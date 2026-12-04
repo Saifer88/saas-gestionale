@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SwitchRow } from '@/features/clients/form'
+import { usablePackageServiceIds } from '@/features/packages/domain/status'
+import { usePackages } from '@/features/packages/usePackages'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { byServiceName, matchesService } from './domain/search'
 import { ServiceCard } from './ServiceCard'
@@ -28,6 +30,8 @@ const ARCHIVED_PARAM = 'archiviati'
 export function ServicesPage() {
   const { t } = useTranslation(['services', 'common'])
   const services = useServices()
+  const needsPackages = services.data?.some((service) => service.importedPackagesOnly) ?? false
+  const packages = usePackages(needsPackages)
   const editor = useSearchParamSheet(SERVICE_PARAM)
   const archive = useArchiveService()
   const restore = useRestoreService()
@@ -48,13 +52,12 @@ export function ServicesPage() {
     )
   }
 
-  const visible = useMemo(
-    () =>
-      (services.data ?? [])
-        .filter((service) => matchesService(service, query, showArchived))
-        .sort(byServiceName),
-    [services.data, query, showArchived],
-  )
+  const visible = useMemo(() => {
+    const usable = usablePackageServiceIds(packages.data ?? [])
+    return (services.data ?? [])
+      .filter((service) => matchesService(service, query, showArchived, usable))
+      .sort(byServiceName)
+  }, [services.data, packages.data, query, showArchived])
 
   const openService = (service: TrainingService) => {
     editor.open(service.id)
@@ -96,7 +99,7 @@ export function ServicesPage() {
   }
 
   let body: ReactNode
-  if (services.isPending) {
+  if (services.isPending || (needsPackages && packages.isPending)) {
     body = (
       <div role="status" aria-live="polite" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <span className="sr-only">{t('common:status.loading')}</span>
@@ -105,14 +108,17 @@ export function ServicesPage() {
         ))}
       </div>
     )
-  } else if (services.isError) {
+  } else if (services.isError || (needsPackages && packages.isError)) {
     body = (
       <EmptyState
         icon={AlertTriangle}
         title={t('list.loadError')}
         description={t('common:errors.generic')}
         action={
-          <Button variant="outline" onClick={() => void services.refetch()}>
+          <Button
+            variant="outline"
+            onClick={() => void (services.isError ? services.refetch() : packages.refetch())}
+          >
             {t('common:actions.retry')}
           </Button>
         }

@@ -50,6 +50,7 @@ public interface ServiceCatalogMapper {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "archived", ignore = true)
+    @Mapping(target = "importedPackagesOnly", ignore = true)
     void applyServiceDraft(@MappingTarget TrainingServiceModel service, TrainingServiceDraftDto draft);
     /**
      * Applies the editable fields of a draft onto a rate. The owning service,

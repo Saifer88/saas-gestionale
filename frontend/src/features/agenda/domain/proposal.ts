@@ -139,7 +139,9 @@ export function proposeAppointment({
   presetStart = null,
 }: ProposalInput): Proposal {
   const previous = snapshotOf(client, packages)
-  const active = services.filter((service) => !service.archived).sort(byServiceName)
+  const active = services
+    .filter((service) => !service.archived && !service.importedPackagesOnly)
+    .sort(byServiceName)
   const configured = active.find((service) => service.id === client.preferredServiceId)
   const service =
     configured ?? active.find((item) => item.id === previous?.serviceId) ?? active[0] ?? null
@@ -159,7 +161,9 @@ export function proposeAppointment({
   ) {
     price = previous.priceCents
     rate =
-      options.find((option) => option.priceCents === price && option.id === client.preferredRateId) ??
+      options.find(
+        (option) => option.priceCents === price && option.id === client.preferredRateId,
+      ) ??
       options.find((option) => option.priceCents === price) ??
       null
   } else if (configured) {

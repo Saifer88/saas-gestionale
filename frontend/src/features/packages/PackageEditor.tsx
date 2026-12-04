@@ -286,10 +286,15 @@ export function PackageEditor({ clientId: fixedClientId, onSaved }: PackageEdito
           if (!open) setConfirming(null)
         }}
         title={t(confirming?.paid ? 'editor.confirmIncome.title' : 'editor.confirmUnpaid.title')}
-        description={t(confirming?.paid ? 'editor.confirmIncome.body' : 'editor.confirmUnpaid.body', {
-          price: formatAmount(confirmCents ?? 0),
-        })}
-        confirmLabel={t(confirming?.paid ? 'editor.confirmIncome.confirm' : 'editor.confirmUnpaid.confirm')}
+        description={t(
+          confirming?.paid ? 'editor.confirmIncome.body' : 'editor.confirmUnpaid.body',
+          {
+            price: formatAmount(confirmCents ?? 0),
+          },
+        )}
+        confirmLabel={t(
+          confirming?.paid ? 'editor.confirmIncome.confirm' : 'editor.confirmUnpaid.confirm',
+        )}
         onConfirm={() => {
           if (confirming) void register(confirming)
           setConfirming(null)
@@ -388,7 +393,10 @@ function PackageEditorForm({
   }, [dirty, onDirtyChange])
 
   const activeServices = useMemo(
-    () => services.filter((service) => !service.archived).sort(byServiceName),
+    () =>
+      services
+        .filter((service) => !service.archived && !service.importedPackagesOnly)
+        .sort(byServiceName),
     [services],
   )
   const service = pkg ? services.find((item) => item.id === pkg.serviceId) : undefined

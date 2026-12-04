@@ -88,7 +88,7 @@ export function AgendaPage() {
     const matching = sessionSlots.filter((slot) =>
       matchesSlot(slot, status, query, {
         clients: slotPeople(slot, lookups).map((p) => p.name),
-        service: lookups.serviceName(slot.serviceId),
+        service: lookups.agendaServiceName(slot.serviceId),
         course: lookups.courseName(slot.courseId),
       }),
     )
@@ -200,7 +200,16 @@ export function AgendaPage() {
       />
     )
   } else {
-    body = <WeekList {...shared} days={daysOf(view.range)} selected={date} />
+    body = (
+      <WeekList
+        key={toLocalDate(view.range.start)}
+        {...shared}
+        days={daysOf(view.range)}
+        selected={date}
+        busy={calendar.data}
+        onMove={(id) => openSheet(MOVE_PARAM, id)}
+      />
+    )
   }
 
   const filters = (
@@ -306,7 +315,7 @@ export function AgendaPage() {
             {totals}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {period !== 'giorno' ? (
               <PeriodNavigator
                 title={title}
@@ -353,18 +362,20 @@ export function AgendaPage() {
             )}
             <PeriodSwitch period={period} onChange={params.setPeriod} />
             {filters}
-            {totals}
+            {period !== 'giorno' && totals}
           </div>
         )}
       </PageHeader>
       <div
         aria-busy={calendar.isFetching || undefined}
         className={cn(
-          'mx-auto max-w-[1200px] px-4 transition-opacity duration-150 lg:px-8',
+          'mx-auto px-4 transition-opacity duration-150',
+          isDesktop && period === 'settimana' ? 'lg:px-3' : 'max-w-[1200px] lg:px-8',
           calendar.isPlaceholderData && 'opacity-60',
         )}
       >
         {body}
+        {!isDesktop && period === 'giorno' && <div className="mt-4">{totals}</div>}
       </div>
       <SessionDetailSheet />
       <SessionEditor onSaved={onSaved} />

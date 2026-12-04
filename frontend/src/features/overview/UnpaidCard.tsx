@@ -2,40 +2,29 @@ import { CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import type { Overview } from '@/api/types'
+import type { Overview, Uuid } from '@/api/types'
 import { MoneyText } from '@/components/app/MoneyText'
 import { Button } from '@/components/ui/button'
-import type { AgendaLookups } from '@/features/agenda/useAgenda'
 import { cn } from '@/lib/cn'
 import { CARD, SectionTitle } from './parts'
 import { SettleSheet, type SettleTarget } from './SettleSheet'
 
-/**
- * Da incassare: unpaid completed single lessons and packages per client.
- * A real table (client, amount, action); the warning icon and the word
- * "Da incassare" carry the meaning, not the red amount alone.
- */
+const PREVIEW_SIZE = 3
+
 export function UnpaidCard({
   unpaid,
-  lookups,
+  clientName,
 }: {
   unpaid: Overview['unpaidByClient']
-  lookups: AgendaLookups
+  clientName: (id: Uuid) => string | undefined
 }) {
   const { t } = useTranslation('overview')
   const [target, setTarget] = useState<SettleTarget | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const total = unpaid.reduce((sum, row) => sum + row.totalCents, 0)
   return (
     <section aria-labelledby="overview-unpaid-title" data-testid="overview-unpaid">
-      <SectionTitle
-        id="overview-unpaid-title"
-        trailing={
-          unpaid.length > 0 && (
-            <span className="text-sm text-muted-foreground tabular">
-              {t('unpaid.countLabel', { count: unpaid.length })}
-            </span>
-          )
-        }
-      >
+      <SectionTitle id="overview-unpaid-title">
         <span className="flex items-center gap-1.5">
           <CircleAlert className="size-[1.125rem] text-destructive" aria-hidden="true" />
           {t('unpaid.title')}
@@ -45,79 +34,101 @@ export function UnpaidCard({
         {unpaid.length === 0 ? (
           <p className="px-4 py-5 text-[0.9375rem] text-muted-foreground">{t('unpaid.empty')}</p>
         ) : (
-          <table className="w-full border-collapse">
-            <caption className="sr-only">{t('unpaid.title')}</caption>
-            <thead className="sr-only">
-              <tr>
-                <th scope="col">{t('unpaid.client')}</th>
-                <th scope="col">{t('unpaid.amount')}</th>
-                <th scope="col">{t('unpaid.actions')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {unpaid.map((row) => {
-                const name = lookups.knownClientName(row.clientId) ?? t('unknownClient')
+          <>
+            <div className="flex items-center justify-between gap-2 border-b bg-muted/50 px-4 py-2.5">
+              <div>
+                <span className="block text-sm font-medium">{t('unpaid.total')}</span>
+                <span className="text-sm text-muted-foreground">
+                  {t('unpaid.countLabel', { count: unpaid.length })}
+                </span>
+              </div>
+              <MoneyText
+                cents={total}
+                wholeEuros
+                tone="negative"
+                className="text-xl font-semibold"
+              />
+            </div>
+            <ul id="overview-unpaid-list" className="divide-y">
+              {(expanded ? unpaid : unpaid.slice(0, PREVIEW_SIZE)).map((row) => {
+                const name = clientName(row.clientId) ?? t('unknownClient')
                 return (
-                  <tr key={row.clientId} data-testid="overview-unpaid-row">
-                    <th scope="row" className="w-full max-w-0 p-0 text-left font-[inherit]">
+                  <li key={row.clientId} data-testid="overview-unpaid-row" className="px-4 py-2">
+                    <div className="flex items-center justify-between gap-3">
                       <Link
                         to={`/clienti/${row.clientId}`}
                         viewTransition
-                        className="pressable block min-h-14 px-4 py-2.5 transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        className="min-w-0 truncate rounded-sm py-1 text-[0.9375rem] font-semibold hover:underline"
                       >
-                        <span className="block truncate text-[0.9375rem] font-medium">{name}</span>
-                        <span className="block text-sm font-normal text-muted-foreground">
-                          {row.sessionCount > 0
-                            ? t('unpaid.lessons', { count: row.sessionCount })
-                            : t('unpaid.packages')}
-                        </span>
+                        {name}
                       </Link>
-                    </th>
-                    <td className="py-2 text-right whitespace-nowrap">
-                      <span className="sr-only">{t('unpaid.dueLabel')}: </span>
-                      <MoneyText
-                        cents={row.totalCents}
-                        tone="negative"
-                        className="text-[0.9375rem] font-semibold"
-                      />
-                    </td>
-                    <td className="py-2 pr-3 pl-2 text-right">
-                      {row.sessionCount === 0 ? (
-                        <Button asChild variant="outline" className="h-11 rounded-xl px-3">
-                          <Link to={`/pacchetti?cliente=${row.clientId}`}>
-                            {t('unpaid.managePackages')}
-                          </Link>
-                        </Button>
-                      ) : (
+                      <span>
+                        <span className="sr-only">{t('unpaid.dueLabel')}: </span>
+                        <MoneyText
+                          cents={row.totalCents}
+                          wholeEuros
+                          tone="negative"
+                          className="font-semibold"
+                        />
+                      </span>
+                    </div>
+                    {row.sessionCount > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-x-2">
+                        <span className="text-sm text-muted-foreground">
+                          {t('unpaid.lessons', { count: row.sessionCount })}
+                        </span>
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-11 min-w-[4.5rem] rounded-xl px-3"
+                          className="my-0.5 min-h-11 rounded-xl px-3"
                           data-testid="overview-settle"
-                          aria-label={t('unpaid.settle.buttonLabel', { name })}
-                          title={t('unpaid.settle.help', { name })}
-                          onClick={() => {
-                            setTarget({ clientId: row.clientId, name })
-                          }}
+                          onClick={() => setTarget({ clientId: row.clientId, name })}
                         >
                           {t('unpaid.settle.button')}
+                          <MoneyText cents={row.lessonCents} peek={false} />
+                          <span className="sr-only">{t('unpaid.forClient', { name })}</span>
                         </Button>
-                      )}
-                    </td>
-                  </tr>
+                      </div>
+                    )}
+                    {row.packageCount > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-x-2">
+                        <span className="text-sm text-muted-foreground">
+                          {t('unpaid.packages', { count: row.packageCount })}
+                          {row.sessionCount > 0 && (
+                            <>
+                              {' '}
+                              · <MoneyText cents={row.packageCents} wholeEuros />
+                            </>
+                          )}
+                        </span>
+                        <Button asChild variant="link" className="min-h-11 px-1">
+                          <Link to={`/pacchetti?cliente=${row.clientId}`}>
+                            {t('unpaid.managePackages')}
+                            <span className="sr-only">{t('unpaid.forClient', { name })}</span>
+                          </Link>
+                        </Button>
+                      </div>
+                    )}
+                  </li>
                 )
               })}
-            </tbody>
-          </table>
+            </ul>
+            {unpaid.length > PREVIEW_SIZE && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-11 w-full rounded-none border-t"
+                aria-expanded={expanded}
+                aria-controls="overview-unpaid-list"
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? t('unpaid.showLess') : t('unpaid.showAll', { count: unpaid.length })}
+              </Button>
+            )}
+          </>
         )}
       </div>
-      <SettleSheet
-        target={target}
-        lookups={lookups}
-        onClose={() => {
-          setTarget(null)
-        }}
-      />
+      <SettleSheet target={target} onClose={() => setTarget(null)} />
     </section>
   )
 }

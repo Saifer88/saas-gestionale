@@ -919,4 +919,25 @@
         <addDefaultValue tableName="lesson_package" columnName="is_paid"
                          columnDataType="BOOLEAN" defaultValueBoolean="false"/>
     </changeSet>
+    <changeSet id="imported-package-service" author="gestionale">
+        <addColumn tableName="training_service">
+            <column name="imported_packages_only" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <update tableName="training_service">
+            <column name="imported_packages_only" valueBoolean="true"/>
+            <column name="name" value="Pacchetto importato"/>
+            <where>name = 'Pacchetto ereditato'
+                AND description = 'Servizio per i pacchetti importati da Paola Gestionale.'
+                AND studio_id IN (SELECT id FROM studio WHERE backup_import_hash IS NOT NULL)</where>
+        </update>
+        <rollback>
+            <update tableName="training_service">
+                <column name="name" value="Pacchetto ereditato"/>
+                <where>imported_packages_only = TRUE</where>
+            </update>
+            <dropColumn tableName="training_service" columnName="imported_packages_only"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

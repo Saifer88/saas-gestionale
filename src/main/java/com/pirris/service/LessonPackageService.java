@@ -88,6 +88,7 @@ public class LessonPackageService {
         ClientModel client = requireClient(draft.clientId());
         TrainingServiceModel service = services.findByIdForTenant(draft.serviceId())
                 .orElseThrow(() -> NotFoundException.of("TrainingService", draft.serviceId()));
+        ServiceCatalogService.requireOrdinaryService(service);
         if (service.archived) {
             throw new BusinessRuleException("Il servizio è archiviato.");
         }

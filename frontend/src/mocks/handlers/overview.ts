@@ -173,7 +173,7 @@ function netHourly(db: MockDb): number | null {
         if (p.priceCents > 0) sessionCents += p.priceCents
       } else {
         const pkg = packages.get(p.packageId)
-        if (pkg && pkg.capacity > 0 && pkg.priceCents > 0) {
+        if (pkg?.kind === 'LESSONS' && pkg.capacity > 0 && pkg.priceCents > 0) {
           sessionCents += Math.trunc(pkg.priceCents / pkg.capacity)
         }
       }
@@ -200,25 +200,35 @@ function forecast(db: MockDb, day: Date): number {
 function unpaidByClient(db: MockDb): Overview['unpaidByClient'] {
   const completed = new Set(db.sessions.filter((s) => s.status === 'COMPLETED').map((s) => s.id))
   const names = new Map(db.clients.map((c) => [c.id, `${c.lastName} ${c.firstName}`.toLowerCase()]))
-  const unpaid = new Map<string, { sessions: Set<string>; total: number }>()
+  const empty = () => ({
+    sessions: new Set<string>(),
+    lessonCents: 0,
+    packageCount: 0,
+    packageCents: 0,
+  })
+  const unpaid = new Map<string, ReturnType<typeof empty>>()
   for (const p of db.participants) {
     if (!completed.has(p.sessionId) || p.packageId !== null || p.paid || p.priceCents <= 0) continue
-    const entry = unpaid.get(p.clientId) ?? { sessions: new Set<string>(), total: 0 }
+    const entry = unpaid.get(p.clientId) ?? empty()
     entry.sessions.add(p.sessionId)
-    entry.total += p.priceCents
+    entry.lessonCents += p.priceCents
     unpaid.set(p.clientId, entry)
   }
   for (const pkg of db.packages) {
     if (pkg.paid || pkg.priceCents <= 0) continue
-    const entry = unpaid.get(pkg.clientId) ?? { sessions: new Set<string>(), total: 0 }
-    entry.total += pkg.priceCents
+    const entry = unpaid.get(pkg.clientId) ?? empty()
+    entry.packageCount++
+    entry.packageCents += pkg.priceCents
     unpaid.set(pkg.clientId, entry)
   }
   return [...unpaid.entries()]
-    .map(([clientId, { sessions, total }]) => ({
+    .map(([clientId, { sessions, lessonCents, packageCount, packageCents }]) => ({
       clientId,
       sessionCount: sessions.size,
-      totalCents: total,
+      lessonCents,
+      packageCount,
+      packageCents,
+      totalCents: lessonCents + packageCents,
     }))
     .sort(
       (a, b) =>

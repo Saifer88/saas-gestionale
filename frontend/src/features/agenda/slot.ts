@@ -32,5 +32,5 @@ export function statusTone(slot: CalendarSlot): string {
 
 /** Title of a session: course name for occurrences, else the service. */
 export function slotTitle(slot: CalendarSlot, lookups: AgendaLookups): string {
-  return lookups.courseName(slot.courseId) || lookups.serviceName(slot.serviceId)
+  return lookups.courseName(slot.courseId) || lookups.agendaServiceName(slot.serviceId)
 }

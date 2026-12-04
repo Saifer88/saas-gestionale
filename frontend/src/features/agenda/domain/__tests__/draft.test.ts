@@ -17,6 +17,7 @@ const PERSONAL = 'svc-personal'
 const PILATES = 'svc-pilates'
 
 const personal: TrainingService = {
+  importedPackagesOnly: false,
   id: PERSONAL,
   name: 'Personal training',
   description: '',

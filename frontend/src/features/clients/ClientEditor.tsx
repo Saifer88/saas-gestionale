@@ -282,10 +282,13 @@ function ClientEditorForm({
   const rateId = useWatch({ control, name: 'preferredRateId' })
   const selectedService = services?.find((service) => service.id === serviceId)
   const choosable = (services ?? [])
-    .filter((service) => !service.archived || service.id === serviceId)
+    .filter(
+      (service) => !service.importedPackagesOnly && (!service.archived || service.id === serviceId),
+    )
     .sort((a, b) => a.name.localeCompare(b.name, locale))
   const rates = rateOptions(selectedService)
-  const noActiveServices = !!services && services.every((service) => service.archived)
+  const noActiveServices =
+    !!services && services.every((service) => service.archived || service.importedPackagesOnly)
   const nameError = message(errors.firstName?.message ?? errors.lastName?.message)
 
   return (

@@ -54,6 +54,7 @@ function scenario(): MockDb {
     packages: [
       {
         id: 'pk1',
+        kind: 'LESSONS',
         clientId: B,
         purchasedOn: '2026-05-02T09:00:00',
         priceCents: 30_000,
@@ -84,8 +85,22 @@ describe('buildOverview (hand-computed scenario)', () => {
     pkg.paid = false
     const unpaid = buildOverview(db, new Date(2026, 4, 15))
     expect(unpaid.unpaidByClient).toEqual([
-      { clientId: B, sessionCount: 0, totalCents: 30_000 },
-      { clientId: A, sessionCount: 1, totalCents: 5000 },
+      {
+        clientId: B,
+        sessionCount: 0,
+        lessonCents: 0,
+        packageCount: 1,
+        packageCents: 30_000,
+        totalCents: 30_000,
+      },
+      {
+        clientId: A,
+        sessionCount: 1,
+        lessonCents: 5000,
+        packageCount: 0,
+        packageCents: 0,
+        totalCents: 5000,
+      },
     ])
     expect(unpaid.income).toEqual(overview.income)
     pkg.paid = true
@@ -147,8 +162,25 @@ describe('buildOverview (hand-computed scenario)', () => {
     expect(overview.netHourlyCents).toBe(4800)
   })
 
+  it('assigns no per-lesson value to a time package even with a stored capacity', () => {
+    const db = scenario()
+    const pkg = db.packages[0]
+    if (!pkg) throw new Error('Missing package fixture')
+    pkg.kind = 'TIME'
+    expect(buildOverview(db, new Date(2026, 4, 15)).netHourlyCents).toBe(4500)
+  })
+
   it('unpaid: completed single lessons not paid, per client', () => {
-    expect(overview.unpaidByClient).toEqual([{ clientId: A, sessionCount: 1, totalCents: 5000 }])
+    expect(overview.unpaidByClient).toEqual([
+      {
+        clientId: A,
+        sessionCount: 1,
+        lessonCents: 5000,
+        packageCount: 0,
+        packageCents: 0,
+        totalCents: 5000,
+      },
+    ])
   })
 
   it('conversions: fixed rows with the Swift golden values', () => {

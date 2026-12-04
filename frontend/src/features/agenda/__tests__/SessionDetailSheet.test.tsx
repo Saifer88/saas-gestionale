@@ -29,7 +29,7 @@ describe('SessionDetailSheet', () => {
     )
     expect(
       within(dialog).getByRole('link', {
-        name: '1 lezione da pacchetto · nessun addebito singolo',
+        name: 'Pacchetto da 10 lezioni · Personal training',
       }),
     ).toHaveAttribute('href', `/pacchetti/${packages.martina}`)
     for (const name of [
@@ -53,11 +53,9 @@ describe('SessionDetailSheet', () => {
     const user = userEvent.setup()
     const { dialog } = await openDetail(ids.groupToday, 'Pilates')
     expect(within(dialog).getByRole('heading', { name: 'Partecipanti' })).toBeInTheDocument()
-    expect(within(dialog).getAllByRole('link', { name: /lezione da pacchetto/ })).toHaveLength(2)
-    // Package users: automatic "Pagato", no toggle.
-    const packagePaid = within(dialog).getAllByTestId('package-paid')
-    expect(packagePaid).toHaveLength(2)
-    expect(packagePaid[0]).toHaveTextContent('Pagato (con pacchetto)')
+    expect(
+      within(dialog).getAllByRole('link', { name: 'Pacchetto a tempo · Pilates' }),
+    ).toHaveLength(2)
     expect(within(dialog).getAllByRole('button', { name: /^Pagato:/ })).toHaveLength(1)
     const paid = within(dialog).getByRole('button', { name: 'Pagato: Elena De Luca' })
     expect(paid).toHaveAttribute('aria-pressed', 'false')

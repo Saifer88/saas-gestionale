@@ -199,6 +199,7 @@ export const serviceHandlers = [
     const result = transact((db) => {
       if (draft.rates) checkRateItems(draft.rates)
       const service: TrainingService = {
+        importedPackagesOnly: false,
         id: uuid(),
         name: '',
         description: '',

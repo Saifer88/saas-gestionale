@@ -1,9 +1,10 @@
 import { Ban, Plus } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { CalendarSlot, Uuid } from '@/api/types'
 import { cn } from '@/lib/cn'
 import { formatLongDay, toLocalDate } from '@/lib/dates'
-import { clockLabel, hourRows } from './domain/layout'
+import { clockLabel, hourRows, slotStarts } from './domain/layout'
 import { sameDay, touchesDay } from './domain/period'
 import { timeRange } from './format'
 import { SessionCard } from './SessionCard'
@@ -81,11 +82,14 @@ export function DayView({
   const allDay = blocks.filter((b) => b.allDay && touchesDay(b, day))
   const timed = blocks.filter((b) => !b.allDay)
   const rows = hourRows(day, sessions, timed)
-  const dragging = useMobileDragReschedule(date, busy)
+  const dragging = useMobileDragReschedule(busy, 'day')
   return (
     <section aria-label={t('day.label')} data-testid="day-view" className="space-y-2">
       {dragging.active && (
-        <div className="sticky top-16 z-40 flex items-center justify-between gap-2 rounded-xl border bg-card p-3 text-sm shadow-card" role="status">
+        <div
+          className="sticky top-16 z-40 flex items-center justify-between gap-2 rounded-xl border bg-card p-3 text-sm shadow-card"
+          role="status"
+        >
           <span>
             {dragging.target
               ? `${clockLabel(dragging.target.minutes)} · ${t(`drag.${dragging.target.state}`)}`
@@ -110,14 +114,29 @@ export function DayView({
           const label = clockLabel(row.hour * 60)
           const empty = row.sessions.length === 0 && row.blocks.length === 0
           return (
-            <li key={row.hour} data-testid="hour-row" data-hour={row.hour} className={cn('relative flex gap-2.5', dragging.active && 'min-h-24')}>
+            <li
+              key={row.hour}
+              data-testid="hour-row"
+              data-drag-date={date}
+              data-hour={row.hour}
+              className={cn('relative flex gap-2.5', dragging.active && 'min-h-24')}
+            >
               {dragging.active && (
-                <div className="pointer-events-none absolute inset-0 z-30 flex flex-col" aria-hidden="true">
+                <div
+                  className="pointer-events-none absolute inset-0 z-30 flex flex-col"
+                  aria-hidden="true"
+                >
                   {[0, 30].map((half) => {
                     const minutes = row.hour * 60 + half
                     const selected = dragging.target?.minutes === minutes
                     return (
-                      <div key={half} className={cn('flex flex-1 items-center rounded-lg border border-dashed px-2 text-sm font-semibold', selected ? 'border-primary bg-primary/20' : 'border-border bg-card/60')}>
+                      <div
+                        key={half}
+                        className={cn(
+                          'flex flex-1 items-center rounded-lg border border-dashed px-2 text-sm font-semibold',
+                          selected ? 'border-primary bg-primary/20' : 'border-border bg-card/60',
+                        )}
+                      >
                         {clockLabel(minutes)}
                       </div>
                     )
@@ -177,7 +196,9 @@ export function DayView({
   )
 }
 
-/** Mobile "Settimana": the week as a list grouped by day. */
+const halfHours = slotStarts({ first: 0, last: 23 })
+
+/** Mobile "Settimana": keep the list compact; only show destinations during a drag. */
 export function WeekList({
   days,
   sessions,
@@ -187,11 +208,76 @@ export function WeekList({
   onOpenSession,
   onOpenBlock,
   selected,
-}: SharedProps & { days: Date[]; selected: Date }) {
+  busy,
+  onMove,
+}: SharedProps & {
+  days: Date[]
+  selected: Date
+  busy: readonly CalendarSlot[]
+  onMove: (id: Uuid) => void
+}) {
   const { t } = useTranslation('agenda')
+  const dragging = useMobileDragReschedule(busy, 'week')
   const today = new Date()
   return (
     <section aria-label={t('week.label')} data-testid="week-list" className="space-y-5">
+      {dragging.movingDay &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-2 select-none">
+            <div className="flex max-h-full w-full max-w-md flex-col gap-2 rounded-2xl border bg-card p-3 shadow-card">
+              <div className="flex h-16 shrink-0 items-center justify-between gap-2">
+                <span role="status" className="text-sm font-semibold">
+                  {formatLongDay(dragging.movingDay)} ·{' '}
+                  {dragging.target
+                    ? `${clockLabel(dragging.target.minutes)} · ${t(`drag.${dragging.target.state}`)}`
+                    : t('drag.weekActive')}
+                </span>
+                <button type="button" className="min-h-11 underline" onClick={dragging.cancel}>
+                  {t('drag.cancel')}
+                </button>
+              </div>
+              <div className="grid grid-cols-7 gap-0.5">
+                {days.map((day) => {
+                  const date = toLocalDate(day)
+                  return (
+                    <div
+                      key={date}
+                      data-drag-day={date}
+                      className={cn(
+                        'grid min-h-11 place-content-center rounded-lg border text-center text-xs',
+                        date === dragging.movingDay && 'border-primary bg-primary/15 font-bold',
+                      )}
+                    >
+                      {formatLongDay(day).slice(0, 3)}
+                      <br />
+                      {day.getDate()}
+                    </div>
+                  )
+                })}
+              </div>
+              <div
+                data-drag-scroll=""
+                className="grid min-h-0 grid-cols-6 gap-px overflow-y-auto overscroll-contain"
+              >
+                {halfHours.map((minutes) => (
+                  <div
+                    key={minutes}
+                    data-drag-date={dragging.movingDay}
+                    data-minutes={minutes}
+                    className={cn(
+                      'tabular grid min-h-11 place-content-center rounded border text-sm',
+                      minutes === dragging.target?.minutes &&
+                        'border-primary bg-primary/15 font-bold',
+                    )}
+                  >
+                    {clockLabel(minutes)}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
       {days.map((day) => {
         const date = toLocalDate(day)
         const daySessions = sessions.filter((s) => s.start.startsWith(date))
@@ -239,6 +325,10 @@ export function WeekList({
                       slot={slot}
                       lookups={lookups}
                       conflict={conflicts.has(slot.id)}
+                      onDragStart={dragging.begin}
+                      onMove={() => onMove(slot.id)}
+                      dragPending={dragging.pending}
+                      didDrag={dragging.didDrag}
                       onOpen={() => {
                         onOpenSession(slot.id)
                       }}

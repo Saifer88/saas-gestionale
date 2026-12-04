@@ -20,6 +20,7 @@ import com.pirris.model.LessonPackageModel;
 import com.pirris.model.SessionParticipantModel;
 import com.pirris.model.TrainingSessionModel;
 import com.pirris.model.enums.SessionStatus;
+import com.pirris.model.enums.PackageKind;
 import com.pirris.repository.ClientRepository;
 import com.pirris.repository.ExpenseRepository;
 import com.pirris.repository.LessonPackageRepository;
@@ -227,7 +228,7 @@ public class OverviewFinanceService {
                     }
                 } else {
                     LessonPackageModel pkg = packageById.get(p.packageId);
-                    if (pkg != null && pkg.capacity > 0 && pkg.priceCents > 0) {
+                    if (pkg != null && pkg.kind == PackageKind.LESSONS && pkg.capacity > 0 && pkg.priceCents > 0) {
                         sessionCents += pkg.priceCents / pkg.capacity;
                     }
                 }

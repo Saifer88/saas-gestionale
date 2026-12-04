@@ -72,6 +72,15 @@ test.describe('agenda', () => {
     if (mobile) {
       await expect(page.getByTestId('day-view')).toBeVisible()
       await expect(page.getByTestId('week-strip')).toBeVisible()
+      await expect(page.getByTestId('period-totals')).toBeAttached()
+      expect(
+        await martina.evaluate((card) =>
+          Boolean(
+            card.compareDocumentPosition(document.querySelector('[data-testid="period-totals"]')!) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+        ),
+      ).toBe(true)
       await shot(page, testInfo, 'agenda-day')
       await expectNoA11yViolations(page)
       // Tuesday: the "Pilates di gruppo" occurrence; Wednesday: "Visita medica".
@@ -223,10 +232,11 @@ test.describe('agenda', () => {
     }
   })
 
-  test('payment chips: price, Pagato toggle, Nero/Bianco, package paid automatically', async ({
+  test('payment chips: individual price, Pagato toggle, Nero/Bianco and named package coverage', async ({
     page,
   }, testInfo) => {
     const mobile = isMobile(testInfo)
+    if (mobile) await page.setViewportSize({ width: 375, height: 812 })
     await login(page, '/agenda?vista=giorno')
     const group = session(page, mobile, ids.groupToday)
     const martina = session(page, mobile, ids.martinaToday)
@@ -235,42 +245,74 @@ test.describe('agenda', () => {
       const paid = group.getByRole('button', { name: 'Pagato: Elena De Luca' })
       await expect(paid).toHaveText('')
       await expect(paid).toHaveAttribute('aria-pressed', 'false')
-      await expect(group.getByTestId('package-paid')).toHaveCount(2)
-      await expect(martina.getByRole('img', { name: 'Pagato con pacchetto' })).toBeVisible()
+      await expect(group.getByTestId('session-package')).toHaveCount(2)
+      await expect(
+        martina.getByRole('button', { name: /09:00 – 10:00.*Personal training/ }),
+      ).toBeVisible()
+      await expect(
+        martina.getByRole('img', { name: 'Pacchetto: 6 lezioni residue su 10' }),
+      ).toHaveText('6/10')
+      await page.setViewportSize({ width: 320, height: 812 })
+      for (const [appointment, action] of [
+        [martina, 'Segna come completata'],
+        [session(page, mobile, ids.lorenzoProvisional), 'Conferma appuntamento provvisorio'],
+      ] as const) {
+        const primary = appointment.getByRole('button', { name: action })
+        const cancel = appointment.getByRole('button', { name: 'Annulla appuntamento' })
+        const [primaryBox, cancelBox, icon, cancelIcon, gripBox] = await Promise.all([
+          primary.boundingBox(),
+          cancel.boundingBox(),
+          primary.locator('svg').boundingBox(),
+          cancel.locator('svg').boundingBox(),
+          appointment.getByTestId('mobile-drag-handle').boundingBox(),
+        ])
+        if (!primaryBox || !cancelBox || !icon || !cancelIcon || !gripBox)
+          throw new Error('Missing card controls')
+        expect(primaryBox.width).toBeGreaterThanOrEqual(44)
+        expect(primaryBox.height).toBeGreaterThanOrEqual(44)
+        expect(cancelBox).toMatchObject({
+          y: primaryBox.y,
+          x: primaryBox.x + primaryBox.width,
+          width: primaryBox.width,
+          height: primaryBox.height,
+        })
+        expect(cancelIcon).toMatchObject({ width: icon.width, height: icon.height })
+        expect(gripBox.y).toBe(cancelBox.y)
+        expect(gripBox.x).toBeGreaterThan(cancelBox.x + cancelBox.width)
+      }
+      await page.setViewportSize({ width: 375, height: 812 })
       await expect(martina.getByRole('button', { name: /^Pagato:/ })).toHaveCount(0)
       const accounting = group.getByTestId('accounting-dot')
       await expect(accounting).toHaveAttribute('data-black', 'true')
       await expect(accounting).toHaveAccessibleName('Contabilità: nero')
       await expect(group.getByRole('button', { name: /Contabilità/ })).toHaveCount(0)
-      // The right-hand icons share one column: same horizontal centre (±1px), and the card
-      // keeps the same inset on the right as the complete circle has on the left.
-      const centreX = async (locator: Locator) => {
-        const box = await locator.boundingBox()
-        if (!box) throw new Error('not rendered')
-        return box.x + box.width / 2
-      }
-      const column = await centreX(paid)
-      for (const icon of [...(await group.getByTestId('package-paid').all())]) {
-        expect(Math.abs((await centreX(icon)) - column)).toBeLessThanOrEqual(1)
-      }
-      const card = await group.boundingBox()
-      const paidBox = await paid.boundingBox()
-      const complete = await group
-        .getByRole('button', { name: 'Segna come completata' })
-        .locator('span')
-        .first()
-        .boundingBox()
-      if (!card || !paidBox || !complete) throw new Error('not rendered')
-      const rightInset = card.x + card.width - (paidBox.x + paidBox.width)
-      const leftInset = complete.x - card.x
-      expect(Math.abs(rightInset - leftInset)).toBeLessThanOrEqual(2)
+      await expect(group.getByRole('listitem').filter({ hasText: 'Elena De Luca' })).toContainText(
+        /15,00\s€/,
+      )
+      await expect(
+        group.getByRole('listitem').filter({ hasText: 'Giulia Esposito' }),
+      ).toContainText('A tempo')
       await shot(page, testInfo, 'agenda-card-icons')
       await expectNoA11yViolations(page)
       await group.screenshot({
         path: `${process.env.SCREENSHOT_DIR ?? 'test-results/screenshots'}/${testInfo.project.name}-session-card-icons.png`,
       })
+      const privacy = page.locator('[data-testid="privacy-toggle"]:visible')
+      await privacy.click()
+      await expect(group).not.toContainText(/15,00\s€/)
+      await group.getByTestId('amount-mask').click()
+      await expect(group.getByTestId('amount-peek')).toContainText(/15,00\s€/)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await privacy.click()
       await paid.click()
       await expect(paid).toHaveAttribute('aria-pressed', 'true')
+      await group.getByRole('button', { name: 'Annulla appuntamento' }).click()
+      const safeguard = page.getByRole('alertdialog', { name: "Annullare l'appuntamento?" })
+      await safeguard.getByRole('button', { name: 'Torna alla lezione' }).click()
+      await expect(group).toHaveAttribute('data-status', 'PLANNED')
+      await group.getByRole('button', { name: 'Annulla appuntamento' }).click()
+      await safeguard.getByRole('button', { name: 'Annulla appuntamento' }).click()
+      await expect(group).toHaveCount(0)
     } else {
       const card = session(page, mobile, ids.lorenzoProvisional)
       const lorenzo = card.getByTestId('block-payment')
@@ -286,7 +328,8 @@ test.describe('agenda', () => {
       ])
       if (!cardBox || !nameBox || !paymentBox) throw new Error('card not laid out')
       expect(nameBox.height).toBeGreaterThanOrEqual(14)
-      expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(paymentBox.y)
+      expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(paymentBox.x)
+      expect(Math.abs(nameBox.y - paymentBox.y)).toBeLessThan(4)
       expect(paymentBox.y + paymentBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height)
       await session(page, mobile, ids.groupToday).screenshot({
         path: `${process.env.SCREENSHOT_DIR ?? 'test-results/screenshots'}/${testInfo.project.name}-week-block.png`,
@@ -306,7 +349,7 @@ test.describe('agenda', () => {
         'aria-pressed',
         'true',
       )
-      await expect(sheet.getByTestId('package-paid')).toHaveCount(2)
+      await expect(sheet.getByTestId('session-package')).toHaveCount(2)
       await expect(sheet.getByRole('img', { name: 'Contabilità: nero' })).toBeVisible()
       await expect(sheet.getByRole('button', { name: /Contabilità/ })).toHaveCount(0)
       await shot(page, testInfo, 'agenda-detail-accounting')
@@ -577,6 +620,44 @@ test.describe('agenda', () => {
     await handle.tap()
     await expect(page.getByRole('dialog', { name: 'Sposta appuntamento' })).toBeVisible()
     await cdp.detach()
+  })
+
+  test('desktop: full-width week, keyboard sidebar and grouped appointment actions', async ({ page }, testInfo) => {
+    test.skip(isMobile(testInfo), 'desktop week grid')
+    await page.setViewportSize({ width: 1680, height: 900 })
+    await login(page, '/agenda?vista=settimana')
+    const grid = page.getByTestId('week-grid')
+    await expect(grid).toBeVisible()
+    const before = await grid.evaluate((el) => el.clientWidth)
+    expect(before).toBeGreaterThan(1200)
+    const sidebar = page.getByTestId('sidebar')
+    const collapse = sidebar.getByRole('button', { name: 'Riduci barra laterale' })
+    await collapse.focus()
+    await page.keyboard.press('Enter')
+    const expand = sidebar.getByRole('button', { name: 'Espandi barra laterale' })
+    await expect(expand).toHaveAttribute('aria-expanded', 'false')
+    expect(await grid.evaluate((el) => el.clientWidth)).toBeGreaterThan(before + 160)
+    await expect(sidebar.getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-current', 'page')
+    await page.reload()
+    await expand.press('Space')
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true')
+
+    const group = session(page, false, ids.groupToday)
+    await group.scrollIntoViewIfNeeded()
+    const groupBox = await group.boundingBox()
+    const notes = await group.getByText('Portare gli elastici nuovi.', { exact: true }).boundingBox()
+    if (!groupBox || !notes) throw new Error('Missing week card layout')
+    expect(notes.height).toBeGreaterThan(10)
+    expect(notes.y + notes.height).toBeLessThanOrEqual(groupBox.y + groupBox.height)
+    await expect(group.getByTestId('session-package')).toHaveCount(2)
+    await expect(group.getByTestId('block-payment').filter({ hasText: /15,00\s€/ })).toHaveCount(1)
+    const menu = page.getByRole('button', { name: /Azioni appuntamento 17:00.*Elena/ })
+    await menu.press('Enter')
+    await expect(page.getByRole('menuitem', { name: 'Sposta' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeFocused()
+    await group.press('Enter')
+    await expect(page.getByRole('dialog', { name: 'Pilates' })).toBeVisible()
   })
 
   test('desktop: drag a block within a day and across the week', async ({ page }, testInfo) => {

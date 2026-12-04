@@ -5,6 +5,8 @@
   "wordmarkSub": "Gestionale",
   "nav": {
     "main": "Navigazione principale",
+    "collapse": "Riduci barra laterale",
+    "expand": "Espandi barra laterale",
     "overview": "Panoramica",
     "agenda": "Agenda",
     "clients": "Clienti",

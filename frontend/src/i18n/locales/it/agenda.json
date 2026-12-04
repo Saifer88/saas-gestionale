@@ -50,6 +50,7 @@
     "moreHint": " altri: apri il giorno"
   },
   "grid": {
+    "actions": "Azioni appuntamento {{time}} · {{name}}",
     "label": "Calendario",
     "now": "Ora attuale",
     "slot": "Nuovo appuntamento alle {{time}}"
@@ -72,8 +73,12 @@
     "paid": "Pagato: {{name}}",
     "paidLabel": "Pagato",
     "unpaidLabel": "Da pagare",
-    "packagePaid": "Pacchetto · Pagato",
-    "packagePaidIcon": "Pagato con pacchetto",
+    "timePackage": "Pacchetto a tempo",
+    "timeShort": "A tempo",
+    "packageBalance_one": "Pacchetto: {{count}} lezione residua su {{capacity}}",
+    "packageBalance_other": "Pacchetto: {{count}} lezioni residue su {{capacity}}",
+    "lessonPackage_one": "Pacchetto da {{count}} lezione",
+    "lessonPackage_other": "Pacchetto da {{count}} lezioni",
     "blackLabel": "Nero",
     "whiteLabel": "Bianco",
     "paidHelpOn": "{{name}}: segnato come pagato. Tocca per annullare.",
@@ -135,7 +140,6 @@
     "archivedClient": "{{name}} · archiviato",
     "packageLine": "1 lezione da pacchetto · nessun addebito singolo",
     "agreedPrice": "Prezzo concordato",
-    "packagePaid": "Pagato (con pacchetto)",
     "conflictSession": "{{service}} · {{date}}",
     "conflictBlock": "Indisponibilità: {{reason}}",
     "conflictsFooter": "Segnalazione aggiornata in base ai dati presenti nell'archivio, anche dopo aggiornamenti da altri dispositivi.",
@@ -204,6 +208,7 @@
     "proposing": "Preparo le scelte proposte…",
     "clientChanged": "Cliente cambiato: verifica tariffa e pacchetto prima di salvare.",
     "packageRemoved": "Il pacchetto non è valido per il nuovo servizio: rimosso.",
+    "importedPackageRequired": "Seleziona un pacchetto importato per usare questo servizio.",
     "serviceArchived": " · disattivato",
     "sections": {
       "client": "Scegli il partecipante",
@@ -288,6 +293,7 @@
   "drag": {
     "handle": "Trascina per spostare l'appuntamento",
     "mobileActive": "Trascina su un orario e rilascia.",
+    "weekActive": "Passa sul giorno, poi rilascia sull’orario.",
     "cancel": "Annulla",
     "active": "Spostamento in corso: rilascia su un orario evidenziato.",
     "cancelHint": "Esc per annullare",

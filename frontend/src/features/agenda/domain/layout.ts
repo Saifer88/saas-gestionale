@@ -121,6 +121,7 @@ export function layoutColumn<T extends Timed>(
   day: Date,
   items: readonly T[],
   bounds: HourBounds,
+  minDisplayMinutes = 1,
 ): Placed<T>[] {
   const top = bounds.first * 60
   const bottom = (bounds.last + 1) * 60
@@ -153,8 +154,8 @@ export function layoutColumn<T extends Timed>(
     laneEnds = []
   }
   for (const entry of spans) {
-    // Zero-length items still occupy their minute, so they get a lane of their own.
-    const end = Math.max(entry.end, entry.start + 1)
+    // Pack by the rendered footprint, but return the actual duration.
+    const end = Math.max(entry.end, entry.start + minDisplayMinutes)
     if (entry.start >= clusterEnd) {
       flush()
       clusterEnd = Number.NEGATIVE_INFINITY

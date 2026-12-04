@@ -94,7 +94,8 @@ class AdminStudioImportTest {
         assertEquals(1, ClientModel.count("studioId", id));
         ClientModel client = ClientModel.find("studioId", id).firstResult();
         TrainingServiceModel original = TrainingServiceModel.find("studioId = ?1 and name = ?2", id, "Pilates").firstResult();
-        TrainingServiceModel legacy = TrainingServiceModel.find("studioId = ?1 and name = ?2", id, "Pacchetto ereditato").firstResult();
+        TrainingServiceModel legacy = TrainingServiceModel.find("studioId = ?1 and name = ?2", id, "Pacchetto importato").firstResult();
+        assertTrue(legacy.importedPackagesOnly);
         assertEquals(original.id, client.preferredServiceId);
         assertEquals(legacy.id, client.lastAppointmentServiceId);
         assertEquals("2001-01-01T01:00", client.joinedOn.toString());
@@ -119,6 +120,25 @@ class AdminStudioImportTest {
         ExpenseModel expense = ExpenseModel.find("studioId", id).firstResult();
         assertEquals(ExpenseKind.RECURRING, expense.kind);
         assertEquals(0, InvoiceModel.count("studioId", id));
+
+        String bearer = TestTokens.newAccount(id).bearer();
+        given().header("Authorization", bearer).delete("/api/services/" + legacy.id)
+                .then().statusCode(400).body("message", containsString("riservato"));
+        given().header("Authorization", bearer).contentType("application/json")
+                .body("""
+                        {"clientId":"%s","serviceId":"%s","priceCents":3000,"capacity":3,
+                         "paymentMethod":"CASH","kind":"LESSONS"}""".formatted(client.id, legacy.id))
+                .post("/api/packages").then().statusCode(400).body("message", containsString("riservato"));
+        String draft = """
+                {"serviceId":"%s","startDate":"2001-01-02T13:00:00","durationMinutes":45,
+                 "status":"PLANNED","participants":[{"clientId":"%s","priceCents":0,"paymentMethod":"CASH"%s}]}
+                """;
+        given().header("Authorization", bearer).contentType("application/json")
+                .body(draft.formatted(legacy.id, client.id, "")).post("/api/agenda/sessions")
+                .then().statusCode(400).body("message", containsString("riservato"));
+        given().header("Authorization", bearer).contentType("application/json")
+                .body(draft.formatted(legacy.id, client.id, ",\"packageId\":\"" + pack.id + "\""))
+                .post("/api/agenda/sessions").then().statusCode(201);
     }
 
     @Test

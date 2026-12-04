@@ -393,7 +393,7 @@ describe('AdminUsersPage: studios', () => {
     await user.click(await screen.findByRole('button', { name: 'Importa nuovo studio' }))
     const sheet = await screen.findByRole('dialog', { name: 'Importa nuovo studio' })
     expect(sheet).toHaveAccessibleDescription(
-      /registro contabile e le fatture.*solo con il servizio «Pacchetto ereditato».*solo backup sintetici/i,
+      /registro contabile e le fatture.*solo con il servizio di sistema «Pacchetto importato».*solo backup sintetici/i,
     )
     const name = within(sheet).getByLabelText('Nome dello studio')
     const file = within(sheet).getByLabelText('Archivio di backup')

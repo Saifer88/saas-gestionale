@@ -464,7 +464,9 @@ Lo smoke test (`.github/scripts/native-smoke.sh`) avvia l'immagine contro Postgr
 con chiavi JWT e VAPID da env e verifica health, login, cambio della password iniziale,
 `GET /api/overview`, Swagger UI
 spenta (404) e il Web Push in modalità nativa (self-check all'avvio, chiave VAPID,
-sottoscrizione e `POST /api/push/test`, che cifra e firma davvero).
+sottoscrizione e `POST /api/push/test`, che cifra e firma davvero). Un provider HTTPS sulla
+rete Docker del test accetta il primo invio (API 200) e rifiuta il secondo con 410
+(API 503). Lo smoke test non contatta Firebase e non richiede un dispositivo reale.
 Lo smoke test del frontend (`.github/scripts/frontend-smoke.sh`) avvia nginx senza backend e
 verifica `/healthz`, fallback SPA, header di cache e sicurezza, manifest e `/api` → 502.
 Gli e2e Playwright del frontend non girano in CI: si lanciano in locale (`npm run test:e2e`).
@@ -495,7 +497,13 @@ gli altri studi. Assegna poi gli account al nuovo studio dal pannello admin.
 
 - Importa clienti e preferenze, servizi e tariffe, pacchetti, lezioni e presenze,
   corsi e iscrizioni, indisponibilità e spese. Stripe e PayPal restano distinti.
-- I pacchetti importati sono utilizzabili solo con **Pacchetto ereditato**. Le
+- I pacchetti importati sono utilizzabili solo con **Pacchetto importato**, un servizio
+  di sistema non modificabile, riservato allo storico e all'utilizzo dei pacchetti
+  importati esistenti. Il catalogo lo mostra in sola lettura finché lo studio ha
+  almeno un pacchetto importato utilizzabile (non esaurito né scaduto). Nelle
+  nuove lezioni è selezionabile solo per partecipanti con un pacchetto compatibile.
+  Non si può vendere un nuovo pacchetto con questo servizio.
+  Nel netto orario, i pacchetti a tempo hanno sempre quota per lezione pari a zero. Le
   lezioni e i corsi associati a quei pacchetti vengono collegati allo stesso servizio;
   il nome storico del servizio e il luogo della lezione restano nelle note.
   I corsi con più giorni diventano un corso settimanale per giorno. I riferimenti

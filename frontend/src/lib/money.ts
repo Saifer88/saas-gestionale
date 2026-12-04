@@ -16,22 +16,25 @@ export class MoneyParseError extends Error {
 
 const formatters = new Map<string, Intl.NumberFormat>()
 
-function formatter(locale: string): Intl.NumberFormat {
-  let f = formatters.get(locale)
+function formatter(locale: string, fractionDigits: 0 | 2): Intl.NumberFormat {
+  const key = `${locale}:${fractionDigits}`
+  let f = formatters.get(key)
   if (!f) {
     f = new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: 'EUR',
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
       useGrouping: 'always',
     })
-    formatters.set(locale, f)
+    formatters.set(key, f)
   }
   return f
 }
 
 /** `125000` → `1.250,00 €` (it-IT), matching Swift `Money.format`. */
-export function formatCents(cents: number, locale = 'it-IT'): string {
-  return formatter(locale).format(cents / 100)
+export function formatCents(cents: number, locale = 'it-IT', fractionDigits: 0 | 2 = 2): string {
+  return formatter(locale, fractionDigits).format(cents / 100)
 }
 
 /**

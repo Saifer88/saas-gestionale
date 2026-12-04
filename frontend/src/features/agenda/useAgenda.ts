@@ -42,6 +42,8 @@ import type {
 } from '@/api/types'
 import { fullName } from '@/features/clients/domain/search'
 import { useAllClients } from '@/features/clients/useClients'
+import { remaining } from '@/features/packages/domain/status'
+import { usablePackageServiceIds } from '@/features/packages/domain/status'
 import { usePackages } from '@/features/packages/usePackages'
 import { useServices } from '@/features/services/useServices'
 import { parseLocalDate, toLocalDate } from '@/lib/dates'
@@ -253,6 +255,14 @@ export function useAgendaLookups() {
     const clientMap = new Map((clients.data ?? []).map((c) => [c.id, c]))
     const serviceMap = new Map((services.data ?? []).map((s) => [s.id, s]))
     const courseMap = new Map((courses.data ?? []).map((c) => [c.id, c]))
+    const packageMap = new Map((packages.data ?? []).map((p) => [p.id, p]))
+    const usableServiceIds = usablePackageServiceIds(packages.data ?? [])
+    const agendaServiceName = (id: Uuid | null) => {
+      const service = id ? serviceMap.get(id) : undefined
+      return service && (!service.importedPackagesOnly || usableServiceIds.has(service.id))
+        ? service.name
+        : ''
+    }
     const clientName = (id: Uuid) => {
       const client = clientMap.get(id)
       return client ? fullName(client) : t('card.unknownClient')
@@ -260,6 +270,25 @@ export function useAgendaLookups() {
     return {
       packages: packages.data ?? [],
       packagesReady: packages.isSuccess,
+      packageBalance: (id: Uuid) => {
+        const pkg = packageMap.get(id)
+        if (!pkg) return { text: '', label: t('card.package') }
+        const left = remaining(pkg)
+        if (left === null) return { text: t('card.timeShort'), label: t('card.timePackage') }
+        return {
+          text: `${left}/${pkg.capacity}`,
+          label: t('card.packageBalance', { count: left, capacity: pkg.capacity }),
+        }
+      },
+      packageLabel: (id: Uuid) => {
+        const pkg = packageMap.get(id)
+        if (!pkg) return t('card.package')
+        const kind =
+          pkg.kind === 'TIME'
+            ? t('card.timePackage')
+            : t('card.lessonPackage', { count: pkg.capacity })
+        return [kind, agendaServiceName(pkg.serviceId)].filter(Boolean).join(' · ')
+      },
       client: (id: Uuid) => clientMap.get(id),
       clientName,
       /** For UUID → name in server messages (`undefined` when unknown). */
@@ -268,6 +297,7 @@ export function useAgendaLookups() {
         return client ? fullName(client) : undefined
       },
       serviceName: (id: Uuid | null) => (id ? (serviceMap.get(id)?.name ?? '') : ''),
+      agendaServiceName,
       courseName: (id: Uuid | null) => (id ? (courseMap.get(id)?.name ?? '') : ''),
     }
   }, [clients.data, services.data, courses.data, packages.data, packages.isSuccess, t])

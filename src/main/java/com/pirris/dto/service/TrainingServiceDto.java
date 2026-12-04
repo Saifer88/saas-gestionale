@@ -11,5 +11,6 @@ public record TrainingServiceDto(
         int durationMinutes,
         String colorHex,
         boolean archived,
+        boolean importedPackagesOnly,
         List<ServiceRateDto> rates) {
 }

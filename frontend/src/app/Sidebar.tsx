@@ -1,4 +1,4 @@
-import { LogOut, Monitor, Moon, Sun } from 'lucide-react'
+import { LogOut, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
@@ -16,12 +16,23 @@ import { sectionGroups, sectionsForRole } from './sections'
 const nextTheme: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
 const themeIcons = { system: Monitor, light: Sun, dark: Moon } as const
 
-/** Desktop navigation (≥ lg), 248px. */
+const COLLAPSED_KEY = 'gestionale.sidebar.collapsed'
+
+/** Desktop navigation (≥ lg); the compact rail keeps every destination available. */
 export function Sidebar() {
   const { t } = useTranslation(['common', 'settings'])
   const { session, logout } = useAuth()
   const { theme, setTheme } = useTheme()
   const [confirmLogout, setConfirmLogout] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSED_KEY) === 'true'
+    } catch {
+      return false
+    }
+  })
+  const toggleLabel = t(collapsed ? 'nav.expand' : 'nav.collapse')
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
   const ThemeIcon = themeIcons[theme]
   const themeLabel = t('theme.toggle', { theme: t(`theme.${theme}`) })
   const displayName = session?.displayName ?? ''
@@ -29,17 +40,52 @@ export function Sidebar() {
   return (
     <aside
       data-testid="sidebar"
-      className="pt-safe pl-safe sticky top-0 hidden h-dvh w-(--sidebar-width) shrink-0 flex-col border-r bg-card lg:flex"
+      className={cn(
+        'pt-safe pl-safe sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card lg:flex',
+        collapsed ? 'w-14' : 'w-(--sidebar-width)',
+      )}
     >
-      <div className="flex items-center gap-3 px-5 pt-6 pb-7">
-        <Logo size={40} />
-        <Wordmark />
+      <div className={cn('flex items-center gap-3 py-5', collapsed ? 'justify-center' : 'px-4')}>
+        {!collapsed && (
+          <>
+            <Logo size={40} />
+            <Wordmark />
+          </>
+        )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className={collapsed ? '' : 'ml-auto'}
+          aria-expanded={!collapsed}
+          aria-controls="desktop-navigation"
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={() => {
+            setCollapsed(!collapsed)
+            try {
+              localStorage.setItem(COLLAPSED_KEY, String(!collapsed))
+            } catch {
+              // Storage can be disabled; keep the in-session preference.
+            }
+          }}
+        >
+          <ToggleIcon aria-hidden="true" />
+        </Button>
       </div>
 
-      <nav aria-label={t('nav.main')} className="flex-1 space-y-6 overflow-y-auto px-3">
+      <nav
+        id="desktop-navigation"
+        aria-label={t('nav.main')}
+        className={cn('flex-1 space-y-6 overflow-y-auto', collapsed ? 'px-1.5' : 'px-3')}
+      >
         {sectionGroups.map((group) => (
           <div key={group.id}>
-            <p className="px-3 pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <p
+              className={cn(
+                'px-3 pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase',
+                collapsed && 'sr-only',
+              )}
+            >
               {t(group.labelKey)}
             </p>
             <ul className="space-y-0.5">
@@ -51,10 +97,12 @@ export function Sidebar() {
                     <li key={section.id}>
                       <NavLink
                         to={section.path}
+                        title={collapsed ? t(section.labelKey) : undefined}
                         viewTransition
                         className={({ isActive }) =>
                           cn(
                             'flex h-10 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            collapsed && 'justify-center px-0',
                             isActive
                               ? 'bg-secondary text-secondary-foreground'
                               : 'text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -62,7 +110,9 @@ export function Sidebar() {
                         }
                       >
                         <Icon className="size-[1.125rem]" strokeWidth={1.9} aria-hidden="true" />
-                        {t(section.labelKey)}
+                        <span className={collapsed ? 'sr-only' : undefined}>
+                          {t(section.labelKey)}
+                        </span>
                       </NavLink>
                     </li>
                   )
@@ -72,16 +122,26 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="pb-safe border-t p-3">
-        <PrivacyToggle variant="row" className="mb-1" />
-        <div className="flex items-center gap-2.5 rounded-xl px-2 py-2">
+      <div
+        className={cn('pb-safe border-t', collapsed ? 'flex flex-col items-center py-2' : 'p-3')}
+      >
+        <PrivacyToggle variant={collapsed ? 'icon' : 'row'} className="mb-1" />
+        <div
+          className={cn(
+            'flex items-center rounded-xl',
+            collapsed ? 'flex-col gap-1' : 'gap-2.5 px-2 py-2',
+          )}
+        >
           <span
             aria-hidden="true"
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary font-display text-[0.9375rem] font-semibold text-secondary-foreground"
+            className={cn(
+              'grid size-9 shrink-0 place-items-center rounded-full bg-secondary font-display text-[0.9375rem] font-semibold text-secondary-foreground',
+              collapsed && 'hidden',
+            )}
           >
             {displayName.slice(0, 1).toUpperCase()}
           </span>
-          <span className="min-w-0 flex-1">
+          <span className={collapsed ? 'sr-only' : 'min-w-0 flex-1'}>
             <span className="block truncate text-sm font-medium" data-testid="sidebar-user">
               {displayName}
             </span>

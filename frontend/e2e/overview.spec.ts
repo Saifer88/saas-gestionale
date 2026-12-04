@@ -199,18 +199,26 @@ test.describe('panoramica', () => {
     await expect(page.getByTestId('period-label')).toHaveText(current ?? '')
   })
 
-  test('"Salda" settles every unpaid lesson of a client', async ({ page }) => {
+  test('settles every unpaid lesson without leaking the amount while hidden', async ({ page }) => {
     await login(page)
     const rows = page.getByTestId('overview-unpaid').getByTestId('overview-unpaid-row')
     await expect(rows.first()).toBeVisible()
-    const count = await rows.count()
-    await rows.first().getByTestId('overview-settle').click()
+    const first = rows.filter({ has: page.getByTestId('overview-settle') }).first()
+    const client = await first.getByRole('link').first().getAttribute('href')
+    await setHidden(page, true)
+    await first.getByRole('button', { name: /Incassa lezioni Importo nascosto/ }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByTestId('settle-lesson').first()).toBeVisible()
+    await expect(dialog.getByTestId('settle-confirm')).toHaveAccessibleName(
+      /Conferma incasso Importo nascosto/,
+    )
+    expect(await amountLeaks(page)).toEqual([])
     await expectNoA11yViolations(page)
     await dialog.getByTestId('settle-confirm').click()
     await expect(dialog).toBeHidden()
-    await expect(rows).toHaveCount(count - 1)
+    await expect(
+      rows.filter({ has: page.locator(`a[href="${client}"]`) }).getByTestId('overview-settle'),
+    ).toHaveCount(0)
   })
 
   test('shortcut opens the appointment editor', async ({ page }) => {

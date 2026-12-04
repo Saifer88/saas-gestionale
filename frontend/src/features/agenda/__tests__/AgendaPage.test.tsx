@@ -71,8 +71,14 @@ describe('AgendaPage — phone day view', () => {
     const martina = card(ids.martinaToday)
     expect(martina).toHaveTextContent('09:00 – 10:00')
     expect(martina).toHaveTextContent('Martina Rossi')
-    // Package only: automatic "Pagato", no accounting chip, no paid toggle.
-    expect(within(martina).getByRole('img', { name: 'Pagato con pacchetto' })).toBeInTheDocument()
+    expect(
+      await within(martina).findByRole('button', { name: /09:00 – 10:00.*Personal training/ }),
+    ).toBeVisible()
+    const balance = await within(martina).findByRole('img', {
+      name: 'Pacchetto: 6 lezioni residue su 10',
+    })
+    expect(balance).toHaveTextContent(/^6\/10$/)
+    expect(martina).not.toHaveTextContent(/pagato/i)
     expect(within(martina).queryByTestId('accounting-dot')).not.toBeInTheDocument()
     expect(within(martina).queryByRole('button', { name: /Pagato/ })).not.toBeInTheDocument()
 
@@ -89,8 +95,11 @@ describe('AgendaPage — phone day view', () => {
     expect(group).toHaveTextContent('Portare gli elastici nuovi.')
     const elenaPaid = within(group).getByRole('button', { name: 'Pagato: Elena De Luca' })
     expect(elenaPaid).toHaveAttribute('aria-pressed', 'false')
-    // Giulia and Matteo use a package: paid automatically.
-    expect(within(group).getAllByTestId('package-paid')).toHaveLength(2)
+    expect(within(group).getAllByTestId('session-package')).toHaveLength(2)
+    const giulia = within(group).getByText('Giulia Esposito').closest('li')!
+    expect(within(giulia).getByRole('img', { name: 'Pacchetto a tempo' })).toHaveTextContent(
+      /^A tempo$/,
+    )
     // Accounting is a read-only label per direct payer (not a button).
     expect(within(group).getByRole('img', { name: 'Contabilità: nero' })).toHaveAttribute(
       'data-black',
@@ -105,6 +114,28 @@ describe('AgendaPage — phone day view', () => {
     expect(
       screen.getByRole('button', { name: 'Nuovo appuntamento alle 07:00' }),
     ).toBeInTheDocument()
+  })
+
+  it('keeps exact prices beside each direct payer and toggles only the selected person', async () => {
+    mutateDb((db) => {
+      for (const p of db.participants.filter((p) => p.sessionId === ids.groupToday)) {
+        if (p.clientId === clients.elena) p.priceCents = 1525
+        if (p.clientId === clients.giulia) {
+          p.packageId = null
+          p.priceCents = 2849
+        }
+      }
+    })
+    renderAgenda('/agenda')
+    await screen.findAllByTestId('session-card')
+    const group = within(card(ids.groupToday))
+    const elena = await group.findByRole('button', { name: 'Pagato: Elena De Luca' })
+    const giulia = await group.findByRole('button', { name: 'Pagato: Giulia Esposito' })
+    expect(elena.closest('li')).toHaveTextContent(/15,25\s€/)
+    expect(giulia.closest('li')).toHaveTextContent(/28,49\s€/)
+    await userEvent.setup().click(giulia)
+    await waitFor(() => expect(giulia).toHaveAttribute('aria-pressed', 'true'))
+    expect(elena).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('shows the unavailability of the day', async () => {
@@ -143,9 +174,18 @@ describe('AgendaPage — phone day view', () => {
 
   it('completes a package session: status COMPLETED and one credit consumed', async () => {
     const user = userEvent.setup()
+    mutateDb((db) => {
+      const pkg = db.packages.find((p) => p.id === packages.martina)
+      const session = db.sessions.find((s) => s.id === ids.martinaToday)
+      const service = db.services.find((s) => s.id === services.personal)
+      if (!pkg || !session || !service) throw new Error('Missing lesson fixture')
+      db.services.push({ ...service, id: 'legacy', name: 'Pacchetto importato', importedPackagesOnly: true })
+      session.serviceId = pkg.serviceId = 'legacy'
+      pkg.capacity = 5
+    })
     renderAgenda('/agenda')
     await waitFor(() => {
-      expect(card(ids.martinaToday)).toBeInTheDocument()
+      expect(card(ids.martinaToday)).toHaveTextContent('Pacchetto importato')
     })
     expect(usedCredits(getDb(), packages.martina)).toBe(4)
     await user.click(
@@ -158,6 +198,8 @@ describe('AgendaPage — phone day view', () => {
       within(card(ids.martinaToday)).getByRole('img', { name: 'Completato' }),
     ).toBeInTheDocument()
     expect(usedCredits(getDb(), packages.martina)).toBe(5)
+    expect(await within(card(ids.martinaToday)).findByRole('img', { name: 'Pacchetto: 0 lezioni residue su 5' })).toHaveTextContent('0/5')
+    await waitFor(() => expect(card(ids.martinaToday)).not.toHaveTextContent('Pacchetto importato'))
   })
 
   it('refuses to complete with an exhausted package, naming the client, without a request', async () => {

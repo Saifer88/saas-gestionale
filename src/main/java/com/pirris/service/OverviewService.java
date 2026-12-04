@@ -3,13 +3,14 @@ package com.pirris.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.Set;
 
 import com.pirris.dto.overview.OverviewDto;
-import com.pirris.model.SessionParticipantModel;
 import com.pirris.model.enums.SessionStatus;
 import com.pirris.repository.SessionParticipantRepository;
 import com.pirris.repository.TrainingSessionRepository;
@@ -82,24 +83,34 @@ public class OverviewService {
      * course occurrences without a package) are ignored.
      */
     private List<OverviewDto.UnpaidByClient> unpaidByClient() {
-        Map<UUID, List<SessionParticipantModel>> byClient = participants.listCompletedSingleLessons(null, false)
-                .stream()
-                .filter(p -> p.priceCents > 0)
-                .collect(Collectors.groupingBy(p -> p.clientId));
+        class Debt {
+            final Set<UUID> sessions = new HashSet<>();
+            long lessonCents;
+            int packageCount;
+            long packageCents;
+        }
+        Map<UUID, Debt> totals = new HashMap<>();
         Map<UUID, String> names = finance.clientNames();
-        Map<UUID, Long> totals = byClient.entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey,
-                        e -> e.getValue().stream().mapToLong(p -> p.priceCents).sum()));
+        for (var p : participants.listCompletedSingleLessons(null, false)) {
+            if (p.priceCents > 0) {
+                var debt = totals.computeIfAbsent(p.clientId, id -> new Debt());
+                debt.sessions.add(p.sessionId);
+                debt.lessonCents += p.priceCents;
+            }
+        }
         for (var p : packages.listUnpaid(null)) {
             if (p.priceCents > 0) {
-                totals.merge(p.clientId, p.priceCents, Long::sum);
+                var debt = totals.computeIfAbsent(p.clientId, id -> new Debt());
+                debt.packageCount++;
+                debt.packageCents += p.priceCents;
             }
         }
         return totals.entrySet().stream()
-                .map(e -> new OverviewDto.UnpaidByClient(e.getKey(),
-                        (int) byClient.getOrDefault(e.getKey(), List.of()).stream()
-                                .map(p -> p.sessionId).distinct().count(),
-                        e.getValue()))
+                .map(e -> {
+                    var debt = e.getValue();
+                    return new OverviewDto.UnpaidByClient(e.getKey(), debt.sessions.size(), debt.lessonCents,
+                            debt.packageCount, debt.packageCents, debt.lessonCents + debt.packageCents);
+                })
                 .sorted(Comparator.comparingLong(OverviewDto.UnpaidByClient::totalCents).reversed()
                         .thenComparing(u -> names.getOrDefault(u.clientId(), ""))
                         .thenComparing(u -> u.clientId().toString()))

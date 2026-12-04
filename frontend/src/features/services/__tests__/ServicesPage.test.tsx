@@ -17,6 +17,32 @@ const cardOf = (name: string) => {
 }
 
 describe('ServicesPage', () => {
+  it.each([true, false])(
+    'lists the read-only import service only with usable lessons (usable: %s)',
+    async (usable) => {
+      const original = mockService('Personal training')
+      mutateDb((db) => {
+        db.services.push({
+          ...original,
+          id: 'legacy',
+          name: 'Pacchetto importato',
+          importedPackagesOnly: true,
+        })
+        const pkg = db.packages.find((p) => p.kind === 'LESSONS')
+        if (!pkg) throw new Error('Missing lesson package fixture')
+        pkg.serviceId = 'legacy'
+        pkg.purchasedOn = '2020-01-01T10:00:00'
+        pkg.expiresOn = usable ? null : '2020-01-31T23:59:59'
+        pkg.capacity = 20
+      })
+      renderServices()
+      await screen.findByRole('heading', { name: 'Personal training' })
+      expect(cardNames().includes('Pacchetto importato')).toBe(usable)
+      if (usable)
+        expect(within(cardOf('Pacchetto importato')).queryByRole('button')).not.toBeInTheDocument()
+    },
+  )
+
   it('lists active services by name with duration and active rates', async () => {
     renderServices()
     expect(

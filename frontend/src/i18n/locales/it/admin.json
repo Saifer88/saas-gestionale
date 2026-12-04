@@ -119,7 +119,7 @@
   "studioImport": {
     "title": "Importa nuovo studio",
     "httpWarning": "Connessione HTTP: usa solo backup sintetici e password di prova. La password viaggia in chiaro sulla rete.",
-    "description": "Crea un nuovo studio da un backup cifrato senza modificare gli studi esistenti. Il registro contabile e le fatture non vengono importati. I pacchetti importati sono utilizzabili solo con il servizio «Pacchetto ereditato».",
+    "description": "Crea un nuovo studio da un backup cifrato senza modificare gli studi esistenti. Il registro contabile e le fatture non vengono importati. I pacchetti importati sono utilizzabili solo con il servizio di sistema «Pacchetto importato».",
     "file": "Archivio di backup",
     "fileHint": "File .paolabackup, massimo 100 MB (100.000.000 byte).",
     "password": "Password del backup",

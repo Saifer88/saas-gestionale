@@ -30,6 +30,19 @@ export function ServiceCard({ service, onOpen, onArchive, onRestore }: ServiceCa
   const titleId = useId()
   const rates = activeRates(service)
 
+  if (service.importedPackagesOnly) {
+    return (
+      <li
+        data-testid="service-card"
+        data-service-id={service.id}
+        className="rounded-2xl border bg-card p-4 shadow-card"
+      >
+        <h2 className="text-[1.0625rem] font-semibold">{service.name}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t('list.importedPackagesOnly')}</p>
+      </li>
+    )
+  }
+
   return (
     <li data-testid="service-card" data-service-id={service.id}>
       <ContextMenu>

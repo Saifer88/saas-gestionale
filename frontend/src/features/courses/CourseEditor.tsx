@@ -203,11 +203,15 @@ function CourseEditorForm({
   const options = useMemo(
     () =>
       services
-        .filter((service) => !service.archived || service.id === initial.serviceId)
+        .filter(
+          (service) =>
+            (!service.archived && !service.importedPackagesOnly) ||
+            service.id === initial.serviceId,
+        )
         .sort(byServiceName),
     [services, initial.serviceId],
   )
-  const hasActive = services.some((service) => !service.archived)
+  const hasActive = services.some((service) => !service.archived && !service.importedPackagesOnly)
 
   const change = (next: CourseFormValues, touched?: CourseField) => {
     setValues(next)

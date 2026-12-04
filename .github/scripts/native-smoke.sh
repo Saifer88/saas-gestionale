@@ -4,16 +4,16 @@
 # Checks: /q/health/ready 200, login and mandatory initial password change,
 # GET /api/overview 200 with the token, /q/swagger-ui/ 404 (disabled in prod),
 # Web Push in native mode: boot self-check logged OK, VAPID key 200, device
-# subscription 201 and POST /api/push/test 200 (encrypts and signs for real;
-# FCM rejects the fake token: the outcome is only logged, the row is removed on 404/410).
+# subscription 201, accepted delivery (API 200) and rejected delivery (API 503).
 set -euo pipefail
 
 IMAGE="${1:?usage: native-smoke.sh <image-ref>}"
-NET=smoke
-DB=smoke-db
-APP=smoke-app
-BASE=http://localhost:8080
 KEYDIR="$(mktemp -d)"
+SUFFIX="${KEYDIR##*/}"
+NET="smoke-$SUFFIX"
+DB="smoke-db-$SUFFIX"
+APP="smoke-app-$SUFFIX"
+PUSH="smoke-push-$SUFFIX"
 
 cleanup() {
   local rc=$?
@@ -24,8 +24,9 @@ cleanup() {
     echo "::group::smoke-app logs"
     docker logs "$APP" 2>&1 || true
     echo "::endgroup::"
+    docker logs "$PUSH" 2>&1 || true
   fi
-  docker rm -f "$APP" "$DB" >/dev/null 2>&1 || true
+  docker rm -fv "$APP" "$DB" "$PUSH" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
   rm -rf "$KEYDIR"
   exit "$rc"
@@ -64,7 +65,17 @@ DEVICE_HEX="$(p256_hex)"
 DEVICE_P256DH="$(echo "${DEVICE_HEX##*034200}" | b64url)"
 DEVICE_AUTH="$(openssl rand -hex 16 | b64url)"
 
-docker run -d --name "$APP" --network "$NET" -p 8080:8080 \
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=smoke-push' \
+  -addext 'subjectAltName=DNS:smoke-push' -keyout "$KEYDIR/push.key" -out "$KEYDIR/push.crt" 2>/dev/null
+keytool -importcert -noprompt -alias smoke-push -file "$KEYDIR/push.crt" \
+  -keystore "$KEYDIR/trust.jks" -storetype JKS -storepass changeit
+chmod 644 "$KEYDIR/trust.jks"
+docker run -d --name "$PUSH" --network "$NET" --network-alias smoke-push \
+  -v "$KEYDIR/push.key:/push.key:ro" -v "$KEYDIR/push.crt:/push.crt:ro" \
+  -v "$(cd "$(dirname "$0")" && pwd)/smoke-push.mjs:/smoke-push.mjs:ro" \
+  node:24-alpine node /smoke-push.mjs /push.key /push.crt >/dev/null
+
+docker run -d --name "$APP" --network "$NET" -p 127.0.0.1::8080 \
   -e DB_URL=jdbc:postgresql://"$DB":5432/gestionale \
   -e DB_USER=gestionale -e DB_PASSWORD=smoke \
   -e BOOTSTRAP_ADMIN_EMAIL=admin@smoke.local -e BOOTSTRAP_ADMIN_PASSWORD=smoke-pass \
@@ -72,7 +83,12 @@ docker run -d --name "$APP" --network "$NET" -p 8080:8080 \
   -e JWT_PRIVATE_KEY="$JWT_PRIVATE_KEY" -e JWT_PUBLIC_KEY="$JWT_PUBLIC_KEY" \
   -e VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" -e VAPID_PRIVATE_KEY="$VAPID_PRIVATE_KEY" \
   -e VAPID_SUBJECT=mailto:smoke@example.com -e PUSH_TEST_ENDPOINT=true \
-  "$IMAGE" >/dev/null
+  -e GESTIONALE_PUSH_ALLOWED_HOST_SUFFIXES=smoke-push \
+  -e GESTIONALE_PUSH_SCHEDULER_EVERY=off \
+  -v "$KEYDIR/trust.jks:/work/trust.jks:ro" \
+  "$IMAGE" -Djavax.net.ssl.trustStore=/work/trust.jks \
+  -Djavax.net.ssl.trustStoreType=JKS -Djavax.net.ssl.trustStorePassword=changeit >/dev/null
+BASE="http://$(docker port "$APP" 8080/tcp)"
 
 ready=""
 for _ in $(seq 1 90); do
@@ -118,16 +134,20 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN"
 [ "$code" = "200" ] || fail "GET /api/push/vapid-public-key returned $code"
 code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/push/subscriptions" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d "{\"endpoint\":\"https://fcm.googleapis.com/fcm/send/smoke-invalid-token\",\"keys\":{\"p256dh\":\"$DEVICE_P256DH\",\"auth\":\"$DEVICE_AUTH\"}}")"
+  -d "{\"endpoint\":\"https://smoke-push:8443/device\",\"keys\":{\"p256dh\":\"$DEVICE_P256DH\",\"auth\":\"$DEVICE_AUTH\"}}")"
 [ "$code" = "201" ] || fail "POST /api/push/subscriptions returned $code"
-code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/push/test" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"type":"dailySummary"}')"
-[ "$code" = "200" ] || fail "POST /api/push/test returned $code"
+for expected in 200 503; do
+  code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/push/test" \
+    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"type":"dailySummary"}')"
+  [ "$code" = "$expected" ] || fail "POST /api/push/test returned $code, expected $expected"
+done
+provider_logs="$(docker logs "$PUSH")"
+grep -Fxq 'push delivery: 410' <<<"$provider_logs" || fail "push rejection did not reach the provider"
 app_logs="$(docker logs "$APP" 2>&1)"
 if grep -E "NoSuchAlgorithm|NoSuchProvider|Push to .* failed: .*(Security|Crypto|Algorithm)" <<<"$app_logs" >&2; then
   fail "Web Push crypto error in native mode"
 fi
-echo "push: key 200, subscribe 201, test 200"
+echo "push: key 200, subscribe 201, accepted 200, rejected 503"
 
 wait_for_health() {
   local expected="$1"

@@ -425,6 +425,7 @@ function services(): TrainingService[] {
   return [
     {
       id: s.pilates,
+      importedPackagesOnly: false,
       name: 'Pilates',
       description: 'Matwork e piccoli attrezzi',
       durationMinutes: 50,
@@ -462,6 +463,7 @@ function services(): TrainingService[] {
     },
     {
       id: s.personal,
+      importedPackagesOnly: false,
       name: 'Personal training',
       description: 'Allenamento individuale',
       durationMinutes: 60,
@@ -490,6 +492,7 @@ function services(): TrainingService[] {
     },
     {
       id: s.postural,
+      importedPackagesOnly: false,
       name: 'Posturale',
       description: 'Ginnastica posturale',
       durationMinutes: 45,

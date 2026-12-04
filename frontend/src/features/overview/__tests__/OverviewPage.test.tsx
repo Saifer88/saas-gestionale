@@ -50,7 +50,16 @@ function payload(overrides: Partial<Overview> = {}): Overview {
       ],
       year: [],
     },
-    unpaidByClient: [{ clientId: seedIds.clients.martina, sessionCount: 2, totalCents: 9000 }],
+    unpaidByClient: [
+      {
+        clientId: seedIds.clients.martina,
+        sessionCount: 2,
+        lessonCents: 9000,
+        packageCount: 0,
+        packageCents: 0,
+        totalCents: 9000,
+      },
+    ],
     netHourlyCents: 4800,
     conversions: {
       params: {
@@ -126,7 +135,7 @@ describe('OverviewPage', () => {
     const expected = buildOverview(getDb(), new Date())
     expect(
       within(screen.getByTestId('overview-unpaid')).queryAllByTestId('overview-unpaid-row'),
-    ).toHaveLength(expected.unpaidByClient.length)
+    ).toHaveLength(Math.min(3, expected.unpaidByClient.length))
   })
 
   it('renders the figures of the payload', async () => {
@@ -153,7 +162,7 @@ describe('OverviewPage', () => {
       name: /Martina Rossi/,
     })
     expect(row).toHaveAttribute('href', `/clienti/${seedIds.clients.martina}`)
-    expect(row).toHaveTextContent('2 lezioni')
+    expect(screen.getByTestId('overview-unpaid-row')).toHaveTextContent('2 lezioni')
     // Conversions are open on desktop, with the fixed row.
     expect(
       within(screen.getByTestId('overview-conversions')).getAllByTestId('conversion-row'),
@@ -221,6 +230,36 @@ describe('OverviewPage', () => {
     expect(screen.getByTestId('period-today')).toBeEnabled()
   })
 
+  it('shows the largest three debts but totals all clients, including when collapsed again', async () => {
+    const user = userEvent.setup()
+    const unpaidByClient = Object.values(seedIds.clients)
+      .slice(0, 5)
+      .map((clientId, index) => {
+        const lessonCents = 5100 - index * 100
+        return {
+          clientId,
+          sessionCount: 1,
+          lessonCents,
+          packageCount: 0,
+          packageCents: 0,
+          totalCents: lessonCents,
+        }
+      })
+    serve(payload({ unpaidByClient }))
+    renderOverview()
+    const card = within(await screen.findByTestId('overview-unpaid'))
+    expect(card.getByText('5 clienti')).toBeVisible()
+    expect(card.getByText(/245\s*€/)).toBeVisible()
+    expect(card.getAllByTestId('overview-unpaid-row')).toHaveLength(3)
+    const toggle = card.getByRole('button', { name: /Mostra tutti/ })
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(card.getAllByTestId('overview-unpaid-row')).toHaveLength(5)
+    await user.click(card.getByRole('button', { name: 'Mostra meno' }))
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(card.getAllByTestId('overview-unpaid-row')).toHaveLength(3)
+  })
+
   it('links package-only debts to packages instead of opening the lesson settlement', async () => {
     mutateDb((db) => {
       const pkg = db.packages[0]
@@ -229,42 +268,88 @@ describe('OverviewPage', () => {
         ...pkg,
         id: 'unpaid-package',
         clientId: seedIds.clients.beatrice,
-        priceCents: 35000,
+        priceCents: 35075,
         paid: false,
         inLegacyHistory: false,
       })
     })
     renderOverview({ desktop: true })
     const unpaid = await screen.findByTestId('overview-unpaid')
-    const row = await within(unpaid).findByRole('row', { name: /Beatrice Lombardi/ })
-    expect(row).toHaveTextContent('350,00')
-    expect(row).toHaveTextContent('Pacchetti da pagare')
-    expect(within(row).queryByRole('button', { name: /^Salda / })).not.toBeInTheDocument()
-    expect(within(row).getByRole('link', { name: 'Pacchetti' })).toHaveAttribute(
-      'href',
-      `/pacchetti?cliente=${seedIds.clients.beatrice}`,
-    )
+    const link = await within(unpaid).findByRole('link', { name: 'Beatrice Lombardi' })
+    const row = link.closest('li')!
+    expect(row).toHaveTextContent(/351\s*€/)
+    expect(row).toHaveTextContent('1 pacchetto')
+    expect(within(row).queryByTestId('overview-settle')).not.toBeInTheDocument()
+    expect(
+      within(row).getByRole('link', { name: /Gestisci pacchetti per Beatrice Lombardi/ }),
+    ).toHaveAttribute('href', `/pacchetti?cliente=${seedIds.clients.beatrice}`)
   })
 
-  it('"Salda" lists the lessons, confirms and the client leaves the list', async () => {
+  it('settles only the exact lesson subtotal and leaves the package payable', async () => {
     const user = userEvent.setup()
+    const clientId = mutateDb((db) => {
+      const due = buildOverview(db, new Date()).unpaidByClient[0]!
+      const pkg = db.packages[0]!
+      db.packages.push({
+        ...pkg,
+        id: 'mixed-package',
+        clientId: due.clientId,
+        priceCents: 45000,
+        paid: false,
+      })
+      const lesson = db.participants.find(
+        (p) =>
+          p.clientId === due.clientId &&
+          !p.paid &&
+          !p.packageId &&
+          db.sessions.some((s) => s.id === p.sessionId && s.status === 'COMPLETED'),
+      )!
+      lesson.priceCents += 23
+      return due.clientId
+    })
     renderOverview({ desktop: true })
     const unpaid = await screen.findByTestId('overview-unpaid')
-    const rows = within(unpaid).getAllByTestId('overview-unpaid-row')
-    const count = rows.length
-    expect(count).toBeGreaterThan(0)
-    const first = rows[0]
-    if (!first) throw new Error('no unpaid row')
-    await user.click(within(first).getByRole('button', { name: /^Salda / }))
+    const first = within(unpaid).getAllByTestId('overview-unpaid-row')[0]!
+    const action = within(first).getByRole('button', { name: /Incassa lezioni .*?,23/ })
+    expect(within(first).getByRole('link', { name: /Gestisci pacchetti/ })).toHaveAttribute(
+      'href',
+      `/pacchetti?cliente=${clientId}`,
+    )
+    const exact = within(action).getByText(/,23\s*€/).textContent
+    await user.click(action)
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findAllByTestId('settle-lesson')).not.toHaveLength(0)
+    expect(within(dialog).getByTestId('settle-confirm')).toHaveTextContent(
+      exact.replace(/\s+/g, ' '),
+    )
     await user.click(within(dialog).getByTestId('settle-confirm'))
     await waitFor(() => {
-      expect(
-        within(screen.getByTestId('overview-unpaid')).queryAllByTestId('overview-unpaid-row'),
-      ).toHaveLength(count - 1)
+      expect(within(first).queryByTestId('overview-settle')).not.toBeInTheDocument()
     })
+    expect(first).toHaveTextContent(/450\s*€/)
+    expect(within(first).getByRole('link', { name: /Gestisci pacchetti/ })).toBeVisible()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('only fetches service names on opening settlement, without course or package lookups', async () => {
+    const user = userEvent.setup()
+    const paths: string[] = []
+    const record = ({ request }: { request: Request }) => {
+      const path = new URL(request.url).pathname
+      if (['/api/services', '/api/courses', '/api/packages'].includes(path)) paths.push(path)
+    }
+    server.events.on('request:start', record)
+    try {
+      renderOverview()
+      const action = (await screen.findAllByTestId('overview-settle'))[0]!
+      await waitFor(() => expect(action).not.toHaveAccessibleName(/Cliente non disponibile/i))
+      expect(paths).toEqual([])
+      await user.click(action)
+      expect((await screen.findAllByTestId('settle-lesson')).length).toBeGreaterThan(0)
+      await waitFor(() => expect(paths).toEqual(['/api/services']))
+    } finally {
+      server.events.removeListener('request:start', record)
+    }
   })
 
   it('privacy mode masks every amount, including the explanations', async () => {

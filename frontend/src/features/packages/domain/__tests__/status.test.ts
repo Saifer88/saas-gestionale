@@ -7,6 +7,7 @@ import {
   isExpiredAt,
   packageLabel,
   remaining,
+  usablePackageServiceIds,
 } from '../status'
 
 const format = (cents: number) => formatCents(cents)
@@ -52,6 +53,19 @@ describe('isExpiredAt', () => {
 })
 
 describe('credits', () => {
+  it('hides a service after its last usable package is spent, but not while other credits remain', () => {
+    const at = new Date(2025, 2, 12, 12)
+    const unavailable = [
+      pkg({ capacity: 1, usedCredits: 1 }),
+      pkg({ purchasedOn: '2025-03-13T10:00:00' }),
+      pkg({ kind: 'TIME', expiresOn: '2025-03-11T23:59:59' }),
+      pkg({ serviceId: PILATES }),
+    ]
+    expect(usablePackageServiceIds(unavailable, at)).toEqual(new Set([PILATES]))
+    expect(usablePackageServiceIds([...unavailable, pkg({ usedCredits: 9 })], at)).toEqual(
+      new Set([PERSONAL, PILATES]),
+    )
+  })
   it('counts residual lessons for LESSONS only', () => {
     expect(remaining(pkg())).toBe(6)
     expect(remaining(pkg({ usedCredits: 12 }))).toBe(-2)

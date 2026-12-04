@@ -25,13 +25,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { FormSection } from '@/features/clients/form'
 import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatDateTime, formatLocalDateTime, parseLocalDateTime } from '@/lib/dates'
+import { formatDay, formatDateTime, formatLocalDateTime, parseLocalDateTime } from '@/lib/dates'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { completionProblem } from './domain/completion'
 import { overlapsOf } from './domain/conflicts'
 import { canReschedule, EDIT_LOCKED, sessionStatusLabel } from './domain/status'
-import { AccountingLabel, PackagePaidBadge, PaidToggle } from './SessionCard'
+import { timeRange } from './format'
+import { AccountingLabel, PackageBadge, PaidToggle } from './SessionCard'
 import {
   APPOINTMENT_PARAM,
   MOVE_PARAM,
@@ -133,7 +134,7 @@ export function SessionDetailSheet() {
         if (!next) sheet.close()
       }}
       title={title}
-      description={t('detail.description')}
+      description={isDesktop ? t('detail.description') : undefined}
       cancelLabel={t('detail.close')}
       action={
         session && !EDIT_LOCKED.has(session.status) ? (
@@ -194,6 +195,7 @@ function SessionDetailBody({
 }) {
   const { t } = useTranslation(['agenda', 'common'])
   const locale = useLocale()
+  const isDesktop = useIsDesktop()
   const lookups = useAgendaLookups()
   const [error, setError] = useState<string | null>(null)
   const actions = useSessionActions({ onError: setError })
@@ -271,6 +273,12 @@ function SessionDetailBody({
         disabled={busy}
       />
       <ActionRow
+        icon={MoveRight}
+        label={t('detail.actions.move')}
+        onClick={onMove}
+        disabled={busy}
+      />
+      <ActionRow
         icon={XCircle}
         label={t('detail.actions.cancel')}
         destructive
@@ -279,20 +287,11 @@ function SessionDetailBody({
           setPendingStatus('CANCELLED')
         }}
       />
-      <ActionRow
-        icon={UserX}
-        label={t('detail.actions.noShow')}
-        destructive
-        disabled={busy}
-        onClick={() => {
-          setPendingStatus('NO_SHOW')
-        }}
-      />
     </>
   )
 
   return (
-    <div className="space-y-6" data-testid="session-detail" data-status={status}>
+    <div className="space-y-3 lg:space-y-6" data-testid="session-detail" data-status={status}>
       {error && (
         <div
           role="alert"
@@ -303,29 +302,45 @@ function SessionDetailBody({
         </div>
       )}
 
-      <FormSection title={t('detail.sections.appointment')}>
-        <dl className="divide-y">
-          <Row label={t('detail.rows.status')}>
-            <StatusBadge status={status} />
-          </Row>
-          <Row label={t('detail.rows.start')}>{formatDateTime(session.startDate, locale)}</Row>
-          <Row label={t('detail.rows.end')}>{formatDateTime(end, locale)}</Row>
-          <Row label={t('detail.rows.duration')}>
-            {t('detail.rows.durationValue', { count: session.durationMinutes })}
-          </Row>
-          <Row label={t('detail.rows.service')}>{serviceName || t('detail.rows.noService')}</Row>
-          {session.courseId && (
-            <Row label={t('detail.rows.course')}>
-              <Link
-                to={`/corsi/${encodeURIComponent(session.courseId)}`}
-                className="font-medium text-link underline-offset-4 outline-none hover:underline focus-visible:underline"
-              >
-                {courseName || t('card.course')}
-              </Link>
+      {isDesktop ? (
+        <FormSection title={t('detail.sections.appointment')}>
+          <dl className="divide-y">
+            <Row label={t('detail.rows.status')}>
+              <StatusBadge status={status} />
             </Row>
-          )}
-        </dl>
-      </FormSection>
+            <Row label={t('detail.rows.start')}>{formatDateTime(session.startDate, locale)}</Row>
+            <Row label={t('detail.rows.end')}>{formatDateTime(end, locale)}</Row>
+            <Row label={t('detail.rows.duration')}>
+              {t('detail.rows.durationValue', { count: session.durationMinutes })}
+            </Row>
+            <Row label={t('detail.rows.service')}>{serviceName || t('detail.rows.noService')}</Row>
+            {session.courseId && (
+              <Row label={t('detail.rows.course')}>
+                <Link
+                  to={`/corsi/${encodeURIComponent(session.courseId)}`}
+                  className="font-medium text-link underline-offset-4 outline-none hover:underline focus-visible:underline"
+                >
+                  {courseName || t('card.course')}
+                </Link>
+              </Row>
+            )}
+          </dl>
+        </FormSection>
+      ) : (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <div>
+            <p className="tabular text-xl font-semibold">{timeRange(session.startDate, end)}</p>
+            <p className="text-sm text-muted-foreground">
+              {formatDay(start, locale)}
+              {session.startDate.slice(0, 10) !== end.slice(0, 10) &&
+                ` – ${formatDay(end, locale)}`}
+              {' · '}
+              {t('detail.rows.durationValue', { count: session.durationMinutes })}
+            </p>
+          </div>
+          <StatusBadge status={status} />
+        </div>
+      )}
 
       <FormSection
         title={
@@ -345,41 +360,37 @@ function SessionDetailBody({
               const client = lookups.client(participant.clientId)
               const name = lookups.clientName(participant.clientId)
               return (
-                <li key={participant.id} className="space-y-1 px-4 py-3">
+                <li
+                  key={participant.id}
+                  className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5 lg:px-4 lg:py-3"
+                >
                   <Link
                     to={`/clienti/${encodeURIComponent(participant.clientId)}`}
-                    className="flex min-h-8 items-center gap-2 text-[0.9375rem] font-semibold outline-none hover:underline focus-visible:underline"
+                    className="flex min-h-11 items-center gap-1 break-words text-[0.9375rem] font-semibold outline-none hover:underline focus-visible:underline"
                   >
                     {client?.archived ? t('detail.archivedClient', { name }) : name}
                     <ChevronRight className="size-4 text-muted-foreground/70" aria-hidden="true" />
                   </Link>
                   {participant.packageId ? (
-                    <div className="flex items-center justify-between gap-4 text-sm">
-                      <Link
-                        to={`/pacchetti/${encodeURIComponent(participant.packageId)}`}
-                        className="min-w-0 text-link underline-offset-4 outline-none hover:underline focus-visible:underline"
-                      >
-                        {t('detail.packageLine')}
-                      </Link>
-                      <PackagePaidBadge label={t('detail.packagePaid')} />
-                    </div>
+                    <Link
+                      to={`/pacchetti/${encodeURIComponent(participant.packageId)}`}
+                      className="flex min-h-11 min-w-0 items-center text-link underline-offset-4 outline-none hover:underline focus-visible:underline"
+                    >
+                      <PackageBadge label={lookups.packageLabel(participant.packageId)} />
+                    </Link>
                   ) : (
-                    <div className="flex items-center justify-between gap-4 text-sm">
-                      <span className="flex min-w-0 items-center gap-3">
-                        <AccountingLabel black={participant.black} showLabel />
-                        <span className="text-muted-foreground">{t('detail.agreedPrice')}</span>
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <MoneyText cents={participant.priceCents} className="font-medium" />
-                        <PaidToggle
-                          participant={participant}
-                          name={name}
-                          disabled={busy}
-                          onToggle={() => {
-                            run({ type: 'paid', id: session.id, participant })
-                          }}
-                        />
-                      </span>
+                    <div className="flex min-h-11 items-center gap-3 text-sm">
+                      <span className="sr-only">{t('detail.agreedPrice')}</span>
+                      <MoneyText cents={participant.priceCents} className="font-medium" />
+                      <AccountingLabel black={participant.black} showLabel={isDesktop} />
+                      <PaidToggle
+                        participant={participant}
+                        name={name}
+                        disabled={busy}
+                        onToggle={() => {
+                          run({ type: 'paid', id: session.id, participant })
+                        }}
+                      />
                     </div>
                   )}
                 </li>
@@ -388,6 +399,34 @@ function SessionDetailBody({
           </ul>
         )}
       </FormSection>
+
+      {canReschedule(status) && (
+        <FormSection
+          title={t('detail.sections.actions')}
+          footer={t(`detail.footers.${status === 'PROVISIONAL' ? 'provisional' : 'planned'}`)}
+        >
+          {status === 'PROVISIONAL' && (
+            <ActionRow
+              icon={CalendarCheck}
+              label={t('detail.actions.confirm')}
+              disabled={busy}
+              onClick={() => run({ type: 'status', id: session.id, status: 'PLANNED' })}
+            />
+          )}
+          <div className="grid grid-cols-2 lg:grid-cols-3">{plannedActions}</div>
+        </FormSection>
+      )}
+      {!isDesktop && session.courseId && (
+        <p className="text-sm text-muted-foreground">
+          {serviceName || t('detail.rows.noService')} ·{' '}
+          <Link
+            className="text-link underline"
+            to={`/corsi/${encodeURIComponent(session.courseId)}`}
+          >
+            {courseName || t('card.course')}
+          </Link>
+        </p>
+      )}
 
       {session.notes && (
         <FormSection title={t('detail.sections.notes')}>
@@ -413,24 +452,6 @@ function SessionDetailBody({
         </FormSection>
       )}
 
-      {status === 'PLANNED' && (
-        <FormSection title={t('detail.sections.actions')} footer={t('detail.footers.planned')}>
-          {plannedActions}
-        </FormSection>
-      )}
-      {status === 'PROVISIONAL' && (
-        <FormSection title={t('detail.sections.actions')} footer={t('detail.footers.provisional')}>
-          <ActionRow
-            icon={CalendarCheck}
-            label={t('detail.actions.confirm')}
-            disabled={busy}
-            onClick={() => {
-              run({ type: 'status', id: session.id, status: 'PLANNED' })
-            }}
-          />
-          {plannedActions}
-        </FormSection>
-      )}
       {status === 'COMPLETED' && (
         <FormSection footer={t('detail.footers.completedCaption')}>
           <p className="flex items-start gap-3 px-4 py-3 text-[0.9375rem]">
@@ -464,9 +485,9 @@ function SessionDetailBody({
       >
         {canReschedule(status) && (
           <ActionRow
-            icon={MoveRight}
-            label={t('detail.actions.move')}
-            onClick={onMove}
+            icon={UserX}
+            label={t('detail.actions.noShow')}
+            onClick={() => setPendingStatus('NO_SHOW')}
             disabled={busy}
           />
         )}

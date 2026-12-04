@@ -2,12 +2,13 @@ import { AlertTriangle, CalendarPlus, Layers, UserPlus, type LucideIcon } from '
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import type { Overview } from '@/api/types'
+import type { Overview, Uuid } from '@/api/types'
 import { EmptyState } from '@/components/app/EmptyState'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useAgendaLookups, type AgendaLookups } from '@/features/agenda/useAgenda'
+import { fullName } from '@/features/clients/domain/search'
+import { useAllClients } from '@/features/clients/useClients'
 import { useLocale } from '@/i18n'
 import { addMonthsLocal, formatLongDay, startOfDayLocal, toLocalDate } from '@/lib/dates'
 import { BestClientsCard } from './BestClientsCard'
@@ -48,7 +49,11 @@ export function OverviewPage() {
     [today, offset],
   )
   const overview = useOverview(today, toLocalDate(anchorDate))
-  const lookups = useAgendaLookups()
+  const clients = useAllClients()
+  const clientNames = useMemo(
+    () => new Map(clients.data?.map((client) => [client.id, fullName(client)])),
+    [clients.data],
+  )
 
   const setOffset = (next: number) => {
     setSearchParams(
@@ -82,7 +87,7 @@ export function OverviewPage() {
     body = (
       <OverviewBody
         data={overview.data}
-        lookups={lookups}
+        clientName={(id) => clientNames.get(id)}
         offset={offset}
         month={new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1)}
         onOffsetChange={setOffset}
@@ -150,7 +155,7 @@ function Shortcuts() {
 
 interface BodyProps {
   data: Overview
-  lookups: AgendaLookups
+  clientName: (id: Uuid) => string | undefined
   offset: number
   month: Date
   onOffsetChange: (offset: number) => void
@@ -158,7 +163,7 @@ interface BodyProps {
   stale: boolean
 }
 
-function OverviewBody({ data, lookups, offset, month, onOffsetChange, stale }: BodyProps) {
+function OverviewBody({ data, clientName, offset, month, onOffsetChange, stale }: BodyProps) {
   return (
     <div
       aria-busy={stale || undefined}
@@ -172,7 +177,7 @@ function OverviewBody({ data, lookups, offset, month, onOffsetChange, stale }: B
         the "today" group is the right column (the Swift top-right box), the period group the left.
       */}
       <div className="min-w-0 space-y-5 lg:col-span-4 lg:col-start-9 lg:row-start-1">
-        <UnpaidCard unpaid={data.unpaidByClient} lookups={lookups} />
+        <UnpaidCard unpaid={data.unpaidByClient} clientName={clientName} />
         <NetHourlyStat cents={data.netHourlyCents} />
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-5 lg:col-span-8 lg:col-start-1 lg:row-start-1 lg:grid-cols-2">
@@ -188,7 +193,7 @@ function OverviewBody({ data, lookups, offset, month, onOffsetChange, stale }: B
           <PersonalCard personal={data.personal} />
         </div>
         <div className="min-w-0 lg:col-span-2">
-          <BestClientsCard best={data.bestClients} lookups={lookups} />
+          <BestClientsCard best={data.bestClients} clientName={clientName} />
         </div>
       </div>
       <div className="min-w-0 lg:col-span-12">

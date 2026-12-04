@@ -75,6 +75,18 @@ describe('layoutColumn', () => {
     expect(placed.every((p) => p.lanes === 1)).toBe(true)
   })
 
+  it('keeps short hit targets apart without inflating the actual session duration', () => {
+    const placed = layoutColumn(
+      day,
+      [item('a', '09:00', '09:05'), item('b', '09:05', '09:10'), item('c', '09:30', '10:00')],
+      bounds,
+      13,
+    )
+    expect(placed[0]).toMatchObject({ height: 5, lane: 0, lanes: 2 })
+    expect(placed[1]).toMatchObject({ height: 5, lane: 1, lanes: 2 })
+    expect(placed[2]).toMatchObject({ height: 30, lane: 0, lanes: 1 })
+  })
+
   it('clamps an all-day block to the visible hours', () => {
     const block = { id: 'z', start: '2025-03-12T00:00:00', end: '2025-03-13T00:00:00' }
     expect(layoutColumn(day, [block], bounds)[0]).toMatchObject({ top: 0, height: 15 * 60 })

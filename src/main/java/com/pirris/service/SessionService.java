@@ -18,6 +18,7 @@ import com.pirris.model.enums.SessionStatus;
 import com.pirris.repository.LessonPackageRepository;
 import com.pirris.repository.SessionParticipantRepository;
 import com.pirris.repository.TrainingSessionRepository;
+import com.pirris.repository.TrainingServiceRepository;
 import com.pirris.resource.error.BusinessRuleException;
 import com.pirris.resource.error.NotFoundException;
 
@@ -49,6 +50,9 @@ public class SessionService {
 
     @Inject
     SessionParticipantRepository participants;
+
+    @Inject
+    TrainingServiceRepository services;
 
     @Inject
     LessonPackageRepository packages;
@@ -177,13 +181,25 @@ public class SessionService {
      * session service or its participants.
      */
     public void checkPackageServices(TrainingSessionModel session) {
-        for (SessionParticipantModel participant : participants.listBySession(session.id)) {
+        var bookings = participants.listBySession(session.id);
+        boolean importOnly = session.serviceId != null && services.findByIdForTenant(session.serviceId)
+                .orElseThrow(() -> NotFoundException.of("TrainingService", session.serviceId)).importedPackagesOnly;
+        if (importOnly && bookings.stream().noneMatch(p -> p.packageId != null)) {
+            throw new BusinessRuleException("Servizio di sistema riservato ai pacchetti importati.");
+        }
+        for (SessionParticipantModel participant : bookings) {
             if (participant.packageId == null) {
                 continue;
             }
             LessonPackageModel lessonPackage = packages.findByIdForTenant(participant.packageId)
                     .orElseThrow(() -> NotFoundException.of("LessonPackage", participant.packageId));
             PackageService.checkServiceMatch(lessonPackage, session.serviceId);
+            if (importOnly && lessonPackage.kind == PackageKind.LESSONS &&
+                    (session.status == SessionStatus.PLANNED || session.status == SessionStatus.PROVISIONAL) &&
+                    packageService.usedCredits(Set.of(lessonPackage.id), session.id).getOrDefault(lessonPackage.id, 0)
+                            >= lessonPackage.capacity) {
+                throw new BusinessRuleException("Il pacchetto importato non ha crediti residui.");
+            }
         }
     }
 

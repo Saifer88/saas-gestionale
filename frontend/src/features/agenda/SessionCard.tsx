@@ -8,11 +8,13 @@ import {
   GripVertical,
   Layers,
   Loader2,
+  XCircle,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { PointerEvent } from 'react'
+import { useState, type PointerEvent } from 'react'
 import type { CalendarSlot, SessionParticipant } from '@/api/types'
 import { MoneyText } from '@/components/app/MoneyText'
+import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { cn } from '@/lib/cn'
 import { canReschedule, sessionStatusLabel } from './domain/status'
 import { timeRange } from './format'
@@ -30,14 +32,16 @@ interface SessionCardProps {
   didDrag?: () => boolean
 }
 
-/**
- * Mobile session card (Swift `itemRow` + `CalendarSessionRow`): complete button, time and
- * title, participants with what they pay (Nero/Bianco label + price + paid toggle, or the
- * package icon for package users), provisional confirm, conflict warning,
- * notes. The whole card opens the detail; its controls sit above
- * the stretched open button.
- */
-export function SessionCard({ slot, lookups, conflict, onOpen, onDragStart, onMove, dragPending, didDrag }: SessionCardProps) {
+export function SessionCard({
+  slot,
+  lookups,
+  conflict,
+  onOpen,
+  onDragStart,
+  onMove,
+  dragPending,
+  didDrag,
+}: SessionCardProps) {
   const { t } = useTranslation('agenda')
   const actions = useSessionActions()
   const people = slotPeople(slot, lookups)
@@ -46,7 +50,8 @@ export function SessionCard({ slot, lookups, conflict, onOpen, onDragStart, onMo
   const status = slot.status ?? 'PLANNED'
   const busy = actions.isPending
   const completing = actions.pending?.type === 'complete'
-  const openDetails = [title, people.map((p) => p.name).join(', '), sessionStatusLabel(status)]
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const openDetails = [people.map((p) => p.name).join(', '), sessionStatusLabel(status)]
     .filter(Boolean)
     .join(' · ')
 
@@ -57,86 +62,93 @@ export function SessionCard({ slot, lookups, conflict, onOpen, onDragStart, onMo
       data-status={status}
       aria-busy={busy || undefined}
       className={cn(
-        // pr-3: the right icons sit 12px from the edge, like the complete circle on the left.
-        'relative flex gap-1 rounded-2xl border py-1.5 pr-3 pl-1 shadow-card transition-colors duration-150',
+        'relative min-w-0 rounded-2xl border px-3 py-1.5 shadow-card transition-colors duration-150',
         statusTone(slot),
         slot.courseId && 'border-l-4 border-l-info-soft',
       )}
     >
-      <div className="flex w-11 shrink-0 flex-col items-center pt-0.5">
-        {status === 'PLANNED' &&
-          (completing ? (
-            <span role="status" className="grid size-11 place-items-center">
-              <Loader2
-                className="size-5 text-muted-foreground motion-safe:animate-spin"
-                aria-hidden="true"
-              />
-              <span className="sr-only">{t('card.completing')}</span>
+      <div className="flex flex-wrap items-center gap-x-1">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="min-w-[7rem] flex-1 text-left leading-tight outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring"
+        >
+          <span className="tabular mr-1.5 inline-block text-base font-semibold">{time}</span>
+          {title && (
+            <span className="text-sm break-words text-muted-foreground">
+              {slot.courseId && <Dumbbell className="mr-1 inline size-3.5" aria-hidden="true" />}
+              {title}
             </span>
-          ) : (
+          )}
+          {status !== 'PLANNED' && status !== 'COMPLETED' && (
+            <span aria-hidden="true" className="block text-xs font-semibold text-muted-foreground">
+              {sessionStatusLabel(status)}
+            </span>
+          )}
+          <span className="sr-only"> · {openDetails}</span>
+        </button>
+        <div className="ml-auto flex shrink-0 items-center">
+          {status === 'PLANNED' &&
+            (completing ? (
+              <span role="status" className="grid size-11 place-items-center">
+                <Loader2
+                  className="size-5 text-muted-foreground motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+                <span className="sr-only">{t('card.completing')}</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                title={t('card.complete')}
+                aria-label={t('card.complete')}
+                onClick={() => {
+                  void actions.run({
+                    type: 'complete',
+                    id: slot.id,
+                    start: slot.start,
+                    participants: slot.participants,
+                  })
+                }}
+                className={cn(ACTION, 'text-success')}
+              >
+                <CheckCircle2 className="size-6" aria-hidden="true" />
+              </button>
+            ))}
+          {status === 'PROVISIONAL' && (
             <button
               type="button"
               disabled={busy}
-              title={t('card.complete')}
-              aria-label={t('card.complete')}
-              onClick={() => {
-                void actions.run({
-                  type: 'complete',
-                  id: slot.id,
-                  start: slot.start,
-                  participants: slot.participants,
-                })
-              }}
-              className="pressable group relative z-10 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              title={t('card.confirmProvisionalHelp')}
+              aria-label={t('card.confirmProvisional')}
+              onClick={() => void actions.run({ type: 'status', id: slot.id, status: 'PLANNED' })}
+              className={cn(ACTION, 'text-warning')}
             >
-              <span className="grid size-7 place-items-center rounded-full border-2 border-input bg-card text-transparent transition-colors duration-150 group-hover:border-success group-hover:text-success">
-                <Check className="size-4" strokeWidth={3} aria-hidden="true" />
-              </span>
+              <CalendarCheck className="size-6" aria-hidden="true" />
             </button>
-          ))}
-        {status === 'COMPLETED' && (
-          <span className="grid size-11 place-items-center">
-            <CheckCircle2
-              className="size-6 fill-success text-card"
-              role="img"
-              aria-label={t('card.completed')}
-            />
-          </span>
-        )}
-      </div>
-
-      <div className="min-w-0 flex-1 py-1.5">
-        <div className="flex items-start gap-1">
-          <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          )}
+          {status === 'COMPLETED' && (
+            <span className="grid size-11 place-items-center">
+              <CheckCircle2
+                className="size-6 fill-success text-card"
+                role="img"
+                aria-label={t('card.completed')}
+              />
+            </span>
+          )}
+          {canReschedule(status) && (
             <button
               type="button"
-              onClick={onOpen}
-              className="tabular text-[0.9375rem] font-semibold outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              aria-label={t('detail.actions.cancel')}
+              title={t('detail.actions.cancel')}
+              disabled={busy}
+              onClick={() => setConfirmCancel(true)}
+              className={cn(ACTION, 'text-destructive')}
             >
-              {time}
-              <span className="sr-only"> · {openDetails}</span>
+              <XCircle className="size-6" aria-hidden="true" />
             </button>
-            {title && (
-              <span className="flex min-w-0 items-center gap-1 truncate text-sm text-muted-foreground">
-                {slot.courseId && (
-                  <Dumbbell className="size-3.5 shrink-0 text-info-soft" aria-hidden="true" />
-                )}
-                <span className="truncate">{title}</span>
-              </span>
-            )}
-            {status !== 'PLANNED' && status !== 'COMPLETED' && (
-              <span
-                className={cn(
-                  'rounded-full px-2 py-0.5 text-xs font-semibold',
-                  'bg-card ring-1 ring-inset',
-                  status === 'PROVISIONAL' && 'text-warning ring-warning/45',
-                  status === 'NO_SHOW' && 'text-muted-foreground ring-border',
-                )}
-              >
-                {sessionStatusLabel(status)}
-              </span>
-            )}
-          </p>
+          )}
           {onDragStart && onMove && canReschedule(status) && (
             <button
               type="button"
@@ -148,31 +160,39 @@ export function SessionCard({ slot, lookups, conflict, onOpen, onDragStart, onMo
               onClick={(event) => {
                 if (event.detail === 0 || !didDrag?.()) onMove()
               }}
-              className="relative z-10 grid size-11 shrink-0 touch-none place-items-center rounded-lg text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="relative z-10 ml-1 grid size-11 shrink-0 touch-none place-items-center rounded-lg text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               <GripVertical className="size-5" aria-hidden="true" />
             </button>
           )}
         </div>
-        <ul className="mt-1 space-y-0.5">
+      </div>
+      <div>
+        <ul className="divide-y divide-border/60">
           {people.map((person) => {
             const participant = person.participant
             return (
-              <li key={person.clientId} className="flex min-h-9 items-center gap-2">
+              <li
+                key={person.clientId}
+                className="flex min-h-10 flex-wrap items-center gap-x-2 py-1"
+              >
                 <span
                   className={cn(
-                    'min-w-0 flex-1 truncate text-[0.9375rem] font-medium',
+                    'mr-auto min-w-0 break-words text-[0.9375rem] font-semibold',
                     status === 'NO_SHOW' && 'text-muted-foreground line-through decoration-1',
                   )}
                 >
                   {person.name}
                 </span>
                 {participant?.packageId ? (
-                  <PackagePaidBadge />
+                  <CompactPackageBadge {...lookups.packageBalance(participant.packageId)} />
                 ) : participant ? (
                   <>
-                    <AccountingLabel black={participant.black} />
-                    <MoneyText cents={participant.priceCents} tone="muted" className="text-sm" />
+                    <MoneyText
+                      cents={participant.priceCents}
+                      className="text-sm [&:is(button)]:z-10"
+                    />
+                    <AccountingLabel black={participant.black} size="sm" />
                     <PaidToggle
                       participant={participant}
                       name={person.name}
@@ -203,33 +223,32 @@ export function SessionCard({ slot, lookups, conflict, onOpen, onDragStart, onMo
           </p>
         )}
         {slot.notes && (
-          <p className="mt-1 text-sm leading-snug break-words whitespace-pre-line text-muted-foreground">
+          <p className="mt-1 line-clamp-2 text-sm leading-snug break-words whitespace-pre-line text-muted-foreground">
             {slot.notes}
           </p>
         )}
       </div>
 
-      {status === 'PROVISIONAL' && (
-        <div className="flex w-11 shrink-0 flex-col items-center">
-          <button
-            type="button"
-            disabled={busy}
-            title={t('card.confirmProvisionalHelp')}
-            aria-label={t('card.confirmProvisional')}
-            onClick={() => {
-              void actions.run({ type: 'status', id: slot.id, status: 'PLANNED' })
-            }}
-            className="pressable relative z-10 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-          >
-            <span className="grid size-8 place-items-center rounded-full bg-warning/15 text-warning">
-              <CalendarCheck className="size-4" aria-hidden="true" />
-            </span>
-          </button>
-        </div>
+      {confirmCancel && (
+        <ConfirmDialog
+          open
+          onOpenChange={setConfirmCancel}
+          title={t('detail.confirm.CANCELLED.title')}
+          description={t('detail.confirm.otherMessage')}
+          confirmLabel={t('detail.confirm.CANCELLED.action')}
+          cancelLabel={t('detail.confirm.back')}
+          destructive
+          onConfirm={() => {
+            setConfirmCancel(false)
+            void actions.run({ type: 'status', id: slot.id, status: 'CANCELLED' })
+          }}
+        />
       )}
     </article>
   )
 }
+const ACTION =
+  'pressable relative z-10 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
 
 /**
  * Icon controls: a 44px hit area (`before:` overlay, no layout cost) around a small visual.
@@ -283,34 +302,28 @@ export function PaidToggle({
     </button>
   )
 }
-/**
- * Package user: paid automatically by the package, nothing to toggle. Icon only
- * (`role="img"` "Pagato con pacchetto"); `label` adds a visible text beside it (detail sheet).
- */
-export function PackagePaidBadge({ label }: { label?: string }) {
-  const { t } = useTranslation('agenda')
-  const circle = (
+export function PackageBadge({ label }: { label: string }) {
+  return (
     <span
-      {...(label
-        ? { 'aria-hidden': true }
-        : { role: 'img', 'aria-label': t('card.packagePaidIcon') })}
-      className="grid size-7 shrink-0 place-items-center rounded-full bg-success/15 text-success"
+      data-testid="session-package"
+      className="inline-flex min-w-0 items-center gap-1 text-xs font-medium"
     >
-      <Layers className="size-4" strokeWidth={2.25} aria-hidden="true" />
-    </span>
-  )
-  return label ? (
-    <span
-      data-testid="package-paid"
-      title={t('card.package')}
-      className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-success"
-    >
-      {circle}
+      <Layers className="size-3.5 shrink-0" aria-hidden="true" />
       {label}
     </span>
-  ) : (
-    <span data-testid="package-paid" title={t('card.package')} className="inline-flex shrink-0">
-      {circle}
+  )
+}
+export function CompactPackageBadge({ text, label }: { text: string; label: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-testid="session-package"
+      className="tabular inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium"
+    >
+      <Layers className="size-3.5" aria-hidden="true" />
+      {text}
     </span>
   )
 }

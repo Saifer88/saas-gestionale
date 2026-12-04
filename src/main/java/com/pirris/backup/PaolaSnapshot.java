@@ -120,7 +120,8 @@ public class PaolaSnapshot {
             if (inherited != null) {
                 TrainingServiceModel service = new TrainingServiceModel();
                 service.id = inherited;
-                service.name = "Pacchetto ereditato";
+                service.name = "Pacchetto importato";
+                service.importedPackagesOnly = true;
                 service.description = "Servizio per i pacchetti importati da Paola Gestionale.";
                 allServices.add(service);
                 allRates.add(defaultRate(service, 0));

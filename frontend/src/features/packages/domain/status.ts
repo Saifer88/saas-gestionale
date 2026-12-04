@@ -49,6 +49,18 @@ export function isAvailable(pkg: LessonPackage, at: Instant = new Date()): boole
   return !isExpiredAt(pkg, at) && !isExhausted(pkg)
 }
 
+export function usablePackageServiceIds(
+  packages: readonly LessonPackage[],
+  at = new Date(),
+): Set<Uuid> {
+  const today = toLocalDate(at)
+  return new Set(
+    packages
+      .filter((pkg) => day(pkg.purchasedOn) <= today && isAvailable(pkg, at))
+      .map((pkg) => pkg.serviceId),
+  )
+}
+
 export interface CompatiblePackagesInput {
   packages: readonly LessonPackage[]
   clientId: Uuid | null

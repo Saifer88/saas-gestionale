@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SessionDraft } from '@/api/types'
-import { getDb } from '@/mocks/db'
+import { getDb, mutateDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
 import { toLocalDate } from '@/lib/dates'
@@ -90,11 +90,45 @@ describe('SessionEditor', () => {
     await waitFor(() => {
       expect(selectValue(service)).toBe(services.personal)
     })
+
     expect(await optionTexts(user, within(dialog).getByLabelText('Pacchetto in uso'))).toEqual([
       'No',
     ])
     expect(
       within(dialog).getByText('Nessun pacchetto utilizzabile per questo servizio e questa data.'),
+    ).toBeInTheDocument()
+  })
+
+  it('uses the system service only with an existing imported package', async () => {
+    mutateDb((db) => {
+      const pkg = db.packages.find((p) => p.id === packages.martina)
+      const original = db.services.find((s) => s.id === services.personal)
+      if (!pkg || !original) throw new Error('Missing package fixture')
+      db.services.push({
+        ...original,
+        id: 'import-only',
+        name: 'Pacchetto importato',
+        importedPackagesOnly: true,
+      })
+      pkg.serviceId = 'import-only'
+    })
+    const { user, dialog } = await openNew()
+    await pickClient(
+      user,
+      await within(dialog).findByRole('combobox', { name: 'Cliente' }),
+      'martina',
+      /Martina Rossi/,
+    )
+    const service = await within(dialog).findByLabelText('Servizio')
+    await pickOption(user, service, 'import-only')
+    const pkg = within(dialog).getByLabelText('Pacchetto in uso')
+    expect(selectValue(pkg)).toBe(packages.martina)
+    await pickOption(user, pkg, '')
+    await user.click(within(dialog).getByRole('button', { name: 'Programma' }))
+    expect(
+      await within(dialog).findByText(
+        'Seleziona un pacchetto importato per usare questo servizio.',
+      ),
     ).toBeInTheDocument()
   })
 
