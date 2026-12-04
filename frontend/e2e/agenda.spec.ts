@@ -133,6 +133,26 @@ test.describe('agenda', () => {
     await expect(session(page, mobile, ids.martinaToday)).toBeVisible()
   })
 
+  test('mobile: weekend preference and weekly navigation', async ({ page }, testInfo) => {
+    test.skip(!isMobile(testInfo), 'mobile navigation only')
+    await login(page, '/agenda?vista=giorno')
+    await expect(page.getByTestId('strip-day')).toHaveCount(5)
+    await page.getByRole('radio', { name: 'Settimana' }).click()
+    await expect(page.getByTestId('week-strip')).toHaveCount(0)
+    const title = await page.getByTestId('period-title').innerText()
+    await page.getByRole('button', { name: 'Periodo successivo' }).click()
+    await expect(page.getByTestId('period-title')).not.toHaveText(title)
+    await page.goto('/impostazioni')
+    const weekends = page.getByRole('switch', { name: 'Mostra sabato e domenica' })
+    await expect(weekends).not.toBeChecked()
+    await weekends.click()
+    await expect(weekends).toBeChecked()
+    await page.reload()
+    await expect(weekends).toBeChecked()
+    await page.goto('/agenda?vista=giorno')
+    await expect(page.getByTestId('strip-day')).toHaveCount(7)
+  })
+
   test("complete Martina's package session: credits 5/10, balance unchanged", async ({
     page,
   }, testInfo) => {
@@ -511,6 +531,51 @@ test.describe('agenda', () => {
     await expect(page.getByText('Appuntamento spostato')).toBeVisible()
     await expect(sheet).toBeHidden()
     await expect(detail).toContainText('20:00')
+  })
+
+  test('mobile: drag a session to a half-hour and tap the handle to move to another day', async ({ page, context }, testInfo) => {
+    test.skip(!isMobile(testInfo), 'mobile day view only')
+    await login(page, '/agenda?vista=giorno')
+    const card = session(page, true, ids.martinaToday)
+    const handle = card.getByTestId('mobile-drag-handle')
+    await handle.scrollIntoViewIfNeeded()
+    const source = await handle.boundingBox()
+    expect(source).not.toBeNull()
+    const cdp = await context.newCDPSession(page)
+    const point = { x: source!.x + source!.width / 2, y: source!.y + source!.height / 2 }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: point.x, y: point.y + 8 }],
+    })
+    await expect(page.getByRole('status').getByRole('button', { name: 'Annulla' })).toBeVisible()
+    const row = page.locator('[data-testid="hour-row"][data-hour="10"]')
+    await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    const box = await row.boundingBox()
+    expect(box).not.toBeNull()
+    const destination = { x: box!.x + box!.width / 2, y: box!.y + box!.height * 0.75 }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [destination] })
+    await expect(page.getByRole('status').filter({ hasText: '10:30' })).toBeVisible()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(card).toContainText('10:30 – 11:30')
+    await handle.scrollIntoViewIfNeeded()
+    const newSource = await handle.boundingBox()
+    expect(newSource).not.toBeNull()
+    const nextPoint = {
+      x: newSource!.x + newSource!.width / 2,
+      y: newSource!.y + newSource!.height / 2,
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [nextPoint] })
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: nextPoint.x, y: nextPoint.y + 8 }],
+    })
+    await expect(page.getByRole('status').getByRole('button', { name: 'Annulla' })).toBeVisible()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await expect(card).toContainText('10:30 – 11:30')
+    await handle.tap()
+    await expect(page.getByRole('dialog', { name: 'Sposta appuntamento' })).toBeVisible()
+    await cdp.detach()
   })
 
   test('desktop: drag a block within a day and across the week', async ({ page }, testInfo) => {

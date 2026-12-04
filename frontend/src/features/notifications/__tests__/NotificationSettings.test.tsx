@@ -148,7 +148,7 @@ describe('NotificationSettings', () => {
         .map((b) => b.textContent),
     ).toEqual(['Prova: inizio lezione', 'Prova: riepilogo'])
     await user.click(within(group).getByRole('button', { name: 'Prova: riepilogo' }))
-    expect(await screen.findByText('Notifica di prova inviata')).toBeVisible()
+    expect(await screen.findByText('Notifica accettata dal servizio push')).toBeVisible()
     // Vitest runs without VITE_API_MOCKS: the real backend delivers the push, nothing is shown locally.
     expect(showNotification).not.toHaveBeenCalled()
     first.unmount()
@@ -163,5 +163,6 @@ describe('NotificationSettings', () => {
       expect(screen.getByTestId('push-device')).toHaveAttribute('data-state', 'subscribed')
     })
     expect(screen.queryByTestId('push-test')).toBeNull()
+    expect(await screen.findByText("L'invio di prova non è abilitato sul server.")).toBeVisible()
   })
 })

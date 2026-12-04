@@ -1,4 +1,9 @@
 import { expect, login, test } from './fixtures'
+import { loadEnv } from 'vite'
+
+const appName = loadEnv('mock', process.cwd(), '').VITE_BUILD_REF === 'master'
+  ? 'Gestionale Dev'
+  : 'Gestionale'
 
 interface ManifestIcon {
   src: string
@@ -35,8 +40,8 @@ test.describe('PWA', () => {
     const manifest = (await response.json()) as Manifest
     expect(manifest).toMatchObject({
       id: '/',
-      name: 'Gestionale Paola',
-      short_name: 'Gestionale',
+      name: appName,
+      short_name: appName,
       lang: 'it',
       start_url: '/panoramica',
       scope: '/',
@@ -44,6 +49,10 @@ test.describe('PWA', () => {
       background_color: '#fbf9f6',
       theme_color: '#a26a37',
     })
+    await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
+      'content',
+      appName,
+    )
     expect(manifest.shortcuts.map((s) => [s.name, s.url])).toEqual([
       ['Agenda', '/agenda'],
       ['Clienti', '/clienti'],
@@ -70,7 +79,7 @@ test.describe('PWA', () => {
       const registration = await navigator.serviceWorker.ready
       return registration.active ? registration.scope : null
     })
-    expect(scope).toBe('http://localhost:4173/')
+    expect(scope).toBe(new URL('/', page.url()).href)
 
     // The first visit is not controlled yet (no clients.claim): reload to be served by the SW.
     await page.reload()

@@ -20,11 +20,11 @@ import com.pirris.security.TenantContext;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.ServiceUnavailableException;
 
 /**
  * Builds the real payload of a notification type from the caller's studio data
- * and sends it to the caller's own devices (dev/test stacks only; the resource
- * guards the flag).
+ * and sends it to the caller's own devices when the resource flag is enabled.
  */
 @ApplicationScoped
 public class PushTestService {
@@ -71,7 +71,9 @@ public class PushTestService {
             ttl = 300;
         }
         List<PushSubscriptionModel> subs = subscriptions.listByAccount(accountId);
-        notifications.deliver(subs, payload, ttl);
+        if (notifications.deliver(subs, payload, ttl) == 0) {
+            throw new ServiceUnavailableException("Notifica di prova non accettata dal servizio push.");
+        }
         return payload;
     }
 }

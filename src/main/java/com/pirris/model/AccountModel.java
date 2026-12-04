@@ -59,4 +59,6 @@ public class AccountModel extends AuditedModel {
     /** Claim {@code tv} of the JWT: a token with a different value is revoked. */
     @Column(name = "token_version", nullable = false)
     public int tokenVersion = 0;
+    @Column(name = "agenda_show_weekends", nullable = false)
+    public boolean agendaShowWeekends = false;
 }

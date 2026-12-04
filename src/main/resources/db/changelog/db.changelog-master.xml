@@ -903,4 +903,11 @@
             <column name="backup_import_hash" type="VARCHAR(64)"/>
         </addColumn>
     </changeSet>
+    <changeSet id="account-agenda-show-weekends" author="gestionale">
+        <addColumn tableName="account">
+            <column name="agenda_show_weekends" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

@@ -5,6 +5,7 @@ import { defineConfig, devices } from '@playwright/test'
  * Chromium only; four projects = mobile/desktop × light/dark.
  */
 const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }
+const port = process.env.E2E_PORT ?? '4173'
 
 export default defineConfig({
   testDir: './e2e',
@@ -15,7 +16,7 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 7_000 },
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: `http://localhost:${port}`,
     locale: 'it-IT',
     timezoneId: 'Europe/Rome',
     trace: 'retain-on-failure',
@@ -27,8 +28,8 @@ export default defineConfig({
     { name: 'desktop-dark', use: { ...desktop, colorScheme: 'dark' } },
   ],
   webServer: {
-    command: 'npm run build:mock && npm run preview:mock',
-    url: 'http://localhost:4173',
+    command: `npm run build:mock && npm run preview:mock -- --port ${port}`,
+    url: `http://localhost:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
     stdout: 'ignore',

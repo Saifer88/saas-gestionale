@@ -24,6 +24,7 @@ export type LocalDate = Schemas['LocalDate']
 export type LocalDateTime = Schemas['LocalDateTime']
 /** `HH:mm:ss` */
 export type LocalTime = Schemas['LocalTime']
+export type AgendaPreferences = Wire<Schemas['AgendaPreferencesDto']>
 
 // ---- Clients ----
 

@@ -13,9 +13,17 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const backend = mode === 'backend'
+  const appName = env.VITE_BUILD_REF === 'master' ? 'Gestionale Dev' : 'Gestionale'
 
   return {
     plugins: [
+      {
+        name: 'pwa-install-name',
+        transformIndexHtml: {
+          order: 'pre',
+          handler: (html) => html.replace('%VITE_PWA_NAME%', appName),
+        },
+      },
       react(),
       tailwindcss(),
       VitePWA({
@@ -35,8 +43,8 @@ export default defineConfig(({ mode }) => {
         },
         manifest: {
           id: '/',
-          name: 'Gestionale Paola',
-          short_name: 'Gestionale',
+          name: appName,
+          short_name: appName,
           description: 'Gestionale per lo studio di personal training',
           lang: 'it',
           dir: 'ltr',

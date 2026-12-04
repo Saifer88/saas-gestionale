@@ -18,7 +18,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 /**
- * Web Push device registration and the dev-only test push. Implemented by
+ * Web Push device registration and the configurable test push. Implemented by
  * {@code PushResourceImpl}.
  */
 @Path("/push")

@@ -28,7 +28,8 @@
   },
   "strip": {
     "label": "Giorni della settimana",
-    "hasSessions": "{{day}}, con appuntamenti"
+    "hasSessions": "{{day}}, con appuntamenti",
+    "preferencesError": "Impossibile caricare le impostazioni dell'agenda."
   },
   "day": {
     "label": "Appuntamenti del giorno",
@@ -286,6 +287,8 @@
   },
   "drag": {
     "handle": "Trascina per spostare l'appuntamento",
+    "mobileActive": "Trascina su un orario e rilascia.",
+    "cancel": "Annulla",
     "active": "Spostamento in corso: rilascia su un orario evidenziato.",
     "cancelHint": "Esc per annullare",
     "free": "Sposta a quest'ora",

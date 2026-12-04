@@ -74,6 +74,7 @@ export type MockStudio = Pick<AdminStudio, 'id' | 'name' | 'timeZone' | 'active'
  */
 export type MockAccount = Omit<AdminAccount, 'studioName' | 'studioActive'> & {
   password: string | null
+  agendaShowWeekends?: boolean
 }
 
 export interface MockDb {

@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/cn'
 import { parseLocalDateTime, toLocalDate } from '@/lib/dates'
 import { useIsDesktop } from '@/lib/useMediaQuery'
+import { useAgendaPreferences } from './useAgendaPreferences'
 import { AgendaFilters, PeriodNavigator, PeriodSwitch } from './AgendaToolbar'
 import { DayView, WeekList } from './DayView'
 import { conflictIds } from './domain/conflicts'
@@ -73,6 +74,7 @@ export function AgendaPage() {
   const params = useAgendaParams()
   const { period, date, status, query } = params
   const calendar = useCalendar(period, date)
+  const preferences = useAgendaPreferences()
   const lookups = useAgendaLookups()
   const summaryReady = calendar.isSuccess && !calendar.isPlaceholderData
   const openSheet = useOpenAgendaSheet()
@@ -187,7 +189,16 @@ export function AgendaPage() {
       />
     )
   } else if (period === 'giorno') {
-    body = <DayView {...shared} day={date} onCreateAt={onCreateAt} />
+    body = (
+      <DayView
+        key={toLocalDate(date)}
+        {...shared}
+        day={date}
+        onCreateAt={onCreateAt}
+        busy={calendar.data}
+        onMove={(id) => openSheet(MOVE_PARAM, id)}
+      />
+    )
   } else {
     body = <WeekList {...shared} days={daysOf(view.range)} selected={date} />
   }
@@ -296,7 +307,7 @@ export function AgendaPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {period === 'mese' ? (
+            {period !== 'giorno' ? (
               <PeriodNavigator
                 title={title}
                 className="-mx-2 justify-between"
@@ -312,20 +323,32 @@ export function AgendaPage() {
                   className="flex items-baseline gap-2 text-lg font-semibold"
                 >
                   {title}
-                  {period === 'giorno' && isCurrent && (
+                  {isCurrent && (
                     <span className="text-xs font-semibold tracking-wide text-success uppercase">
                       {t('today')}
                     </span>
                   )}
                 </p>
-                <WeekStrip
-                  date={date}
-                  busyDays={view.busyDays}
-                  onSelect={params.setDate}
-                  onShiftWeek={(direction) => {
-                    params.setDate(shiftPeriod('settimana', date, direction))
-                  }}
-                />
+                {preferences.isError ? (
+                  <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
+                    {t('strip.preferencesError')}
+                    <Button variant="outline" size="sm" onClick={() => void preferences.refetch()}>
+                      {t('common:actions.retry')}
+                    </Button>
+                  </div>
+                ) : preferences.data ? (
+                  <WeekStrip
+                    date={date}
+                    busyDays={view.busyDays}
+                    showWeekends={preferences.data.showWeekends}
+                    onSelect={params.setDate}
+                    onShiftWeek={(direction) => {
+                      params.setDate(shiftPeriod('settimana', date, direction))
+                    }}
+                  />
+                ) : (
+                  <Skeleton className="h-14 w-full" />
+                )}
               </>
             )}
             <PeriodSwitch period={period} onChange={params.setPeriod} />

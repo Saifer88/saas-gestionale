@@ -54,4 +54,21 @@ class PushTestEndpointTest {
                 .body("{\"type\":\"nope\"}")
                 .when().post("/api/push/test").then().statusCode(400);
     }
+
+    @Test
+    void reportsWhenNoPushIsAccepted() {
+        Identity me = TestTokens.newStudioAccount();
+        given().header("Authorization", me.bearer()).contentType(ContentType.JSON)
+                .body("{\"type\":\"dailySummary\"}")
+                .when().post("/api/push/test").then().statusCode(503);
+
+        given().header("Authorization", me.bearer()).contentType(ContentType.JSON)
+                .body("{\"endpoint\":\"https://push.example.net/t-" + UUID.randomUUID()
+                        + "\",\"keys\":{\"p256dh\":\"p\",\"auth\":\"a\"}}")
+                .when().post("/api/push/subscriptions").then().statusCode(201);
+        when(gateway.send(any(), any(), anyInt())).thenReturn(PushResult.FAILED);
+        given().header("Authorization", me.bearer()).contentType(ContentType.JSON)
+                .body("{\"type\":\"dailySummary\"}")
+                .when().post("/api/push/test").then().statusCode(503);
+    }
 }

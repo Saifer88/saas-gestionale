@@ -69,8 +69,9 @@ test('language select opens its list under the trigger', async ({ page }) => {
 })
 
 test.describe('notification settings', () => {
-  test.beforeEach(async ({ context, page }) => {
-    await context.grantPermissions(['notifications'], { origin: 'http://localhost:4173' })
+  test.beforeEach(async ({ context, page, baseURL }) => {
+    if (!baseURL) throw new Error('Missing Playwright baseURL')
+    await context.grantPermissions(['notifications'], { origin: baseURL })
     await stubPushManager(page)
   })
 
@@ -129,7 +130,7 @@ test.describe('notification settings', () => {
     await login(page, '/impostazioni')
     await page.getByRole('switch', { name: 'Notifiche su questo dispositivo' }).click()
     await page.getByRole('button', { name: 'Prova: inizio lezione' }).click()
-    await expect(page.getByText('Notifica di prova inviata')).toBeVisible()
+    await expect(page.getByText('Notifica accettata dal servizio push')).toBeVisible()
 
     // The browser time zone (playwright.config `timezoneId`) decides "today".
     const today = await page.evaluate(() => {

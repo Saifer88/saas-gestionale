@@ -53,7 +53,7 @@ function DeviceRow() {
   const Icon = stateIcon[state]
   const switchable = state === 'default' || state === 'subscribed' || state === 'error'
   const [testing, setTesting] = useState<NotificationTypeKey | null>(null)
-  // `testEnabled`: `POST /api/push/test` answers on this server (dev stacks); else no test buttons.
+  // The server advertises whether test pushes are enabled.
   const vapid = useQuery({
     queryKey: pushKeys.vapidKey,
     queryFn: ({ signal }) => getVapidPublicKey(signal),
@@ -141,30 +141,44 @@ function DeviceRow() {
           <InstallGuidance />
         </div>
       )}
-      {testEnabled && (
-        <div
-          role="group"
-          aria-label={t('notifications.testTitle')}
-          className="mt-4 flex flex-wrap gap-2"
-          data-testid="push-test"
-        >
-          {notificationTypes.map(({ key }) => (
-            <Button
-              key={key}
-              type="button"
-              variant="outline"
-              className="w-full sm:w-auto"
-              disabled={testing !== null}
-              onClick={() => {
-                sendTest(key)
-              }}
-            >
-              <Send aria-hidden="true" />
-              {t(`notifications.types.${key}.test`)}
-            </Button>
-          ))}
-        </div>
-      )}
+      <div className="mt-4 border-t pt-4">
+        <h3 className="text-sm font-semibold">{t('notifications.testTitle')}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {state !== 'subscribed'
+            ? t('notifications.testActivate')
+            : vapid.isPending
+              ? t('notifications.device.checking')
+              : vapid.isError
+                ? t('notifications.testUnavailable')
+                : testEnabled
+                  ? t('notifications.testHint')
+                  : t('notifications.testDisabled')}
+        </p>
+        {testEnabled && (
+          <div
+            role="group"
+            aria-label={t('notifications.testTitle')}
+            className="mt-3 flex flex-wrap gap-2"
+            data-testid="push-test"
+          >
+            {notificationTypes.map(({ key }) => (
+              <Button
+                key={key}
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={testing !== null}
+                onClick={() => {
+                  sendTest(key)
+                }}
+              >
+                <Send aria-hidden="true" />
+                {t(`notifications.types.${key}.test`)}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -133,6 +133,15 @@
           }
         }
       },
+      "AgendaPreferencesDto" : {
+        "type" : "object",
+        "required" : [ "showWeekends" ],
+        "properties" : {
+          "showWeekends" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "AnamnesisDraftDto" : {
         "type" : "object",
         "required" : [ "revision", "anamnesis" ],
@@ -2477,6 +2486,71 @@
         },
         "summary" : "Free Slots",
         "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/preferences" : {
+      "put" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AgendaPreferencesDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgendaPreferencesDto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Update",
+        "tags" : [ "Agenda Preferences Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "user" ]
+        } ]
+      },
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AgendaPreferencesDto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Get",
+        "tags" : [ "Agenda Preferences Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "admin", "user" ]
+        } ]
       }
     },
     "/api/agenda/sessions" : {

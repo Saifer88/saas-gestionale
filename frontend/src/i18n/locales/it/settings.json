@@ -15,6 +15,13 @@
     "label": "Lingua dell'app",
     "hint": "Altre lingue saranno disponibili in futuro."
   },
+  "agenda": {
+    "title": "Agenda",
+    "showWeekends": "Mostra sabato e domenica",
+    "weekendsHint": "Mostra il weekend nel selettore dei giorni. Vale su tutti i tuoi dispositivi.",
+    "loadError": "Impossibile caricare le impostazioni dell'agenda.",
+    "saveError": "Impossibile salvare le impostazioni dell'agenda."
+  },
   "account": {
     "title": "Account",
     "signedInAs": "Accesso come",
@@ -98,9 +105,13 @@
     "saveError": "Impossibile salvare la preferenza. Riprova.",
     "scopeHint": "Queste preferenze valgono per tutti i dispositivi su cui hai attivato le notifiche.",
     "privacy": "Le notifiche non contengono mai nomi o dati personali dei clienti.",
-    "testSent": "Notifica di prova inviata",
+    "testSent": "Notifica accettata dal servizio push",
     "testError": "Impossibile inviare la notifica di prova.",
     "testTitle": "Invia notifica di prova",
+    "testActivate": "Attiva le notifiche su questo dispositivo per inviare una prova.",
+    "testHint": "La prova viene inviata ai dispositivi associati al tuo account; verifica che sia arrivata.",
+    "testDisabled": "L'invio di prova non è abilitato sul server.",
+    "testUnavailable": "Impossibile verificare la disponibilità delle notifiche di prova.",
     "toggles": {
       "includeAmount": {
         "label": "Incasso previsto nel testo",

@@ -9,6 +9,7 @@ import { timeRange } from './format'
 import { SessionCard } from './SessionCard'
 import { HATCH, useBlockLabel } from './slot'
 import type { AgendaLookups } from './useAgenda'
+import { useMobileDragReschedule } from './useMobileDragReschedule'
 
 interface SharedProps {
   sessions: CalendarSlot[]
@@ -67,14 +68,34 @@ export function DayView({
   onOpenSession,
   onOpenBlock,
   onCreateAt,
-}: SharedProps & { day: Date; onCreateAt: (start: string) => void }) {
+  busy,
+  onMove,
+}: SharedProps & {
+  day: Date
+  onCreateAt: (start: string) => void
+  busy: readonly CalendarSlot[]
+  onMove: (id: Uuid) => void
+}) {
   const { t } = useTranslation('agenda')
   const date = toLocalDate(day)
   const allDay = blocks.filter((b) => b.allDay && touchesDay(b, day))
   const timed = blocks.filter((b) => !b.allDay)
   const rows = hourRows(day, sessions, timed)
+  const dragging = useMobileDragReschedule(date, busy)
   return (
     <section aria-label={t('day.label')} data-testid="day-view" className="space-y-2">
+      {dragging.active && (
+        <div className="sticky top-16 z-40 flex items-center justify-between gap-2 rounded-xl border bg-card p-3 text-sm shadow-card" role="status">
+          <span>
+            {dragging.target
+              ? `${clockLabel(dragging.target.minutes)} · ${t(`drag.${dragging.target.state}`)}`
+              : t('drag.mobileActive')}
+          </span>
+          <button type="button" className="font-semibold underline" onClick={dragging.cancel}>
+            {t('drag.cancel')}
+          </button>
+        </div>
+      )}
       {allDay.map((block) => (
         <UnavailabilityCard
           key={block.id}
@@ -89,7 +110,20 @@ export function DayView({
           const label = clockLabel(row.hour * 60)
           const empty = row.sessions.length === 0 && row.blocks.length === 0
           return (
-            <li key={row.hour} data-testid="hour-row" data-hour={row.hour} className="flex gap-2.5">
+            <li key={row.hour} data-testid="hour-row" data-hour={row.hour} className={cn('relative flex gap-2.5', dragging.active && 'min-h-24')}>
+              {dragging.active && (
+                <div className="pointer-events-none absolute inset-0 z-30 flex flex-col" aria-hidden="true">
+                  {[0, 30].map((half) => {
+                    const minutes = row.hour * 60 + half
+                    const selected = dragging.target?.minutes === minutes
+                    return (
+                      <div key={half} className={cn('flex flex-1 items-center rounded-lg border border-dashed px-2 text-sm font-semibold', selected ? 'border-primary bg-primary/20' : 'border-border bg-card/60')}>
+                        {clockLabel(minutes)}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
               <span className="tabular w-11 shrink-0 pt-2.5 text-xs font-semibold text-muted-foreground">
                 {label}
               </span>
@@ -112,6 +146,10 @@ export function DayView({
                     onOpen={() => {
                       onOpenSession(slot.id)
                     }}
+                    onDragStart={dragging.begin}
+                    onMove={() => onMove(slot.id)}
+                    dragPending={dragging.pending}
+                    didDrag={dragging.didDrag}
                   />
                 ))}
                 {empty &&

@@ -168,6 +168,11 @@ portate: note generali (non richieste).
 Settimana per spostarla a intervalli di mezz'ora, mantenendo la durata. `Esc` annulla lo
 spostamento; l'azione **Sposta** resta disponibile anche senza trascinamento.
 
+**Agenda mobile**: nella vista Giorno trascina la maniglia di una lezione programmata o
+provvisoria sull'orario desiderato; per cambiare giorno tocca la maniglia e usa **Sposta**.
+Il selettore mostra lunedì–venerdì; in Impostazioni → Agenda si può includere il weekend
+per il proprio account. La vista Settimana usa le frecce per cambiare settimana.
+
 **Nuovo appuntamento**: per il primo partecipante il modulo ripropone le scelte salvate con
 l'ultimo appuntamento creato: servizio, orario se libero, durata, prezzo e pacchetto se
 ancora utilizzabile. Un servizio impostato esplicitamente nella scheda cliente e un orario
@@ -261,6 +266,8 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
 
 - Manifest e icone da `vite-plugin-pwa` (`vite.config.ts`, `pwa-assets.config.ts`); il
   service worker precarica shell, font e icone. Le API non sono mai in cache (app solo online).
+- Nome installato: `Gestionale Dev` per le build con `VITE_BUILD_REF=master`,
+  `Gestionale` per i tag di produzione e le build senza ref.
 - Aggiornamenti: `registerType: 'prompt'`, un toast "Nuova versione disponibile" con "Aggiorna".
 - Android/desktop Chromium: "Installa app" in Impostazioni usa `beforeinstallprompt`.
 - iOS/iPadOS (Safari 16.4+): le push funzionano **solo** con l'app aggiunta alla schermata Home
@@ -272,7 +279,7 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
   `GET /api/push/vapid-public-key`), si ri-registra dopo ogni login (il backend lega l'endpoint
   all'account entrato) e si cancella con `DELETE` al logout.
 - Notifica di prova: i pulsanti «Prova: inizio lezione» / «Prova: riepilogo» compaiono solo se il
-  backend risponde `testEnabled: true` (`PUSH_TEST_ENDPOINT=true`, attivo con `./dev.sh`).
+  backend risponde `testEnabled: true` (`PUSH_TEST_ENDPOINT=true`, attivabile anche in produzione).
   Con il backend reale la push arriva dal push service; con i mock (chiave VAPID usa e getta)
   il payload di `POST /api/push/test` è mostrato in locale con `registration.showNotification`.
 - Il riepilogo giornaliero può contenere l'incasso previsto: l'opzione «Incasso previsto nel

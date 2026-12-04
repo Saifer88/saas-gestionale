@@ -1,5 +1,6 @@
 import { adminHandlers } from './handlers/admin'
 import { agendaHandlers, agendaSessionListHandlers } from './handlers/agenda'
+import { agendaPreferencesHandlers } from './handlers/agendaPreferences'
 import { authHandlers } from './handlers/auth'
 import { clientHandlers } from './handlers/clients'
 import { courseHandlers } from './handlers/courses'
@@ -18,6 +19,7 @@ export const handlers = [
   ...clientHandlers,
   ...expenseHandlers,
   ...serviceHandlers,
+  ...agendaPreferencesHandlers,
   ...agendaHandlers,
   ...agendaSessionListHandlers,
   ...packageHandlers,

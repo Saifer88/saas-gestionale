@@ -79,7 +79,9 @@ librerie esterne: all'avvio un self-check logga `Web Push self-check OK`.
 Il fuso dello studio è `studio.time_zone` (default `Europe/Rome`; fallback
 `gestionale.studio.default-time-zone`). `POST /api/push/test {type}` invia una notifica
 reale ai dispositivi del chiamante e risponde 404 se `PUSH_TEST_ENDPOINT` non è `true`
-(attivo in dev e test; `GET /api/push/vapid-public-key` restituisce `testEnabled`). Senza
+(attivo in dev e test, configurabile in produzione; `GET /api/push/vapid-public-key`
+restituisce `testEnabled`). Un 200 indica che almeno un servizio push ha accettato l'invio,
+non garantisce la visualizzazione sul dispositivo. Senza
 chiavi VAPID il push è disattivato: la chiave pubblica risponde 503 e il job non fa nulla.
 
 ### Migrazioni database
@@ -207,7 +209,7 @@ Le build locali senza metadati continuano a mostrare la versione del pacchetto.
 | `VAPID_PUBLIC_KEY` | sì | — | Chiave pubblica VAPID (P-256 raw, base64url) |
 | `VAPID_PRIVATE_KEY` | sì | — | Chiave privata VAPID (scalare raw, base64url) |
 | `VAPID_SUBJECT` | sì | — | Contatto per i push service (`mailto:…`) |
-| `PUSH_TEST_ENDPOINT` | no | `false` | `true` solo sullo stack dev: abilita `POST /api/push/test` |
+| `PUSH_TEST_ENDPOINT` | no | `false` | `true` abilita `POST /api/push/test` per gli utenti autenticati, anche in produzione |
 | `BACKUP_SCHEDULE` | no | `@daily` | Pianificazione del pg_dump (formato cron) |
 | `BACKUP_KEEP_DAYS` | no | `7` | Dump giornalieri conservati |
 | `BACKUP_KEEP_WEEKS` | no | `4` | Dump settimanali conservati |
@@ -236,7 +238,7 @@ mostra `healthy` quando Quarkus e la connessione al database sono pronti, oppure
 `unhealthy` dopo ripetuti errori. Lo stato non riavvia automaticamente il
 container. Il controllo sarà disponibile dopo il deploy di una nuova immagine.
 
-#### Preparazione produzione sulla LAN
+#### Preparazione produzione
 
 Per prod sullo stesso host di dev usa uno stack distinto, ad esempio
 `gestionale-prod`, e [`deploy/portainer/stack.prod.env.example`](deploy/portainer/stack.prod.env.example).
@@ -245,19 +247,12 @@ Rispetto alle porte dev documentate (`20201` e `20205`), l'esempio usa
 `192.168.1.2`. Verifica sul server che le porte siano libere e che quell'indirizzo
 appartenga davvero a una sua interfaccia: altrimenti sostituisci entrambi i
 valori `*_BIND_ADDRESS` con l'IP privato corretto prima del deploy.
-L'interfaccia sarà su `http://<IP-LAN>:20202`, le API dirette su
-`http://<IP-LAN>:20206`. Database e backup non pubblicano porte. Limita entrambe
-le porte alla LAN/VPN fidata tramite firewall, tenendo conto delle regole Docker
-e dell'eventuale inoltro tra interfacce. Il bind all'IP privato non sostituisce
-il firewall. Se le API dirette non servono, blocca l'accesso a `20206`.
-
-**HTTP su IP non cifra password, token o dati, inclusa l'anamnesi.** L'accesso
-attuale su LAN è solo per test senza dati reali. Prima dell'uso operativo
-predisponi HTTPS attendibile, ad esempio tramite il futuro dominio e tunnel
-Cloudflare, verificando anche le restrizioni di accesso.
-Anche attraverso VPN, HTTP su un IP LAN non è normalmente un contesto sicuro
-per il browser: installazione PWA, service worker e notifiche push possono non
-funzionare finché non è disponibile HTTPS attendibile.
+Accedi da `https://app-mario.bymd.me`; l'API diretta è su
+`https://api-mario.bymd.me`. Le porte HTTP `20202` e `20206` sono origini del
+proxy, non indirizzi per gli utenti. Limita l'accesso diretto con il firewall
+(tenendo conto delle regole Docker), lasciando passare il proxy e il runner
+per i controlli di salute. Il bind all'IP privato non sostituisce il firewall.
+Database e backup non pubblicano porte.
 
 1. Lascia `ENABLE_PROD_DEPLOY` disabilitato. Pubblica una release seguendo il
    flusso sotto e attendi il successo di test,
@@ -276,10 +271,10 @@ funzionare finché non è disponibile HTTPS attendibile.
    Verifica che il backup sia stato prodotto e prova il ripristino su un
    database separato; conserva anche una copia protetta fuori dall'host, perché
    il volume backup locale non protegge dalla perdita del server.
-5. Quando sarà disponibile un dominio con HTTPS, aggiorna il reverse proxy e
-   `CORS_ORIGINS` all'origine effettiva; verifica nuovamente accesso, PWA e
-   notifiche. Non cambiare le chiavi VAPID senza prevedere la riattivazione
-   delle sottoscrizioni.
+5. Imposta `CORS_ORIGINS=https://app-mario.bymd.me` e verifica accesso, PWA e
+   notifiche sul dominio HTTPS. Le sessioni, installazioni PWA e sottoscrizioni
+   push del vecchio indirizzo IP non si trasferiscono al nuovo origin. Non
+   rigenerare le chiavi VAPID solo per il cambio di dominio.
 
 #### Deploy automatico produzione
 
@@ -321,19 +316,12 @@ dev può aggiornare prod. Nel repository privato installa i file
 
 #### Dev su rete privata e deploy automatico
 
-Per lo stack dev su `192.168.1.2`, l'esempio usa `WEB_PORT=20201`,
-`APP_PORT=20205` e `CORS_ORIGINS=http://192.168.1.2:20201`. Verifica che le
-porte siano libere sul server. L'interfaccia è su `http://192.168.1.2:20201`;
-le API dirette sono su `http://192.168.1.2:20205`. Database e backup non
-pubblicano porte. Le porte pubblicate sono raggiungibili sulle interfacce Docker
-del server: limita l'accesso alla LAN tramite firewall, non esporle a Internet.
-
-La PWA chiama le API tramite nginx sullo stesso origin, quindi non serve
-modificare il codice CORS. L'accesso HTTP a un IP privato **non è un contesto
-sicuro**: installazione PWA, service worker e notifiche push possono non
-funzionare. Per queste funzionalità configura un nome DNS interno e HTTPS
-attendibile; aggiorna `CORS_ORIGINS` se serve accesso diretto cross-origin.
-HTTP inoltre non cifra password o token sulla rete.
+Per lo stack dev su `192.168.1.2`, il proxy inoltra
+`https://dev-app-mario.bymd.me` alla porta `20201` e
+`https://dev-api-mario.bymd.me` alla `20205`. Usa il dominio del frontend
+per accedere all'app e imposta `CORS_ORIGINS=https://dev-app-mario.bymd.me`:
+anche le richieste della PWA via nginx sullo stesso origin possono inviare
+l'header `Origin`. Non esporre le porte HTTP direttamente agli utenti.
 
 Per abilitare il deploy dopo entrambe le immagini:
 
@@ -515,13 +503,14 @@ identificativo. Se hai già chiuso il modulo, controlla prima l'elenco degli
 studi: un nuovo modulo avvia un nuovo import.
 
 **Dev su Portainer:** imposta `BACKUP_IMPORT_ENABLED=true` e
-`BACKUP_IMPORT_ALLOW_HTTP=true` nelle variabili dello stack e aggiornalo.
-L'import su HTTP è solo per la LAN privata, con backup sintetici e password di
-prova: la password e il token di accesso non sono protetti dal trasporto.
+`BACKUP_IMPORT_ALLOW_HTTP=false`, aggiorna lo stack e usa solo backup sintetici
+da `https://dev-app-mario.bymd.me`. Verifica che il Compose nel Web editor
+passi entrambe le variabili al servizio `app`: l'auto-deploy aggiorna le
+immagini, non il Compose salvato.
 
-**Produzione:** lascia entrambe le variabili a `false` finché l'accesso è in HTTP.
-Quando sarà disponibile un ingresso esclusivamente HTTPS e le porte dirette
-di frontend e backend non saranno raggiungibili dagli utenti, imposta solo
+**Produzione:** lascia entrambe le variabili a `false` finché gli utenti
+possono raggiungere anche le porte dirette HTTP. Una volta verificato che
+l'accesso avviene solo tramite HTTPS, per abilitare l'import imposta solo
 `BACKUP_IMPORT_ENABLED=true`. L'ingresso deve consentire un corpo multipart
 di almeno 96 MiB sulla sola rotta di importazione.
 

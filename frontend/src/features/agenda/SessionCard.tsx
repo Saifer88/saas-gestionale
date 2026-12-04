@@ -5,14 +5,16 @@ import {
   CheckCircle2,
   Dumbbell,
   Euro,
+  GripVertical,
   Layers,
   Loader2,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { PointerEvent } from 'react'
 import type { CalendarSlot, SessionParticipant } from '@/api/types'
 import { MoneyText } from '@/components/app/MoneyText'
 import { cn } from '@/lib/cn'
-import { sessionStatusLabel } from './domain/status'
+import { canReschedule, sessionStatusLabel } from './domain/status'
 import { timeRange } from './format'
 import { slotTitle, statusTone } from './slot'
 import { slotPeople, useSessionActions, type AgendaLookups } from './useAgenda'
@@ -22,6 +24,10 @@ interface SessionCardProps {
   lookups: AgendaLookups
   conflict: boolean
   onOpen: () => void
+  onDragStart?: (event: PointerEvent<HTMLButtonElement>, slot: CalendarSlot) => void
+  onMove?: () => void
+  dragPending?: boolean
+  didDrag?: () => boolean
 }
 
 /**
@@ -31,7 +37,7 @@ interface SessionCardProps {
  * notes. The whole card opens the detail; its controls sit above
  * the stretched open button.
  */
-export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProps) {
+export function SessionCard({ slot, lookups, conflict, onOpen, onDragStart, onMove, dragPending, didDrag }: SessionCardProps) {
   const { t } = useTranslation('agenda')
   const actions = useSessionActions()
   const people = slotPeople(slot, lookups)
@@ -131,6 +137,22 @@ export function SessionCard({ slot, lookups, conflict, onOpen }: SessionCardProp
               </span>
             )}
           </p>
+          {onDragStart && onMove && canReschedule(status) && (
+            <button
+              type="button"
+              data-testid="mobile-drag-handle"
+              aria-label={t('drag.handle')}
+              title={t('drag.handle')}
+              disabled={busy || dragPending}
+              onPointerDown={(event) => onDragStart(event, slot)}
+              onClick={(event) => {
+                if (event.detail === 0 || !didDrag?.()) onMove()
+              }}
+              className="relative z-10 grid size-11 shrink-0 touch-none place-items-center rounded-lg text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              <GripVertical className="size-5" aria-hidden="true" />
+            </button>
+          )}
         </div>
         <ul className="mt-1 space-y-0.5">
           {people.map((person) => {

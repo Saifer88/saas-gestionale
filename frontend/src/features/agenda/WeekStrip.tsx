@@ -11,6 +11,7 @@ interface WeekStripProps {
   date: Date
   /** `YYYY-MM-DD` of the days with at least one session (dot). */
   busyDays: ReadonlySet<string>
+  showWeekends: boolean
   onSelect: (day: Date) => void
   /** Previous (−1) / next (+1) week. */
   onShiftWeek: (direction: -1 | 1) => void
@@ -22,9 +23,9 @@ const SWIPE_DISTANCE = 48
  * Mobile 7-day strip (Mon–Sun): narrow weekday + day number, dot on days with sessions, today
  * highlighted. Chevrons and a horizontal swipe change week; tapping a day selects it.
  */
-export function WeekStrip({ date, busyDays, onSelect, onShiftWeek }: WeekStripProps) {
+export function WeekStrip({ date, busyDays, showWeekends, onSelect, onShiftWeek }: WeekStripProps) {
   const { t } = useTranslation(['agenda', 'common'])
-  const days = weekDays(date)
+  const days = showWeekends ? weekDays(date) : weekDays(date).slice(0, 5)
   const today = new Date()
   const start = useRef<{ x: number; y: number } | null>(null)
   const swiped = useRef(false)
@@ -66,7 +67,7 @@ export function WeekStrip({ date, busyDays, onSelect, onShiftWeek }: WeekStripPr
       <div
         role="group"
         aria-label={t('strip.label')}
-        className="grid min-w-0 flex-1 touch-pan-y grid-cols-7 gap-1 overflow-hidden"
+        className={cn('grid min-w-0 flex-1 touch-pan-y gap-1 overflow-hidden', showWeekends ? 'grid-cols-7' : 'grid-cols-5')}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={() => {

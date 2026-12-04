@@ -1,6 +1,7 @@
 import { LogOut, Monitor, Moon, Sun } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { apiMocksEnabled } from '@/auth/demo'
 import { useAuth } from '@/auth/useAuth'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
@@ -8,6 +9,7 @@ import { PageHeader } from '@/components/app/PageHeader'
 import { SegmentedControl } from '@/components/app/SegmentedControl'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { useAgendaPreferences, useUpdateAgendaPreferences } from '@/features/agenda/useAgendaPreferences'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { InstallCard } from '@/features/pwa/InstallCard'
 import { LanguageSelect } from '@/i18n/LanguageSelect'
@@ -45,6 +47,37 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
     <div className="flex min-h-11 items-center justify-between gap-4 py-1.5">
       <dt className="text-[0.9375rem]">{label}</dt>
       <dd className="text-right text-[0.9375rem] text-muted-foreground">{value}</dd>
+    </div>
+  )
+}
+
+function AgendaSettings() {
+  const { t } = useTranslation(['settings', 'common'])
+  const preferences = useAgendaPreferences()
+  const update = useUpdateAgendaPreferences()
+  const id = useId()
+  if (preferences.isPending) return <p role="status">{t('common:status.loading')}</p>
+  if (preferences.isError) {
+    return (
+      <div role="alert">
+        <p>{t('agenda.loadError')}</p>
+        <Button variant="outline" onClick={() => void preferences.refetch()}>{t('common:actions.retry')}</Button>
+      </div>
+    )
+  }
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <label htmlFor={id} className="text-[0.9375rem] font-medium">{t('agenda.showWeekends')}</label>
+        <p className="mt-1 text-sm text-muted-foreground">{t('agenda.weekendsHint')}</p>
+      </div>
+      <Switch
+        id={id}
+        size="lg"
+        checked={preferences.data.showWeekends}
+        disabled={update.isPending}
+        onCheckedChange={(checked) => update.mutate(checked, { onError: () => toast.error(t('agenda.saveError')) })}
+      />
     </div>
   )
 }
@@ -122,6 +155,9 @@ export function SettingsPage() {
             <p id={ids.privacyHint} className="mt-3 text-sm text-muted-foreground">
               {t('privacy.hint')}
             </p>
+          </SettingsSection>
+          <SettingsSection title={t('agenda.title')} className="order-2 lg:order-none">
+            <AgendaSettings />
           </SettingsSection>
           <SettingsSection title={t('language.title')} className="order-3 lg:order-none">
             <label htmlFor={ids.language} className="mb-3 block text-[0.9375rem] font-medium">
