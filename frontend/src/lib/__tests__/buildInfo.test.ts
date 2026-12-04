@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest'
+import { getBuildInfo } from '../buildInfo'
+
+describe('build metadata', () => {
+  it('identifies the commit of a dev image', () => {
+    expect(getBuildInfo('master', 'a123456789012345678901234567890123456789')).toEqual({
+      kind: 'dev',
+      commit: 'a123456',
+    })
+  })
+
+  it('uses the exact release tag rather than the package version', () => {
+    expect(getBuildInfo('v3.12.26', 'a123456789012345678901234567890123456789')).toEqual({
+      kind: 'release',
+      version: 'v3.12.26',
+    })
+  })
+
+  it('does not label missing or invalid metadata as a deployment', () => {
+    expect(getBuildInfo('master', 'bad')).toEqual({ kind: 'unknown' })
+    expect(getBuildInfo('v1.2.3-rc.1', undefined)).toEqual({ kind: 'unknown' })
+    expect(getBuildInfo(undefined, undefined)).toEqual({ kind: 'unknown' })
+  })
+})

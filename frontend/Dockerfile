@@ -8,6 +8,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+ARG VITE_BUILD_REF
+ARG VITE_BUILD_SHA
 # Real build: mocks off (VITE_API_MOCKS is only set by the development/mock modes).
 RUN npm run build
 

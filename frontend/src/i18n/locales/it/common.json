@@ -45,7 +45,8 @@
   },
   "status": {
     "loading": "Caricamento…",
-    "offline": "Sei offline: i dati non possono essere caricati né salvati finché la connessione non torna."
+    "offline": "Sei offline: i dati non possono essere caricati né salvati finché la connessione non torna.",
+    "developmentBuild": "AMBIENTE DEV · commit {{commit}}"
   },
   "errors": {
     "generic": "Si è verificato un errore. Riprova.",

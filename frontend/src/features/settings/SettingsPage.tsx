@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { InstallCard } from '@/features/pwa/InstallCard'
 import { LanguageSelect } from '@/i18n/LanguageSelect'
+import { buildInfo } from '@/lib/buildInfo'
 import { usePrivacy } from '@/privacy/usePrivacy'
 import type { Theme } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
@@ -86,18 +87,6 @@ export function SettingsPage() {
             <InstallCard />
           </SettingsSection>
 
-          <SettingsSection title={t('about.title')} className="order-6 lg:order-none">
-            <dl className="divide-y">
-              <Row
-                label={t('about.version')}
-                value={<span className="tabular">{__APP_VERSION__}</span>}
-              />
-              <Row
-                label={t('about.mode')}
-                value={apiMocksEnabled ? t('about.modeMock') : t('about.modeLive')}
-              />
-            </dl>
-          </SettingsSection>
         </div>
 
         <div className="contents lg:block lg:space-y-8">
@@ -164,6 +153,22 @@ export function SettingsPage() {
                   {t(`account.role.${session?.role ?? 'user'}`)}
                 </p>
               </div>
+              <SettingsSection title={t('about.title')} className="order-8 lg:order-none lg:col-span-2">
+                <dl className="divide-y">
+                  <Row
+                    label={t('about.version')}
+                    value={
+                      <span className="tabular">
+                        {buildInfo.kind === 'release' ? buildInfo.version : __APP_VERSION__}
+                      </span>
+                    }
+                  />
+                  <Row
+                    label={t('about.mode')}
+                    value={apiMocksEnabled ? t('about.modeMock') : t('about.modeLive')}
+                  />
+                </dl>
+              </SettingsSection>
             </div>
 
             <div className="mt-5 border-t pt-5">

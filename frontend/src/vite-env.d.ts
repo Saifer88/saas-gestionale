@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_MOCK_LATENCY_MS?: string
   /** Backend origin for the dev proxy (`npm run dev:backend`). */
   readonly VITE_BACKEND_URL?: string
+  readonly VITE_BUILD_REF?: string
+  readonly VITE_BUILD_SHA?: string
 }
 
 interface ImportMeta {

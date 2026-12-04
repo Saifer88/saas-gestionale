@@ -185,6 +185,12 @@ Template unico per dev e prod: `deploy/portainer/stack.yml`; esempi in
 `deploy/portainer/stack.env.example` (dev) e
 `deploy/portainer/stack.prod.env.example` (prod).
 
+Il frontend mostra un banner DEV con il commit per le immagini costruite da
+`master`; per le immagini costruite da un tag di rilascio mostra il tag in
+Impostazioni → Informazioni. L'indicazione descrive la build del frontend, non
+verifica lo stack: non usare immagini di rilascio nello stack dev o viceversa.
+Le build locali senza metadati continuano a mostrare la versione del pacchetto.
+
 | Variabile | Obbligatoria | Default | Descrizione |
 |-----------|:---:|---------|-------------|
 | `IMAGE_TAG` | sì | — | `master` per dev, `X.Y.Z` per prod |
