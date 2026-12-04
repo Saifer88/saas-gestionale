@@ -104,20 +104,14 @@
     "loadError": "Impossibile caricare le preferenze di notifica.",
     "saveError": "Impossibile salvare la preferenza. Riprova.",
     "scopeHint": "Queste preferenze valgono per tutti i dispositivi su cui hai attivato le notifiche.",
-    "privacy": "Le notifiche non contengono mai nomi o dati personali dei clienti.",
+    "privacy": "Le notifiche mostrano i cognomi dei clienti e sempre l'incasso previsto, anche quando gli importi sono nascosti nell'app. Per nasconderli a schermo bloccato, regola le notifiche nelle impostazioni del dispositivo.",
     "testSent": "Notifica accettata dal servizio push",
     "testError": "Impossibile inviare la notifica di prova.",
     "testTitle": "Invia notifica di prova",
     "testActivate": "Attiva le notifiche su questo dispositivo per inviare una prova.",
     "testHint": "La prova viene inviata ai dispositivi associati al tuo account; verifica che sia arrivata.",
     "testDisabled": "L'invio di prova non è abilitato sul server.",
-    "testUnavailable": "Impossibile verificare la disponibilità delle notifiche di prova.",
-    "toggles": {
-      "includeAmount": {
-        "label": "Incasso previsto nel testo",
-        "hint": "Il riepilogo indica l'incasso previsto della giornata. La modalità privacy dell'app non può nasconderlo: se non vuoi che compaia a schermo bloccato, disattiva questa opzione o regola le notifiche nelle impostazioni del dispositivo."
-      }
-    }
+    "testUnavailable": "Impossibile verificare la disponibilità delle notifiche di prova."
   },
   "install": {
     "sectionTitle": "App",

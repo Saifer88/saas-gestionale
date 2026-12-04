@@ -23,8 +23,8 @@ public record NotificationPreferencesDto(
 
     /**
      * Morning summary (lessons of the day and expected earnings); {@code time}
-     * is {@code HH:mm} in the studio time zone. {@code includeAmount = false}
-     * leaves the earnings out of the text.
+     * is {@code HH:mm} in the studio time zone. {@code includeAmount} is retained
+     * for API compatibility but ignored: summaries always include expected earnings.
      */
     public record DailySummary(
             boolean enabled,

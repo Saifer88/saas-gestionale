@@ -153,7 +153,7 @@ export async function showTestNotification(type: string): Promise<void> {
     body: payload.body,
     tag: payload.tag,
     icon: '/pwa-192x192.png',
-    badge: '/pwa-64x64.png',
+    badge: '/notification-badge-96x96.png',
     data: { url: payload.url, type: payload.type },
   })
 }

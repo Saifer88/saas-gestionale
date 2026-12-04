@@ -4,7 +4,7 @@
  * mocks run in-page, so nothing here knows about them.
  * - precache the app shell (JS, CSS, HTML, fonts, icons) and serve `index.html` for navigations;
  * - the API is online-only: `/api` and `/q` are never cached nor routed;
- * - Web Push: payload contract `{type,title,body,url,tag}` without personal data.
+ * - Web Push: payload contract `{type,title,body,url,tag}`; lesson titles include client surnames.
  */
 import {
   cleanupOutdatedCaches,
@@ -64,7 +64,7 @@ self.addEventListener('push', (event) => {
   const options: NotificationOptions = {
     body: payload.body ?? FALLBACK.body,
     icon: '/pwa-192x192.png',
-    badge: '/pwa-64x64.png',
+    badge: '/notification-badge-96x96.png',
     data: { url: safeUrl(payload.url), type: payload.type ?? 'generic' },
   }
   if (payload.tag) options.tag = payload.tag

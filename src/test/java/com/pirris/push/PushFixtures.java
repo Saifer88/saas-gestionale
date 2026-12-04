@@ -83,11 +83,16 @@ final class PushFixtures {
     }
 
     static UUID session(UUID studioId, LocalDateTime start, SessionStatus status) {
+        return session(studioId, start, status, 60);
+    }
+
+    static UUID session(UUID studioId, LocalDateTime start, SessionStatus status, int durationMinutes) {
         return QuarkusTransaction.requiringNew().call(() -> {
             TrainingSessionModel s = new TrainingSessionModel();
             s.studioId = studioId;
             s.startDate = start;
             s.status = status;
+            s.durationMinutes = durationMinutes;
             s.persist();
             return s.id;
         });

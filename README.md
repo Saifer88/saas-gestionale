@@ -62,12 +62,18 @@ Due tipi, attivabili singolarmente per account (Impostazioni → Notifiche,
   l'inizio se il job era fermo, mai dopo.
 - **Riepilogo giornata** (`dailySummary`): all'ora scelta (default 07:30, entro 3 ore,
   una volta al giorno) nel fuso dello studio: numero di appuntamenti del giorno (PLANNED,
-  PROVISIONAL, COMPLETED; un gruppo conta 1) e, se `includeAmount` (default sì), il
+  PROVISIONAL, COMPLETED; un gruppo conta 1) e sempre il
   guadagno previsto = Σ prezzi dei partecipanti **senza pacchetto** delle sessioni PLANNED
   o COMPLETED del giorno (pagati o no, bianco/nero ignorato). Giorno senza appuntamenti:
   nessuna notifica.
 
-I payload (`{type,title,body,url,tag}`) non contengono nomi né dati personali; `url` è un
+Il titolo del promemoria è «Sessione Rossi, Bianchi in arrivo» (cognomi dei partecipanti).
+Il riepilogo ha titolo «Oggi € 70,00 per 3 appuntamenti» e descrizione
+«inizi alle 08:00, finisci alle 13:00», con la fine calcolata includendo la durata delle sessioni.
+Gli incassi compaiono sempre, anche con gli importi nascosti nell'app; il vecchio campo API
+`includeAmount` resta accettato per compatibilità ma non modifica più il testo.
+I cognomi e gli importi possono essere visibili a schermo bloccato.
+Nei payload (`{type,title,body,url,tag}`), `url` è un
 path dell'app (`/agenda?vista=giorno&data=…[&sessione=…]`). Il job
 (`NotificationScheduler`, ogni 60 s) gira senza richiesta autenticata: scorre gli studi
 attivi e lavora su ciascuno dentro `TenantRunner`, quindi ogni accesso ai dati resta

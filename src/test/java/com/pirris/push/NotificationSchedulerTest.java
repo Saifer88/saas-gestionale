@@ -100,6 +100,8 @@ class NotificationSchedulerTest {
         String ep = PushFixtures.subscribe(studio, acc.accountId());
         LocalDateTime start = LocalDateTime.of(2031, 2, 10, 10, 0);
         UUID session = PushFixtures.session(studio, start, SessionStatus.PLANNED);
+        UUID client = PushFixtures.client(studio, "Martina", "Rossi");
+        PushFixtures.participant(studio, session, client, 5000, null);
 
         scheduler.runOnce(at(start.minusMinutes(16), ROME));
         assertTrue(of(ep).isEmpty(), "too early");
@@ -111,11 +113,31 @@ class NotificationSchedulerTest {
 
         JsonNode p = of(ep).get(0);
         assertEquals("lessonStart", p.get("type").asText());
-        assertEquals("Lezione in arrivo", p.get("title").asText());
+        assertEquals("Sessione Rossi in arrivo", p.get("title").asText());
         assertEquals("Inizia tra 15 minuti.", p.get("body").asText());
         assertEquals("/agenda?vista=giorno&data=2031-02-10&sessione=" + session, p.get("url").asText());
         assertEquals("lesson-" + session, p.get("tag").asText());
         assertEquals(900, ttls.get(ep).get(0));
+    }
+
+    @Test
+    void lessonStartListsOnlySurnamesOfTheCurrentStudiosParticipants() {
+        UUID studio = TestTokens.newStudio("Europe/Rome");
+        Identity acc = lessonOnly(studio, 15);
+        String ep = PushFixtures.subscribe(studio, acc.accountId());
+        LocalDateTime start = LocalDateTime.of(2031, 2, 12, 10, 0);
+        UUID session = PushFixtures.session(studio, start, SessionStatus.PLANNED);
+        PushFixtures.participant(studio, session, PushFixtures.client(studio, "Martina", "Rossi"), 5000, null);
+        PushFixtures.participant(studio, session, PushFixtures.client(studio, "Luca", "Bianchi"), 5000, null);
+        UUID otherStudio = TestTokens.newStudio("Europe/Rome");
+        PushFixtures.participant(otherStudio, session,
+                PushFixtures.client(otherStudio, "Secret", "OtherStudio"), 5000, null);
+
+        scheduler.runOnce(at(start.minusMinutes(15), ROME));
+
+        assertEquals("Sessione Bianchi, Rossi in arrivo", of(ep).get(0).get("title").asText());
+        assertFalse(of(ep).get(0).toString().contains("Martina"));
+        assertFalse(of(ep).get(0).toString().contains("OtherStudio"));
     }
 
     @Test
@@ -250,12 +272,14 @@ class NotificationSchedulerTest {
         assertEquals(1, of(ep).size());
         JsonNode p = of(ep).get(0);
         assertEquals("dailySummary", p.get("type").asText());
-        assertEquals("Riepilogo della giornata", p.get("title").asText());
-        assertEquals("Oggi hai 3 appuntamenti in agenda. Incasso previsto: € 70,00.", p.get("body").asText());
+        assertEquals("Oggi € 70,00 per 3 appuntamenti", p.get("title").asText());
+        assertEquals("inizi alle 08:00, finisci alle 13:00", p.get("body").asText());
         assertEquals("/agenda?vista=giorno&data=2031-03-04", p.get("url").asText());
         assertEquals("daily-2031-03-04", p.get("tag").asText());
         assertEquals(3 * 3600, ttls.get(ep).get(0));
-        assertEquals("Oggi hai 3 appuntamenti in agenda.", of(epNoAmount).get(0).get("body").asText());
+        assertEquals(p.get("title"), of(epNoAmount).get(0).get("title"),
+                "legacy includeAmount=false no longer hides earnings");
+        assertEquals(p.get("body"), of(epNoAmount).get(0).get("body"));
 
         for (String endpoint : List.of(ep, epNoAmount)) {
             String raw = of(endpoint).get(0).toString();
@@ -282,6 +306,22 @@ class NotificationSchedulerTest {
     }
 
     @Test
+    void summaryUsesLatestEndIncludingDurationNotLatestStart() {
+        UUID studio = TestTokens.newStudio("Europe/Rome");
+        Identity acc = summaryOnly(studio, LocalTime.of(7, 30), true);
+        String ep = PushFixtures.subscribe(studio, acc.accountId());
+        LocalDate day = LocalDate.of(2031, 3, 5);
+        PushFixtures.session(studio, day.atTime(9, 0), SessionStatus.PLANNED, 360);
+        PushFixtures.session(studio, day.atTime(12, 0), SessionStatus.PLANNED, 60);
+        PushFixtures.session(studio, day.atTime(18, 0), SessionStatus.CANCELLED, 60);
+
+        scheduler.runOnce(at(day.atTime(7, 30), ROME));
+
+        assertEquals("Oggi € 0,00 per 2 appuntamenti", of(ep).get(0).get("title").asText());
+        assertEquals("inizi alle 09:00, finisci alle 15:00", of(ep).get(0).get("body").asText());
+    }
+
+    @Test
     void summaryUsesStudioLocalDayInNewYork() {
         UUID studio = TestTokens.newStudio("America/New_York");
         Identity acc = summaryOnly(studio, LocalTime.of(21, 0), true);
@@ -298,7 +338,8 @@ class NotificationSchedulerTest {
         assertEquals(1, of(ep).size());
         JsonNode p = of(ep).get(0);
         assertEquals("/agenda?vista=giorno&data=2031-01-15", p.get("url").asText());
-        assertEquals("Oggi hai 1 appuntamento in agenda. Incasso previsto: € 15,00.", p.get("body").asText());
+        assertEquals("Oggi € 15,00 per 1 appuntamento", p.get("title").asText());
+        assertEquals("inizi alle 23:30, finisci alle 00:30", p.get("body").asText());
     }
 
     @Test

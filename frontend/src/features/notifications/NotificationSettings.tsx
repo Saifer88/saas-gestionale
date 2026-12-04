@@ -231,13 +231,11 @@ function TypeRow({
   onChange: (patch: Record<string, unknown>) => void
 }) {
   const { t } = useTranslation('settings')
-  const { key, icon: Icon, option, toggle } = definition
+  const { key, icon: Icon, option } = definition
   const current = preferences[key] as { enabled: boolean } & Record<string, unknown>
   const switchId = useId()
   const optionId = useId()
   const descriptionId = useId()
-  const toggleId = useId()
-  const toggleHintId = useId()
 
   return (
     <li className="py-4 first:pt-0 last:pb-0" data-testid={`notification-type-${key}`}>
@@ -308,28 +306,6 @@ function TypeRow({
               />
             )}
           </div>
-          {toggle && (
-            <div className="flex min-h-11 items-start justify-between gap-4 pt-3 pl-13">
-              <div className="min-w-0">
-                <label htmlFor={toggleId} className="text-[0.9375rem]">
-                  {t(`notifications.toggles.${toggle.field}.label`)}
-                </label>
-                <p id={toggleHintId} className="mt-0.5 text-sm text-muted-foreground">
-                  {t(`notifications.toggles.${toggle.field}.hint`)}
-                </p>
-              </div>
-              <Switch
-                id={toggleId}
-                size="lg"
-                className="mt-0.5"
-                checked={current[toggle.field] === true}
-                aria-describedby={toggleHintId}
-                onCheckedChange={(checked) => {
-                  onChange({ [toggle.field]: checked })
-                }}
-              />
-            </div>
-          )}
         </div>
       </div>
     </li>

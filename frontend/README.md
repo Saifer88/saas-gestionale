@@ -42,7 +42,7 @@ backend e frontend insieme (chiavi VAPID generate in `config/vapid/`, `PUSH_TEST
 | `npm run test:e2e`                            | Playwright su 4 progetti: `mobile-light`, `mobile-dark`, `desktop-light`, `desktop-dark`. Avvia da solo `build:mock` + `preview:mock`. `SCREENSHOT_DIR=<dir>` salva gli screenshot lì (default `test-results/screenshots`) |
 | `npm run check:gaps`                          | Fallisce se un endpoint simulato non è nello snapshot OpenAPI né in `BACKEND_GAPS.md`                                                                                                                                      |
 | `npm run gen:api`                             | Rigenera `src/api/schema.d.ts` da `openapi/openapi.json`                                                                                                                                                                   |
-| `npm run gen:icons`                           | Rigenera le icone PWA in `public/` da `public/logo.svg`                                                                                                                                                                    |
+| `npm run gen:icons`                           | Rigenera le icone PWA da `public/logo.svg` e il badge notifiche da `public/notification-badge.svg`                                                                                                                                                                    |
 | `npm run format`                              | Prettier                                                                                                                                                                                                                   |
 
 La prima volta, per gli e2e: `node_modules/.bin/playwright install chromium`.
@@ -284,6 +284,11 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
 
 - Manifest e icone da `vite-plugin-pwa` (`vite.config.ts`, `pwa-assets.config.ts`); il
   service worker precarica shell, font e icone. Le API non sono mai in cache (app solo online).
+- Il logo a colori rimane l'icona dell'app e della notifica. Per la barra di stato Android,
+  `badge` usa un PNG 96x96 bianco su sfondo trasparente: il manubrio del logo originale,
+  senza fondo e senza i dettagli del calendario, illeggibili a quelle dimensioni.
+  `npm run gen:icons` rigenera anche questo badge (`notification-assets.config.ts`).
+  La resa su iOS dipende dal sistema, che puo ignorare `badge` e usare l'icona installata.
 - Nome installato: `Gestionale Dev` per le build con `VITE_BUILD_REF=master`,
   `Gestionale` per i tag di produzione e le build senza ref.
 - Aggiornamenti: `registerType: 'prompt'`, un toast "Nuova versione disponibile" con "Aggiorna".
@@ -300,8 +305,12 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
   backend risponde `testEnabled: true` (`PUSH_TEST_ENDPOINT=true`, attivabile anche in produzione).
   Con il backend reale la push arriva dal push service; con i mock (chiave VAPID usa e getta)
   il payload di `POST /api/push/test` è mostrato in locale con `registration.showNotification`.
-- Il riepilogo giornaliero può contenere l'incasso previsto: l'opzione «Incasso previsto nel
-  testo» lo toglie. La modalità privacy è locale al dispositivo e non può nasconderlo.
+- Il promemoria ha titolo «Sessione Rossi, Bianchi in arrivo», con i cognomi dei partecipanti.
+  Il riepilogo ha titolo «Oggi € 70,00 per 3 appuntamenti» e descrizione
+  «inizi alle 08:00, finisci alle 13:00», inclusa la durata dell'ultima sessione.
+  L'incasso compare sempre: la modalità privacy dell'app non lo nasconde.
+  Il vecchio campo API `includeAmount` resta accettato per compatibilità, ma è ignorato.
+  Per nascondere cognomi e incassi a schermo bloccato, regola le impostazioni del dispositivo.
 - I link delle notifiche portano nell'Agenda:
   `/agenda?vista=giorno&data=<oggi>&sessione=<id>` (prossima lezione programmata di oggi) per
   "Inizio lezione", `/agenda?vista=giorno&data=<oggi>` per il riepilogo. Al tocco il service

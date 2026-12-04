@@ -18,7 +18,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "gen:api": "openapi-typescript openapi/openapi.json -o src/api/schema.d.ts",
-    "gen:icons": "pwa-assets-generator",
+    "gen:icons": "pwa-assets-generator && pwa-assets-generator --config notification-assets.config.ts",
     "check:gaps": "node scripts/check-gaps.mjs",
     "format": "prettier --write ."
   },

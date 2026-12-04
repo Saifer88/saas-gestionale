@@ -39,9 +39,9 @@ class PushTestEndpointTest {
                 .body("{\"type\":\"dailySummary\"}")
                 .when().post("/api/push/test").then().statusCode(200)
                 .body("type", is("dailySummary"))
-                .body("title", is("Riepilogo della giornata"))
+                .body("title", is("Oggi € 0,00 per 0 appuntamenti"))
                 .body("url", startsWith("/agenda?vista=giorno&data="))
-                .body("body", startsWith("Oggi hai 0 appuntamenti"));
+                .body("body", is("Oggi non hai appuntamenti in agenda."));
         given().header("Authorization", me.bearer()).contentType(ContentType.JSON)
                 .body("{\"type\":\"lessonStart\"}")
                 .when().post("/api/push/test").then().statusCode(200)

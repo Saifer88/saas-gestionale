@@ -145,12 +145,52 @@ test.describe('notification settings', () => {
         : null
     })
     expect(notification).toMatchObject({
-      title: 'Lezione in arrivo',
+      title: 'Sessione Rossi in arrivo',
+      icon: '/pwa-192x192.png',
+      badge: '/notification-badge-96x96.png',
       data: {
         type: 'lessonStart',
         url: `/agenda?vista=giorno&data=${today}&sessione=5e550000-0000-4000-8000-000000000010`,
       },
     })
+
+    const badge = await page.evaluate(async () => {
+      const image = new Image()
+      image.src = '/notification-badge-96x96.png'
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.naturalWidth
+      canvas.height = image.naturalHeight
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('Cannot inspect notification badge pixels')
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+      let visiblePixels = 0
+      let coloredPixels = 0
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3]) {
+          visiblePixels++
+          if (data[i] !== 255 || data[i + 1] !== 255 || data[i + 2] !== 255) coloredPixels++
+        }
+      }
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        coverage: visiblePixels / (canvas.width * canvas.height),
+        coloredPixels,
+        cornerAlpha: data[3],
+        centerAlpha: data[(48 * canvas.width + 48) * 4 + 3],
+      }
+    })
+    expect(badge).toMatchObject({
+      width: 96,
+      height: 96,
+      coloredPixels: 0,
+      cornerAlpha: 0,
+      centerAlpha: 255,
+    })
+    expect(badge.coverage).toBeGreaterThan(0.1)
+    expect(badge.coverage).toBeLessThan(0.6)
 
     // The service worker's notificationclick navigates the open window to data.url
     // (same-origin path, src/sw.ts): do the same here.
@@ -163,31 +203,97 @@ test.describe('notification settings', () => {
     await expectNoA11yViolations(page)
   })
 
-  test('includeAmount toggle under the daily summary saves and survives a reload', async ({
+  test('daily summary always shows earnings and the actual first start and latest end', async ({
     page,
   }, testInfo) => {
+    await page.addInitScript(() => {
+      ServiceWorkerRegistration.prototype.showNotification = function showNotification(
+        title: string,
+        options?: NotificationOptions,
+      ) {
+        sessionStorage.setItem('e2e.notification', JSON.stringify({ title, ...options }))
+        return Promise.resolve()
+      }
+    })
     await login(page, '/impostazioni')
-    const amount = page.getByRole('switch', { name: 'Incasso previsto nel testo' })
-    await expect(amount).toBeChecked()
-    await expect(page.getByText(/La modalità privacy dell'app non può nasconderlo/)).toBeVisible()
-    await amount.click()
-    await expect(amount).not.toBeChecked()
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const raw = sessionStorage.getItem('gestionale.mockdb.v2')
-          return raw
-            ? (JSON.parse(raw) as { notificationPreferences: unknown }).notificationPreferences
-            : null
-        }),
-      )
-      .toEqual({
-        lessonStart: { enabled: true, minutesBefore: 15 },
-        dailySummary: { enabled: true, time: '07:30', includeAmount: false },
-      })
+    await page.getByRole('switch', { name: 'Notifiche su questo dispositivo' }).click()
+    await expect(
+      page.getByRole('switch', { name: 'Notifiche su questo dispositivo' }),
+    ).toBeChecked()
+    await page.evaluate(() => {
+      const raw = sessionStorage.getItem('gestionale.mockdb.v2')
+      if (!raw) throw new Error('Missing mock database')
+      const db = JSON.parse(raw) as {
+        sessions: { id: string; startDate: string; durationMinutes: number; status: string }[]
+        participants: {
+          id: string
+          sessionId: string
+          packageId: string | null
+          priceCents: number
+        }[]
+        notificationPreferences: { dailySummary: { includeAmount: boolean } }
+      }
+      const session = db.sessions[0]
+      const participant = db.participants[0]
+      if (!session || !participant) throw new Error('Missing mock fixtures')
+      const date = new Date()
+      const pad = (n: number) => String(n).padStart(2, '0')
+      const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+      db.sessions = [
+        {
+          ...session,
+          id: 'early',
+          startDate: `${day}T09:00:00`,
+          durationMinutes: 360,
+          status: 'PLANNED',
+        },
+        {
+          ...session,
+          id: 'later',
+          startDate: `${day}T12:00:00`,
+          durationMinutes: 60,
+          status: 'PLANNED',
+        },
+        { ...session, id: 'cancelled', startDate: `${day}T18:00:00`, status: 'CANCELLED' },
+      ]
+      db.participants = [
+        {
+          ...participant,
+          id: 'early-participant',
+          sessionId: 'early',
+          packageId: null,
+          priceCents: 5000,
+        },
+        {
+          ...participant,
+          id: 'later-participant',
+          sessionId: 'later',
+          packageId: null,
+          priceCents: 2000,
+        },
+      ]
+      db.notificationPreferences.dailySummary.includeAmount = false
+      sessionStorage.setItem('gestionale.mockdb.v2', JSON.stringify(db))
+    })
     await page.reload()
-    await expect(page.getByRole('switch', { name: 'Incasso previsto nel testo' })).not.toBeChecked()
-    await shot(page, testInfo, 'settings-notifications-amount')
+    const privacy = page.getByRole('switch', { name: 'Nascondi importi', exact: true })
+    await privacy.click()
+    await expect(privacy).toBeChecked()
+    await expect(page.getByRole('switch', { name: 'Incasso previsto nel testo' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Prova: riepilogo' }).click()
+    await expect(page.getByText('Notifica accettata dal servizio push')).toBeVisible()
+    expect(
+      await page.evaluate(() => {
+        const notification: unknown = JSON.parse(
+          sessionStorage.getItem('e2e.notification') ?? 'null',
+        )
+        return notification
+      }),
+    ).toMatchObject({
+      title: 'Oggi € 70,00 per 2 appuntamenti',
+      body: 'inizi alle 09:00, finisci alle 15:00',
+    })
+    await shot(page, testInfo, 'settings-notifications-summary')
     await expectNoA11yViolations(page)
   })
 

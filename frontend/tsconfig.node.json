@@ -24,6 +24,7 @@
     "playwright.config.ts",
     "playwright.admin.config.ts",
     "pwa-assets.config.ts",
+    "notification-assets.config.ts",
     "e2e"
   ]
 }

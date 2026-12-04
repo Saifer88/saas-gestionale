@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,7 @@ import com.pirris.push.PushGateway;
 import com.pirris.push.PushResult;
 import com.pirris.push.PushTarget;
 import com.pirris.repository.NotificationLogRepository;
+import com.pirris.repository.ClientRepository;
 import com.pirris.repository.NotificationPreferenceRepository;
 import com.pirris.repository.PushSubscriptionRepository;
 import com.pirris.repository.SessionParticipantRepository;
@@ -37,6 +39,7 @@ import com.pirris.repository.TrainingSessionRepository;
 import com.pirris.security.TenantContext;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -58,7 +61,8 @@ import jakarta.inject.Inject;
  *   without lessons is recorded as evaluated but nothing is sent.</li>
  * </ul>
  *
- * <p>Payloads carry no client names or other personal data.</p>
+ * <p>Lesson-start titles include client surnames, visible on the lock screen.
+ * Daily summaries never include client names.</p>
  */
 @ApplicationScoped
 public class NotificationService {
@@ -77,6 +81,7 @@ public class NotificationService {
             SessionStatus.COMPLETED);
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     @Inject
     TenantContext tenant;
@@ -91,6 +96,9 @@ public class NotificationService {
     SessionParticipantRepository participants;
 
     @Inject
+    ClientRepository clients;
+
+    @Inject
     PushSubscriptionRepository subscriptions;
 
     @Inject
@@ -103,7 +111,7 @@ public class NotificationService {
     PushGateway gateway;
 
     /** Lessons and expected earnings of one day. */
-    public record DayFacts(int lessons, long expectedCents) {
+    public record DayFacts(int lessons, long expectedCents, LocalDateTime firstStart, LocalDateTime lastEnd) {
     }
 
     // ---------------------------------------------------------------- dispatch
@@ -162,7 +170,7 @@ public class NotificationService {
                         facts = dayFacts(day);
                     }
                     if (facts.lessons() > 0) {
-                        deliver(subs, dailySummaryPayload(day, facts, prefs.dailySummaryIncludeAmount),
+                        deliver(subs, dailySummaryPayload(day, facts),
                                 SUMMARY_TTL_SECONDS);
                     }
                 }
@@ -195,25 +203,33 @@ public class NotificationService {
                 .filter(p -> p.packageId == null)
                 .mapToLong((SessionParticipantModel p) -> p.priceCents)
                 .sum();
-        return new DayFacts(ofDay.size(), cents);
+        LocalDateTime firstStart = ofDay.stream().map(s -> s.startDate)
+                .min(LocalDateTime::compareTo).orElse(null);
+        LocalDateTime lastEnd = ofDay.stream().map(s -> s.startDate.plusMinutes(s.durationMinutes))
+                .max(LocalDateTime::compareTo).orElse(null);
+        return new DayFacts(ofDay.size(), cents, firstStart, lastEnd);
     }
 
     public PushPayloadDto lessonStartPayload(UUID sessionId, LocalDate day, int minutesBefore) {
         String body = minutesBefore <= 0 ? "Inizia ora." : "Inizia tra " + minutesBefore + " minuti.";
         String url = "/agenda?vista=giorno&data=" + day + (sessionId == null ? "" : "&sessione=" + sessionId);
         String tag = sessionId == null ? "lesson-start" : "lesson-" + sessionId;
-        return new PushPayloadDto(NotificationType.LESSON_START, "Lezione in arrivo", body, url, tag);
+        Set<UUID> clientIds = sessionId == null ? Set.of() : participants.listBySession(sessionId).stream()
+                .map(p -> p.clientId).collect(Collectors.toSet());
+        String surnames = clientIds.isEmpty() ? "" : clients
+                .queryForTenant("id in :ids", Sort.by("lastName").and("firstName"), Map.of("ids", clientIds))
+                .list().stream().map(c -> c.lastName.trim()).filter(name -> !name.isEmpty()).distinct()
+                .collect(Collectors.joining(", "));
+        String title = "Sessione" + (surnames.isEmpty() ? "" : " " + surnames) + " in arrivo";
+        return new PushPayloadDto(NotificationType.LESSON_START, title, body, url, tag);
     }
 
-    public PushPayloadDto dailySummaryPayload(LocalDate day, DayFacts facts, boolean includeAmount) {
-        StringBuilder body = new StringBuilder("Oggi hai ")
-                .append(facts.lessons())
-                .append(facts.lessons() == 1 ? " appuntamento" : " appuntamenti")
-                .append(" in agenda.");
-        if (includeAmount) {
-            body.append(" Incasso previsto: ").append(formatEuro(facts.expectedCents())).append('.');
-        }
-        return new PushPayloadDto(NotificationType.DAILY_SUMMARY, "Riepilogo della giornata", body.toString(),
+    public PushPayloadDto dailySummaryPayload(LocalDate day, DayFacts facts) {
+        String title = "Oggi " + formatEuro(facts.expectedCents()) + " per "
+                + facts.lessons() + (facts.lessons() == 1 ? " appuntamento" : " appuntamenti");
+        String body = facts.lessons() == 0 ? "Oggi non hai appuntamenti in agenda."
+                : "inizi alle " + TIME.format(facts.firstStart()) + ", finisci alle " + TIME.format(facts.lastEnd());
+        return new PushPayloadDto(NotificationType.DAILY_SUMMARY, title, body,
                 "/agenda?vista=giorno&data=" + day, "daily-" + day);
     }
 

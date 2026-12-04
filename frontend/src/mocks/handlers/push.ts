@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import type { PushPayload, PushSubscriptionDraft } from '@/api/types'
 import { formatLocalDateTime, toLocalDate } from '@/lib/dates'
 import { getDb, mutateDb } from '../db'
+import { sessionEnd } from '../derive'
 import { sessionsOfDay } from './agenda'
 import {
   API,
@@ -25,9 +26,8 @@ export const MOCK_VAPID_PUBLIC_KEY =
   'BABAn9DEMiWIPwSW8yhFqsqxL3oSPuyvOW8ohggqGSJzpC-jffvj7nLN57BYGZMUH6onuJr6dZpxpWyvFpatUac'
 
 /**
- * Payloads by notification type: generic texts, never names or personal data. The `url`
- * deep-links into the Agenda (`/agenda?vista=giorno&data=<today>[&sessione=<id>]`): session
- * ids are opaque, so the payload still carries nothing personal.
+ * Test payloads mirror the backend: lesson titles include surnames and summaries
+ * always include expected earnings, independently of the app's privacy mode.
  */
 function testPayload(type: string, now = new Date()): PushPayload {
   const db = getDb()
@@ -35,30 +35,53 @@ function testPayload(type: string, now = new Date()): PushPayload {
   const dayUrl = `/agenda?vista=giorno&data=${today}`
   const sessions = sessionsOfDay(db, now)
   if (type === 'dailySummary') {
-    const count = sessions.length
+    const counted = sessions.filter((s) =>
+      ['PLANNED', 'PROVISIONAL', 'COMPLETED'].includes(s.status),
+    )
+    const count = counted.length
+    const earning = new Set(
+      counted.filter((s) => ['PLANNED', 'COMPLETED'].includes(s.status)).map((s) => s.id),
+    )
+    const cents = db.participants
+      .filter((p) => earning.has(p.sessionId) && p.packageId === null)
+      .reduce((sum, p) => sum + p.priceCents, 0)
+    const amount = new Intl.NumberFormat('it-IT', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(cents / 100)
+    const first = counted[0]
+    const lastEnd = counted.map(sessionEnd).sort().at(-1)
     return {
       type: 'dailySummary',
-      title: 'Riepilogo della giornata',
+      title: `Oggi € ${amount} per ${String(count)} ${count === 1 ? 'appuntamento' : 'appuntamenti'}`,
       body:
-        count === 0
-          ? 'Oggi non hai appuntamenti in agenda.'
-          : count === 1
-            ? 'Oggi hai 1 appuntamento in agenda.'
-            : `Oggi hai ${String(count)} appuntamenti in agenda.`,
+        first && lastEnd
+          ? `inizi alle ${first.startDate.slice(11, 16)}, finisci alle ${lastEnd.slice(11, 16)}`
+          : 'Oggi non hai appuntamenti in agenda.',
       url: dayUrl,
       tag: 'daily-summary',
     }
   }
   const nowKey = formatLocalDateTime(now)
   const next = sessions.find((s) => s.status === 'PLANNED' && s.startDate >= nowKey)
+  const clientIds = new Set(
+    db.participants.filter((p) => p.sessionId === next?.id).map((p) => p.clientId),
+  )
+  const surnames = [
+    ...new Set(
+      db.clients
+        .filter((c) => clientIds.has(c.id))
+        .map((c) => c.lastName.trim())
+        .filter(Boolean),
+    ),
+  ]
+    .sort()
+    .join(', ')
   const minutes = db.notificationPreferences.lessonStart.minutesBefore
   return {
     type: 'lessonStart',
-    title: 'Lezione in arrivo',
-    body:
-      minutes === 0
-        ? 'La prossima lezione sta per iniziare.'
-        : `La prossima lezione inizia tra ${String(minutes)} minuti.`,
+    title: `Sessione${surnames ? ` ${surnames}` : ''} in arrivo`,
+    body: minutes === 0 ? 'Inizia ora.' : `Inizia tra ${String(minutes)} minuti.`,
     url: next ? `${dayUrl}&sessione=${next.id}` : dayUrl,
     tag: 'lesson-start',
   }

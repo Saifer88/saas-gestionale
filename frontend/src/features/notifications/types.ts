@@ -21,8 +21,6 @@ export interface NotificationTypeDefinition {
   key: NotificationTypeKey
   icon: LucideIcon
   option: NotificationOption
-  /** A second on/off choice shown under the option (e.g. the amount in the daily summary). */
-  toggle?: { field: 'includeAmount' }
 }
 
 export const notificationTypes: readonly NotificationTypeDefinition[] = [
@@ -35,7 +33,6 @@ export const notificationTypes: readonly NotificationTypeDefinition[] = [
     key: 'dailySummary',
     icon: CalendarDays,
     option: { kind: 'time', field: 'time' },
-    toggle: { field: 'includeAmount' },
   },
 ]
 

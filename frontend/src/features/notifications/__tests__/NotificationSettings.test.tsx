@@ -117,23 +117,10 @@ describe('NotificationSettings', () => {
     expect(screen.queryByRole('switch', { name: 'Notifiche su questo dispositivo' })).toBeNull()
   })
 
-  it('saves includeAmount on its own and explains the privacy limit', async () => {
-    const user = userEvent.setup()
-    const puts = capturePuts()
+  it('explains that surnames and earnings remain visible in notifications', async () => {
     renderWithProviders(<NotificationSettings />)
-    const amount = await screen.findByRole('switch', { name: 'Incasso previsto nel testo' })
-    expect(amount).toBeChecked()
-    expect(amount).toHaveAccessibleDescription(/La modalità privacy dell'app non può nasconderlo/)
-    await user.click(amount)
-    await waitFor(() => {
-      expect(getDb().notificationPreferences.dailySummary.includeAmount).toBe(false)
-    })
-    expect(puts).toEqual([
-      {
-        ...defaultNotificationPreferences,
-        dailySummary: { enabled: true, time: '07:30', includeAmount: false },
-      },
-    ])
+    expect(await screen.findByText(/Le notifiche mostrano i cognomi dei clienti/)).toBeVisible()
+    expect(screen.queryByRole('switch', { name: 'Incasso previsto nel testo' })).toBeNull()
   })
 
   it('shows one test button per type only when the server enables the test endpoint', async () => {

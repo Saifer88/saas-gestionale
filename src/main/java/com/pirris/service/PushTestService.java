@@ -58,8 +58,7 @@ public class PushTestService {
         PushPayloadDto payload;
         int ttl;
         if (type == NotificationType.DAILY_SUMMARY) {
-            payload = notifications.dailySummaryPayload(today, notifications.dayFacts(today),
-                    prefs.dailySummaryIncludeAmount);
+            payload = notifications.dailySummaryPayload(today, notifications.dayFacts(today));
             ttl = NotificationService.SUMMARY_TTL_SECONDS;
         } else {
             TrainingSessionModel next = sessions

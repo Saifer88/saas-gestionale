@@ -325,7 +325,7 @@ export interface PushSubscriptionDraft {
   keys: { p256dh: string; auth: string }
   userAgent: string
 }
-/** Notification payload contract (no client names or personal data). */
+/** Notification payload contract (lesson-start titles include client surnames). */
 export interface PushPayload {
   type: string
   title: string
