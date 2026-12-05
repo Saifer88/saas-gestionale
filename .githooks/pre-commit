@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if git diff --cached --quiet -- frontend; then
+  exit 0
+fi
+
+root=$(git rev-parse --show-toplevel)
+if [[ ! -d "$root/frontend/node_modules" ]]; then
+  echo 'Dipendenze frontend mancanti: eseguire npm --prefix frontend ci.' >&2
+  exit 1
+fi
+
+# Check the index, not unstaged edits; leave the developer's working tree intact.
+snapshot=$(mktemp -d)
+trap 'rm -rf -- "$snapshot"' EXIT
+git ls-files -z -- frontend | git checkout-index --prefix="$snapshot/" --stdin -z
+if [[ -d "$snapshot/frontend" ]]; then
+  ln -s "$root/frontend/node_modules" "$snapshot/frontend/node_modules"
+  cd "$snapshot/frontend"
+  npm run check:quick
+fi

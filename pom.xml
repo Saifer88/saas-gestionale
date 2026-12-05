@@ -229,7 +229,7 @@
                 <skipITs>false</skipITs>
                 <quarkus.native.enabled>true</quarkus.native.enabled>
                 <!-- Keep SecureRandom instances out of the native image heap. -->
-                <quarkus.native.additional-build-args>--initialize-at-run-time=com.pirris.push.WebPushCrypto,--initialize-at-run-time=com.pirris.service.TemporaryPasswordGenerator</quarkus.native.additional-build-args>
+                <quarkus.native.additional-build-args>--initialize-at-run-time=com.pirris.push.WebPushCrypto,--initialize-at-run-time=com.pirris.service.TemporaryPasswordGenerator,--initialize-at-run-time=com.pirris.service.AuthService</quarkus.native.additional-build-args>
             </properties>
         </profile>
     </profiles>

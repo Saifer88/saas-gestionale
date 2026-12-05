@@ -14,6 +14,8 @@
     "preview:mock": "vite preview --mode mock --port 4173 --strictPort",
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty",
+    "check:quick": "npm run lint && npm run typecheck",
+    "check:ci": "npm run check:quick && npm test && npm run check:gaps && npm run build",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

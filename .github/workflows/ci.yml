@@ -46,6 +46,23 @@ jobs:
       - name: Test
         run: ./mvnw -B test
 
+  native-pr:
+    if: github.event_name == 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Verify production native build (no publish)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/main/docker/Dockerfile.native-multistage
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha
+
   image:
     needs: test
     if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
@@ -123,19 +140,11 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install
         run: npm ci
-      - name: Lint
-        run: npm run lint
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Unit tests
-        run: npm test
+      - name: Lint, typecheck, unit tests, backend gaps and build
+        run: npm run check:ci
       - name: Deployment and smoke script tests
         working-directory: .
         run: node --test deploy/portainer/deploy-runner/deploy-dev.test.mjs deploy/portainer/deploy-runner/deploy-prod.test.mjs .github/scripts/native-smoke.test.mjs
-      - name: Backend gaps documented
-        run: npm run check:gaps
-      - name: Build
-        run: npm run build
 
   pwa-postgres-smoke:
     if: github.event_name == 'pull_request'

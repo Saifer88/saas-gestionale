@@ -65,6 +65,21 @@ prima della PWA per rendere disponibile il nuovo endpoint dell'anamnesi.
 ./mvnw test
 ```
 
+Per attivare i controlli prima del commit, una volta per clone (Node 24 come in CI,
+Java 21 e chiavi JWT locali come sopra):
+
+```bash
+npm --prefix frontend ci
+git config --local core.hooksPath .githooks
+```
+
+Se usi già hook personalizzati, integrali prima di cambiare `core.hooksPath`.
+Quando il commit modifica il frontend, l'hook esegue ESLint e TypeScript sui file
+in stage usando le dipendenze locali; ripeti `npm --prefix frontend ci` dopo cambi al lockfile.
+Prima di consegnare codice o fare push, esegui `bash .github/scripts/check-local.sh`:
+test JVM, controlli frontend della CI (inclusi unit test e build) e test degli script di deploy/smoke.
+Build nativa e smoke su PostgreSQL restano verifiche separate in CI.
+
 ### Notifiche push (Web Push)
 Due tipi, attivabili singolarmente per account (Impostazioni → Notifiche,
 `GET/PUT /api/notifications/preferences`):
@@ -469,7 +484,7 @@ Workflow `.github/workflows/ci.yml`:
 
 | Evento | Job | Immagine |
 |--------|-----|----------|
-| Pull request | test | — |
+| Pull request | test JVM, build nativa senza pubblicazione, smoke PWA/PostgreSQL | — |
 | Push su `master` | test → build nativa → smoke test → push | `master` (mobile) + `sha-<7 caratteri>` |
 | Tag `vX.Y.Z` | test → build nativa → smoke test → push | `X.Y.Z` + `X.Y` (nessun `latest`) |
 | Push su `release/**` | test | — |
@@ -486,7 +501,8 @@ rete Docker del test accetta il primo invio (API 200) e rifiuta il secondo con 4
 (API 503). Lo smoke test non contatta Firebase e non richiede un dispositivo reale.
 Lo smoke test del frontend (`.github/scripts/frontend-smoke.sh`) avvia nginx senza backend e
 verifica `/healthz`, fallback SPA, header di cache e sicurezza, manifest e `/api` → 502.
-Gli e2e Playwright del frontend non girano in CI: si lanciano in locale (`npm run test:e2e`).
+La suite Playwright completa si lancia in locale (`npm run test:e2e`); sulle PR la CI
+esegue lo smoke dedicato contro PostgreSQL (`npm run test:e2e:postgres`).
 
 Flusso:
 - `master` è il branch "dev", sempre funzionante: ogni push produce l'immagine `master`
