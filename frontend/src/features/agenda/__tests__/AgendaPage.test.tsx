@@ -8,6 +8,8 @@ import { calendarSlots, usedCredits } from '@/mocks/derive'
 import { API } from '@/mocks/handlers/utils'
 import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
+import { renderRoutes, signIn } from '@/test/utils'
+import { AgendaPage } from '../AgendaPage'
 import { captureRequests, renderAgenda } from './helpers'
 import { pickOption } from '@/test/select'
 
@@ -27,10 +29,13 @@ afterEach(() => {
 
 describe('AgendaPage — period summary', () => {
   it('does not present a failed calendar as an empty period', async () => {
-    server.use(http.get(`${API}/agenda`, () => new HttpResponse(null, { status: 503 })))
-    renderAgenda('/agenda')
-    const totals = within(await screen.findByTestId('period-totals'))
+    const unavailable = vi.fn(() => new HttpResponse(null, { status: 503 }))
+    server.use(http.get(`${API}/agenda`, unavailable))
+    signIn()
+    renderRoutes([{ path: '/agenda', Component: AgendaPage }], '/agenda')
+    const totals = within(screen.getByTestId('period-totals'))
     expect(await totals.findByText('Riepilogo non disponibile.')).toBeVisible()
+    expect(unavailable).toHaveBeenCalled()
     expect(totals.queryByText(/0 appuntamenti|0,00/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Riprova' })).toBeVisible()
   })
