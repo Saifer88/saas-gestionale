@@ -41,7 +41,7 @@ export async function refreshRememberedSession(): Promise<boolean> {
 }
 
 export function revokeSession(refreshToken: string): Promise<void> {
-  return apiFetch<void>('/auth/logout', {
+  return apiFetch<undefined>('/auth/logout', {
     method: 'POST',
     body: { refreshToken },
     auth: false,

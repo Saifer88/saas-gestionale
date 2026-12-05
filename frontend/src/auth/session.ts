@@ -65,9 +65,9 @@ function isSession(
   value: unknown,
 ): value is Omit<Session, 'mustChangePassword' | 'refreshToken'> &
   Partial<Pick<Session, 'mustChangePassword' | 'refreshToken'>> {
-  const s = value as Partial<Session> | null
+  if (!value || typeof value !== 'object') return false
+  const s = value as Record<string, unknown>
   return (
-    !!s &&
     typeof s.accessToken === 'string' &&
     typeof s.expiresAt === 'number' &&
     (typeof s.refreshToken === 'string' || s.refreshToken === null || s.refreshToken === undefined) &&

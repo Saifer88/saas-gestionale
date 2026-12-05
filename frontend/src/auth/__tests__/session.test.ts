@@ -13,9 +13,19 @@ import { signIn } from '@/test/utils'
 describe('session', () => {
   it('reads a session stored before the flag existed as "no change required"', () => {
     const session = signIn()
-    const { mustChangePassword: _flag, ...legacy } = session
+    const { mustChangePassword: _flag, refreshToken: _token, ...legacy } = session
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(legacy))
-    expect(loadSession()).toMatchObject({ displayName: 'Paola', mustChangePassword: false })
+    expect(loadSession()).toMatchObject({
+      displayName: 'Paola',
+      mustChangePassword: false,
+      refreshToken: null,
+    })
+  })
+
+  it('rejects a stored session with an invalid refresh token', () => {
+    const session = signIn()
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ ...session, refreshToken: 123 }))
+    expect(loadSession()).toBeNull()
   })
 
   it('retains a remembered session after the access token expires', () => {
