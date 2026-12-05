@@ -339,7 +339,11 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
   La resa su iOS dipende dal sistema, che puo ignorare `badge` e usare l'icona installata.
 - Nome installato: `Gestionale Dev` per le build con `VITE_BUILD_REF=master`,
   `Gestionale` per i tag di produzione e le build senza ref.
-- Aggiornamenti: `registerType: 'prompt'`, un toast "Nuova versione disponibile" con "Aggiorna".
+- Aggiornamenti: la nuova versione viene scaricata in background e applicata automaticamente
+  sulle schermate non protette, con un breve avviso prima del ricaricamento. L'aggiornamento
+  è rimandato se una scheda ha un modulo o una finestra aperta, o non risponde. Chiudendo tutte
+  le schede, il browser può attivare automaticamente la versione in attesa. I tempi dipendono
+  dal browser, soprattutto quando l'app è in background.
 - Impostazioni → Informazioni mostra il tag della release installata oppure, in dev, il
   commit breve. Se mancano i metadati di distribuzione, indica la versione del pacchetto.
 - Android/desktop Chromium: "Installa app" in Impostazioni usa `beforeinstallprompt`.

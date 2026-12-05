@@ -4,6 +4,9 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
 import org.junit.jupiter.api.Test;
 
 import com.pirris.support.TestTokens;
@@ -24,9 +27,18 @@ import io.restassured.response.Response;
 class AuthFlowTest {
 
     private static Response login(String email, String password) {
+        return login(email, password, false);
+    }
+
+    private static Response login(String email, String password, boolean rememberMe) {
         return given().contentType(ContentType.JSON)
-                .body("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}")
+                .body("{\"email\":\"" + email + "\",\"password\":\"" + password
+                        + "\",\"rememberMe\":" + rememberMe + "}")
                 .when().post("/api/auth/login");
+    }
+
+    private static String jwtPayload(String token) {
+        return new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
     }
 
     @Test
@@ -45,19 +57,47 @@ class AuthFlowTest {
                 .body("account.mustChangePassword", is(true))
                 .extract().path("temporaryPassword");
 
-        login(email, temp).then().statusCode(200)
+        login(email, temp, true).then().statusCode(200)
                 .body("accessToken", notNullValue())
+                .body("refreshToken", notNullValue())
+                .body("expiresInSeconds", is(28800))
                 .body("mustChangePassword", is(true));
         login(email, "wrong-password").then().statusCode(401);
 
-        String token = login(email, temp).then().extract().path("accessToken");
-        given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
-                .body("{\"currentPassword\":\"" + temp + "\",\"newPassword\":\"my-own-password\"}")
+        Response rememberedLogin = login(email, temp, true).then().statusCode(200).extract().response();
+        String token = rememberedLogin.path("accessToken");
+        String refreshToken = rememberedLogin.path("refreshToken");
+        org.junit.jupiter.api.Assertions.assertTrue(jwtPayload(token).contains("\"sid\""));
+        String renewedToken = given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
+                .body("{\"currentPassword\":\"" + temp + "\",\"newPassword\":\"my-own-password\","
+                        + "\"refreshToken\":\"" + refreshToken + "\"}")
                 .when().post("/api/auth/change-password")
                 .then().statusCode(200)
                 .body("accessToken", notNullValue())
-                .body("mustChangePassword", is(false));
-        login(email, "my-own-password").then().statusCode(200).body("mustChangePassword", is(false));
+                .body("mustChangePassword", is(false))
+                .body("refreshToken", is(refreshToken))
+                .extract().path("accessToken");
+        given().contentType(ContentType.JSON)
+                .body("{\"refreshToken\":\"" + refreshToken + "\"}")
+                .when().post("/api/auth/refresh")
+                .then().statusCode(200)
+                .body("refreshToken", is(refreshToken))
+                .body("accessToken", notNullValue());
+        given().contentType(ContentType.JSON)
+                .body("{\"refreshToken\":\"" + refreshToken + "\"}")
+                .when().post("/api/auth/logout")
+                .then().statusCode(204);
+        given().header("Authorization", "Bearer " + renewedToken)
+                .when().get("/api/clients")
+                .then().statusCode(401);
+        given().contentType(ContentType.JSON)
+                .body("{\"refreshToken\":\"" + refreshToken + "\"}")
+                .when().post("/api/auth/refresh")
+                .then().statusCode(401);
+        login(email, "my-own-password").then().statusCode(200)
+                .body("mustChangePassword", is(false))
+                .body("expiresInSeconds", is(28800))
+                .body("refreshToken", org.hamcrest.Matchers.nullValue());
         login(email, temp).then().statusCode(401);
     }
 

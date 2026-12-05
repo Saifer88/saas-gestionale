@@ -18,6 +18,13 @@ describe('session', () => {
     expect(loadSession()).toMatchObject({ displayName: 'Paola', mustChangePassword: false })
   })
 
+  it('retains a remembered session after the access token expires', () => {
+    const refreshToken = 'session-id.secret'
+    const session = signIn(0, { refreshToken })
+    expect(session.expiresAt).toBeLessThanOrEqual(Date.now())
+    expect(loadSession()).toMatchObject({ refreshToken })
+  })
+
   it('reads the account id from the token subject', () => {
     const session = signIn(3600, { accountId: seedIds.adminArea.accounts.luca })
     expect(sessionAccountId(session)).toBe(seedIds.adminArea.accounts.luca)

@@ -242,6 +242,10 @@
             "type" : "string",
             "pattern" : "\\S",
             "minLength" : 8
+          },
+          "refreshToken" : {
+            "type" : "string",
+            "maxLength" : 256
           }
         }
       },
@@ -1104,6 +1108,19 @@
           "password" : {
             "type" : "string",
             "pattern" : "\\S"
+          },
+          "rememberMe" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RefreshTokenRequest" : {
+        "type" : "object",
+        "required" : [ "refreshToken" ],
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string",
+            "pattern" : "\\S"
           }
         }
       },
@@ -1800,6 +1817,11 @@
           "expiresInSeconds" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "refreshToken" : {
+            "type" : "string",
+            "nullable" : true,
+            "description" : "Persistent per-device session credential; null for ordinary logins."
           },
           "studioId" : {
             "type" : "string"
@@ -3115,6 +3137,58 @@
           }
         },
         "summary" : "Login",
+        "tags" : [ "Auth Resource Impl" ]
+      }
+    },
+    "/api/auth/refresh" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Refresh",
+        "tags" : [ "Auth Resource Impl" ]
+      }
+    },
+    "/api/auth/logout" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Logout",
         "tags" : [ "Auth Resource Impl" ]
       }
     },

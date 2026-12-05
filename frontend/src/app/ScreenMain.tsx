@@ -7,7 +7,7 @@ export function ScreenMain(props: ComponentPropsWithoutRef<'main'>) {
   const main = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-    const animation = main.current?.animate?.(
+    const animation = main.current?.animate(
       [
         { opacity: 0, transform: 'translateY(4px)' },
         { opacity: 1, transform: 'none' },

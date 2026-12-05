@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { apiFetch, ApiRequestError, NetworkError } from '@/api/http'
 import { shouldRetry } from '@/api/queryClient'
 import { SESSION_EXPIRED_EVENT, SESSION_STORAGE_KEY } from '@/auth/session'
+import { fakeJwt, MOCK_STUDIO_ID } from '@/mocks/handlers/auth'
 import { server } from '@/mocks/node'
 import { signIn } from '@/test/utils'
 
@@ -94,6 +95,37 @@ describe('apiFetch', () => {
     expect(listener).toHaveBeenCalledTimes(1)
     expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull()
     window.removeEventListener(SESSION_EXPIRED_EVENT, listener)
+  })
+
+  it('refreshes a remembered session and retries the failed request once', async () => {
+    const refreshToken = 'session-id.secret'
+    signIn(0, { refreshToken })
+    let clientRequests = 0
+    const refreshedAccessToken = fakeJwt('paola@studio.it', 3600)
+    server.use(
+      http.post('*/api/auth/refresh', async ({ request }) => {
+        expect(await request.json()).toEqual({ refreshToken })
+        return HttpResponse.json({
+          accessToken: refreshedAccessToken,
+          expiresInSeconds: 3600,
+          refreshToken,
+          studioId: MOCK_STUDIO_ID,
+          role: 'admin',
+          displayName: 'Paola',
+          mustChangePassword: false,
+        })
+      }),
+      http.get('*/api/clients', ({ request }) => {
+        clientRequests += 1
+        if (clientRequests === 1) return new HttpResponse(null, { status: 401 })
+        expect(request.headers.get('Authorization')).toBe(`Bearer ${refreshedAccessToken}`)
+        return HttpResponse.json([])
+      }),
+    )
+
+    await expect(apiFetch('/clients')).resolves.toEqual([])
+    expect(clientRequests).toBe(2)
+    expect(localStorage.getItem(SESSION_STORAGE_KEY)).toContain(refreshedAccessToken)
   })
 
   it('does not retry 4xx errors', () => {

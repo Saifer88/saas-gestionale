@@ -4,6 +4,8 @@ export const SESSION_STORAGE_KEY = 'gestionale.session'
 
 /** Dispatched on `window` when the session ends because the token expired or a 401 arrived. */
 export const SESSION_EXPIRED_EVENT = 'gestionale:session-expired'
+/** Dispatched after a remembered session receives a fresh access token. */
+export const SESSION_UPDATED_EVENT = 'gestionale:session-updated'
 
 /** Dispatched on `window` when the backend answers 403 `PASSWORD_CHANGE_REQUIRED`. */
 export const PASSWORD_CHANGE_EVENT = 'gestionale:password-change-required'
@@ -14,6 +16,8 @@ export interface Session {
   accessToken: string
   /** Epoch milliseconds. */
   expiresAt: number
+  /** Opaque persistent credential, absent for ordinary logins. */
+  refreshToken: string | null
   studioId: string
   role: AccountRole
   displayName: string
@@ -49,6 +53,7 @@ export function sessionFromToken(response: TokenResponse, now: number = Date.now
   return {
     accessToken: response.accessToken,
     expiresAt: jwtExpiry(response.accessToken) ?? now + response.expiresInSeconds * 1000,
+    refreshToken: response.refreshToken ?? null,
     studioId: response.studioId,
     role: response.role === 'admin' ? 'admin' : 'user',
     displayName: response.displayName,
@@ -58,12 +63,14 @@ export function sessionFromToken(response: TokenResponse, now: number = Date.now
 
 function isSession(
   value: unknown,
-): value is Omit<Session, 'mustChangePassword'> & Partial<Pick<Session, 'mustChangePassword'>> {
+): value is Omit<Session, 'mustChangePassword' | 'refreshToken'> &
+  Partial<Pick<Session, 'mustChangePassword' | 'refreshToken'>> {
   const s = value as Partial<Session> | null
   return (
     !!s &&
     typeof s.accessToken === 'string' &&
     typeof s.expiresAt === 'number' &&
+    (typeof s.refreshToken === 'string' || s.refreshToken === null || s.refreshToken === undefined) &&
     typeof s.displayName === 'string'
   )
 }
@@ -78,9 +85,14 @@ export function loadSession(now: number = Date.now()): Session | null {
     const raw = localStorage.getItem(SESSION_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as unknown
-    if (!isSession(parsed) || isExpired(parsed, now)) return null
-    // Sessions stored before the field existed.
-    return { ...parsed, mustChangePassword: parsed.mustChangePassword === true }
+    if (!isSession(parsed)) return null
+    const session = {
+      ...parsed,
+      refreshToken: parsed.refreshToken ?? null,
+      mustChangePassword: parsed.mustChangePassword === true,
+    }
+    if (isExpired(session, now) && !session.refreshToken) return null
+    return session
   } catch {
     return null
   }

@@ -42,6 +42,50 @@ registerRoute(
 self.addEventListener('message', (event) => {
   const data = event.data as { type?: string } | null
   if (data?.type === 'SKIP_WAITING') void self.skipWaiting()
+  if (data?.type === 'PWA_UPDATE_WHEN_SAFE') {
+    event.waitUntil(
+      (async () => {
+        const checkClients = async () => {
+          const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+          const checks = clients.map(
+            (client) =>
+              new Promise<boolean>((resolve) => {
+                const channel = new MessageChannel()
+                const timeout = setTimeout(() => {
+                  channel.port1.close()
+                  resolve(false)
+                }, 2000)
+                channel.port1.onmessage = (message: MessageEvent<unknown>) => {
+                  clearTimeout(timeout)
+                  channel.port1.close()
+                  resolve(message.data === true)
+                }
+                client.postMessage({ type: 'PWA_UPDATE_SAFETY_CHECK' }, [channel.port2])
+              }),
+          )
+          return clients.length > 0 && (await Promise.all(checks)).every(Boolean)
+        }
+        let safe = await checkClients()
+        if (safe) {
+          const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+          for (const client of clients) client.postMessage({ type: 'PWA_UPDATE_READY' })
+          await new Promise((resolve) => setTimeout(resolve, 1500))
+          safe = await checkClients()
+          if (safe) {
+            await self.skipWaiting()
+          } else {
+            const currentClients = await self.clients.matchAll({
+              type: 'window',
+              includeUncontrolled: true,
+            })
+            for (const client of currentClients)
+              client.postMessage({ type: 'PWA_UPDATE_CANCELLED' })
+          }
+        }
+        event.ports[0]?.postMessage(safe)
+      })(),
+    )
+  }
 })
 
 function readPayload(event: PushEvent): PushPayload {

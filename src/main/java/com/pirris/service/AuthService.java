@@ -1,7 +1,12 @@
 package com.pirris.service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.Set;
 import java.util.UUID;
 
@@ -11,6 +16,7 @@ import com.pirris.dto.auth.ChangePasswordRequest;
 import com.pirris.dto.auth.LoginRequest;
 import com.pirris.dto.auth.TokenResponse;
 import com.pirris.model.AccountModel;
+import com.pirris.model.AuthSessionModel;
 import com.pirris.model.StudioModel;
 import com.pirris.resource.error.BusinessRuleException;
 import com.pirris.security.TenantContext;
@@ -24,22 +30,17 @@ import jakarta.ws.rs.NotAuthorizedException;
 import jakarta.ws.rs.core.Response;
 
 /**
- * Authentication.
- *
- * <p>{@link AccountModel}/{@link StudioModel} are the identity layer and are not
- * tenant-scoped, so these operations run without a resolved tenant (login must
- * work before a studio is known). Passwords are stored only as BCrypt hashes;
- * tokens are signed JWTs carrying the studio id, role, the account's token
- * version ({@code tv}, revocation) and the must-change-password flag
- * ({@code mcp}). Accounts are provisioned by {@link AdminUserService}.</p>
+ * Authentication. Remembered logins use a revocable per-device refresh session;
+ * the database stores only its SHA-256 hash.
  */
 @ApplicationScoped
 public class AuthService {
 
-    /** JWT claim: account token version; a different value in the DB revokes the token. */
+    public static final String SESSION_ID_CLAIM = "sid";
     public static final String TOKEN_VERSION_CLAIM = "tv";
-    /** JWT claim: the account must change its (temporary) password before anything else. */
     public static final String MUST_CHANGE_CLAIM = "mcp";
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     @ConfigProperty(name = "gestionale.jwt.duration-seconds", defaultValue = "28800")
     long tokenDurationSeconds;
@@ -48,6 +49,7 @@ public class AuthService {
     String issuer;
 
     /** Verifies credentials and issues a token; generic error to avoid user enumeration. */
+    @Transactional
     public TokenResponse login(LoginRequest req) {
         AccountModel account = AccountModel.find("email", normalizeEmail(req.email())).firstResult();
         StudioModel studio = account == null ? null : StudioModel.findById(account.studioId);
@@ -55,23 +57,35 @@ public class AuthService {
                 || !BcryptUtil.matches(req.password(), account.passwordHash)) {
             throw new NotAuthorizedException("Credenziali non valide.");
         }
-        // Only after the password matched, so an expired temporary password does not
-        // reveal which emails exist.
         if (account.mustChangePassword && account.tempPasswordExpiresAt != null
                 && account.tempPasswordExpiresAt.isBefore(LocalDateTime.now())) {
             throw new BusinessRuleException(Response.Status.UNAUTHORIZED, "TEMP_PASSWORD_EXPIRED",
                     "Password temporanea scaduta: chiedi all'amministratore di reimpostarla.");
         }
-        return issueToken(account);
+
+        AuthSessionModel session = null;
+        String refreshToken = null;
+        if (req.rememberMe()) {
+            session = new AuthSessionModel();
+            session.id = UUID.randomUUID();
+            refreshToken = newRefreshToken(session.id);
+            session.accountId = account.id;
+            session.refreshTokenHash = hashRefreshToken(refreshToken);
+            session.tokenVersion = account.tokenVersion;
+            session.lastUsedAt = LocalDateTime.now();
+            session.persist();
+        }
+        return issueToken(account, session, refreshToken);
     }
 
-    /**
-     * Changes the authenticated account's own password after re-checking the current
-     * one, clears the temporary-password state and revokes every older token (other
-     * devices); returns a fresh token for the caller.
-     */
+    /** Password changes invalidate all other sessions but keep this remembered device. */
     @Transactional
     public TokenResponse changePassword(UUID accountId, ChangePasswordRequest req) {
+        return changePassword(accountId, req, null);
+    }
+
+    @Transactional
+    public TokenResponse changePassword(UUID accountId, ChangePasswordRequest req, UUID sessionId) {
         AccountModel account = AccountModel.findById(accountId);
         if (account == null) {
             throw new NotAuthorizedException("Account non trovato.");
@@ -86,12 +100,51 @@ public class AuthService {
         account.mustChangePassword = false;
         account.tempPasswordExpiresAt = null;
         account.tokenVersion++;
-        return issueToken(account);
+
+        AuthSessionModel session = null;
+        if (sessionId != null && req.refreshToken() != null) {
+            AuthSessionModel candidate = AuthSessionModel.find(
+                    "id = ?1 and accountId = ?2", sessionId, accountId).firstResult();
+            if (candidate != null && candidate.revokedAt == null
+                    && candidate.tokenVersion == account.tokenVersion - 1
+                    && matchesRefreshToken(req.refreshToken(), candidate)) {
+                candidate.tokenVersion = account.tokenVersion;
+                candidate.lastUsedAt = LocalDateTime.now();
+                session = candidate;
+            }
+        }
+        return issueToken(account, session, session == null ? null : req.refreshToken());
     }
 
-    private TokenResponse issueToken(AccountModel account) {
+    @Transactional
+    public TokenResponse refresh(String rawRefreshToken) {
+        ParsedRefreshToken parsed = parseRefreshToken(rawRefreshToken);
+        AuthSessionModel session = parsed == null ? null : AuthSessionModel.findById(parsed.sessionId());
+        if (session == null || session.revokedAt != null || !matchesRefreshToken(rawRefreshToken, session)) {
+            throw new NotAuthorizedException("Sessione non valida o revocata.");
+        }
+        AccountModel account = AccountModel.findById(session.accountId);
+        StudioModel studio = account == null ? null : StudioModel.findById(account.studioId);
+        if (account == null || !account.active || studio == null || !studio.active
+                || session.tokenVersion != account.tokenVersion) {
+            throw new NotAuthorizedException("Sessione non valida o revocata.");
+        }
+        session.lastUsedAt = LocalDateTime.now();
+        return issueToken(account, session, rawRefreshToken);
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        ParsedRefreshToken parsed = parseRefreshToken(rawRefreshToken);
+        AuthSessionModel session = parsed == null ? null : AuthSessionModel.findById(parsed.sessionId());
+        if (session != null && session.revokedAt == null && matchesRefreshToken(rawRefreshToken, session)) {
+            session.revokedAt = LocalDateTime.now();
+        }
+    }
+
+    private TokenResponse issueToken(AccountModel account, AuthSessionModel session, String refreshToken) {
         String role = account.role.raw();
-        String token = Jwt.issuer(issuer)
+        var claims = Jwt.issuer(issuer)
                 .upn(account.email)
                 .subject(account.id.toString())
                 .groups(Set.of(role))
@@ -99,10 +152,60 @@ public class AuthService {
                 .claim("name", account.displayName)
                 .claim(TOKEN_VERSION_CLAIM, account.tokenVersion)
                 .claim(MUST_CHANGE_CLAIM, account.mustChangePassword)
-                .expiresIn(Duration.ofSeconds(tokenDurationSeconds))
-                .sign();
-        return new TokenResponse(token, tokenDurationSeconds,
+                .expiresIn(Duration.ofSeconds(tokenDurationSeconds));
+        if (session != null) {
+            claims.claim(SESSION_ID_CLAIM, session.id.toString());
+        }
+        String token = claims.sign();
+        return new TokenResponse(token, tokenDurationSeconds, refreshToken,
                 account.studioId.toString(), role, account.displayName, account.mustChangePassword);
+    }
+
+    public static UUID sessionId(Object claim) {
+        if (claim == null) return null;
+        try {
+            return UUID.fromString(claim.toString());
+        } catch (IllegalArgumentException e) {
+            throw new NotAuthorizedException("Sessione non valida.");
+        }
+    }
+
+    private static String newRefreshToken(UUID sessionId) {
+        byte[] secret = new byte[32];
+        RANDOM.nextBytes(secret);
+        return sessionId + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
+    }
+
+    private static ParsedRefreshToken parseRefreshToken(String token) {
+        if (token == null) return null;
+        int separator = token.indexOf('.');
+        if (separator <= 0 || separator == token.length() - 1 || token.indexOf('.', separator + 1) >= 0) {
+            return null;
+        }
+        try {
+            return new ParsedRefreshToken(UUID.fromString(token.substring(0, separator)));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static boolean matchesRefreshToken(String rawToken, AuthSessionModel session) {
+        return MessageDigest.isEqual(
+                hashRefreshToken(rawToken).getBytes(StandardCharsets.US_ASCII),
+                session.refreshTokenHash.getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private static String hashRefreshToken(String rawToken) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable.", e);
+        }
+    }
+
+    private record ParsedRefreshToken(UUID sessionId) {
     }
 
     private static String normalizeEmail(String email) {

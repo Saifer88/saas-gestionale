@@ -84,10 +84,12 @@ export function nowLocal(): string {
 
 export interface TokenClaims {
   sub?: string
+  sid?: string
   groups?: string[]
   exp?: number
   /** Must change password (temporary-password token). */
   mcp?: boolean
+  rememberMe?: boolean
 }
 
 function jwtPayload(token: string): TokenClaims | null {

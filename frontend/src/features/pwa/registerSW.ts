@@ -2,26 +2,98 @@ import { toast } from 'sonner'
 import { registerSW } from 'virtual:pwa-register'
 import i18n from '@/i18n'
 
+const RETRY_MS = 5 * 1000
+const RESPONSE_TIMEOUT_MS = 8000
 const UPDATE_TOAST_ID = 'pwa-update'
 
-/**
- * Registers the PWA service worker (`registerType: 'prompt'`): a new version waits until the
- * user taps «Aggiorna» in the toast, then the page reloads on the new shell.
- */
 export function registerServiceWorker(): void {
   if (!('serviceWorker' in navigator)) return
-  const updateSW = registerSW({
+
+  let updatePending = false
+  let checking = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const isSafeToUpdate = () => !document.querySelector('form, [role="dialog"]')
+
+  const scheduleUpdate = (delay: number) => {
+    if (timer !== undefined) clearTimeout(timer)
+    timer = setTimeout(() => void tryUpdate(), delay)
+  }
+
+  let wasSafe = isSafeToUpdate()
+  new MutationObserver(() => {
+    const safe = isSafeToUpdate()
+    if (safe !== wasSafe) {
+      wasSafe = safe
+      if (safe && updatePending && !checking) scheduleUpdate(0)
+    }
+  }).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['role'],
+  })
+
+  navigator.serviceWorker.addEventListener(
+    'message',
+    (event: MessageEvent<{ type?: string } | null>) => {
+      if (event.data?.type === 'PWA_UPDATE_SAFETY_CHECK') {
+        event.ports[0]?.postMessage(isSafeToUpdate())
+      } else if (event.data?.type === 'PWA_UPDATE_READY') {
+        toast(i18n.t('common:pwa.updateTitle'), {
+          id: UPDATE_TOAST_ID,
+          description: i18n.t('common:pwa.updateBody'),
+          duration: 3000,
+        })
+      } else if (event.data?.type === 'PWA_UPDATE_CANCELLED') {
+        toast.dismiss(UPDATE_TOAST_ID)
+      }
+    },
+  )
+
+  async function tryUpdate() {
+    timer = undefined
+    if (checking || !updatePending) return
+    if (!isSafeToUpdate()) {
+      return
+    }
+
+    checking = true
+    try {
+      const registration = await navigator.serviceWorker.getRegistration()
+      if (!registration?.waiting) {
+        updatePending = false
+        return
+      }
+      const channel = new MessageChannel()
+      const accepted = await new Promise<boolean>((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          channel.port1.close()
+          reject(new Error('Service worker update safety check timed out'))
+        }, RESPONSE_TIMEOUT_MS)
+        channel.port1.onmessage = (event: MessageEvent<boolean>) => {
+          clearTimeout(timeout)
+          channel.port1.close()
+          resolve(event.data)
+        }
+        registration.waiting?.postMessage({ type: 'PWA_UPDATE_WHEN_SAFE' }, [channel.port2])
+      })
+      if (accepted) {
+        updatePending = false
+      }
+    } catch (error) {
+      console.warn('Service worker update failed', error)
+    } finally {
+      checking = false
+      if (updatePending && isSafeToUpdate()) scheduleUpdate(RETRY_MS)
+    }
+  }
+
+  registerSW({
     immediate: true,
     onNeedRefresh() {
-      toast(i18n.t('common:pwa.updateTitle'), {
-        id: UPDATE_TOAST_ID,
-        description: i18n.t('common:pwa.updateBody'),
-        duration: Infinity,
-        action: {
-          label: i18n.t('common:pwa.update'),
-          onClick: () => void updateSW(true),
-        },
-      })
+      updatePending = true
+      scheduleUpdate(0)
     },
     onRegisterError(error: unknown) {
       console.warn('Service worker registration failed', error)

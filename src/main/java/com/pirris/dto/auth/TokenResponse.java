@@ -4,7 +4,8 @@ package com.pirris.dto.auth;
  * Issued access token and the essentials the client needs after login.
  *
  * @param accessToken  signed JWT (Bearer)
- * @param expiresInSeconds token lifetime
+ * @param expiresInSeconds access-token lifetime
+ * @param refreshToken per-device refresh credential, or {@code null} for ordinary logins
  * @param studioId     tenant the token is scoped to
  * @param role         role of the authenticated account ("admin"/"user")
  * @param displayName  human-readable account name
@@ -14,6 +15,7 @@ package com.pirris.dto.auth;
 public record TokenResponse(
         String accessToken,
         long expiresInSeconds,
+        String refreshToken,
         String studioId,
         String role,
         String displayName,

@@ -267,9 +267,10 @@ export type CourseOccurrences = Omit<
 
 export type LoginRequest = Schemas['LoginRequest']
 
-export type TokenResponse = Wire<Schemas['TokenResponse']>
+export type TokenResponse = Wire<Schemas['TokenResponse'], 'refreshToken'>
 
 export type ChangePasswordRequest = Schemas['ChangePasswordRequest']
+export type RefreshTokenRequest = Schemas['RefreshTokenRequest']
 
 export type AccountRole = 'admin' | 'user'
 

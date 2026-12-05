@@ -2,7 +2,8 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { login as loginRequest } from '@/api/auth'
+import { login as loginRequest, revokeSession } from '@/api/auth'
+import { ApiRequestError, NetworkError } from '@/api/http'
 import { createQueryClient } from '@/api/queryClient'
 import type { TokenResponse } from '@/api/types'
 import { detachDeviceOnLogout, rebindDeviceAfterLogin } from '@/features/notifications/push'
@@ -14,6 +15,7 @@ import {
   PASSWORD_CHANGE_EVENT,
   saveSession,
   SESSION_EXPIRED_EVENT,
+  SESSION_UPDATED_EVENT,
   SESSION_STORAGE_KEY,
   sessionAccountId,
   sessionFromToken,
@@ -39,15 +41,16 @@ export function AuthProvider({ children, createClient }: QueryScopeProps) {
   const [session, setSession] = useState<Session | null>(() => loadSession())
   const [signedOut, setSignedOut] = useState(false)
 
-  // Auto-logout when the token expires (also covers an app resumed after a long sleep).
+  // Ordinary sessions end when their access token expires. Remembered sessions refresh on demand.
   useEffect(() => {
-    if (!session) return
+    if (!session || session.refreshToken) return
+    const expiresAt = session.expiresAt
     const check = () => {
-      if (session.expiresAt <= Date.now()) expireSession()
+      if (expiresAt <= Date.now()) expireSession()
     }
     const timer = window.setTimeout(
       check,
-      Math.min(Math.max(session.expiresAt - Date.now(), 0), MAX_TIMEOUT),
+      Math.min(Math.max(expiresAt - Date.now(), 0), MAX_TIMEOUT),
     )
     document.addEventListener('visibilitychange', check)
     return () => {
@@ -55,6 +58,12 @@ export function AuthProvider({ children, createClient }: QueryScopeProps) {
       document.removeEventListener('visibilitychange', check)
     }
   }, [session])
+
+  useEffect(() => {
+    const onUpdated = () => setSession(loadSession())
+    window.addEventListener(SESSION_UPDATED_EVENT, onUpdated)
+    return () => window.removeEventListener(SESSION_UPDATED_EVENT, onUpdated)
+  }, [])
 
   // Expired token or 401 from any request.
   useEffect(() => {
@@ -96,8 +105,8 @@ export function AuthProvider({ children, createClient }: QueryScopeProps) {
     }
   }, [])
 
-  const login = useCallback(async (email: string, password: string) => {
-    const response = await loginRequest({ email: email.trim(), password })
+  const login = useCallback(async (email: string, password: string, rememberMe: boolean) => {
+    const response = await loginRequest({ email: email.trim(), password, rememberMe })
     const next = sessionFromToken(response)
     saveSession(next)
     setSignedOut(false)
@@ -115,10 +124,18 @@ export function AuthProvider({ children, createClient }: QueryScopeProps) {
   const logout = useCallback(async () => {
     // Before clearSession: the backend DELETE still needs this session's token.
     await detachDeviceOnLogout()
-    clearSession()
-    setSignedOut(true)
-    setSession(null)
-  }, [])
+    const current = loadSession()
+    try {
+      if (current?.refreshToken) await revokeSession(current.refreshToken)
+    } catch (error) {
+      if (!(error instanceof ApiRequestError || error instanceof NetworkError)) throw error
+      toast.error(t('errors.logoutFailed'))
+    } finally {
+      clearSession()
+      setSignedOut(true)
+      setSession(null)
+    }
+  }, [t])
 
   const value = useMemo<AuthContextValue>(
     () => ({ session, signedOut, login, replaceSession, logout }),

@@ -55,6 +55,7 @@
     "network": "Impossibile contattare il server. Controlla la connessione.",
     "sessionExpired": "Sessione scaduta",
     "sessionExpiredBody": "Accedi di nuovo per continuare.",
+    "logoutFailed": "Sei uscito da questo dispositivo, ma non è stato possibile revocare la sessione sul server.",
     "unavailable": "Elemento non disponibile",
     "notFoundTitle": "Pagina non trovata",
     "notFoundBody": "L'indirizzo aperto non corrisponde a nessuna sezione.",
@@ -82,8 +83,8 @@
     "body": "Questa sezione è in preparazione."
   },
   "pwa": {
-    "updateTitle": "Nuova versione disponibile",
-    "updateBody": "Aggiorna per usare l'ultima versione dell'app.",
+    "updateTitle": "Aggiornamento in corso",
+    "updateBody": "L'app verrà ricaricata per usare la nuova versione.",
     "update": "Aggiorna"
   },
   "more": {

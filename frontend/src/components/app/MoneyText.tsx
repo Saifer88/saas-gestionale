@@ -106,11 +106,14 @@ function CountingAmount({ props, locale }: { props: RenderProps; locale: string 
   useLayoutEffect(() => {
     if (!motion) {
       current.current = target
-      setShown(target)
-      return
+      const frame = requestAnimationFrame(() => setShown(target))
+      return () => cancelAnimationFrame(frame)
     }
     const from = current.current
-    if (from === target) return
+    if (from === target) {
+      const frame = requestAnimationFrame(() => setShown(target))
+      return () => cancelAnimationFrame(frame)
+    }
     const start = performance.now()
     let frame: number
     function tick(now: number) {

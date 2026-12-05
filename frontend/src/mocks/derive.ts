@@ -460,6 +460,7 @@ export function clientDetail(db: MockDb, client: MockClient): ClientDetail {
   )
   return {
     ...rest,
+    preferredPaymentMethod: client.preferredPaymentMethod ?? 'CASH',
     revision: client.revision ?? 0,
     balanceCents: history.reduce((sum, e) => sum + e.amountCents, 0),
     unpaidLessonCount: new Set(unpaid.map((p) => p.sessionId)).size,

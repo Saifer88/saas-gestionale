@@ -6,6 +6,7 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import com.pirris.dto.auth.ChangePasswordRequest;
 import com.pirris.dto.auth.LoginRequest;
+import com.pirris.dto.auth.RefreshTokenRequest;
 import com.pirris.dto.auth.TokenResponse;
 import com.pirris.resource.AuthResource;
 import com.pirris.service.AuthService;
@@ -13,6 +14,7 @@ import com.pirris.service.AuthService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.Response;
 
 /**
  * Implementation of {@link AuthResource}.
@@ -37,8 +39,20 @@ public class AuthResourceImpl implements AuthResource {
     }
 
     @Override
+    public TokenResponse refresh(RefreshTokenRequest request) {
+        return authService.refresh(request.refreshToken());
+    }
+
+    @Override
+    public Response logout(RefreshTokenRequest request) {
+        authService.logout(request.refreshToken());
+        return Response.noContent().build();
+    }
+
+    @Override
     public TokenResponse changePassword(ChangePasswordRequest request) {
         UUID accountId = UUID.fromString(jwt.getSubject());
-        return authService.changePassword(accountId, request);
+        return authService.changePassword(accountId, request,
+                AuthService.sessionId(jwt.getClaim(AuthService.SESSION_ID_CLAIM)));
     }
 }

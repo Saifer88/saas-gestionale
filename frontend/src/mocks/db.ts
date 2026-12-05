@@ -33,9 +33,10 @@ export const MOCK_DB_STORAGE_KEY = 'gestionale.mockdb.v2'
  */
 export type MockClient = Omit<
   ClientDetail,
-  'balanceCents' | 'history' | 'revision' | 'unpaidLessonCount'
+  'balanceCents' | 'history' | 'revision' | 'unpaidLessonCount' | 'preferredPaymentMethod'
 > & {
   revision?: number
+  preferredPaymentMethod?: ClientDetail['preferredPaymentMethod']
   createdAt: string
   updatedAt: string
   legacyHistory: HistoryEntry[]

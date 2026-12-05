@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import com.pirris.model.AccountModel;
+import com.pirris.model.AuthSessionModel;
 import com.pirris.service.AuthService;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -68,6 +69,15 @@ public class AccountStatusAugmentor implements SecurityIdentityAugmentor {
         boolean studioActive = (Boolean) row[2];
         if (!accountActive || !studioActive || version != tv) {
             throw new AuthenticationFailedException("Accesso revocato.");
+        }
+        UUID sessionId = AuthService.sessionId(jwt.getClaim(AuthService.SESSION_ID_CLAIM));
+        if (sessionId != null) {
+            List<AuthSessionModel> sessions = QuarkusTransaction.requiringNew().call(() ->
+                    AuthSessionModel.find("id = ?1 and accountId = ?2", sessionId, accountId).list());
+            if (sessions.isEmpty() || sessions.get(0).revokedAt != null
+                    || sessions.get(0).tokenVersion != version) {
+                throw new AuthenticationFailedException("Sessione revocata.");
+            }
         }
     }
 

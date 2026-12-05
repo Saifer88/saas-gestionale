@@ -151,7 +151,7 @@ export function proposeAppointment({
   const configured = active.find((service) => service.id === client.preferredServiceId)
   const importedSchedule = previousImportedService
     ? proposeSchedule(
-        previous?.durationMinutes ?? previousImportedService.durationMinutes ?? FALLBACK_DURATION,
+        previous?.durationMinutes ?? previousImportedService.durationMinutes,
         previous?.time,
         busy,
         now,

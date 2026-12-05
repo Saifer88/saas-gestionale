@@ -101,6 +101,15 @@ async function readApiError(response: Response): Promise<ApiError | null> {
   }
 }
 
+async function sendRequest(request: Request): Promise<Response> {
+  try {
+    return (await resolveInPage(request.clone())) ?? (await fetch(request))
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new NetworkError(error)
+  }
+}
+
 export async function throwApiError(
   response: Response,
   requestToken: string | undefined,
@@ -116,7 +125,7 @@ export async function throwApiError(
 
 /**
  * Calls `/api<path>`: bearer auth, JSON in/out, `undefined` for 204/empty bodies,
- * {@link ApiRequestError} for non-2xx (401 also ends the session).
+ * {@link ApiRequestError} for non-2xx (remembered sessions refresh and retry once on 401).
  */
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { method = 'GET', body, query, signal, auth = true } = options
@@ -132,15 +141,26 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     signal,
   })
 
-  let response: Response
-  try {
-    response = (await resolveInPage(request.clone())) ?? (await fetch(request))
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new NetworkError(error)
+  const retryTemplate = request.clone()
+  let response = await sendRequest(request)
+  let responseToken = session?.accessToken
+
+  if (response.status === 401 && session?.refreshToken) {
+    let latest = loadSession()
+    if (latest?.accessToken === session.accessToken) {
+      const { refreshRememberedSession } = await import('./auth')
+      await refreshRememberedSession()
+      latest = loadSession()
+    }
+    if (latest && latest.accessToken !== session.accessToken) {
+      const retryHeaders = new Headers(retryTemplate.headers)
+      retryHeaders.set('Authorization', `Bearer ${latest.accessToken}`)
+      response = await sendRequest(new Request(retryTemplate, { headers: retryHeaders }))
+      responseToken = latest.accessToken
+    }
   }
 
-  if (!response.ok) return throwApiError(response, session?.accessToken)
+  if (!response.ok) return throwApiError(response, responseToken)
 
   if (response.status === 204) return undefined as T
   const text = await response.text()

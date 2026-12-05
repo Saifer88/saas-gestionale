@@ -104,9 +104,11 @@ test.describe('panoramica', () => {
   test('page entry follows navigation and respects reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.addInitScript(() => {
-      const animate = Element.prototype.animate
+      const animate: unknown = Reflect.get(Element.prototype, 'animate')
+      if (typeof animate !== 'function') throw new Error('Element.animate is unavailable')
       Element.prototype.animate = function (...args) {
-        const animation = animate.apply(this, args)
+        const animation: unknown = Reflect.apply(animate, this, args)
+        if (!(animation instanceof Animation)) throw new Error('Element.animate returned no animation')
         if (this instanceof HTMLElement && this.tagName === 'MAIN')
           this.dataset.testEntries = String(Number(this.dataset.testEntries ?? 0) + 1)
         return animation

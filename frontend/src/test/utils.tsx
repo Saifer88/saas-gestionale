@@ -31,6 +31,7 @@ export function signIn(
       mcp: overrides.mustChangePassword,
     }),
     expiresInSeconds,
+    refreshToken: null,
     studioId: MOCK_STUDIO_ID,
     role: 'admin',
     displayName: 'Paola',

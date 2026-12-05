@@ -34,6 +34,7 @@ export function LoginPage() {
           .min(1, { error: t('errors.emailRequired') })
           .pipe(z.email({ error: t('errors.emailInvalid') })),
         password: z.string().min(1, { error: t('errors.passwordRequired') }),
+        rememberMe: z.boolean(),
       }),
     [t],
   )
@@ -47,7 +48,7 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', rememberMe: false },
     mode: 'onSubmit',
     reValidateMode: 'onChange',
   })
@@ -59,7 +60,7 @@ export function LoginPage() {
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
     try {
-      const signedIn = await login(values.email, values.password)
+      const signedIn = await login(values.email, values.password, values.rememberMe)
       void navigate(signedIn.mustChangePassword ? forcedPasswordUrl(next) : next, {
         replace: true,
       })
@@ -182,6 +183,15 @@ export function LoginPage() {
                 </p>
               )}
             </div>
+
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                {...register('rememberMe')}
+              />
+              <span>{t('login.rememberMe')}</span>
+            </label>
 
             {formError && (
               <p

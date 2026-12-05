@@ -43,6 +43,18 @@ describe('LoginPage', () => {
     expect(loadSession()).toMatchObject({ displayName: 'Paola', role: 'admin' })
   })
 
+  it('stores a persistent refresh credential when "Restare connessi" is selected', async () => {
+    renderLogin()
+    await userEvent.type(screen.getByLabelText('Email'), 'paola@studio.it')
+    await userEvent.type(screen.getByLabelText('Password'), 'segreta123')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Restare connessi' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Accedi' }))
+
+    expect(await screen.findByText('Panoramica')).toBeInTheDocument()
+    expect(loadSession()).toMatchObject({ displayName: 'Paola' })
+    expect(loadSession()?.refreshToken).toEqual(expect.any(String))
+  })
+
   it('ignores unsafe next values', async () => {
     renderLogin('/login?next=%2F%2Fevil.example')
     await userEvent.type(screen.getByLabelText('Email'), 'paola@studio.it')
