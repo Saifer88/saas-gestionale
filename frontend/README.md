@@ -339,8 +339,10 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
   La resa su iOS dipende dal sistema, che puo ignorare `badge` e usare l'icona installata.
 - Nome installato: `Gestionale Dev` per le build con `VITE_BUILD_REF=master`,
   `Gestionale` per i tag di produzione e le build senza ref.
-- Aggiornamenti: la nuova versione viene scaricata in background e applicata automaticamente
-  sulle schermate non protette, con un breve avviso prima del ricaricamento. L'aggiornamento
+- Aggiornamenti: l'app verifica la disponibilità di nuove versioni ogni minuto mentre è
+  visibile e quando torna in primo piano. La nuova versione viene scaricata in background
+  e applicata automaticamente sulle schermate non protette, con un breve avviso prima del
+  ricaricamento. L'aggiornamento
   è rimandato se una scheda ha un modulo o una finestra aperta, o non risponde. Chiudendo tutte
   le schede, il browser può attivare automaticamente la versione in attesa. I tempi dipendono
   dal browser, soprattutto quando l'app è in background.

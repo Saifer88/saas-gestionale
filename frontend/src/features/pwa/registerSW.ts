@@ -3,6 +3,7 @@ import { registerSW } from 'virtual:pwa-register'
 import i18n from '@/i18n'
 
 const RETRY_MS = 5 * 1000
+const UPDATE_CHECK_MS = 60 * 1000
 const RESPONSE_TIMEOUT_MS = 8000
 const UPDATE_TOAST_ID = 'pwa-update'
 
@@ -91,6 +92,25 @@ export function registerServiceWorker(): void {
 
   registerSW({
     immediate: true,
+    onRegisteredSW(_url, registration) {
+      if (!registration) return
+      let checkingForRelease = false
+      const checkForRelease = async () => {
+        if (document.visibilityState !== 'visible' || checkingForRelease || !navigator.onLine)
+          return
+        checkingForRelease = true
+        try {
+          await registration.update()
+        } catch (error) {
+          console.warn('Service worker update check failed', error)
+        } finally {
+          checkingForRelease = false
+        }
+      }
+
+      window.setInterval(() => void checkForRelease(), UPDATE_CHECK_MS)
+      document.addEventListener('visibilitychange', () => void checkForRelease())
+    },
     onNeedRefresh() {
       updatePending = true
       scheduleUpdate(0)

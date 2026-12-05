@@ -63,6 +63,36 @@ describe('automatic PWA updates', () => {
     options?.onNeedRefresh?.()
   }
 
+  it('checks for releases without navigation and when returning to the app', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const listen = vi.spyOn(document, 'addEventListener')
+    const update = vi.fn<ServiceWorkerRegistration['update']>()
+    const partial: Pick<ServiceWorkerRegistration, 'update'> = { update }
+    const registration = partial as ServiceWorkerRegistration
+    update.mockResolvedValue(registration)
+    vi.mocked(registerSW).mock.calls.at(-1)?.[0]?.onRegisteredSW?.('/sw.js', registration)
+
+    try {
+      await vi.advanceTimersByTimeAsync(59_999)
+      expect(update).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(update).toHaveBeenCalledTimes(1)
+
+      visibility.mockReturnValue('hidden')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(update).toHaveBeenCalledTimes(1)
+
+      visibility.mockReturnValue('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(update).toHaveBeenCalledTimes(2)
+    } finally {
+      const handler = listen.mock.calls.find(([type]) => type === 'visibilitychange')?.[1]
+      if (handler) document.removeEventListener('visibilitychange', handler)
+      listen.mockRestore()
+      visibility.mockRestore()
+    }
+  })
+
   it('starts the update immediately on an unprotected screen', async () => {
     needRefresh()
     await vi.advanceTimersByTimeAsync(0)
