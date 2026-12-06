@@ -1382,6 +1382,10 @@
           "balanceCents" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "receivableCents" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },

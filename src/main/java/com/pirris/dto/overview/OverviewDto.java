@@ -76,7 +76,8 @@ public record OverviewDto(
     /**
      * Paid receipts less operating expenses, personal expenses and recorded tax payments.
      */
-    public record PersonalPeriod(long personalExpensesCents, long taxPaymentsCents, long balanceCents) {
+    public record PersonalPeriod(long personalExpensesCents, long taxPaymentsCents, long balanceCents,
+            long receivableCents) {
     }
 
     /** Top clients (max 3) of the month and of the year. */

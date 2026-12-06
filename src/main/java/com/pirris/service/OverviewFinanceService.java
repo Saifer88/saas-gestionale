@@ -119,6 +119,7 @@ public class OverviewFinanceService {
                 sum(incomes, yearStart, yearEnd, false),
                 expenseCounters.yearCents());
         List<Income> paid = events.stream().filter(Income::paid).toList();
+        List<Income> unpaid = incomes.stream().filter(i -> !i.paid() && i.cents() > 0).toList();
 
         return new Figures(
                 new OverviewDto.Period(anchor, weekStartDate, monthStart.toLocalDate(), yearStart.toLocalDate()),
@@ -128,8 +129,8 @@ public class OverviewFinanceService {
                 expenseCounters,
                 new OverviewDto.NetProfit(monthNet, yearNet),
                 new OverviewDto.PersonalBalance(
-                        cashFlow(paid, allExpenses, monthStart, monthEnd, expenseCounters.monthCents()),
-                        cashFlow(paid, allExpenses, yearStart, monthEnd, expenseCounters.yearCents())),
+                        cashFlow(paid, unpaid, allExpenses, monthStart, monthEnd, expenseCounters.monthCents()),
+                        cashFlow(paid, unpaid, allExpenses, yearStart, monthEnd, expenseCounters.yearCents())),
                 bestClients(monthStart, monthEnd, yearStart, yearEnd));
     }
 
@@ -151,11 +152,12 @@ public class OverviewFinanceService {
         return result;
     }
 
-    private static OverviewDto.PersonalPeriod cashFlow(List<Income> paid, List<ExpenseModel> expenses,
+    private static OverviewDto.PersonalPeriod cashFlow(List<Income> paid, List<Income> unpaid, List<ExpenseModel> expenses,
             LocalDateTime from, LocalDateTime to, long operating) {
         long personal = ExpenseTotals.total(expenses, from, to, true);
         long taxes = ExpenseTotals.taxPayments(expenses, from, to);
-        return new OverviewDto.PersonalPeriod(personal, taxes, sum(paid, from, to, null) - operating - personal - taxes);
+        return new OverviewDto.PersonalPeriod(personal, taxes, sum(paid, from, to, null) - operating - personal - taxes,
+                sum(unpaid, from, to, null));
     }
 
     private static long sum(List<Income> incomes, LocalDateTime from, LocalDateTime to, Boolean black) {
