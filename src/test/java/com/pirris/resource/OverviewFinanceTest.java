@@ -61,6 +61,14 @@ class OverviewFinanceTest {
                 .when().post("/api/expenses").then().statusCode(201);
     }
 
+    private static void taxPayment(Api api, String date, long cents) {
+        api.json("""
+                {"name":"Versamento tasse","date":"%s","amountCents":%d,"kind":"ONE_TIME",
+                 "sourceKey":"","personal":false,"taxPayment":true}"""
+                .formatted(date, cents))
+                .when().post("/api/expenses").then().statusCode(201);
+    }
+
     private static ValidatableResponse overview(Api api, String reference, String anchor) {
         var req = api.req().queryParam("reference", reference);
         if (anchor != null) {
@@ -95,7 +103,7 @@ class OverviewFinanceTest {
         // covered by the package: no income
         session(api, service, "2038-03-09T10:00:00", "COMPLETED", 60, row(gamma, 0, false, false, packageId));
         // planned lessons: forecast after the reference day, best clients in March
-        session(api, service, "2038-03-25T10:00:00", "PLANNED", 60, row(alfa, 1000, false, false, null));
+        session(api, service, "2038-03-25T10:00:00", "PLANNED", 60, row(alfa, 1000, true, false, null));
         session(api, service, "2038-03-12T10:00:00", "PLANNED", 60, row(delta, 1500, false, false, null));
         // provisional and cancelled never count
         session(api, service, "2038-03-26T10:00:00", "PROVISIONAL", 60, row(beta, 9999, false, false, null));
@@ -127,10 +135,16 @@ class OverviewFinanceTest {
         String march = "2038-03-31T23:59:00";
         String april = "2038-04-01T00:00:00";
         api.req().get("/api/expenses").then().body("size()", is(0));
+        overview(api, "2038-03-10", null).body("income.monthCents", is(1250))
+                .body("personal.month.balanceCents", is(0));
         api.json(draft.formatted(1250, "CARD", true, march)).put("/api/packages/{id}", pkg).then().statusCode(200);
+        overview(api, "2038-03-10", null).body("income.monthCents", is(1250))
+                .body("personal.month.balanceCents", is(1222));
         String id = api.req().get("/api/expenses").then().body("size()", is(1))
                 .body("[0].amountCents", is(28)).extract().path("[0].id");
         api.json(draft.formatted(3300, "STRIPE", true, april)).put("/api/packages/{id}", pkg).then().statusCode(200);
+        overview(api, "2038-03-10", null).body("income.yearCents", is(3300))
+                .body("personal.year.balanceCents", is(0));
         api.req().get("/api/expenses?to=2038-03-31").then().body("size()", is(0));
         api.req().get("/api/expenses?from=2038-04-01").then().body("size()", is(1))
                 .body("[0].id", is(id)).body("[0].amountCents", is(75));
@@ -149,6 +163,7 @@ class OverviewFinanceTest {
                 row(client, 3300, false, false, null).replace("CASH", "STRIPE"));
         String day = "/api/expenses?from=2038-03-08&to=2038-03-08";
         int before = overview(api, "2038-03-10", null).body("expenses.monthCents", is(0))
+                .body("personal.month.balanceCents", is(0))
                 .extract().path("netProfit.month.netCents");
         String participant = api.req().get("/api/payments/clients/{id}/unpaid", client)
                 .then().statusCode(200).extract().path("[0].participantId");
@@ -164,6 +179,7 @@ class OverviewFinanceTest {
         Api.newStudio().req().get("/api/expenses/{id}", fee).then().statusCode(404);
         api.req().delete("/api/expenses/{id}", fee).then().statusCode(409);
         overview(api, "2038-03-10", null).body("income.monthCents", is(3300))
+                .body("personal.month.balanceCents", is(3225))
                 .body("expenses.monthCents", is(75)).body("netProfit.month.netCents", is(before - 75));
         api.req().delete("/api/agenda/sessions/{id}", sessionId).then().statusCode(204);
         api.req().get("/api/expenses/{id}", fee).then().statusCode(404);
@@ -210,9 +226,23 @@ class OverviewFinanceTest {
                 .body("netProfit.year.netCents", is(6_245))
                 // personal: month 800 + 600, year 800 + 3 × 600 (the May expense is outside)
                 .body("personal.month.personalExpensesCents", is(1_400))
-                .body("personal.month.balanceCents", is(1_471))
+                .body("personal.month.balanceCents", is(-6_700))
                 .body("personal.year.personalExpensesCents", is(2_600))
-                .body("personal.year.balanceCents", is(3_645));
+                .body("personal.year.balanceCents", is(-5_000));
+    }
+
+    @Test
+    void actualTaxPaymentsReducePersonalCashBalanceWithoutChangingOperatingNet() {
+        Api api = Api.newStudio();
+        dataset(api);
+        taxPayment(api, "2038-03-18T10:00:00", 1_100);
+
+        overview(api, "2038-03-10", null)
+                .body("expenses.monthCents", is(10_300))
+                .body("netProfit.month.netCents", is(2_871))
+                .body("personal.month.personalExpensesCents", is(1_400))
+                .body("personal.month.taxPaymentsCents", is(1_100))
+                .body("personal.month.balanceCents", is(-7_800));
     }
 
     @Test
@@ -242,7 +272,7 @@ class OverviewFinanceTest {
                 .body("netProfit.month.netCents", is(3_121))
                 // personal: only the recurring 600 of February
                 .body("personal.month.personalExpensesCents", is(600))
-                .body("personal.month.balanceCents", is(2_521));
+                .body("personal.month.balanceCents", is(2_300));
     }
 
     @Test

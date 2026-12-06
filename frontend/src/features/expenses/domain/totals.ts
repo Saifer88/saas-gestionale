@@ -7,14 +7,17 @@
  *   from the first day of the month of their `date`, and (when `endDate` is set) only while
  *   that first-of-month is `<= endDate`. No `endDate` ("mai") counts up to the window end.
  * - Personal expenses are excluded from the business total ({@link total}) and summed apart
- *   ({@link totalPersonal}).
+ *   ({@link totalPersonal}); tax payments are tracked separately and excluded from both.
  *
  * Dates are wire `LocalDateTime` strings, read as local time.
  */
 import type { Expense } from '@/api/types'
 import { parseLocalDateTime } from '@/lib/dates'
 
-export type ExpenseLike = Pick<Expense, 'date' | 'amountCents' | 'kind' | 'personal'> & {
+export type ExpenseLike = Pick<
+  Expense,
+  'date' | 'amountCents' | 'kind' | 'personal' | 'taxPayment'
+> & {
   endDate?: string | null
 }
 
@@ -84,7 +87,7 @@ function sum(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
 /** Business expenses (personal excluded) in `[from, to)`, in cents. */
 export function total(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
   return sum(
-    expenses.filter((expense) => !expense.personal),
+    expenses.filter((expense) => !expense.personal && !expense.taxPayment),
     from,
     to,
   )
@@ -93,18 +96,24 @@ export function total(expenses: readonly ExpenseLike[], from: Date, to: Date): n
 /** Personal expenses only in `[from, to)`, in cents. */
 export function totalPersonal(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
   return sum(
-    expenses.filter((expense) => expense.personal),
+    expenses.filter((expense) => expense.personal && !expense.taxPayment),
     from,
     to,
   )
 }
 
+/** Tax payments actually recorded in `[from, to)`, in cents. */
+export function totalTaxPayments(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
+  return sum(expenses.filter((expense) => expense.taxPayment), from, to)
+}
+
 export interface ExpenseSummary {
   business: { month: number; year: number }
   personal: { month: number; year: number }
+  taxPayments: { month: number; year: number }
 }
 
-/** Month and year-to-date totals, business and personal (the Spese totals card). */
+/** Month and year-to-date totals, business, personal and paid taxes (the Spese totals card). */
 export function summarize(
   expenses: readonly ExpenseLike[],
   now: Date = new Date(),
@@ -119,6 +128,10 @@ export function summarize(
     personal: {
       month: totalPersonal(expenses, month.from, month.to),
       year: totalPersonal(expenses, year.from, year.to),
+    },
+    taxPayments: {
+      month: totalTaxPayments(expenses, month.from, month.to),
+      year: totalTaxPayments(expenses, year.from, year.to),
     },
   }
 }

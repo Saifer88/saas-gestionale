@@ -3,6 +3,7 @@
 # Usage: .github/scripts/native-smoke.sh <image-ref>
 # Checks: /q/health/ready 200, login and mandatory initial password change,
 # GET /api/overview 200 with the token, /q/swagger-ui/ 404 (disabled in prod),
+# account creation 201 with its account and one-time credentials,
 # Web Push in native mode: boot self-check logged OK, VAPID key 200, device
 # subscription 201, accepted delivery (API 200) and rejected delivery (API 503).
 set -euo pipefail
@@ -119,6 +120,14 @@ TOKEN="$(jq -r .accessToken "$login_body")"
 rm -f "$login_body"
 if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then fail "change-password response has no accessToken"; fi
 echo "change-password: 200"
+
+code="$(curl -s -o "$KEYDIR/account.json" -w '%{http_code}' -X POST "$BASE/api/admin/accounts" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"studioName":"Smoke studio","displayName":"Smoke user","email":"user@smoke.local","role":"user"}')"
+[ "$code" = "201" ] || fail "POST /api/admin/accounts returned $code"
+jq -e '.account.email == "user@smoke.local" and (.temporaryPassword | strings | length > 0)
+  and (.temporaryPasswordExpiresAt | strings | length > 0)' "$KEYDIR/account.json" >/dev/null ||
+  fail "account creation response missing account or temporary credentials"
 
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$BASE/api/overview")"
 [ "$code" = "200" ] || fail "GET /api/overview returned $code"

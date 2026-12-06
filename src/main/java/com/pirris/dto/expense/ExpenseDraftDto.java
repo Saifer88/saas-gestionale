@@ -17,5 +17,6 @@ public record ExpenseDraftDto(
         @NotNull ExpenseKind kind,
         String sourceKey,
         boolean personal,
+        boolean taxPayment,
         LocalDate endDate) {
 }

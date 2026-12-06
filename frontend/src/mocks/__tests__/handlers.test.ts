@@ -127,6 +127,7 @@ describe('expense handlers', () => {
     kind: 'ONE_TIME',
     sourceKey: '',
     personal: false,
+    taxPayment: false,
     endDate: null,
     ...overrides,
   })

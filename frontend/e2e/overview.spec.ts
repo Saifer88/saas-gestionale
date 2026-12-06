@@ -31,7 +31,6 @@ const SECTIONS = [
   'overview-period',
   'overview-income',
   'overview-expenses',
-  'overview-net',
   'overview-personal',
   'overview-hourly',
   'overview-best',
@@ -82,12 +81,20 @@ test.describe('panoramica', () => {
     const unpaid = await box(page, 'overview-unpaid')
     const income = await box(page, 'overview-income')
     const expenses = await box(page, 'overview-expenses')
-    const net = await box(page, 'overview-net')
+    const month = page.getByRole('figure', { name: 'Il mese in cifre' })
+    const year = page.getByRole('figure', { name: 'L’anno in cifre' })
+    await expect(month).toBeVisible()
+    await expect(year).toBeVisible()
+    const yearBox = (await year.boundingBox())!
+    const cashFlow = await box(page, 'overview-personal')
+    expect((await month.boundingBox())!.y).toBeLessThan(yearBox.y)
+    expect(cashFlow.y).toBeGreaterThanOrEqual(yearBox.y + yearBox.height)
+    expect(cashFlow.y).toBeLessThan(income.y)
     if (isMobile(testInfo)) {
       // One column in reading order: "Da incassare" first.
       expect(unpaid.y).toBeLessThan(income.y)
       expect(income.y).toBeLessThan(expenses.y)
-      expect(expenses.y).toBeLessThan(net.y)
+      expect((await year.boundingBox())!.y).toBeLessThan(unpaid.y)
       expect((await box(page, 'overview-period')).y).toBeLessThan(unpaid.y)
       await expect(page.getByTestId('conversions-toggle')).toHaveAttribute('aria-expanded', 'false')
     } else {
@@ -95,7 +102,6 @@ test.describe('panoramica', () => {
       expect(Math.abs(income.y - expenses.y)).toBeLessThan(2)
       expect(expenses.x).toBeGreaterThan(income.x + income.width - 1)
       expect(unpaid.x).toBeGreaterThan(expenses.x + expenses.width - 1)
-      expect(unpaid.y).toBeLessThan(net.y)
       await expect(page.getByTestId('conversions-toggle')).toHaveAttribute('aria-expanded', 'true')
     }
     await expectNoA11yViolations(page)
@@ -264,7 +270,10 @@ test.describe('panoramica', () => {
       .getByRole('figure', { name: 'Il mese in cifre' })
       .getByRole('button', { name: /^Spese .+/ })
       .click()
-    await expect(page.getByText(/I costi dell’attività del mese/)).toBeVisible()
+    await expect(page.getByText(/I costi dell’attività del mese/)).toHaveCount(0)
+    await figure.getByRole('button', { name: 'Informazioni: Il mese in cifre' }).click()
+    await expect(openTip(page)).toContainText('I costi dell’attività del mese')
+    await page.keyboard.press('Escape')
     await setHidden(page, true)
     await expect(bar).toHaveCount(0)
   })

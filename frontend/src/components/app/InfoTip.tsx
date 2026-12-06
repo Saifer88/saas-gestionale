@@ -19,7 +19,6 @@ interface InfoTipProps {
   label: string
   /** Heading of the popover (the dialog name). */
   title: string
-  rows: TipRow[]
   /**
    * Visible trigger content (e.g. a figure that explains itself). Without it the trigger is an
    * "i" icon button.
@@ -30,14 +29,25 @@ interface InfoTipProps {
   testId?: string
 }
 
+type InfoTipContent =
+  { rows: TipRow[]; description?: never } | { description: string; rows?: never }
+
 const CLOSE_DELAY_MS = 120
 
 /**
  * Explanation popover (Swift `HoverTooltip`): opens on tap/click, on keyboard focus, and on
  * hover with a mouse; closes with Escape, an outside tap or a second tap. Unlike a tooltip it
- * works on touch screens. Not a `Tooltip`: the content is a table of operations, not a hint.
+ * works on touch screens and can explain a calculation or a section in plain language.
  */
-export function InfoTip({ label, title, rows, children, className, testId }: InfoTipProps) {
+export function InfoTip({
+  label,
+  title,
+  rows,
+  description,
+  children,
+  className,
+  testId,
+}: InfoTipProps & InfoTipContent) {
   const { t } = useTranslation('overview')
   const [open, setOpen] = useState(false)
   const pinned = useRef(false)
@@ -62,6 +72,7 @@ export function InfoTip({ label, title, rows, children, className, testId }: Inf
       type="button"
       data-testid={testId}
       aria-haspopup="dialog"
+      aria-expanded={open}
       aria-label={children ? undefined : label}
       onClick={(event) => {
         // Own toggle: a click after a hover-open pins the popover instead of closing it.
@@ -159,37 +170,44 @@ export function InfoTip({ label, title, rows, children, className, testId }: Inf
           data-testid="info-tip-content"
           className="z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-xl border bg-popover p-3 text-popover-foreground shadow-float outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
         >
-          <table className="w-full border-collapse text-sm">
-            <caption className="pb-2 text-left text-[0.9375rem] font-semibold">{title}</caption>
-            <thead className="sr-only">
-              <tr>
-                <th scope="col">{t('tip.operation')}</th>
-                <th scope="col">{t('tip.item')}</th>
-                <th scope="col">{t('tip.value')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, index) => (
-                <tr
-                  key={index}
-                  className={cn('align-baseline', row.op === '=' && 'border-t font-semibold')}
-                >
-                  <td className="w-6 py-1 pr-1 text-center text-muted-foreground">
-                    {row.op && (
-                      <>
-                        <span aria-hidden="true">{row.op}</span>
-                        <span className="sr-only">{t(`tip.operators.${row.op}`)}</span>
-                      </>
-                    )}
-                  </td>
-                  <th scope="row" className="py-1 pr-3 text-left font-[inherit]">
-                    {row.label}
-                  </th>
-                  <td className="py-1 text-right tabular">{row.value}</td>
+          {rows ? (
+            <table className="w-full border-collapse text-sm">
+              <caption className="pb-2 text-left text-[0.9375rem] font-semibold">{title}</caption>
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">{t('tip.operation')}</th>
+                  <th scope="col">{t('tip.item')}</th>
+                  <th scope="col">{t('tip.value')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => (
+                  <tr
+                    key={index}
+                    className={cn('align-baseline', row.op === '=' && 'border-t font-semibold')}
+                  >
+                    <td className="w-6 py-1 pr-1 text-center text-muted-foreground">
+                      {row.op && (
+                        <>
+                          <span aria-hidden="true">{row.op}</span>
+                          <span className="sr-only">{t(`tip.operators.${row.op}`)}</span>
+                        </>
+                      )}
+                    </td>
+                    <th scope="row" className="py-1 pr-3 text-left font-[inherit]">
+                      {row.label}
+                    </th>
+                    <td className="py-1 text-right tabular">{row.value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <>
+              <p className="pb-2 text-[0.9375rem] font-semibold">{title}</p>
+              <p className="text-sm">{description}</p>
+            </>
+          )}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>

@@ -144,7 +144,12 @@ export function ConversionsCard({ conversions }: { conversions: Overview['conver
 
   return (
     <section aria-labelledby="overview-conversions-title" data-testid="overview-conversions">
-      <SectionTitle id="overview-conversions-title">{t('conversions.title')}</SectionTitle>
+      <SectionTitle
+        id="overview-conversions-title"
+        help={{ title: t('conversions.helpTitle'), description: t('conversions.footer') }}
+      >
+        {t('conversions.title')}
+      </SectionTitle>
       <div className={cn(CARD, 'overflow-hidden')}>
         <button
           type="button"
@@ -279,9 +284,6 @@ export function ConversionsCard({ conversions }: { conversions: Overview['conver
           )}
         </div>
       </div>
-      <p className="px-1 pt-2 text-sm leading-snug text-muted-foreground">
-        {t('conversions.footer')}
-      </p>
     </section>
   )
 }

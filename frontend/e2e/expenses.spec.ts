@@ -53,7 +53,7 @@ async function addExpense(
     await editor.getByRole('radio', { name: 'Fino al' }).click()
     await editor.getByLabel('Data di fine').fill(endDate)
   }
-  if (personal) await editor.getByRole('switch', { name: 'Spesa personale' }).click()
+  if (personal) await editor.getByRole('radio', { name: 'Personali' }).click()
   await editor.getByRole('button', { name: 'Salva' }).click()
   await expect(editor).toBeHidden()
   await expect(row(page, name)).toBeVisible()

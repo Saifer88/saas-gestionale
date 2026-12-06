@@ -58,6 +58,7 @@ describe('ExpenseEditor', () => {
       amountCents: 1250,
       kind: 'ONE_TIME',
       personal: false,
+      taxPayment: false,
       sourceKey: '',
       date: `${todayLocalDate()}T00:00:00`,
     })
@@ -83,7 +84,7 @@ describe('ExpenseEditor', () => {
 
     const warning = 'Le spese personali sono escluse dai riepiloghi economici (spese, EBIT, netto).'
     expect(within(dialog).queryByText(warning)).not.toBeInTheDocument()
-    await user.click(within(dialog).getByRole('switch', { name: 'Spesa personale' }))
+    await user.click(within(dialog).getByRole('radio', { name: 'Personali' }))
     expect(within(dialog).getByText(warning)).toBeInTheDocument()
 
     await user.type(within(dialog).getByLabelText('Nome della spesa'), 'Palestra')
@@ -93,7 +94,32 @@ describe('ExpenseEditor', () => {
     expect(getDb().expenses.find((expense) => expense.name === 'Palestra')).toMatchObject({
       kind: 'RECURRING',
       personal: true,
+      taxPayment: false,
       amountCents: 4000,
+    })
+  })
+
+  it('selects Tasse as a one-time cash outflow, not a personal or business expense', async () => {
+    const user = userEvent.setup()
+    const { dialog } = await openNew()
+    await user.type(within(dialog).getByLabelText('Nome della spesa'), 'Acconto INPS')
+    await user.type(within(dialog).getByLabelText('Importo (€)'), '125')
+    await user.click(within(dialog).getByRole('radio', { name: 'Tasse' }))
+
+    expect(within(dialog).getByText('Una tantum')).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(
+        'Registrato come uscita effettiva nella data di pagamento: escluso dai costi dell’attività e sottratto dal bilancio personale.',
+      ),
+    ).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }))
+    await waitForClosed()
+    expect(mockExpense('Acconto INPS')).toMatchObject({
+      kind: 'ONE_TIME',
+      personal: false,
+      taxPayment: true,
+      amountCents: 12_500,
     })
   })
 

@@ -12,7 +12,8 @@ import com.pirris.model.enums.ExpenseKind;
  * Swift {@code ExpenseReports}: a one-time expense counts when its date is in
  * the range; a monthly recurring one counts once for each 1st of the month in
  * the range, starting from the month of its date and (web only) not after its
- * {@code endDate}.
+ * {@code endDate}. Tax payments are counted separately from business and
+ * personal expenses because they affect cash flow, not operating profit.
  */
 public final class ExpenseTotals {
 
@@ -23,7 +24,17 @@ public final class ExpenseTotals {
             boolean personal) {
         long sum = 0;
         for (ExpenseModel e : expenses) {
-            if (e.personal == personal) {
+            if (!e.taxPayment && e.personal == personal) {
+                sum += e.amountCents * occurrences(e, from, to);
+            }
+        }
+        return sum;
+    }
+
+    public static long taxPayments(Collection<ExpenseModel> expenses, LocalDateTime from, LocalDateTime to) {
+        long sum = 0;
+        for (ExpenseModel e : expenses) {
+            if (e.taxPayment) {
                 sum += e.amountCents * occurrences(e, from, to);
             }
         }

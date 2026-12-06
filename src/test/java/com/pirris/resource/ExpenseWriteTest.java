@@ -91,6 +91,26 @@ class ExpenseWriteTest {
     }
 
     @Test
+    void taxPaymentIsPersistedAndMustBeOneTime() {
+        String body = """
+                {"name":"Acconto INPS","date":"2025-03-01T10:00:00","amountCents":12500,
+                 "kind":"ONE_TIME","sourceKey":"","personal":false,"taxPayment":true}
+                """;
+        String id = given().contentType(ContentType.JSON).body(body)
+                .when().post("/api/expenses")
+                .then().statusCode(201)
+                .body("taxPayment", is(true))
+                .body("personal", is(false))
+                .extract().path("id");
+        given().when().get("/api/expenses/{id}", id)
+                .then().statusCode(200).body("taxPayment", is(true));
+
+        given().contentType(ContentType.JSON).body(body.replace("\"ONE_TIME\"", "\"RECURRING\""))
+                .when().post("/api/expenses")
+                .then().statusCode(400);
+    }
+
+    @Test
     void createWithEmptyBodyIs400() {
         given().contentType(ContentType.JSON).body("{}")
                 .when().post("/api/expenses")

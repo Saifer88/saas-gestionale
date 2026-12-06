@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 import { formatMonth } from '@/lib/dates'
+import { OverviewHelp } from './parts'
 
 interface PeriodSwitcherProps {
   /** Months from the current one (0 = this month, −1 = last month). */
@@ -67,8 +68,12 @@ export function PeriodSwitcher({ offset, month, onChange }: PeriodSwitcherProps)
         >
           {t('period.today')}
         </Button>
+        <OverviewHelp
+          section={t('period.label')}
+          title={t('period.helpTitle')}
+          description={t('period.help')}
+        />
       </div>
-      <p className="px-1 pt-2 text-sm leading-snug text-muted-foreground">{t('period.help')}</p>
       <p role="status" aria-live="polite" className="sr-only">
         {t('period.announce', { month: label })}
       </p>

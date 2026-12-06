@@ -42,7 +42,8 @@ import jakarta.inject.Inject;
  *   <li><b>Expenses</b>: see {@link ExpenseTotals}; the year is capped at the end
  *   of the anchor month, "future" runs from the next month to 31 December.</li>
  *   <li><b>Net profit</b>: {@link OverviewTaxCalculator#breakdown}.</li>
- *   <li><b>Personal balance</b>: net profit − personal expenses.</li>
+ *   <li><b>Personal balance</b>: paid receipts less operating and personal expenses and
+ *   recorded tax payments; the year runs through the anchor month.</li>
  *   <li><b>Best clients</b>: top 3 by single lessons (planned or completed, no
  *   package) starting in the period + packages purchased in it; ties by name.</li>
  *   <li><b>Net hourly</b>: over all completed sessions, a package lesson is worth
@@ -70,7 +71,7 @@ public class OverviewFinanceService {
     OverviewTaxCalculator tax;
 
     /** One income event (lesson or package purchase). */
-    private record Income(LocalDateTime date, long cents, boolean black) {
+    private record Income(LocalDateTime date, long cents, boolean black, boolean paid, boolean earned) {
     }
 
     /** One revenue event for the ranking. */
@@ -99,7 +100,8 @@ public class OverviewFinanceService {
         LocalDateTime yearStart = anchor.withDayOfYear(1).atStartOfDay();
         LocalDateTime yearEnd = yearStart.plusYears(1);
 
-        List<Income> incomes = incomes(min(weekStart, yearStart), max(weekEnd, yearEnd));
+        List<Income> events = incomes(min(weekStart, yearStart), max(weekEnd, yearEnd));
+        List<Income> incomes = events.stream().filter(Income::earned).toList();
 
         List<ExpenseModel> allExpenses = expenses.list(null, null);
         OverviewDto.ExpenseCounters expenseCounters = new OverviewDto.ExpenseCounters(
@@ -116,8 +118,7 @@ public class OverviewFinanceService {
                 sum(incomes, yearStart, yearEnd, true),
                 sum(incomes, yearStart, yearEnd, false),
                 expenseCounters.yearCents());
-        long monthPersonal = ExpenseTotals.total(allExpenses, monthStart, monthEnd, true);
-        long yearPersonal = ExpenseTotals.total(allExpenses, yearStart, monthEnd, true);
+        List<Income> paid = events.stream().filter(Income::paid).toList();
 
         return new Figures(
                 new OverviewDto.Period(anchor, weekStartDate, monthStart.toLocalDate(), yearStart.toLocalDate()),
@@ -127,26 +128,34 @@ public class OverviewFinanceService {
                 expenseCounters,
                 new OverviewDto.NetProfit(monthNet, yearNet),
                 new OverviewDto.PersonalBalance(
-                        new OverviewDto.PersonalPeriod(monthPersonal, monthNet.netCents() - monthPersonal),
-                        new OverviewDto.PersonalPeriod(yearPersonal, yearNet.netCents() - yearPersonal)),
+                        cashFlow(paid, allExpenses, monthStart, monthEnd, expenseCounters.monthCents()),
+                        cashFlow(paid, allExpenses, yearStart, monthEnd, expenseCounters.yearCents())),
                 bestClients(monthStart, monthEnd, yearStart, yearEnd));
     }
 
-    /** Completed single lessons and packages in {@code [from, to)} with their black flag. */
+    /** Single lessons can be paid before they are earned; package sales are earned at purchase. */
     private List<Income> incomes(LocalDateTime from, LocalDateTime to) {
-        Map<UUID, LocalDateTime> startById = sessions
-                .listByStatusStartingBetween(SessionStatus.COMPLETED, from, to).stream()
-                .collect(Collectors.toMap(s -> s.id, s -> s.startDate));
+        Map<UUID, TrainingSessionModel> byId = sessions.search(null, null, null, from, to, null).stream()
+                .collect(Collectors.toMap(s -> s.id, s -> s));
         List<Income> result = new ArrayList<>();
-        for (SessionParticipantModel p : participants.listBySessions(startById.keySet())) {
+        for (SessionParticipantModel p : participants.listBySessions(byId.keySet())) {
             if (p.packageId == null) {
-                result.add(new Income(startById.get(p.sessionId), p.priceCents, p.black));
+                var session = byId.get(p.sessionId);
+                result.add(new Income(session.startDate, p.priceCents, p.black, p.paid,
+                        session.status == SessionStatus.COMPLETED));
             }
         }
         for (LessonPackageModel pkg : packages.listPurchasedBetween(from, to)) {
-            result.add(new Income(pkg.purchasedOn, pkg.priceCents, pkg.black));
+            result.add(new Income(pkg.purchasedOn, pkg.priceCents, pkg.black, pkg.paid, true));
         }
         return result;
+    }
+
+    private static OverviewDto.PersonalPeriod cashFlow(List<Income> paid, List<ExpenseModel> expenses,
+            LocalDateTime from, LocalDateTime to, long operating) {
+        long personal = ExpenseTotals.total(expenses, from, to, true);
+        long taxes = ExpenseTotals.taxPayments(expenses, from, to);
+        return new OverviewDto.PersonalPeriod(personal, taxes, sum(paid, from, to, null) - operating - personal - taxes);
     }
 
     private static long sum(List<Income> incomes, LocalDateTime from, LocalDateTime to, Boolean black) {

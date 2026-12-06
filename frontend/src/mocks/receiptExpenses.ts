@@ -43,6 +43,7 @@ export function receiptExpenses(db: MockDb): Expense[] {
         : transactionFee(gross, feeParams.stripeFeeBps, feeParams.stripeFeeFixedCents),
       kind: 'ONE_TIME',
       personal: false,
+      taxPayment: false,
       endDate: null,
     })
   }

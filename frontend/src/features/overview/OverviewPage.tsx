@@ -13,9 +13,8 @@ import { useLocale } from '@/i18n'
 import { addMonthsLocal, formatLongDay, startOfDayLocal, toLocalDate } from '@/lib/dates'
 import { BestClientsCard } from './BestClientsCard'
 import { ConversionsCard } from './ConversionsCard'
-import { ExpensesCard, IncomeCard, MonthlyComparison, PersonalCard } from './FinanceCards'
+import { ExpensesCard, IncomeCard, PeriodComparison, PersonalCard } from './FinanceCards'
 import { NetHourlyStat } from './NetHourlyStat'
-import { NetProfitCard } from './NetProfitCard'
 import { PeriodSwitcher } from './PeriodSwitcher'
 import { ActivePackagesCard } from './ActivePackagesCard'
 import { UnpaidCard } from './UnpaidCard'
@@ -118,13 +117,23 @@ function OverviewBody({ data, now, clientName, offset, month, onOffsetChange, st
       className="grid grid-cols-1 gap-5 transition-opacity duration-150 data-[stale]:opacity-60 motion-reduce:transition-none lg:grid-cols-12 lg:items-start"
       data-stale={stale || undefined}
     >
-      <div className="min-w-0 rounded-2xl border bg-card p-4 shadow-card sm:p-6 lg:col-span-8">
-        <PeriodSwitcher offset={offset} month={month} onChange={onOffsetChange} />
-        <MonthlyComparison
-          income={data.income.monthCents}
-          expenses={data.expenses.monthCents}
-          breakdown={data.netProfit.month}
-        />
+      <div className="min-w-0 space-y-5 lg:col-span-8">
+        <div className="rounded-2xl border bg-card p-4 shadow-card sm:p-6">
+          <PeriodSwitcher offset={offset} month={month} onChange={onOffsetChange} />
+          <PeriodComparison
+            period="month"
+            income={data.income.monthCents}
+            expenses={data.expenses.monthCents}
+            breakdown={data.netProfit.month}
+          />
+          <PeriodComparison
+            period="year"
+            income={data.income.yearCents}
+            expenses={data.expenses.yearCents}
+            breakdown={data.netProfit.year}
+          />
+        </div>
+        <PersonalCard personal={data.personal} />
       </div>
       <aside
         aria-label={t('current')}
@@ -138,11 +147,7 @@ function OverviewBody({ data, now, clientName, offset, month, onOffsetChange, st
         <IncomeCard income={data.income} />
         <ExpensesCard expenses={data.expenses} />
         <div className="min-w-0 lg:col-span-2">
-          <NetProfitCard netProfit={data.netProfit} />
           <NetHourlyStat cents={data.netHourlyCents} />
-        </div>
-        <div className="min-w-0 lg:col-span-2">
-          <PersonalCard personal={data.personal} />
         </div>
         <div className="min-w-0 lg:col-span-2">
           <BestClientsCard best={data.bestClients} clientName={clientName} />

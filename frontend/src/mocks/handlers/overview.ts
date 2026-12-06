@@ -33,22 +33,34 @@ interface Income {
   at: number
   cents: number
   black: boolean
+  paid: boolean
+  earned: boolean
 }
 
-/** Completed single lessons (by session start) and packages (by purchase date). */
+/** Single lessons by session start and packages by purchase date. */
 function incomes(db: MockDb): Income[] {
-  const completed = new Map(
-    db.sessions.filter((s) => s.status === 'COMPLETED').map((s) => [s.id, s]),
-  )
+  const sessions = new Map(db.sessions.map((s) => [s.id, s]))
   const result: Income[] = []
   for (const p of db.participants) {
-    const session = completed.get(p.sessionId)
+    const session = sessions.get(p.sessionId)
     if (session && p.packageId === null) {
-      result.push({ at: wall(session.startDate), cents: p.priceCents, black: p.black })
+      result.push({
+        at: wall(session.startDate),
+        cents: p.priceCents,
+        black: p.black,
+        paid: p.paid,
+        earned: session.status === 'COMPLETED',
+      })
     }
   }
   for (const pkg of db.packages) {
-    result.push({ at: wall(pkg.purchasedOn), cents: pkg.priceCents, black: pkg.black })
+    result.push({
+      at: wall(pkg.purchasedOn),
+      cents: pkg.priceCents,
+      black: pkg.black,
+      paid: pkg.paid,
+      earned: true,
+    })
   }
   return result
 }
@@ -95,7 +107,13 @@ function occurrences(expense: Expense, from: Date, to: Date): number {
 
 function expenseTotal(expenses: Expense[], from: Date, to: Date, personal: boolean): number {
   return expenses
-    .filter((e) => e.personal === personal)
+    .filter((e) => !e.taxPayment && e.personal === personal)
+    .reduce((sum, e) => sum + e.amountCents * occurrences(e, from, to), 0)
+}
+
+function taxPaymentTotal(expenses: Expense[], from: Date, to: Date): number {
+  return expenses
+    .filter((e) => e.taxPayment)
     .reduce((sum, e) => sum + e.amountCents * occurrences(e, from, to), 0)
 }
 
@@ -247,7 +265,8 @@ export function buildOverview(db: MockDb, reference: Date, anchor: Date = refere
   const yearStart = at(day.getFullYear(), 0)
   const yearEnd = at(day.getFullYear() + 1, 0)
 
-  const items = incomes(db)
+  const events = incomes(db)
+  const items = events.filter((item) => item.earned)
   const expenses = receiptExpenses(db)
   const expenseCounters = {
     weekCents: expenseTotal(expenses, weekStart, weekEnd, false),
@@ -265,8 +284,17 @@ export function buildOverview(db: MockDb, reference: Date, anchor: Date = refere
     sumIncome(items, yearStart, yearEnd, false),
     expenseCounters.yearCents,
   )
-  const monthPersonal = expenseTotal(expenses, monthStart, monthEnd, true)
-  const yearPersonal = expenseTotal(expenses, yearStart, monthEnd, true)
+  const paid = events.filter((item) => item.paid)
+  function cashFlow(from: Date, operating: number) {
+    const personalExpensesCents = expenseTotal(expenses, from, monthEnd, true)
+    const taxPaymentsCents = taxPaymentTotal(expenses, from, monthEnd)
+    return {
+      personalExpensesCents,
+      taxPaymentsCents,
+      balanceCents:
+        sumIncome(paid, from, monthEnd) - operating - personalExpensesCents - taxPaymentsCents,
+    }
+  }
   const revenues = revenuesOf(db)
 
   return {
@@ -285,11 +313,8 @@ export function buildOverview(db: MockDb, reference: Date, anchor: Date = refere
     expenses: expenseCounters,
     netProfit: { month: monthNet, year: yearNet },
     personal: {
-      month: {
-        personalExpensesCents: monthPersonal,
-        balanceCents: monthNet.netCents - monthPersonal,
-      },
-      year: { personalExpensesCents: yearPersonal, balanceCents: yearNet.netCents - yearPersonal },
+      month: cashFlow(monthStart, expenseCounters.monthCents),
+      year: cashFlow(yearStart, expenseCounters.yearCents),
     },
     bestClients: {
       month: ranking(db, revenues, monthStart, monthEnd),

@@ -33,6 +33,20 @@
         },
         "required" : [ "email", "displayName" ]
       },
+      "AdminAccountCreatedDto" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/AdminAccountDto"
+          },
+          "temporaryPassword" : {
+            "type" : "string"
+          },
+          "temporaryPasswordExpiresAt" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          }
+        }
+      },
       "AdminAccountDto" : {
         "type" : "object",
         "properties" : {
@@ -425,9 +439,6 @@
       "ClientSummaryDto" : {
         "type" : "object",
         "properties" : {
-          "preferredPaymentMethod" : {
-            "$ref" : "#/components/schemas/PaymentMethod"
-          },
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
@@ -445,6 +456,9 @@
           },
           "archived" : {
             "type" : "boolean"
+          },
+          "preferredPaymentMethod" : {
+            "$ref" : "#/components/schemas/PaymentMethod"
           },
           "balanceCents" : {
             "type" : "integer",
@@ -812,6 +826,9 @@
           "personal" : {
             "type" : "boolean"
           },
+          "taxPayment" : {
+            "type" : "boolean"
+          },
           "endDate" : {
             "$ref" : "#/components/schemas/LocalDate"
           }
@@ -840,6 +857,9 @@
             "type" : "string"
           },
           "personal" : {
+            "type" : "boolean"
+          },
+          "taxPayment" : {
             "type" : "boolean"
           },
           "endDate" : {
@@ -1009,9 +1029,6 @@
       "LessonPackageDto" : {
         "type" : "object",
         "properties" : {
-          "paid" : {
-            "type" : "boolean"
-          },
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
@@ -1027,6 +1044,9 @@
           "priceCents" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "paid" : {
+            "type" : "boolean"
           },
           "capacity" : {
             "type" : "integer",
@@ -1111,16 +1131,6 @@
           },
           "rememberMe" : {
             "type" : "boolean"
-          }
-        }
-      },
-      "RefreshTokenRequest" : {
-        "type" : "object",
-        "required" : [ "refreshToken" ],
-        "properties" : {
-          "refreshToken" : {
-            "type" : "string",
-            "pattern" : "\\S"
           }
         }
       },
@@ -1223,9 +1233,6 @@
         "type" : "object",
         "required" : [ "clientId", "serviceId", "paymentMethod", "kind" ],
         "properties" : {
-          "paid" : {
-            "type" : "boolean"
-          },
           "clientId" : {
             "$ref" : "#/components/schemas/UUID"
           },
@@ -1239,6 +1246,9 @@
             "type" : "integer",
             "format" : "int64",
             "minimum" : 0
+          },
+          "paid" : {
+            "type" : "boolean"
           },
           "capacity" : {
             "type" : "integer",
@@ -1268,9 +1278,6 @@
       "PackageUpdateDraftDto" : {
         "type" : "object",
         "properties" : {
-          "paid" : {
-            "type" : "boolean"
-          },
           "purchasedOn" : {
             "$ref" : "#/components/schemas/LocalDateTime"
           },
@@ -1278,6 +1285,9 @@
             "type" : "integer",
             "format" : "int64",
             "minimum" : 0
+          },
+          "paid" : {
+            "type" : "boolean"
           },
           "capacity" : {
             "type" : "integer",
@@ -1365,6 +1375,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "taxPaymentsCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "balanceCents" : {
             "type" : "integer",
             "format" : "int64"
@@ -1426,6 +1440,16 @@
         "properties" : {
           "type" : {
             "$ref" : "#/components/schemas/NotificationType"
+          }
+        }
+      },
+      "RefreshTokenRequest" : {
+        "type" : "object",
+        "required" : [ "refreshToken" ],
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string",
+            "pattern" : "\\S"
           }
         }
       },
@@ -1819,9 +1843,7 @@
             "format" : "int64"
           },
           "refreshToken" : {
-            "type" : "string",
-            "nullable" : true,
-            "description" : "Persistent per-device session credential; null for ordinary logins."
+            "type" : "string"
           },
           "studioId" : {
             "type" : "string"
@@ -2088,11 +2110,13 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
+          "201" : {
+            "description" : "Account creato",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminAccountCreatedDto"
+                }
               }
             }
           },
@@ -3140,6 +3164,35 @@
         "tags" : [ "Auth Resource Impl" ]
       }
     },
+    "/api/auth/logout" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Logout",
+        "tags" : [ "Auth Resource Impl" ]
+      }
+    },
     "/api/auth/refresh" : {
       "post" : {
         "requestBody" : {
@@ -3168,27 +3221,6 @@
           }
         },
         "summary" : "Refresh",
-        "tags" : [ "Auth Resource Impl" ]
-      }
-    },
-    "/api/auth/logout" : {
-      "post" : {
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/RefreshTokenRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        },
-        "summary" : "Logout",
         "tags" : [ "Auth Resource Impl" ]
       }
     },

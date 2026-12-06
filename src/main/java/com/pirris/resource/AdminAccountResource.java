@@ -3,6 +3,11 @@ package com.pirris.resource;
 import java.util.List;
 import java.util.UUID;
 
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import com.pirris.dto.admin.AdminAccountCreateDto;
 import com.pirris.dto.admin.AdminAccountCreatedDto;
 import com.pirris.dto.admin.AdminAccountDto;
@@ -20,7 +25,6 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Admin-only account management. Implemented by {@link AdminAccountResourceImpl}.
@@ -38,7 +42,9 @@ public interface AdminAccountResource {
 
     /** Create an account with a generated temporary password (returned once). */
     @POST
-    Response create(@Valid AdminAccountCreateDto request);
+    @APIResponse(responseCode = "201", description = "Account creato",
+            content = @Content(schema = @Schema(implementation = AdminAccountCreatedDto.class)))
+    RestResponse<AdminAccountCreatedDto> create(@Valid AdminAccountCreateDto request);
 
     @GET
     @Path("/{id}")

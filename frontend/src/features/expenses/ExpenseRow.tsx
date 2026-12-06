@@ -1,4 +1,4 @@
-import { Info, Pencil, Trash2, UserRound } from 'lucide-react'
+import { Briefcase, Info, Landmark, Pencil, Trash2, UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Expense } from '@/api/types'
 import { MoneyText } from '@/components/app/MoneyText'
@@ -48,20 +48,29 @@ export function ExpenseRow({ expense, onEdit, onDelete }: ExpenseRowProps) {
 
 function ExpenseName({ expense }: { expense: Expense }) {
   const { t } = useTranslation('expenses')
+  const category = expense.taxPayment ? 'taxPayment' : expense.personal ? 'personal' : 'operative'
+  const Icon =
+    category === 'taxPayment' ? Landmark : category === 'personal' ? UserRound : Briefcase
+  const label = t(`list.${category}`)
   return (
     <span className="flex min-w-0 items-center gap-1.5">
+      <span role="img" aria-label={label} title={label} className="shrink-0">
+        <Icon
+          className={cn(
+            'size-4',
+            category === 'taxPayment' && 'text-primary',
+            category === 'personal' && 'text-personal',
+            category === 'operative' && 'text-muted-foreground',
+          )}
+          aria-hidden="true"
+        />
+      </span>
       <span
         data-expense-name=""
         className="truncate text-[1.0625rem] leading-snug font-medium lg:text-[0.9375rem]"
       >
         {expense.name}
       </span>
-      {expense.personal && (
-        <>
-          <UserRound className="size-3.5 shrink-0 text-personal" aria-hidden="true" />
-          <span className="sr-only">{`, ${t('list.personal')}`}</span>
-        </>
-      )}
     </span>
   )
 }

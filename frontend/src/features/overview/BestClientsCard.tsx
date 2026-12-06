@@ -65,7 +65,12 @@ export function BestClientsCard({
   const { t } = useTranslation('overview')
   return (
     <section aria-labelledby="overview-best-title" data-testid="overview-best">
-      <SectionTitle id="overview-best-title">{t('best.title')}</SectionTitle>
+      <SectionTitle
+        id="overview-best-title"
+        help={{ title: t('best.helpTitle'), description: t('best.footer') }}
+      >
+        {t('best.title')}
+      </SectionTitle>
       <div className={cn(CARD, 'grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0')}>
         <Podium
           periodKey="month"
@@ -80,7 +85,6 @@ export function BestClientsCard({
           clientName={clientName}
         />
       </div>
-      <p className="px-1 pt-2 text-sm leading-snug text-muted-foreground">{t('best.footer')}</p>
     </section>
   )
 }

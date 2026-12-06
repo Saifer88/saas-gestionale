@@ -5,6 +5,7 @@ import {
   summarize,
   total,
   totalPersonal,
+  totalTaxPayments,
   yearToDateWindow,
 } from '../totals'
 import { isAutomaticFee } from '../fees'
@@ -14,17 +15,29 @@ const now = new Date(2025, 4, 15, 10, 30)
 const month = currentMonthWindow(now)
 const year = yearToDateWindow(now)
 
-const oneTime = (date: string, amountCents: number, personal = false): ExpenseLike => ({
+const oneTime = (
+  date: string,
+  amountCents: number,
+  personal = false,
+  taxPayment = false,
+): ExpenseLike => ({
   date,
   amountCents,
   kind: 'ONE_TIME',
   personal,
+  taxPayment,
 })
-const recurring = (date: string, amountCents: number, personal = false): ExpenseLike => ({
+const recurring = (
+  date: string,
+  amountCents: number,
+  personal = false,
+  taxPayment = false,
+): ExpenseLike => ({
   date,
   amountCents,
   kind: 'RECURRING',
   personal,
+  taxPayment,
 })
 
 describe('windows', () => {
@@ -109,6 +122,7 @@ describe('recurringOccurrences with endDate', () => {
     expect(summarize([e], now)).toEqual({
       business: { month: 0, year: 0 },
       personal: { month: 0, year: 1500 * 3 },
+      taxPayments: { month: 0, year: 0 },
     })
   })
 })
@@ -133,6 +147,15 @@ describe('total / totalPersonal', () => {
     expect(totalPersonal(expenses, year.from, year.to)).toBe(1500 * 4 + 7990)
   })
 
+  it('keeps paid taxes out of business and personal spending, but totals them by payment date', () => {
+    const taxPayment = oneTime('2025-05-09T12:00:00', 12_500, false, true)
+    const all = [...expenses, taxPayment]
+    expect(total(all, month.from, month.to)).toBe(65000 + 18990)
+    expect(totalPersonal(all, month.from, month.to)).toBe(1500 + 7990)
+    expect(totalTaxPayments(all, month.from, month.to)).toBe(12_500)
+    expect(totalTaxPayments(all, year.from, year.to)).toBe(12_500)
+  })
+
   it('a one-time expense on the first of the month at midnight is in that month', () => {
     const atStart = [oneTime('2025-05-01T00:00:00', 100)]
     expect(total(atStart, month.from, month.to)).toBe(100)
@@ -147,10 +170,12 @@ describe('total / totalPersonal', () => {
     expect(summarize(expenses, now)).toEqual({
       business: { month: 65000 + 18990, year: 65000 * 5 + 18990 + 35000 },
       personal: { month: 1500 + 7990, year: 1500 * 4 + 7990 },
+      taxPayments: { month: 0, year: 0 },
     })
     expect(summarize([], now)).toEqual({
       business: { month: 0, year: 0 },
       personal: { month: 0, year: 0 },
+      taxPayments: { month: 0, year: 0 },
     })
   })
 })

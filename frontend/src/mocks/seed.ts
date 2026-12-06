@@ -518,7 +518,7 @@ function expense(
   name: string,
   date: Date,
   amountCents: number,
-  options: Partial<Pick<Expense, 'kind' | 'personal' | 'sourceKey'>> = {},
+  options: Partial<Pick<Expense, 'kind' | 'personal' | 'taxPayment' | 'sourceKey'>> = {},
 ): Expense {
   expenseCounter += 1
   return {
@@ -529,6 +529,7 @@ function expense(
     kind: options.kind ?? 'ONE_TIME',
     sourceKey: options.sourceKey ?? '',
     personal: options.personal ?? false,
+    taxPayment: options.taxPayment ?? false,
     endDate: null,
   }
 }

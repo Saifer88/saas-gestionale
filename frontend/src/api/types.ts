@@ -75,10 +75,11 @@ export type Expense = Wire<Schemas['ExpenseDto'], 'endDate'>
 
 export type ExpenseDraft = Omit<
   Schemas['ExpenseDraftDto'],
-  'amountCents' | 'personal' | 'endDate'
+  'amountCents' | 'personal' | 'taxPayment' | 'endDate'
 > & {
   amountCents: number
   personal: boolean
+  taxPayment: boolean
   endDate: LocalDate | null
 }
 
@@ -288,11 +289,8 @@ export type AdminAccountUpdate = Omit<Schemas['AdminAccountUpdateDto'], 'role'> 
 export type AdminAccountCreate = Omit<Schemas['AdminAccountCreateDto'], 'role'> & {
   role?: AccountRole
 }
-/** `POST /api/admin/accounts` → 201. The schema snapshot types this response as `unknown`. */
-export interface AdminAccountCreated {
+export type AdminAccountCreated = Omit<Wire<Schemas['AdminAccountCreatedDto']>, 'account'> & {
   account: AdminAccount
-  temporaryPassword: string
-  temporaryPasswordExpiresAt: LocalDateTime
 }
 /** `POST /api/admin/accounts/{id}/reset-password` → 200. Shown once, never stored. */
 export type TemporaryPassword = Wire<Schemas['TemporaryPasswordDto']>

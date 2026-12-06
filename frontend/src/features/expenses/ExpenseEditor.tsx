@@ -8,7 +8,7 @@ import { SegmentedControl } from '@/components/app/SegmentedControl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Field, FormSection, SwitchRow } from '@/features/clients/form'
+import { Field, FormSection } from '@/features/clients/form'
 import { cn } from '@/lib/cn'
 import { parseLocalDate, todayLocalDate } from '@/lib/dates'
 import { editableMoney, tryParseMoney } from '@/lib/money'
@@ -25,9 +25,9 @@ interface ExpenseFormValues {
   name: string
   amount: string
   kind: ExpenseKind
+  category: 'OPERATIVE' | 'PERSONAL' | 'TAX'
   /** `YYYY-MM-DD` */
   day: string
-  personal: boolean
   /** Recurring only: `never` ("mai") or an explicit last day. */
   endMode: 'never' | 'date'
   /** `YYYY-MM-DD`, meaningful when `endMode` is `date`. */
@@ -41,8 +41,8 @@ function initialValues(expense: Expense | undefined): ExpenseFormValues {
       name: '',
       amount: '',
       kind: 'ONE_TIME',
+      category: 'OPERATIVE',
       day: todayLocalDate(),
-      personal: false,
       endMode: 'never',
       endDay: '',
     }
@@ -51,8 +51,8 @@ function initialValues(expense: Expense | undefined): ExpenseFormValues {
     name: expense.name,
     amount: editableMoney(expense.amountCents),
     kind: expense.kind,
+    category: expense.taxPayment ? 'TAX' : expense.personal ? 'PERSONAL' : 'OPERATIVE',
     day: expense.date.slice(0, 10),
-    personal: expense.personal,
     endMode: expense.endDate ? 'date' : 'never',
     endDay: expense.endDate ?? '',
   }
@@ -181,6 +181,7 @@ function ExpenseEditorForm({
     amount: `${id}-amount`,
     amountError: `${id}-amount-error`,
     kind: `${id}-kind`,
+    category: `${id}-category`,
     day: `${id}-day`,
     dayError: `${id}-day-error`,
     end: `${id}-end`,
@@ -250,7 +251,8 @@ function ExpenseEditorForm({
       amountCents,
       kind: values.kind,
       date: `${values.day}T${timeOf(expense)}`,
-      personal: values.personal,
+      personal: values.category === 'PERSONAL',
+      taxPayment: values.category === 'TAX',
       sourceKey: expense?.sourceKey ?? '',
       endDate: values.kind === 'RECURRING' && values.endMode === 'date' ? values.endDay : null,
     })
@@ -260,6 +262,12 @@ function ExpenseEditorForm({
     { value: 'ONE_TIME', label: t('editor.kinds.ONE_TIME') },
     { value: 'RECURRING', label: t('editor.kinds.RECURRING') },
   ] as const satisfies readonly { value: ExpenseKind; label: string }[]
+
+  const categoryOptions = [
+    { value: 'OPERATIVE', label: t('editor.categories.OPERATIVE') },
+    { value: 'PERSONAL', label: t('editor.categories.PERSONAL') },
+    { value: 'TAX', label: t('editor.categories.TAX') },
+  ] as const satisfies readonly { value: ExpenseFormValues['category']; label: string }[]
 
   const endOptions = [
     { value: 'never', label: t('editor.end.never') },
@@ -282,8 +290,12 @@ function ExpenseEditorForm({
       <FormSection
         footer={
           <span id={ids.footer}>
-            <span className="block">{t(`editor.footers.${values.kind}`)}</span>
-            {values.personal && (
+            <span className="block">
+              {values.category === 'TAX'
+                ? t('editor.footers.taxPayment')
+                : t(`editor.footers.${values.kind}`)}
+            </span>
+            {values.category === 'PERSONAL' && (
               <span className="mt-1 block font-medium text-warning">
                 {t('editor.footers.personal')}
               </span>
@@ -334,18 +346,45 @@ function ExpenseEditorForm({
           />
         </Field>
         <div className="space-y-2 px-4 py-3">
+          <p id={ids.category} className="text-sm leading-snug font-medium">
+            {t('editor.fields.category')}
+          </p>
+          <SegmentedControl
+            value={values.category}
+            onValueChange={(category) => {
+              setValues((prev) => ({
+                ...prev,
+                category,
+                ...(category === 'TAX' && {
+                  kind: 'ONE_TIME',
+                  endMode: 'never',
+                  endDay: '',
+                }),
+              }))
+            }}
+            options={categoryOptions}
+            aria-labelledby={ids.category}
+          />
+        </div>
+        <div className="space-y-2 px-4 py-3">
           <p id={ids.kind} className="text-sm leading-snug font-medium">
             {t('editor.fields.kind')}
           </p>
-          <SegmentedControl
-            value={values.kind}
-            onValueChange={(kind) => {
-              set('kind', kind)
-            }}
-            options={kindOptions}
-            aria-labelledby={ids.kind}
-            aria-describedby={ids.footer}
-          />
+          {values.category === 'TAX' ? (
+            <p className="min-h-11 rounded-lg bg-muted px-3 py-3 text-sm">
+              {t('editor.kinds.ONE_TIME')}
+            </p>
+          ) : (
+            <SegmentedControl
+              value={values.kind}
+              onValueChange={(kind) => {
+                set('kind', kind)
+              }}
+              options={kindOptions}
+              aria-labelledby={ids.kind}
+              aria-describedby={ids.footer}
+            />
+          )}
         </div>
         <Field
           label={
@@ -411,13 +450,6 @@ function ExpenseEditorForm({
             )}
           </>
         )}
-        <SwitchRow
-          label={t('editor.fields.personal')}
-          checked={values.personal}
-          onCheckedChange={(personal) => {
-            set('personal', personal)
-          }}
-        />
       </FormSection>
     </form>
   )

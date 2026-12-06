@@ -49,8 +49,9 @@ import jakarta.inject.Inject;
  *   <li><b>Average hourly rate</b> = round_half_up(total income × 60 / worked
  *   minutes), 0 with no minutes.</li>
  *   <li><b>Income vs expenses</b>: Monday–Sunday weeks or calendar months clipped
- *   to the range; income = potential income of the bucket, expenses split by
- *   {@code personal}, counted once at their date (recurring ones not expanded);
+ *   to the range; income = potential income of the bucket, operating and
+ *   personal expenses plus recorded tax payments split into the corresponding
+ *   buckets, counted once at their date (recurring ones not expanded);
  *   net = income − business expenses.</li>
  *   <li><b>Forfettario</b> (calendar year, estimate): revenue = paid single lessons
  *   + paid packages purchased, black excluded (shown apart); taxable = revenue ×
@@ -145,7 +146,7 @@ public class ReportService {
         for (ExpenseModel expense : expenses.project(start, end, purchases, attendees, dates)) {
             LocalDate key = periodStart(expense.date.toLocalDate(), granularity);
             PeriodAmounts bucket = amounts.computeIfAbsent(key, k -> new PeriodAmounts());
-            if (expense.personal) {
+            if (expense.personal || expense.taxPayment) {
                 bucket.personal += expense.amountCents;
             } else {
                 bucket.business += expense.amountCents;

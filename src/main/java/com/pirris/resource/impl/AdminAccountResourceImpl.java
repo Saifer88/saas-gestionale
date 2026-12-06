@@ -4,8 +4,10 @@ import java.util.List;
 import java.util.UUID;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.jboss.resteasy.reactive.RestResponse;
 
 import com.pirris.dto.admin.AdminAccountCreateDto;
+import com.pirris.dto.admin.AdminAccountCreatedDto;
 import com.pirris.dto.admin.AdminAccountDto;
 import com.pirris.dto.admin.AdminAccountUpdateDto;
 import com.pirris.dto.admin.TemporaryPasswordDto;
@@ -15,7 +17,6 @@ import com.pirris.service.AdminUserService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Path;
-import jakarta.ws.rs.core.Response;
 
 /**
  * Implementation of {@link AdminAccountResource}.
@@ -39,9 +40,8 @@ public class AdminAccountResourceImpl implements AdminAccountResource {
     }
 
     @Override
-    public Response create(AdminAccountCreateDto request) {
-        return Response.status(Response.Status.CREATED)
-                .entity(service.create(AdminActor.id(jwt), request)).build();
+    public RestResponse<AdminAccountCreatedDto> create(AdminAccountCreateDto request) {
+        return RestResponse.status(RestResponse.Status.CREATED, service.create(AdminActor.id(jwt), request));
     }
 
     @Override

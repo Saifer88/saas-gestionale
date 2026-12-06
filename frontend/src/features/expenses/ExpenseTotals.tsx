@@ -14,8 +14,8 @@ interface ExpenseTotalsProps {
 }
 
 /**
- * Totals card (Swift `ExpensesView` top section): "Spese attività" and "Spese personali",
- * each with the current month and the year up to the end of the current month.
+ * Totals card (Swift `ExpensesView` top section): business expenses, personal expenses and
+ * tax payments, each with the current month and the year up to the end of the current month.
  */
 export function ExpenseTotals({ summary, now = new Date(), className }: ExpenseTotalsProps) {
   const { t } = useTranslation('expenses')
@@ -31,7 +31,7 @@ export function ExpenseTotals({ summary, now = new Date(), className }: ExpenseT
             {formatMonth(now, locale)}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid gap-2.5 sm:grid-cols-3">
           <TotalsColumn
             testId="expense-totals-business"
             title={t('totals.business')}
@@ -46,6 +46,13 @@ export function ExpenseTotals({ summary, now = new Date(), className }: ExpenseT
             year={summary?.personal.year}
             tint="personal"
           />
+          <TotalsColumn
+            testId="expense-totals-tax"
+            title={t('totals.taxPayments')}
+            month={summary?.taxPayments.month}
+            year={summary?.taxPayments.year}
+            tint="tax"
+          />
         </div>
       </div>
       <p className="px-1 text-sm leading-snug text-muted-foreground">{t('totals.footer')}</p>
@@ -58,7 +65,7 @@ interface TotalsColumnProps {
   title: string
   month: number | undefined
   year: number | undefined
-  tint: 'business' | 'personal'
+  tint: 'business' | 'personal' | 'tax'
 }
 
 function TotalsColumn({ testId, title, month, year, tint }: TotalsColumnProps) {
@@ -74,13 +81,15 @@ function TotalsColumn({ testId, title, month, year, tint }: TotalsColumnProps) {
         'min-w-0 rounded-xl px-3 pt-2.5 pb-3',
         tint === 'business'
           ? 'bg-[color-mix(in_srgb,var(--primary)_9%,var(--card))]'
-          : 'bg-[color-mix(in_srgb,var(--personal)_8%,var(--card))]',
+          : tint === 'personal'
+            ? 'bg-[color-mix(in_srgb,var(--personal)_8%,var(--card))]'
+            : 'bg-[color-mix(in_srgb,var(--warning)_9%,var(--card))]',
       )}
     >
       <h3
         className={cn(
           'text-sm leading-snug font-semibold',
-          tint === 'business' ? 'text-link' : 'text-personal',
+          tint === 'business' ? 'text-link' : tint === 'personal' ? 'text-personal' : 'text-warning',
         )}
       >
         {title}

@@ -48,6 +48,7 @@ body='{}'
 case "$url" in
   */auth/login) body='{"accessToken":"smoke-token","mustChangePassword":true}' ;;
   */auth/change-password) body='{"accessToken":"smoke-token","mustChangePassword":false}' ;;
+  */admin/accounts) code=201; body='{"account":{"email":"user@smoke.local"},"temporaryPassword":"test","temporaryPasswordExpiresAt":"2030-01-01T12:00:00"}' ;;
   */swagger-ui/) code=404 ;;
   */push/subscriptions) code=201 ;;
   */push/test)

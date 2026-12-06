@@ -54,6 +54,37 @@ describe('ExpensesPage', () => {
     const recurring = await screen.findByRole('region', { name: 'Ricorrenti mensili' })
     expect(within(recurring).getByText(/^Dal .* al 31 dicembre 2025$/)).toBeInTheDocument()
   })
+
+  it('shows an accessible category icon before each expense description', async () => {
+    mutateDb((db) => {
+      db.expenses.push(
+        {
+          ...mockExpense('Tappetini pilates'),
+          id: 'personal-example',
+          name: 'Spesa privata',
+          personal: true,
+        },
+        {
+          ...mockExpense('Tappetini pilates'),
+          id: 'tax-example',
+          name: 'Acconto INPS',
+          taxPayment: true,
+        },
+      )
+    })
+    renderExpenses()
+    await screen.findByText('Acconto INPS')
+    for (const [name, category] of [
+      ['Tappetini pilates', 'Spesa operativa'],
+      ['Spesa privata', 'Spesa personale'],
+      ['Acconto INPS', 'Tasse'],
+      ['Commissione Carta · pacchetto', 'Spesa operativa'],
+    ] as const) {
+      const row = within(rowOf(name))
+      expect(row.getByRole('img', { name: category }).nextElementSibling).toBe(row.getByText(name))
+    }
+  })
+
   it('automatic fee rows have no edit or delete controls', async () => {
     renderExpenses()
     await screen.findByRole('region', { name: 'Una tantum' })

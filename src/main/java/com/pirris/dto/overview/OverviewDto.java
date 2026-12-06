@@ -73,8 +73,10 @@ public record OverviewDto(
     public record PersonalBalance(PersonalPeriod month, PersonalPeriod year) {
     }
 
-    /** {@code balanceCents = net profit − personalExpensesCents}. */
-    public record PersonalPeriod(long personalExpensesCents, long balanceCents) {
+    /**
+     * Paid receipts less operating expenses, personal expenses and recorded tax payments.
+     */
+    public record PersonalPeriod(long personalExpensesCents, long taxPaymentsCents, long balanceCents) {
     }
 
     /** Top clients (max 3) of the month and of the year. */

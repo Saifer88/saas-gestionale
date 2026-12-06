@@ -947,4 +947,11 @@
             </column>
         </addColumn>
     </changeSet>
+    <changeSet id="expense-tax-payment" author="gestionale">
+        <addColumn tableName="expense">
+            <column name="is_tax_payment" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
 </databaseChangeLog>

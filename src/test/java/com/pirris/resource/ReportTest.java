@@ -248,6 +248,25 @@ class ReportTest {
     }
 
     @Test
+    void recordedTaxesAppearAsPersonalCashOutflowAndNotBusinessCosts() {
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {"name":"Acconto INPS","date":"2045-01-15T10:00:00","amountCents":2500,
+                         "kind":"ONE_TIME","sourceKey":"","personal":false,"taxPayment":true}
+                        """)
+                .when().post("/api/expenses")
+                .then().statusCode(201);
+
+        given().queryParam("from", "2045-01-01").queryParam("to", "2045-01-31")
+                .queryParam("granularity", "MONTH")
+                .when().get("/api/report")
+                .then().statusCode(200)
+                .body("incomeVsExpenses.periods[0].businessExpensesCents", is(0))
+                .body("incomeVsExpenses.periods[0].personalExpensesCents", is(2500))
+                .body("incomeVsExpenses.periods[0].netCents", is(0));
+    }
+
+    @Test
     void weeklyBucketsAreMondayToSundayClipped() {
         ensureDataset();
         given().queryParam("from", "2039-03-01").queryParam("to", "2039-03-12").queryParam("granularity", "WEEK")

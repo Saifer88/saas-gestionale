@@ -34,6 +34,21 @@ class ExpenseTotalsTest {
     }
 
     @Test
+    void taxPaymentsAreExcludedFromBusinessAndPersonalTotals() {
+        ExpenseModel tax = oneTime("2038-03-12T10:00:00", 1_200, false);
+        tax.taxPayment = true;
+        List<ExpenseModel> list = List.of(
+                oneTime("2038-03-12T10:00:00", 5_000, false),
+                oneTime("2038-03-12T10:00:00", 800, true),
+                tax);
+
+        assertEquals(5_000, total(list, "2038-03-01T00:00:00", "2038-04-01T00:00:00", false));
+        assertEquals(800, total(list, "2038-03-01T00:00:00", "2038-04-01T00:00:00", true));
+        assertEquals(1_200, ExpenseTotals.taxPayments(list,
+                LocalDateTime.parse("2038-03-01T00:00:00"), LocalDateTime.parse("2038-04-01T00:00:00")));
+    }
+
+    @Test
     void oneTimeCountsOnlyInsideTheHalfOpenRange() {
         List<ExpenseModel> list = List.of(
                 oneTime("2038-03-01T00:00:00", 300, false),

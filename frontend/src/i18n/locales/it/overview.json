@@ -1,14 +1,28 @@
 {
   "title": "Panoramica",
   "loadError": "Impossibile caricare la panoramica.",
-  "comparison": "Il mese in cifre",
   "composition": {
-    "net": "Quello che resta degli incassi dopo spese, imposte e contributi.",
-    "income": "Gli incassi sono il totale di partenza, non una quota da aggiungere alle altre.",
-    "expenses": "I costi dell’attività del mese, incluse le commissioni di pagamento. Le spese personali sono escluse.",
-    "taxes": "Rivalsa INPS, imposte e contributi INPS del mese.",
-    "shortfall": "La parte tratteggiata indica i costi non coperti dagli incassi.",
-    "empty": "Nessun incasso o costo nel mese."
+    "month": {
+      "title": "Il mese in cifre",
+      "netTitle": "Netto del mese",
+      "helpTitle": "Quanto rende la mia attività",
+      "net": "Quello che resta degli incassi dopo spese, imposte e contributi.",
+      "income": "Gli incassi sono il totale di partenza, non una quota da aggiungere alle altre.",
+      "expenses": "I costi dell’attività del mese, incluse le commissioni di pagamento. Le spese personali sono escluse.",
+      "taxes": "Rivalsa INPS, imposte e contributi INPS del mese.",
+      "empty": "Nessun incasso o costo nel mese."
+    },
+    "year": {
+      "title": "L’anno in cifre",
+      "netTitle": "Netto dell’anno",
+      "helpTitle": "Quanto rende la mia attività nell’anno",
+      "net": "Gli incassi dell’anno scelto, meno le spese fino a fine mese e le tasse stimate sugli incassi.",
+      "income": "Il totale degli incassi dell’anno scelto.",
+      "expenses": "I costi dell’attività dall’inizio dell’anno fino alla fine del mese scelto, incluse le commissioni.",
+      "taxes": "Rivalsa INPS, imposte e contributi INPS stimati sugli incassi dell’anno.",
+      "empty": "Nessun incasso o costo nel riepilogo annuale."
+    },
+    "shortfall": "La parte tratteggiata indica i costi non coperti dagli incassi."
   },
   "taxes": "Tasse",
   "taxesDetail": "Rivalsa INPS, imposte e INPS",
@@ -32,49 +46,41 @@
     "next": "Mese successivo",
     "today": "Oggi",
     "announce": "Periodo selezionato: {{month}}",
-    "help": "Incassi, spese, utile, bilancio e migliori clienti seguono il mese scelto. Da incassare, previsti e netto paga oraria sono sempre aggiornati a oggi."
+    "helpTitle": "Cosa cambia quando scelgo un mese",
+    "help": "Incassi, spese, utile, bilancio e migliori clienti seguono il mese scelto. Da incassare e netto paga oraria sono sempre aggiornati a oggi."
   },
   "unknownClient": "Cliente non disponibile",
   "income": {
     "title": "Incassi",
+    "helpTitle": "Quanto ho incassato",
     "week": "Settimana",
     "month": "Mese",
     "year": "Anno",
-    "forecast": "Previsti",
-    "footer": "Lezioni singole completate e pacchetti acquistati nel periodo. Previsti: lezioni programmate da oggi in poi, senza pacchetto."
+    "footer": "Lezioni singole completate e pacchetti acquistati nel periodo."
   },
   "expenses": {
     "title": "Spese",
+    "helpTitle": "Quanto ho speso",
     "week": "Settimana",
     "month": "Mese",
     "year": "Anno",
-    "future": "Futuri",
-    "footer": "Spese aziendali, comprese quelle mensili ricorrenti. L'anno arriva a fine mese; Futuri va dal mese successivo al 31 dicembre."
+    "footer": "Spese aziendali, comprese quelle mensili ricorrenti. Il totale annuale arriva fino alla fine del mese scelto."
   },
   "net": {
-    "title": "Utile netto reale",
-    "month": "Mese",
-    "year": "Anno",
-    "black": "Neri",
-    "white": "Bianchi",
-    "rivalsa": "Rivalsa INPS",
-    "inps": "INPS",
-    "tax": "Imposte",
-    "expenses": "Spese",
     "net": "Netto",
-    "profit": "Utile",
-    "loss": "Perdita",
-    "footer": "Neri più bianchi al netto di rivalsa INPS, INPS, imposte e spese del periodo."
+    "loss": "Perdita"
   },
   "personal": {
-    "title": "Spese personali",
+    "title": "Flusso di cassa",
+    "helpTitle": "Come cambia il mio conto",
     "month": "Mese",
     "year": "Anno",
     "expenses": "Spese personali",
+    "taxPayments": "Tasse pagate",
     "balance": "Bilancio personale",
     "positive": "Avanzo",
     "negative": "Disavanzo",
-    "footer": "Bilancio personale: utile netto meno spese personali del periodo."
+    "footer": "Contano le lezioni singole pagate, anche se non ancora completate, e i pacchetti pagati. L’incasso è attribuito alla data della lezione o dell’acquisto. Dal totale sottrai le spese dell’attività, le spese personali e le tasse pagate. Le imposte stimate non contano."
   },
   "hourly": {
     "title": "Netto paga oraria",
@@ -85,6 +91,7 @@
   },
   "best": {
     "title": "Migliori clienti",
+    "helpTitle": "Come si forma la classifica",
     "month": "Mese",
     "year": "Anno",
     "empty": "Nessun cliente nel periodo.",
@@ -93,6 +100,7 @@
   },
   "conversions": {
     "title": "Conversioni",
+    "helpTitle": "Quanto mi resta a seconda di come incasso",
     "show": "Mostra la tabella",
     "hide": "Nascondi la tabella",
     "caption": "Importo lordo e relativo netto per modalità di incasso",
@@ -140,6 +148,7 @@
     }
   },
   "tip": {
+    "sectionLabel": "Informazioni: {{section}}",
     "operation": "Operazione",
     "item": "Voce",
     "value": "Valore",

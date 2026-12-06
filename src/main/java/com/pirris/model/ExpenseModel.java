@@ -14,7 +14,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * A one-time or recurring business/personal expense (table {@code expense}).
+ * A one-time or recurring business/personal expense, or a recorded tax payment
+ * (table {@code expense}).
  */
 @Entity
 @Table(name = "expense")
@@ -43,4 +44,7 @@ public class ExpenseModel extends TenantModel {
     public LocalDate endDate;
     @Column(name = "is_personal", nullable = false)
     public boolean personal = false;
+
+    @Column(name = "is_tax_payment", nullable = false)
+    public boolean taxPayment = false;
 }

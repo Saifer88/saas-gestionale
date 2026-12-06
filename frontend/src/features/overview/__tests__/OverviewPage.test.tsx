@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { routes } from '@/app/router'
@@ -41,8 +41,8 @@ function payload(overrides: Partial<Overview> = {}): Overview {
     expenses: { weekCents: 1100, monthCents: 22_000, yearCents: 330_000, futureCents: 44_000 },
     netProfit: { month: breakdown(777_700), year: breakdown(-123_400) },
     personal: {
-      month: { personalExpensesCents: 5500, balanceCents: 88_800 },
-      year: { personalExpensesCents: 66_000, balanceCents: -99_900 },
+      month: { personalExpensesCents: 5500, taxPaymentsCents: 0, balanceCents: 88_800 },
+      year: { personalExpensesCents: 66_000, taxPaymentsCents: 0, balanceCents: -99_900 },
     },
     bestClients: {
       month: [
@@ -117,8 +117,7 @@ describe('OverviewPage', () => {
     for (const name of [
       'Incassi',
       'Spese',
-      'Utile netto reale',
-      'Spese personali',
+      'Flusso di cassa',
       'Netto paga oraria · tutto lo storico',
       'Migliori clienti',
       'Conversioni',
@@ -126,7 +125,8 @@ describe('OverviewPage', () => {
     ]) {
       expect(screen.getByRole('heading', { name })).toBeVisible()
     }
-    expect(within(income).getByText('Previsti')).toBeVisible()
+    expect(within(income).queryByText('Previsti')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('overview-expenses-future')).not.toBeInTheDocument()
     // The appointments card and the weekly counters are gone.
     for (const id of ['overview-today', 'overview-tomorrow', 'overview-week']) {
       expect(screen.queryByTestId(id)).not.toBeInTheDocument()
@@ -144,11 +144,15 @@ describe('OverviewPage', () => {
     renderOverview({ desktop: true })
     await screen.findByTestId('overview-income')
     expect(screen.getByTestId('overview-income-year')).toHaveTextContent('5.600,00')
-    expect(screen.getByTestId('overview-expenses-future')).toHaveTextContent('440,00')
-    const net = screen.getByTestId('overview-net-month')
-    expect(net).toHaveTextContent('7.777,00')
-    expect(within(net).getByText('Utile', { selector: '.sr-only' })).toBeInTheDocument()
-    expect(within(screen.getByTestId('overview-net-year')).getByText('Perdita')).toBeInTheDocument()
+    expect(screen.getByTestId('overview-expenses-year')).toHaveTextContent('3.300,00')
+    const month = screen.getByRole('figure', { name: 'Il mese in cifre' })
+    const year = screen.getByRole('figure', { name: 'L’anno in cifre' })
+    expect(month).toHaveTextContent('7.777,00')
+    expect(month.nextElementSibling).toBe(year)
+    expect(year).toHaveTextContent('1.234,00')
+    expect(year).toHaveTextContent('Perdita')
+    expect(screen.getByTestId('overview-unpaid')).not.toHaveTextContent('7.777,00')
+    expect(screen.queryByText('Utile netto reale')).not.toBeInTheDocument()
     expect(screen.getByTestId('overview-personal-month')).toHaveTextContent('888,00')
     expect(screen.getByTestId('overview-hourly')).toHaveTextContent('48,00')
     const best = screen.getByTestId('overview-best-month')
@@ -363,10 +367,10 @@ describe('OverviewPage', () => {
       expect(screen.getAllByText('Martina Rossi').length).toBeGreaterThan(0)
     })
     expect(container.innerHTML).not.toMatch(/\d,\d{2}/)
-    expect(screen.getAllByTestId('amount-mask').length).toBeGreaterThanOrEqual(30)
+    const net = screen.getByRole('figure', { name: 'L’anno in cifre' })
+    expect(within(net).getAllByTestId('amount-mask')).toHaveLength(4)
     // The sign of the profit/balance (icon and word) does not leak while hidden.
-    const net = screen.getByTestId('overview-net-year')
-    expect(within(net).queryByText('Perdita')).not.toBeInTheDocument()
+    expect(net).not.toHaveTextContent('Perdita')
     expect(
       within(screen.getByTestId('overview-personal-year')).queryByText('Disavanzo'),
     ).not.toBeInTheDocument()
@@ -382,9 +386,9 @@ describe('OverviewPage', () => {
     serve(payload())
     renderOverview({ desktop: true })
     const trigger = await screen.findByTestId('overview-net-month-info')
-    expect(trigger).toHaveAccessibleName('Come si calcola: Utile netto reale — Mese')
+    expect(trigger).toHaveAccessibleName('Come si calcola: Netto del mese')
     await user.click(trigger)
-    const tip = await screen.findByRole('dialog', { name: /Come si calcola: Utile netto reale/ })
+    const tip = await screen.findByRole('dialog', { name: 'Come si calcola: Netto del mese' })
     expect(within(tip).getByText('Neri')).toBeVisible()
     expect(within(tip).getByText('uguale')).toBeInTheDocument()
     expect(tip).toHaveTextContent('7.777,00')
@@ -392,6 +396,11 @@ describe('OverviewPage', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('info-tip-content')).not.toBeInTheDocument()
     })
+    await user.click(screen.getByTestId('overview-net-year-info'))
+    const annualTip = await screen.findByRole('dialog', {
+      name: 'Come si calcola: Netto dell’anno',
+    })
+    expect(annualTip).toHaveTextContent('1.234,00')
   })
 
   it('explanations: the Bianco column header and cells give the formula and the steps', async () => {
@@ -487,7 +496,11 @@ describe('OverviewPage', () => {
     expect(taxes).toHaveStyle({ width: '20%' })
     await userEvent.click(taxes)
     expect(taxes).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Rivalsa INPS, imposte e contributi INPS del mese.')).toBeVisible()
+    const explanation = 'Rivalsa INPS, imposte e contributi INPS del mese.'
+    expect(screen.queryByText(explanation)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Informazioni: Il mese in cifre' }))
+    const tip = await screen.findByRole('dialog', { name: 'Quanto rende la mia attività' })
+    expect(within(tip).getByText(explanation)).toBeVisible()
   })
 
   it('shows uncovered costs rather than a negative segment when income is zero', async () => {
@@ -505,6 +518,22 @@ describe('OverviewPage', () => {
     const bar = within(await screen.findByTestId('month-composition'))
     expect(bar.getByRole('button', { name: 'Spese' })).toHaveStyle({ width: '100%' })
     expect(bar.queryByRole('button', { name: 'Netto' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Informazioni: Il mese in cifre' }))
     expect(screen.getByText(/La parte tratteggiata/)).toBeVisible()
+  })
+
+  it('keeps the cash-flow explanation behind a keyboard-accessible info button', async () => {
+    const user = userEvent.setup()
+    renderOverview()
+    const trigger = await screen.findByRole('button', { name: 'Informazioni: Flusso di cassa' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/Le imposte stimate non contano/)).not.toBeInTheDocument()
+    act(() => trigger.focus())
+    await user.keyboard('{Enter}')
+    const tip = await screen.findByRole('dialog', { name: 'Come cambia il mio conto' })
+    expect(tip).toHaveTextContent('Le imposte stimate non contano.')
+    await user.keyboard('{Escape}')
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).toHaveFocus()
   })
 })

@@ -53,6 +53,7 @@ public class ExpenseService {
     @Transactional
     public ExpenseDto create(ExpenseDraftDto draft) {
         checkEndDate(draft);
+        checkTaxPayment(draft);
         checkSourceKey(draft);
         ExpenseModel expense = new ExpenseModel();
         mapper.applyDraft(expense, draft);
@@ -68,6 +69,7 @@ public class ExpenseService {
         ExpenseModel expense = requireExpense(id);
         requireManual(expense);
         checkEndDate(draft);
+        checkTaxPayment(draft);
         checkSourceKey(draft);
         mapper.applyDraft(expense, draft);
         if (expense.kind != ExpenseKind.RECURRING) {
@@ -106,6 +108,19 @@ public class ExpenseService {
                 && draft.endDate() != null
                 && draft.endDate().isBefore(draft.date().toLocalDate())) {
             throw new BusinessRuleException("La data di fine non può precedere la data di inizio.");
+        }
+    }
+
+    /** Tax payments represent actual cash outflows and are recorded one at a time. */
+    private static void checkTaxPayment(ExpenseDraftDto draft) {
+        if (draft.taxPayment()) {
+            if (draft.kind() != ExpenseKind.ONE_TIME) {
+                throw new BusinessRuleException(
+                        "I versamenti fiscali devono essere registrati come spese una tantum.");
+            }
+            if (draft.personal()) {
+                throw new BusinessRuleException("I versamenti fiscali non possono essere spese personali.");
+            }
         }
     }
 

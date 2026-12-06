@@ -49,7 +49,7 @@ function scenario(): MockDb {
     participants: [
       participant('p1', 's1', A, 5000),
       participant('p2', 's2', B, 4000, { black: true, paid: true }),
-      participant('p3', 's3', A, 6000),
+      participant('p3', 's3', A, 6000, { paid: true }),
       participant('p4', 's4', B, 3000, { packageId: 'pk1' }),
     ],
     packages: [
@@ -72,8 +72,15 @@ function scenario(): MockDb {
   } as unknown as MockDb
 }
 
-function expense(id: string, date: string, amountCents: number, kind: string, personal: boolean) {
-  return { id, name: id, date, amountCents, kind, personal, sourceKey: '', endDate: null }
+function expense(
+  id: string,
+  date: string,
+  amountCents: number,
+  kind: 'ONE_TIME' | 'RECURRING',
+  personal: boolean,
+  taxPayment = false,
+) {
+  return { id, name: id, date, amountCents, kind, personal, taxPayment, sourceKey: '', endDate: null }
 }
 
 describe('buildOverview (hand-computed scenario)', () => {
@@ -96,6 +103,18 @@ describe('buildOverview (hand-computed scenario)', () => {
     pkg.paid = false
     lesson.paymentMethod = 'TRANSFER'
     expect(fees()).toEqual([])
+  })
+
+  it('subtracts recorded tax payments from personal balance, not business net', () => {
+    const db = scenario()
+    const before = buildOverview(db, new Date(2026, 4, 15))
+    db.expenses.push(expense('tax', '2026-05-09T12:00:00', 1_100, 'ONE_TIME', false, true))
+    const after = buildOverview(db, new Date(2026, 4, 15))
+
+    expect(after.expenses.monthCents).toBe(before.expenses.monthCents)
+    expect(after.netProfit.month.netCents).toBe(before.netProfit.month.netCents)
+    expect(after.personal.month.taxPaymentsCents).toBe(1_100)
+    expect(after.personal.month.balanceCents).toBe(before.personal.month.balanceCents - 1_100)
   })
 
   it('includes unpaid packages in receivables without changing potential income or lesson counts', () => {
@@ -166,8 +185,12 @@ describe('buildOverview (hand-computed scenario)', () => {
     })
   })
 
-  it('personal balance = net profit − personal expenses', () => {
-    expect(overview.personal.month).toEqual({ personalExpensesCents: 500, balanceCents: 26_299 })
+  it('cash flow includes prepaid planned lessons but excludes unpaid completed lessons', () => {
+    expect(overview.personal.month).toEqual({
+      personalExpensesCents: 500,
+      taxPaymentsCents: 0,
+      balanceCents: 36_500,
+    })
   })
 
   it('best clients: planned + completed single lessons and packages, largest first', () => {

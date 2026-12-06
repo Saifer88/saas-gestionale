@@ -5,16 +5,19 @@
     "label": "Riepilogo spese",
     "business": "Spese attività",
     "personal": "Spese personali",
+    "taxPayments": "Tasse pagate",
     "month": "Mese",
     "year": "Anno",
-    "footer": "Le spese ricorrenti mensili sono considerate il primo giorno di ogni mese, fino alla data di fine se indicata. Le spese personali sono escluse dai riepiloghi economici."
+    "footer": "Le spese ricorrenti mensili sono considerate il primo giorno di ogni mese, fino alla data di fine se indicata. Le spese personali e le tasse pagate sono escluse dai costi dell’attività."
   },
   "list": {
     "recurring": "Ricorrenti mensili",
     "oneTime": "Una tantum",
     "since": "Dal {{day}}",
     "sinceUntil": "Dal {{day}} al {{end}}",
+    "operative": "Spesa operativa",
     "personal": "Spesa personale",
+    "taxPayment": "Tasse",
     "emptyTitle": "Nessuna spesa",
     "emptyBody": "Aggiungi una spesa con il pulsante in alto.",
     "loadError": "Impossibile caricare le spese",
@@ -43,11 +46,17 @@
       "name": "Nome della spesa",
       "amount": "Importo (€)",
       "kind": "Tipo",
+      "category": "Categoria",
       "date": "Data spesa",
       "activeFrom": "Attiva dal",
       "end": "Fine",
       "endDate": "Data di fine",
       "personal": "Spesa personale"
+    },
+    "categories": {
+      "OPERATIVE": "Operative",
+      "PERSONAL": "Personali",
+      "TAX": "Tasse"
     },
     "kinds": {
       "ONE_TIME": "Una tantum",
@@ -60,7 +69,8 @@
     "footers": {
       "ONE_TIME": "Spesa singola registrata nella data indicata.",
       "RECURRING": "Sarà considerata il primo giorno di ogni mese, a partire dal mese indicato e fino alla data di fine, se presente.",
-      "personal": "Le spese personali sono escluse dai riepiloghi economici (spese, EBIT, netto)."
+      "personal": "Le spese personali sono escluse dai riepiloghi economici (spese, EBIT, netto).",
+      "taxPayment": "Registrato come uscita effettiva nella data di pagamento: escluso dai costi dell’attività e sottratto dal bilancio personale."
     },
     "validation": {
       "missingName": "Inserire il nome della spesa.",

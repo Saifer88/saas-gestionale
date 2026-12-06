@@ -52,13 +52,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Account creato */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": components["schemas"]["AdminAccountCreatedDto"];
                     };
                 };
                 /** @description Bad Request */
@@ -1328,6 +1328,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RefreshTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/refresh": {
         parameters: {
             query?: never;
@@ -1362,44 +1409,6 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Logout */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RefreshTokenRequest"];
-                };
-            };
-            responses: {
-                /** @description No Content */
-                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3239,6 +3248,11 @@ export interface components {
             displayName: string;
             role?: string;
         };
+        AdminAccountCreatedDto: {
+            account?: components["schemas"]["AdminAccountDto"];
+            temporaryPassword?: string;
+            temporaryPasswordExpiresAt?: components["schemas"]["LocalDateTime"];
+        };
         AdminAccountDto: {
             id?: components["schemas"]["UUID"];
             studioId?: components["schemas"]["UUID"];
@@ -3372,13 +3386,13 @@ export interface components {
             totalCents?: number;
         };
         ClientSummaryDto: {
-            preferredPaymentMethod?: components["schemas"]["PaymentMethod"];
             id?: components["schemas"]["UUID"];
             firstName?: string;
             lastName?: string;
             phone?: string;
             email?: string;
             archived?: boolean;
+            preferredPaymentMethod?: components["schemas"]["PaymentMethod"];
             /** Format: int64 */
             balanceCents?: number;
         };
@@ -3524,6 +3538,7 @@ export interface components {
             kind: components["schemas"]["ExpenseKind"];
             sourceKey?: string;
             personal?: boolean;
+            taxPayment?: boolean;
             endDate?: components["schemas"]["LocalDate"];
         };
         ExpenseDto: {
@@ -3535,6 +3550,7 @@ export interface components {
             kind?: components["schemas"]["ExpenseKind"];
             sourceKey?: string;
             personal?: boolean;
+            taxPayment?: boolean;
             endDate?: components["schemas"]["LocalDate"];
         };
         /** @enum {string} */
@@ -3603,13 +3619,13 @@ export interface components {
             auth: string;
         };
         LessonPackageDto: {
-            paid?: boolean;
             id?: components["schemas"]["UUID"];
             clientId?: components["schemas"]["UUID"];
             serviceId?: components["schemas"]["UUID"];
             purchasedOn?: components["schemas"]["LocalDateTime"];
             /** Format: int64 */
             priceCents?: number;
+            paid?: boolean;
             /** Format: int32 */
             capacity?: number;
             expiresOn?: components["schemas"]["LocalDateTime"];
@@ -3650,9 +3666,6 @@ export interface components {
             password: string;
             rememberMe?: boolean;
         };
-        RefreshTokenRequest: {
-            refreshToken: string;
-        };
         MethodAmount: {
             method?: components["schemas"]["PaymentMethod"];
             /** Format: int64 */
@@ -3689,12 +3702,12 @@ export interface components {
         /** @enum {string} */
         PackageKind: "LESSONS" | "TIME";
         PackagePurchaseDraftDto: {
-            paid?: boolean;
             clientId: components["schemas"]["UUID"];
             serviceId: components["schemas"]["UUID"];
             purchasedOn?: components["schemas"]["LocalDateTime"];
             /** Format: int64 */
             priceCents?: number;
+            paid?: boolean;
             /** Format: int32 */
             capacity?: number;
             expiresOn?: components["schemas"]["LocalDateTime"];
@@ -3705,10 +3718,10 @@ export interface components {
             kind: components["schemas"]["PackageKind"];
         };
         PackageUpdateDraftDto: {
-            paid?: boolean;
             purchasedOn?: components["schemas"]["LocalDateTime"];
             /** Format: int64 */
             priceCents?: number;
+            paid?: boolean;
             /** Format: int32 */
             capacity?: number;
             expiresOn?: components["schemas"]["LocalDateTime"];
@@ -3744,6 +3757,8 @@ export interface components {
             /** Format: int64 */
             personalExpensesCents?: number;
             /** Format: int64 */
+            taxPaymentsCents?: number;
+            /** Format: int64 */
             balanceCents?: number;
         };
         PushEndpointDto: {
@@ -3763,6 +3778,9 @@ export interface components {
         };
         PushTestDraftDto: {
             type: components["schemas"]["NotificationType"];
+        };
+        RefreshTokenRequest: {
+            refreshToken: string;
         };
         ReportDto: {
             from?: components["schemas"]["LocalDate"];
@@ -3907,8 +3925,7 @@ export interface components {
             accessToken?: string;
             /** Format: int64 */
             expiresInSeconds?: number;
-            /** @description Persistent per-device session credential; null for ordinary logins. */
-            refreshToken?: string | null;
+            refreshToken?: string;
             studioId?: string;
             role?: string;
             displayName?: string;

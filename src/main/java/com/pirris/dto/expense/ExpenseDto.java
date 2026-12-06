@@ -15,5 +15,6 @@ public record ExpenseDto(
         ExpenseKind kind,
         String sourceKey,
         boolean personal,
+        boolean taxPayment,
         LocalDate endDate) {
 }
