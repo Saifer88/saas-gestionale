@@ -41,8 +41,18 @@ function payload(overrides: Partial<Overview> = {}): Overview {
     expenses: { weekCents: 1100, monthCents: 22_000, yearCents: 330_000, futureCents: 44_000 },
     netProfit: { month: breakdown(777_700), year: breakdown(-123_400) },
     personal: {
-      month: { personalExpensesCents: 5500, taxPaymentsCents: 0, balanceCents: 88_800 },
-      year: { personalExpensesCents: 66_000, taxPaymentsCents: 0, balanceCents: -99_900 },
+      month: {
+        personalExpensesCents: 5500,
+        taxPaymentsCents: 0,
+        balanceCents: 88_800,
+        receivableCents: 4500,
+      },
+      year: {
+        personalExpensesCents: 66_000,
+        taxPaymentsCents: 0,
+        balanceCents: -99_900,
+        receivableCents: 8500,
+      },
     },
     bestClients: {
       month: [
@@ -154,6 +164,8 @@ describe('OverviewPage', () => {
     expect(screen.getByTestId('overview-unpaid')).not.toHaveTextContent('7.777,00')
     expect(screen.queryByText('Utile netto reale')).not.toBeInTheDocument()
     expect(screen.getByTestId('overview-personal-month')).toHaveTextContent('888,00')
+    expect(screen.getByTestId('overview-personal-month')).toHaveTextContent(/Da incassare\s*45,00/)
+    expect(screen.getByTestId('overview-personal-year')).toHaveTextContent(/Da incassare\s*85,00/)
     expect(screen.getByTestId('overview-hourly')).toHaveTextContent('48,00')
     const best = screen.getByTestId('overview-best-month')
     const rows = within(best).getAllByTestId('overview-best-row')

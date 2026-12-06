@@ -267,6 +267,12 @@ export function PersonalCard({ personal }: { personal: Overview['personal'] }) {
                     <MoneyText cents={data.taxPaymentsCents} animate tone="muted" />
                   </dd>
                 </div>
+                <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
+                  <dt>{t('unpaid.title')}</dt>
+                  <dd>
+                    <MoneyText cents={data.receivableCents} animate tone="muted" />
+                  </dd>
+                </div>
               </dl>
             </div>
           )

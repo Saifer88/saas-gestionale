@@ -285,12 +285,14 @@ export function buildOverview(db: MockDb, reference: Date, anchor: Date = refere
     expenseCounters.yearCents,
   )
   const paid = events.filter((item) => item.paid)
+  const unpaid = items.filter((item) => !item.paid && item.cents > 0)
   function cashFlow(from: Date, operating: number) {
     const personalExpensesCents = expenseTotal(expenses, from, monthEnd, true)
     const taxPaymentsCents = taxPaymentTotal(expenses, from, monthEnd)
     return {
       personalExpensesCents,
       taxPaymentsCents,
+      receivableCents: sumIncome(unpaid, from, monthEnd),
       balanceCents:
         sumIncome(paid, from, monthEnd) - operating - personalExpensesCents - taxPaymentsCents,
     }

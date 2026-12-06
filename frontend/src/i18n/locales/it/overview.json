@@ -47,7 +47,7 @@
     "today": "Oggi",
     "announce": "Periodo selezionato: {{month}}",
     "helpTitle": "Cosa cambia quando scelgo un mese",
-    "help": "Incassi, spese, utile, bilancio e migliori clienti seguono il mese scelto. Da incassare e netto paga oraria sono sempre aggiornati a oggi."
+    "help": "Incassi, spese, utile, flusso di cassa e migliori clienti seguono il mese scelto. La situazione di oggi e il netto paga oraria non cambiano."
   },
   "unknownClient": "Cliente non disponibile",
   "income": {
@@ -80,7 +80,7 @@
     "balance": "Bilancio personale",
     "positive": "Avanzo",
     "negative": "Disavanzo",
-    "footer": "Contano le lezioni singole pagate, anche se non ancora completate, e i pacchetti pagati. L’incasso è attribuito alla data della lezione o dell’acquisto. Dal totale sottrai le spese dell’attività, le spese personali e le tasse pagate. Le imposte stimate non contano."
+    "footer": "Il saldo comprende le lezioni singole e i pacchetti pagati, meno le spese dell’attività, le spese personali e le tasse pagate. Conta la data della lezione o dell’acquisto. «Da incassare» mostra le lezioni singole completate e i pacchetti del periodo ancora da pagare: non aumenta il saldo. Le imposte stimate non contano."
   },
   "hourly": {
     "title": "Netto paga oraria",

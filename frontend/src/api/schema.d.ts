@@ -3760,6 +3760,8 @@ export interface components {
             taxPaymentsCents?: number;
             /** Format: int64 */
             balanceCents?: number;
+            /** Format: int64 */
+            receivableCents?: number;
         };
         PushEndpointDto: {
             endpoint: string;

@@ -136,9 +136,11 @@ class OverviewFinanceTest {
         String april = "2038-04-01T00:00:00";
         api.req().get("/api/expenses").then().body("size()", is(0));
         overview(api, "2038-03-10", null).body("income.monthCents", is(1250))
+                .body("personal.month.receivableCents", is(1250))
                 .body("personal.month.balanceCents", is(0));
         api.json(draft.formatted(1250, "CARD", true, march)).put("/api/packages/{id}", pkg).then().statusCode(200);
         overview(api, "2038-03-10", null).body("income.monthCents", is(1250))
+                .body("personal.month.receivableCents", is(0))
                 .body("personal.month.balanceCents", is(1222));
         String id = api.req().get("/api/expenses").then().body("size()", is(1))
                 .body("[0].amountCents", is(28)).extract().path("[0].id");
@@ -227,6 +229,8 @@ class OverviewFinanceTest {
                 // personal: month 800 + 600, year 800 + 3 × 600 (the May expense is outside)
                 .body("personal.month.personalExpensesCents", is(1_400))
                 .body("personal.month.balanceCents", is(-6_700))
+                .body("personal.month.receivableCents", is(13_333))
+                .body("personal.year.receivableCents", is(13_633))
                 .body("personal.year.personalExpensesCents", is(2_600))
                 .body("personal.year.balanceCents", is(-5_000));
     }
