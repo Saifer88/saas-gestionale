@@ -1,7 +1,6 @@
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { useId, useState, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { isApiRequestError } from '@/api/http'
 import type { LocalDateTime, SessionDetail } from '@/api/types'
 import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
@@ -89,9 +88,9 @@ export function RescheduleSheet() {
           onSubmit={async (startDate) => {
             await reschedule.mutateAsync({
               id: detail.data.id,
+              previousStart: detail.data.startDate,
               draft: { startDate, durationMinutes: detail.data.durationMinutes },
             })
-            toast.success(t('reschedule.done'))
             sheet.close()
           }}
         />

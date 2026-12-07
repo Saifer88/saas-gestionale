@@ -82,6 +82,7 @@ import {
   CLIENT_PARAM,
   fetchBusySlots,
   START_PARAM,
+  PREVIOUS_SERVICE_PARAM,
   useAgendaErrorMessage,
   useAgendaLookups,
   useBusySlots,
@@ -115,7 +116,7 @@ interface SessionEditorProps {
    */
   clientId?: Uuid
   /** After a successful save (the sheet is already closing). */
-  onSaved?: (session: SessionDetail) => void
+  onSaved?: (session: SessionDetail, previousStart?: string) => void
 }
 
 /**
@@ -166,6 +167,7 @@ export function SessionEditor({ clientId: fixedClientId, onSaved }: SessionEdito
         next.delete(APPOINTMENT_PARAM)
         next.delete(START_PARAM)
         next.delete(CLIENT_PARAM)
+        next.delete(PREVIOUS_SERVICE_PARAM)
         return next
       },
       { replace: true },
@@ -184,7 +186,7 @@ export function SessionEditor({ clientId: fixedClientId, onSaved }: SessionEdito
       })
       setDirty(false)
       close()
-      onSaved?.(saved)
+      onSaved?.(saved, stored?.startDate)
     } catch (error) {
       if (status === 'PLANNED' && isApiRequestError(error) && error.status === 409) {
         setOverlap({ message: errorMessage(error), values })
@@ -231,6 +233,7 @@ export function SessionEditor({ clientId: fixedClientId, onSaved }: SessionEdito
         initialClient={initialClient}
         clientLocked={!!fixedClientId && !editing}
         presetStart={presetStart}
+        fallbackServiceId={initialClient ? params.get(PREVIOUS_SERVICE_PARAM) : null}
         services={services.data}
         packages={packages.data}
         lookups={lookups}
@@ -318,6 +321,7 @@ interface SessionFormProps {
   initialClient: Uuid | null
   clientLocked: boolean
   presetStart: LocalDateTime | null
+  fallbackServiceId: Uuid | null
   services: TrainingService[]
   packages: LessonPackage[]
   lookups: AgendaLookups
@@ -334,6 +338,7 @@ function SessionForm({
   initialClient,
   clientLocked,
   presetStart,
+  fallbackServiceId,
   services,
   packages,
   lookups,
@@ -443,6 +448,7 @@ function SessionForm({
           busy: slots,
           now,
           presetStart,
+          fallbackServiceId: client.id === initialClient ? fallbackServiceId : null,
         })
         setDetails((prev) => ({ ...prev, [client.id]: client }))
         const service = services.find((item) => item.id === proposal.serviceId) ?? null
@@ -481,7 +487,7 @@ function SessionForm({
         if (token === proposalToken.current) setProposing(false)
       }
     },
-    [details, errorMessage, loadClient, packages, presetStart, queryClient, services],
+    [details, errorMessage, fallbackServiceId, initialClient, loadClient, packages, presetStart, queryClient, services],
   )
 
   // A prefilled client (`cliente=` or the fixed client) gets the proposal on opening.
@@ -720,11 +726,6 @@ function SessionForm({
           <fieldset disabled={readOnly} className="min-w-0 space-y-6">
             <FormSection
               title={t('editor.sections.billing')}
-              footer={
-                main.packageId === null
-                  ? t('editor.hints.incomeOnCompletion')
-                  : t('editor.hints.packageConsumption')
-              }
             >
               <Field
                 label={t('editor.fields.service')}

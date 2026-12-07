@@ -3,12 +3,12 @@ import {
   CalendarDays,
   ClipboardList,
   Dumbbell,
-  Ellipsis,
   Layers,
   LayoutGrid,
   ReceiptText,
   Settings,
   ShieldCheck,
+  Sunrise,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -18,6 +18,7 @@ export type SectionGroup = 'studio' | 'app'
 export interface Section {
   id:
     | 'overview'
+    | 'today'
     | 'agenda'
     | 'clients'
     | 'courses'
@@ -30,6 +31,7 @@ export interface Section {
   icon: LucideIcon
   labelKey:
     | 'nav.overview'
+    | 'nav.today'
     | 'nav.agenda'
     | 'nav.clients'
     | 'nav.courses'
@@ -50,6 +52,13 @@ export const sections: readonly Section[] = [
     path: '/panoramica',
     icon: LayoutGrid,
     labelKey: 'nav.overview',
+    group: 'studio',
+  },
+  {
+    id: 'today',
+    path: '/panoramica/oggi',
+    icon: Sunrise,
+    labelKey: 'nav.today',
     group: 'studio',
   },
   {
@@ -124,33 +133,19 @@ export const sectionGroups: readonly {
   { id: 'app', labelKey: 'nav.groups.app' },
 ]
 
-export const MORE_PATH = '/altro'
-export const COMPACT_TABS_QUERY = '(max-width: 399.98px)'
-export interface MobileTab {
-  id: Section['id'] | 'more'
-  path: string
-  icon: LucideIcon
-  labelKey: Section['labelKey'] | 'nav.more'
+function sectionTab(id: Section['id']): Section {
+  const section = sections.find((s) => s.id === id)
+  if (!section) throw new Error(`Unknown navigation section: ${id}`)
+  return section
 }
-const TAB_SECTION_IDS: readonly Section['id'][] = [
-  'overview',
-  'agenda',
-  'clients',
-  'packages',
-  'expenses',
-  'services',
+
+export const mobileTabs: readonly Section[] = [
+  sectionTab('overview'),
+  sectionTab('today'),
+  sectionTab('agenda'),
+  sectionTab('packages'),
+  sectionTab('expenses'),
 ]
-export function mobileTabsFor(compact: boolean): readonly MobileTab[] {
-  const ids = compact ? TAB_SECTION_IDS.slice(0, 4) : TAB_SECTION_IDS
-  const tabs: MobileTab[] = ids.map((id) => {
-    const section = sections.find((candidate) => candidate.id === id)
-    if (!section) throw new Error(`Unknown section ${id}`)
-    return { id: section.id, path: section.path, icon: section.icon, labelKey: section.labelKey }
-  })
-  return compact
-    ? [...tabs, { id: 'more', path: MORE_PATH, icon: Ellipsis, labelKey: 'nav.more' }]
-    : tabs
-}
 /** Landing page after login and for `/` (the Swift app opens on the overview too). */
 export const DEFAULT_PATH = '/panoramica'
 
@@ -159,11 +154,19 @@ const owns = (path: string, pathname: string) =>
 
 /** Index of the section owning `pathname` (`/clienti/123` → clients), or -1. */
 export function activeSectionIndex(pathname: string): number {
-  return sections.findIndex((section) => owns(section.path, pathname))
+  return owningIndex(sections, pathname)
 }
 
-export function activeMobileTabIndex(tabs: readonly MobileTab[], pathname: string): number {
-  const section = sections[activeSectionIndex(pathname)]
-  const owner = tabs.findIndex((tab) => tab.id === section?.id)
-  return owner >= 0 ? owner : tabs.findIndex((tab) => tab.id === 'more')
+export function activeMobileTabIndex(pathname: string): number {
+  return owningIndex(mobileTabs, pathname)
+}
+
+function owningIndex(items: readonly Section[], pathname: string): number {
+  return items.reduce(
+    (best, tab, index) =>
+      owns(tab.path, pathname) && tab.path.length > (items[best]?.path.length ?? 0)
+        ? index
+        : best,
+    -1,
+  )
 }

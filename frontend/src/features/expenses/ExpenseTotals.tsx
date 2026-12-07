@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { MoneyText } from '@/components/app/MoneyText'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatMonth } from '@/lib/dates'
+import { formatMonth, toLocalDate } from '@/lib/dates'
+import { expenseDetailsUrl } from './domain/filter'
 import type { ExpenseSummary } from './domain/totals'
 
 interface ExpenseTotalsProps {
@@ -31,13 +33,14 @@ export function ExpenseTotals({ summary, now = new Date(), className }: ExpenseT
             {formatMonth(now, locale)}
           </p>
         </div>
-        <div className="grid gap-2.5 sm:grid-cols-3">
+        <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
           <TotalsColumn
             testId="expense-totals-business"
             title={t('totals.business')}
             month={summary?.business.month}
             year={summary?.business.year}
             tint="business"
+            anchor={now}
           />
           <TotalsColumn
             testId="expense-totals-personal"
@@ -45,6 +48,7 @@ export function ExpenseTotals({ summary, now = new Date(), className }: ExpenseT
             month={summary?.personal.month}
             year={summary?.personal.year}
             tint="personal"
+            anchor={now}
           />
           <TotalsColumn
             testId="expense-totals-tax"
@@ -52,6 +56,7 @@ export function ExpenseTotals({ summary, now = new Date(), className }: ExpenseT
             month={summary?.taxPayments.month}
             year={summary?.taxPayments.year}
             tint="tax"
+            anchor={now}
           />
         </div>
       </div>
@@ -66,13 +71,16 @@ interface TotalsColumnProps {
   month: number | undefined
   year: number | undefined
   tint: 'business' | 'personal' | 'tax'
+  anchor: Date
 }
 
-function TotalsColumn({ testId, title, month, year, tint }: TotalsColumnProps) {
+function TotalsColumn({ testId, title, month, year, tint, anchor }: TotalsColumnProps) {
   const { t } = useTranslation('expenses')
+  const locale = useLocale()
+  const monthLabel = formatMonth(anchor, locale)
   const rows = [
-    { key: 'month', label: t('totals.month'), cents: month },
-    { key: 'year', label: t('totals.year'), cents: year },
+    { key: 'month', label: monthLabel, cents: month },
+    { key: 'year', label: t('totals.year', { month: monthLabel }), cents: year },
   ] as const
   return (
     <div
@@ -89,7 +97,11 @@ function TotalsColumn({ testId, title, month, year, tint }: TotalsColumnProps) {
       <h3
         className={cn(
           'text-sm leading-snug font-semibold',
-          tint === 'business' ? 'text-link' : tint === 'personal' ? 'text-personal' : 'text-warning',
+          tint === 'business'
+            ? 'text-link'
+            : tint === 'personal'
+              ? 'text-personal'
+              : 'text-warning',
         )}
       >
         {title}
@@ -102,7 +114,23 @@ function TotalsColumn({ testId, title, month, year, tint }: TotalsColumnProps) {
               {row.cents === undefined ? (
                 <Skeleton className="my-1 h-4 w-20 rounded-full" />
               ) : (
-                <MoneyText cents={row.cents} className="text-[1.0625rem] font-semibold" />
+                <Link
+                  to={expenseDetailsUrl(
+                    toLocalDate(anchor).slice(0, 7),
+                    row.key,
+                    tint === 'tax' ? 'taxPayments' : tint,
+                  )}
+                  className="inline-flex min-h-11 items-center underline underline-offset-4"
+                >
+                  <span className="sr-only">
+                    {t('list.view', { category: title, period: row.label })}{' '}
+                  </span>
+                  <MoneyText
+                    cents={row.cents}
+                    peek={false}
+                    className="text-[1.0625rem] font-semibold"
+                  />
+                </Link>
               )}
             </dd>
           </div>

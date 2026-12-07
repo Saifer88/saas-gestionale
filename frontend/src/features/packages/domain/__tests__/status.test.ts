@@ -129,16 +129,16 @@ describe('compatiblePackages', () => {
 })
 
 describe('packageLabel', () => {
-  it('formats LESSONS and TIME packages like Swift', () => {
+  it('separates remaining lessons from payment, including unpaid packages and time passes', () => {
     // Intl puts a no-break space before "€".
     const plain = (text: string) => text.replace(/\s/gu, ' ')
-    expect(plain(packageLabel(pkg(), format))).toBe('Pacchetto da 10 · 400,00 € · 6 residui')
-    expect(plain(packageLabel(pkg({ usedCredits: 9 }), format))).toBe(
-      'Pacchetto da 10 · 400,00 € · 1 residuo',
+    expect(plain(packageLabel(pkg(), format))).toBe('6 lezioni rimaste su 10 · 400,00 € · Pacchetto pagato')
+    expect(plain(packageLabel(pkg({ usedCredits: 9, paid: false }), format))).toBe(
+      '1 lezione rimasta su 10 · 400,00 € · Pacchetto da pagare',
     )
     expect(packageLabel(pkg({ kind: 'TIME', expiresOn: '2025-03-12T23:59:59' }), format)).toBe(
-      'A tempo · fino al 12 marzo 2025',
+      'A tempo · fino al 12 marzo 2025 · Pacchetto pagato',
     )
-    expect(packageLabel(pkg({ kind: 'TIME' }), format)).toBe('A tempo · senza scadenza')
+    expect(packageLabel(pkg({ kind: 'TIME' }), format)).toBe('A tempo · senza scadenza · Pacchetto pagato')
   })
 })

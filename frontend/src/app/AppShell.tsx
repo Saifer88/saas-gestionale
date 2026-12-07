@@ -4,10 +4,13 @@ import { BottomTabBar } from './BottomTabBar'
 import { OfflineBanner } from './OfflineBanner'
 import { Sidebar } from './Sidebar'
 import { ScreenMain } from './ScreenMain'
+import { useNow } from '@/features/agenda/useNow'
+import { useTodayIssues } from '@/features/overview/useTodayIssues'
 
 /** Authenticated layout: desktop sidebar, mobile tabs and header menu. */
 export function AppShell() {
   const { t } = useTranslation()
+  const { count } = useTodayIssues(useNow())
   return (
     <div className="flex min-h-dvh">
       <a
@@ -16,7 +19,7 @@ export function AppShell() {
       >
         {t('actions.skipToContent')}
       </a>
-      <Sidebar />
+      <Sidebar issueCount={count} />
       <div className="flex min-w-0 flex-1 flex-col">
         <OfflineBanner />
         <ScreenMain
@@ -27,7 +30,7 @@ export function AppShell() {
           <Outlet />
         </ScreenMain>
       </div>
-      <BottomTabBar />
+      <BottomTabBar issueCount={count} />
       <ScrollRestoration />
     </div>
   )

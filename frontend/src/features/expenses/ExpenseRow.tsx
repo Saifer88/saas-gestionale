@@ -15,6 +15,7 @@ import { isAutomaticFee } from './domain/fees'
 
 interface ExpenseRowProps {
   expense: Expense
+  count?: number
   onEdit: (expense: Expense) => void
   onDelete: (expense: Expense) => void
 }
@@ -38,11 +39,11 @@ function useDateLine(expense: Expense) {
  * editor on tap, have a trash button and a context menu (right click / long press) with
  * Modifica/Elimina. Automatic fees are read-only.
  */
-export function ExpenseRow({ expense, onEdit, onDelete }: ExpenseRowProps) {
+export function ExpenseRow({ expense, count, onEdit, onDelete }: ExpenseRowProps) {
   return isAutomaticFee(expense) ? (
     <FeeRow expense={expense} />
   ) : (
-    <ManualRow expense={expense} onEdit={onEdit} onDelete={onDelete} />
+    <ManualRow expense={expense} count={count} onEdit={onEdit} onDelete={onDelete} />
   )
 }
 
@@ -75,7 +76,7 @@ function ExpenseName({ expense }: { expense: Expense }) {
   )
 }
 
-function ManualRow({ expense, onEdit, onDelete }: ExpenseRowProps) {
+function ManualRow({ expense, count, onEdit, onDelete }: ExpenseRowProps) {
   const { t } = useTranslation(['expenses', 'common'])
   const dateLine = useDateLine(expense)
   return (
@@ -99,10 +100,11 @@ function ManualRow({ expense, onEdit, onDelete }: ExpenseRowProps) {
                 <ExpenseName expense={expense} />
                 <span className="mt-0.5 block truncate text-sm text-muted-foreground lg:mt-0">
                   {dateLine}
+                  {count !== undefined && ` · ${t('list.occurrences', { count })}`}
                 </span>
               </span>
               <MoneyText
-                cents={expense.amountCents}
+                cents={expense.amountCents * (count ?? 1)}
                 peek={false}
                 className="shrink-0 text-right text-[0.9375rem] font-medium"
               />

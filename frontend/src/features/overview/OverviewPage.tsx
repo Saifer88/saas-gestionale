@@ -1,7 +1,7 @@
 import { AlertTriangle } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import type { OverviewFigures } from '@/api/overview'
 import type { Uuid } from '@/api/types'
 import { EmptyState } from '@/components/app/EmptyState'
@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { fullName } from '@/features/clients/domain/search'
 import { useAllClients } from '@/features/clients/useClients'
 import { useLocale } from '@/i18n'
-import { addMonthsLocal, formatLongDay, startOfDayLocal, toLocalDate } from '@/lib/dates'
+import { addMonthsLocal, formatLongDay, formatMonth, startOfDayLocal, toLocalDate } from '@/lib/dates'
 import { BestClientsCard } from './BestClientsCard'
 import { ConversionsCard } from './ConversionsCard'
 import { ExpensesCard, IncomeCard, PeriodComparison, PersonalCard } from './FinanceCards'
@@ -94,7 +94,15 @@ export function OverviewPage() {
 
   return (
     <>
-      <PageHeader title={t('title')} subtitle={formatLongDay(now, locale)} />
+      <PageHeader
+        title={t('title')}
+        subtitle={formatLongDay(now, locale)}
+        actions={
+          <Button asChild variant="outline" className="hidden lg:inline-flex">
+            <Link to="/panoramica/oggi">{t('today.title')}</Link>
+          </Button>
+        }
+      />
       <div className="mx-auto max-w-[1200px] px-4 pb-8 lg:px-8">{body}</div>
     </>
   )
@@ -123,30 +131,54 @@ function OverviewBody({
   stale,
 }: BodyProps) {
   const { t } = useTranslation('overview')
+  const locale = useLocale()
+  const monthLabel = formatMonth(data.period.monthStart, locale)
+  const yearLabel = data.period.yearStart.slice(0, 4)
+  const anchor = data.period.monthStart.slice(0, 7)
+  const periods = {
+    month: t('period.month', { month: monthLabel }),
+    year: t('period.year', { year: yearLabel }),
+    yearToMonth: t('period.yearToMonth', { month: monthLabel }),
+  }
+  const updating = { 'aria-busy': stale || undefined, 'data-stale': stale || undefined }
+  const transition =
+    'transition-opacity duration-150 data-[stale]:opacity-60 motion-reduce:transition-none'
   return (
     <div
-      aria-busy={stale || undefined}
       data-testid="overview-body"
-      className="grid grid-cols-1 gap-5 transition-opacity duration-150 data-[stale]:opacity-60 motion-reduce:transition-none lg:grid-cols-12 lg:items-start"
-      data-stale={stale || undefined}
+      className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start"
     >
       <div className="min-w-0 space-y-5 lg:col-span-8">
         <div className="rounded-2xl border bg-card p-4 shadow-card sm:p-6">
           <PeriodSwitcher offset={offset} month={month} onChange={onOffsetChange} />
-          <PeriodComparison
-            period="month"
-            income={data.income.monthCents}
-            expenses={data.expenses.monthCents}
-            breakdown={data.netProfit.month}
-          />
-          <PeriodComparison
-            period="year"
-            income={data.income.yearCents}
-            expenses={data.expenses.yearCents}
-            breakdown={data.netProfit.year}
+          <div {...updating} className={transition}>
+            <p className="mt-4 text-sm text-muted-foreground">
+              {t('period.summary', { month: monthLabel, year: yearLabel })}
+            </p>
+            <PeriodComparison
+              period="month"
+              anchor={anchor}
+              income={data.income.monthCents}
+              expenses={data.expenses.monthCents}
+              breakdown={data.netProfit.month}
+            />
+            <PeriodComparison
+              period="year"
+              anchor={anchor}
+              income={data.income.yearCents}
+              expenses={data.expenses.yearCents}
+              breakdown={data.netProfit.year}
+            />
+          </div>
+        </div>
+        <div {...updating} className={transition}>
+          <PersonalCard
+            personal={data.personal}
+            expenses={data.expenses}
+            periods={periods}
+            anchor={anchor}
           />
         </div>
-        <PersonalCard personal={data.personal} expenses={data.expenses} />
       </div>
       <aside
         aria-label={t('current')}
@@ -156,14 +188,16 @@ function OverviewBody({
         <UnpaidCard query={unpaid} />
         <ActivePackagesCard now={now} clientName={clientName} />
       </aside>
-      <div className="grid min-w-0 grid-cols-1 gap-5 lg:col-span-8 lg:grid-cols-2">
-        <IncomeCard income={data.income} />
-        <ExpensesCard expenses={data.expenses} />
-        <div className="min-w-0 lg:col-span-2">
-          <NetHourlyStat cents={data.netHourlyCents} />
+      <div className="min-w-0 space-y-5 lg:col-span-8">
+        <div {...updating} className={`grid min-w-0 gap-5 lg:grid-cols-2 ${transition}`}>
+          <IncomeCard income={data.income} periods={periods} />
+          <ExpensesCard expenses={data.expenses} periods={periods} anchor={anchor} />
+          <div className="min-w-0 lg:col-span-2">
+            <BestClientsCard best={data.bestClients} clientName={clientName} periods={periods} />
+          </div>
         </div>
-        <div className="min-w-0 lg:col-span-2">
-          <BestClientsCard best={data.bestClients} clientName={clientName} />
+        <div className="min-w-0">
+          <NetHourlyStat cents={data.netHourlyCents} />
         </div>
       </div>
       <div className="min-w-0 lg:col-span-12">

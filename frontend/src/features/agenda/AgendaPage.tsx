@@ -1,8 +1,8 @@
 import { AlertTriangle, Ban, CalendarDays, EllipsisVertical, Plus } from 'lucide-react'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { CalendarSlot, SessionDetail, Uuid } from '@/api/types'
+import type { CalendarSlot, SessionDetail, SessionStatus, Uuid } from '@/api/types'
 import { EmptyState } from '@/components/app/EmptyState'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -14,7 +14,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/cn'
-import { parseLocalDateTime, toLocalDate } from '@/lib/dates'
+import { formatDateTime, formatTime, parseLocalDateTime, toLocalDate } from '@/lib/dates'
+import { useLocale } from '@/i18n'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useAgendaPreferences } from './useAgendaPreferences'
 import { AgendaFilters, PeriodNavigator, PeriodSwitch } from './AgendaToolbar'
@@ -32,6 +33,7 @@ import { SessionEditor } from './SessionEditor'
 import { UnavailabilityEditor } from './UnavailabilityEditor'
 import { WeekGrid } from './WeekGrid'
 import { WeekStrip } from './WeekStrip'
+import { AgendaFeedback, useBriefFeedback } from './feedback'
 import {
   APPOINTMENT_PARAM,
   MOVE_PARAM,
@@ -70,6 +72,12 @@ function CalendarSkeleton() {
  */
 export function AgendaPage() {
   const { t } = useTranslation(['agenda', 'common'])
+  const locale = useLocale()
+  const [moved, setMoved] = useBriefFeedback<SessionDetail>()
+  const [destination, setDestination] = useState<SessionDetail | null>(null)
+  const focusOnArrival = useRef<SessionDetail | null>(null)
+  const calendarBody = useRef<HTMLDivElement>(null)
+  const [justCompleted, setJustCompleted] = useBriefFeedback<{ id: Uuid; filter: SessionStatus }>()
   const isDesktop = useIsDesktop()
   const params = useAgendaParams()
   const { period, date, status, query } = params
@@ -79,24 +87,46 @@ export function AgendaPage() {
   const summaryReady = calendar.isSuccess && !calendar.isPlaceholderData
   const openSheet = useOpenAgendaSheet()
 
+  useEffect(() => {
+    const target = focusOnArrival.current
+    if (!target || !summaryReady || period !== 'giorno' || params.dateKey !== target.startDate.slice(0, 10)) {
+      return
+    }
+    const cards = calendarBody.current?.querySelectorAll<HTMLElement>('[data-session-id]') ?? []
+    const card = Array.from(cards).find((el) => el.dataset.sessionId === target.id)
+    if (card) {
+      card.querySelector('button')?.focus()
+      setMoved({ ...target })
+    }
+    focusOnArrival.current = null
+  }, [params.dateKey, params.sessionId, destination, period, summaryReady, setMoved])
+
   const view = useMemo(() => {
     const slots = calendar.data ?? []
     const range = periodRange(period, date)
     const from = `${toLocalDate(range.start)}T00:00:00`
     const to = `${toLocalDate(range.end)}T00:00:00`
     const sessionSlots = slots.filter((s) => s.type === 'SESSION')
-    const matching = sessionSlots.filter((slot) =>
-      matchesSlot(slot, status, query, {
+    const matches = (slot: CalendarSlot, ignoreStatus = false) =>
+      matchesSlot(slot, ignoreStatus ? null : status, query, {
         clients: slotPeople(slot, lookups).map((p) => p.name),
         service: lookups.agendaServiceName(slot.serviceId),
         course: lookups.courseName(slot.courseId),
-      }),
-    )
+      })
+    const matching = sessionSlots.filter((slot) => matches(slot))
     const sessions = matching.filter((s) => startsIn(s, from, to))
+    // Keep the just-completed row in place briefly without counting it in filtered totals.
+    const retained = justCompleted?.filter === status && sessionSlots.find((slot) =>
+      slot.id === justCompleted.id &&
+      slot.status === 'COMPLETED' &&
+      startsIn(slot, from, to) &&
+      matches(slot, true),
+    )
     const blocks = slots.filter((s) => s.type === 'UNAVAILABILITY' && overlaps(s, from, to))
     return {
       range,
       sessions,
+      displaySessions: retained ? [...sessions, retained] : sessions,
       blocks,
       conflicts: conflictIds(sessionSlots),
       busyDays: new Set(matching.map((s) => s.start.slice(0, 10))),
@@ -104,7 +134,7 @@ export function AgendaPage() {
       totalsAvailable: totalsAreComplete(sessions),
       minutes: scheduledMinutes(sessions),
     }
-  }, [calendar.data, period, date, status, query, lookups])
+  }, [calendar.data, period, date, status, query, lookups, justCompleted])
 
   const today = new Date()
   const isCurrent = today >= view.range.start && today < view.range.end
@@ -124,8 +154,46 @@ export function AgendaPage() {
   const newUnavailability = () => {
     openSheet(UNAVAILABILITY_PARAM, 'new')
   }
-  /** A saved appointment outside the visible period: offer to jump to its day. */
-  const onSaved = (saved: SessionDetail) => {
+  const onMoved = (saved: SessionDetail, previousStart: string) => {
+    setMoved(saved)
+    const changedDay = previousStart.slice(0, 10) !== saved.startDate.slice(0, 10)
+    setDestination(changedDay ? saved : null)
+    if (!changedDay) {
+      toast.success(t('reschedule.done'), {
+        id: 'agenda-move',
+        description: t('reschedule.atTime', { time: formatTime(saved.startDate) }),
+      })
+    }
+  }
+  const destinationNotice = destination && (
+    <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm">
+      <p role="status" className="mr-auto">
+        <strong>{t('reschedule.done')}</strong> · {formatDateTime(destination.startDate, locale)}
+      </p>
+      <Button
+        size="sm"
+        onClick={() => {
+          const day = parseLocalDateTime(destination.startDate)
+          if (day) {
+            focusOnArrival.current = destination
+            params.showDay(day, true)
+          }
+          setDestination(null)
+        }}
+      >
+        {t('reschedule.goToDay')}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => setDestination(null)}>
+        {t('detail.close')}
+      </Button>
+    </div>
+  )
+  /** New bookings outside the visible period can be opened without navigating automatically. */
+  const onSaved = (saved: SessionDetail, previousStart?: string) => {
+    if (previousStart && previousStart.slice(0, 16) !== saved.startDate.slice(0, 16)) {
+      onMoved(saved, previousStart)
+      return
+    }
     const start = parseLocalDateTime(saved.startDate)
     if (!start) return
     if (start >= view.range.start && start < view.range.end) return
@@ -139,7 +207,7 @@ export function AgendaPage() {
     })
   }
   const shared = {
-    sessions: view.sessions,
+    sessions: view.displaySessions,
     blocks: view.blocks,
     lookups,
     conflicts: view.conflicts,
@@ -176,7 +244,7 @@ export function AgendaPage() {
     const days =
       period === 'giorno'
         ? [view.range.start]
-        : visibleWeekDays(daysOf(view.range), [...view.sessions, ...view.blocks])
+        : visibleWeekDays(daysOf(view.range), [...view.displaySessions, ...view.blocks])
     body = (
       <WeekGrid
         {...shared}
@@ -233,7 +301,13 @@ export function AgendaPage() {
   )
 
   return (
-    <>
+    <AgendaFeedback.Provider value={{
+      moved,
+      onMoved,
+      keepCompleted: (id) => {
+        if (status === 'PLANNED' || status === 'PROVISIONAL') setJustCompleted({ id, filter: status })
+      },
+    }}>
       <PageHeader
         title={t('title')}
         actions={
@@ -367,6 +441,7 @@ export function AgendaPage() {
         )}
       </PageHeader>
       <div
+        ref={calendarBody}
         aria-busy={calendar.isFetching || undefined}
         className={cn(
           'mx-auto px-4 transition-opacity duration-150',
@@ -374,13 +449,14 @@ export function AgendaPage() {
           calendar.isPlaceholderData && 'opacity-60',
         )}
       >
+        {params.sessionId !== destination?.id && destinationNotice}
         {body}
         {!isDesktop && period === 'giorno' && <div className="mt-4">{totals}</div>}
       </div>
-      <SessionDetailSheet />
+      <SessionDetailSheet notice={params.sessionId === destination?.id ? destinationNotice : null} />
       <SessionEditor onSaved={onSaved} />
       <RescheduleSheet />
       <UnavailabilityEditor />
-    </>
+    </AgendaFeedback.Provider>
   )
 }

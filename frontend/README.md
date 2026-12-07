@@ -127,16 +127,26 @@ frontend/
 
 ### Aree, route e sheet
 
-Sotto `lg` la barra inferiore mostra Panoramica, Agenda, Clienti, Pacchetti, Spese e Servizi.
-Sotto 400px mostra i primi quattro tab e «Altro» (`/altro`).
+Sotto `lg` la barra inferiore mantiene cinque voci a tutte le larghezze: Panoramica,
+Oggi (`/panoramica/oggi`), Agenda, Pacchetti e Spese. Agenda è centrale e ha sempre uno
+sfondo; il riempimento pieno e l'indicatore segnalano quando è selezionata. Su Clienti e
+sulle altre sezioni secondarie nessuna voce della barra è selezionata.
 Il pulsante «Menu» nell'header,
-anche nelle schede di dettaglio e sui telefoni stretti, apre tutte le sezioni in un pannello
-che scorre da destra. La selezione chiude il pannello; sono disponibili anche chiusura
+anche nelle schede di dettaglio e sui telefoni stretti, apre un pannello da destra con
+Clienti, Corsi, Servizi, Impostazioni e, per gli amministratori, Utenti e studi, oltre alle
+sezioni principali. La selezione chiude il pannello; sono disponibili anche chiusura
 esplicita, tocco sullo sfondo ed Escape. Le animazioni rispettano il movimento ridotto.
 Il titolo compatto rimane visibile durante lo scorrimento, sotto l'eventuale banner DEV
 (la sua altezza viene misurata per evitare sovrapposizioni).
-Sopra `lg` la sidebar resta invariata. `/altro` rimane disponibile per i vecchi link.
+Da `lg` la sidebar sostituisce la barra inferiore.
 La pagina iniziale è `/panoramica` (`DEFAULT_PATH`).
+
+La scheda cliente mostra prima il prossimo appuntamento programmato o provvisorio,
+il residuo del pacchetto e il saldo. L'appuntamento apre la seduta in Agenda; il residuo
+apre il pacchetto collegato alla seduta o, in sua assenza, quello preferito se utilizzabile,
+poi il primo utilizzabile o l'ultimo acquistato. Per i pacchetti a tempo compare la scadenza,
+non un numero di lezioni. Seguono le azioni di prenotazione e assegnazione (solo per clienti
+attivi), poi anagrafica, informazioni, anamnesi e movimenti.
 
 Un'icona, un significato: il pulsante nell'header (< `lg`) usa
 l'hamburger (`Menu`, nome accessibile «Menu»); i menu di azioni di una
@@ -194,9 +204,10 @@ lezioni conferma solo i partecipanti elencati, per l'importo esatto, e non salda
 «Pacchetti attivi» mostra solo pacchetti a lezioni già acquistati, non scaduti e non esauriti.
 La barra distingue disponibili (verde petrolio), prenotate (rame: pianificate o provvisorie) e fatte
 (grigio); le prenotazioni oltre capienza sono segnalate senza rendere negative le disponibili.
-«Netto paga oraria» resta una metrica storica, in formato compatto sotto l’utile netto;
-il dettaglio del periodo (`?mese=<scarto>`, ‹ › e «Oggi») conserva incassi e spese (settimana, mese,
-anno, previsti/futuri), utile netto reale (mese e anno: neri, bianchi, rivalsa INPS, INPS,
+«Netto paga oraria» resta una metrica storica. Cambiando mese si aggiornano solo le cifre
+del periodo: situazione di oggi, netto orario e conversioni rimangono leggibili.
+Il dettaglio del periodo (`?mese=<scarto>`, ‹ › e «Mese corrente») mostra incassi (mese e anno solare),
+spese (mese e da gennaio a fine mese), utile netto reale (mese e anno: neri, bianchi, rivalsa INPS, INPS,
 imposte, spese, netto), spese personali e bilancio personale, migliori clienti (top 3 mese/anno);
 infine la tabella Conversioni (lordo → contanti/bianco/carta/Stripe, riga libera calcolata nel
 browser con i parametri del payload, `domain/conversions.ts`). Spiegazioni dei calcoli con
@@ -208,6 +219,43 @@ utile/perdita non compaiono. Rimossi: appuntamenti di oggi/domani e contatori se
 portate: note generali (non richieste). La pagina riutilizza l'anagrafica clienti, senza
 caricare corsi; la lista pacchetti comprende i contatori delle prenotazioni. Il catalogo servizi serve solo aprendo il dettaglio dell'incasso.
 
+I totali spese aprono `/spese?mese=YYYY-MM&periodo=month|year&categoria=business|personal|taxPayments`.
+Il dettaglio usa la stessa finestra del totale selezionato e mostra il numero di mensilità
+e il contributo complessivo di ogni ricorrenza. «Mostra tutti i movimenti» torna allo storico completo.
+
+**Oggi** (`/panoramica/oggi`): apri il riepilogo operativo dalla barra inferiore su mobile
+o dalla barra laterale su desktop.
+Il contatore sulla voce «Oggi» include tutte le lezioni da sistemare, anche dei giorni
+precedenti; scompare quando non ne rimangono.
+«Prossimo appuntamento per» propone una volta ciascun partecipante alle sedute già
+iniziate di oggi, esclusi annullamenti e assenze. Chi ha già una seduta futura
+programmata o provvisoria, anche più tardi oggi, non viene proposto. Si sceglie prima il giorno (i sette
+giorni a partire da dopodomani, con i weekend solo se abilitati), poi un orario libero
+per tutta la durata proposta. Il modulo Agenda si apre precompilato e modificabile:
+nessun appuntamento viene salvato finché non si conferma nel modulo.
+Aprendo il selettore clienti, i partecipanti alle sedute in corso e a quelle terminate
+più di recente vengono proposti per primi; a parità di precedenza vale l'ordine alfabetico.
+Mostra la prossima seduta non ancora iniziata, gli appuntamenti provvisori o con
+problemi di pacchetto. «Resto della giornata» elenca in ordine di orario tutte le sedute
+di oggi non ancora terminate, inclusa quella evidenziata come prossima. In alto a destra
+mostra la temperatura media prevista per l'intera giornata a Bari e il relativo simbolo meteo.
+Sotto il meteo, ogni punto rappresenta una seduta di oggi, senza orari: i punti pieni
+indicano le sedute terminate, quelli vuoti le rimanenti (inclusa quella in corso).
+Il browser interroga [Open-Meteo](https://open-meteo.com/) con coordinate fisse (Europe/Rome),
+senza chiedere la posizione del dispositivo né inviare credenziali o referrer. L'endpoint
+gratuito è destinato all'uso non commerciale. Il meteo non blocca l'agenda se indisponibile.
+In «Da sistemare»
+si vedono inizialmente solo le voci di oggi. «Mostra altro» apre le lezioni programmate o
+provvisorie rimaste aperte nei giorni precedenti, senza limite di data. I comandi agiscono
+direttamente sulla lezione scelta, senza un secondo passaggio di conferma.
+Per le sedute singole a pagamento diretto si sceglie tra «Completa e pagata»,
+«Completa e non pagata» e «Annullata». Se la seduta è coperta da un pacchetto, le scelte
+sono «Completa» e «Annullata». Per i gruppi si può completare
+segnando pagati tutti i partecipanti a pagamento diretto, aprire la scheda per gestire
+i casi misti oppure annullare. Per i gruppi interamente coperti da pacchetti il comando
+è «Completa»: nessuna di queste azioni modifica il pagamento del pacchetto. Ogni voce apre il dettaglio
+della seduta in Agenda; la pagina iniziale resta Panoramica.
+
 **Agenda desktop**: trascina una scheda programmata o provvisoria nella griglia Giorno o
 Settimana per spostarla a intervalli di mezz'ora, mantenendo la durata. `Esc` annulla lo
 spostamento; l'azione **Sposta** resta disponibile anche senza trascinamento, nel menu `…`
@@ -216,8 +264,9 @@ laterale** lascia visibili le icone e conserva la preferenza. Nei blocchi brevi 
 la griglia privilegia orario, servizio e partecipanti; apri il blocco per tutti i dettagli.
 
 **Agenda mobile**: nella vista Giorno gli appuntamenti precedono il riepilogo economico.
-Ogni scheda mostra orario e servizio, poi i partecipanti con il prezzo o il contatore
-del pacchetto (es. `6/10` = sei lezioni residue su dieci). I pacchetti a tempo non hanno
+Ogni scheda mostra orario e servizio, poi i partecipanti con il prezzo o le lezioni rimaste
+e lo stato del pagamento del pacchetto. Prenotare non scala lezioni; completare una seduta
+con un pacchetto a lezioni ne scala una per partecipante, senza un nuovo incasso. I pacchetti a tempo non hanno
 un contatore. Le note compaiono sotto i partecipanti solo quando presenti.
 Trascina la maniglia di una lezione programmata o
 provvisoria sull'orario desiderato; per cambiare giorno tocca la maniglia e usa **Sposta**.
@@ -225,6 +274,9 @@ Il selettore mostra lunedì–venerdì; in Impostazioni → Agenda si può inclu
 per il proprio account. Nella vista Settimana trascina la maniglia, passa sul giorno di
 destinazione e rilascia sull'orario desiderato. Per spostare la lezione senza trascinarla,
 tocca la maniglia e usa **Sposta**. Le frecce cambiano la settimana visualizzata.
+Al salvataggio la scheda evidenzia il nuovo orario; se la data cambia, **Vai al giorno**
+apre la destinazione senza cambiare vista automaticamente. Completamenti e pagamenti
+mostrano una conferma locale solo dopo il salvataggio, anche con movimento ridotto.
 
 **Nuovo appuntamento**: per il primo partecipante il modulo ripropone le scelte salvate con
 l'ultimo appuntamento creato: servizio, orario se libero, durata, prezzo e pacchetto se

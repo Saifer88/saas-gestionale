@@ -1,14 +1,18 @@
 package com.pirris.repository;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import com.pirris.dto.client.ClientStatusFilter;
 import com.pirris.model.ClientModel;
+import com.pirris.model.enums.SessionStatus;
 
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.Tuple;
 
 /**
  * Tenant-scoped data access for {@link ClientModel}. All reads are confined to
@@ -33,6 +37,24 @@ public class ClientRepository extends TenantRepository<ClientModel> {
     public List<ClientModel> listByStatus(ClientStatusFilter status) {
         return queryForTenant(statusClause(status),
                 Sort.by("lastName").and("firstName"), null).list();
+    }
+
+    public Map<UUID, LocalDateTime> latestLessonEnds(LocalDateTime asOf) {
+        var rows = getEntityManager().createQuery("""
+                select c.id, max(timestampadd(minute, s.durationMinutes, s.startDate))
+                from SessionParticipantModel p
+                join TrainingSessionModel s on s.id = p.sessionId and s.studioId = :sid
+                join ClientModel c on c.id = p.clientId and c.studioId = :sid
+                where p.studioId = :sid and s.startDate <= :asOf and s.status not in :excluded
+                group by c.id
+                """, Tuple.class)
+                .setParameter("sid", tenant.currentStudioId())
+                .setParameter("asOf", asOf)
+                .setParameter("excluded", List.of(SessionStatus.CANCELLED, SessionStatus.NO_SHOW))
+                .getResultList();
+        Map<UUID, LocalDateTime> latest = new HashMap<>();
+        rows.forEach(row -> latest.put(row.get(0, UUID.class), row.get(1, LocalDateTime.class)));
+        return latest;
     }
 
     /** Case-insensitive search within the current studio over name, phone, email (active clients). */

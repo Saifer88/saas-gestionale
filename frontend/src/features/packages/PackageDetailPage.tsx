@@ -29,6 +29,7 @@ import { formatDay, formatTime, parseLocalDateTime } from '@/lib/dates'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { isExpiredAt, remaining } from './domain/status'
+import { useBriefFeedback } from '@/features/agenda/feedback'
 import { PackageBadges, PackageResidue } from './PackageRow'
 import {
   usePackage,
@@ -124,7 +125,7 @@ export function PackageDetailPage() {
       </>
     )
   }
-  return <PackageDetailContent pkg={detail.data} back={back} />
+  return <PackageDetailContent key={detail.data.id} pkg={detail.data} back={back} />
 }
 
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
@@ -198,6 +199,7 @@ function PackageDetailContent({ pkg, back }: { pkg: LessonPackage; back: ReactNo
   const sessions = usePackageSessions(pkg.id)
   const editor = useSearchParamSheet(PACKAGE_PARAM)
   const update = useUpdatePackage()
+  const [paymentResult, setPaymentResult] = useBriefFeedback<string>()
   const [now] = useState(() => new Date())
 
   const clientName = names.clientName(pkg.clientId)
@@ -323,12 +325,13 @@ function PackageDetailContent({ pkg, back }: { pkg: LessonPackage; back: ReactNo
               </InfoRow>
               <InfoRow label={t('detail.rows.paid')}>
                 <span className="inline-flex items-center gap-2">
-                  {pkg.paid ? t('payment.paid') : t('payment.unpaid')}
+                  {pkg.paid ? t('payment.packagePaid') : t('payment.packageUnpaid')}
                   <PaidToggle
                     participant={pkg}
                     name={clientName}
                     disabled={update.isPending}
                     onToggle={() => {
+                      setPaymentResult(null)
                       update.mutate(
                         {
                           id: pkg.id,
@@ -344,6 +347,7 @@ function PackageDetailContent({ pkg, back }: { pkg: LessonPackage; back: ReactNo
                           },
                         },
                         {
+                          onSuccess: (saved) => setPaymentResult(t(saved.paid ? 'payment.registered' : 'payment.removed')),
                           onError: (error) => {
                             toast.error(
                               isApiRequestError(error)
@@ -357,6 +361,9 @@ function PackageDetailContent({ pkg, back }: { pkg: LessonPackage; back: ReactNo
                       )
                     }}
                   />
+                </span>
+                <span role="status" className="block">
+                  {paymentResult && <span className="agenda-result text-xs">{paymentResult}</span>}
                 </span>
               </InfoRow>
               <InfoRow label={t('detail.rows.accounting')}>

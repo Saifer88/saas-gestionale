@@ -1,6 +1,75 @@
 {
   "title": "Panoramica",
+  "today": {
+    "title": "Oggi",
+    "next": "Prossima seduta",
+    "noNext": "Non ci sono altre sedute in programma oggi.",
+    "open": "Apri seduta",
+    "agenda": "Apri Agenda",
+    "attention": "Da sistemare",
+    "booking": {
+      "title": "Prossimo appuntamento per",
+      "empty": "Nessun partecipante da riprogrammare al momento.",
+      "chooseDay": "Scegli il giorno",
+      "chooseTime": "Scegli un orario libero",
+      "step": "Passaggio {{step}} di 2 · {{person}}",
+      "changeDay": "Cambia giorno",
+      "noTimes": "Nessun orario libero per la durata della seduta. Scegli un altro giorno.",
+      "notBookable": "Non è possibile proporre un appuntamento: verifica che il cliente e il servizio siano attivi.",
+      "retry": "Dati non disponibili · Riprova"
+    },
+    "progress": {
+      "label": "Avanzamento della giornata lavorativa",
+      "remaining_zero": "Nessuna seduta rimanente oggi",
+      "remaining_one": "1 seduta rimanente oggi",
+      "remaining_other": "{{count}} sedute rimanenti oggi",
+      "summary": "{{remaining}} su {{sessionCount}}",
+      "empty": "Nessun appuntamento oggi",
+      "retry": "Orari non disponibili · Riprova"
+    },
+    "showEarlier": "Mostra altro ({{count}})",
+    "hideEarlier": "Nascondi giorni precedenti",
+    "confirm": "Da confermare",
+    "overdue": "Lezione terminata da chiudere",
+    "openDetail": "Vai a scheda",
+    "choices": {
+      "complete": "Completa",
+      "paid": "Completa e pagata",
+      "unpaid": "Completa e non pagata",
+      "paidAll": "Completa e pagata da tutti",
+      "cancel": "Annullata"
+    },
+    "results": {
+      "complete": "Lezione completata",
+      "paid": "Lezione completata e pagata",
+      "unpaid": "Lezione completata e non pagata",
+      "paidAll": "Lezione completata, pagamenti diretti registrati",
+      "cancel": "Lezione annullata"
+    },
+    "checkParticipants": "Verifica i pacchetti dei partecipanti",
+    "clear": "Tutto in ordine per oggi",
+    "packageError": "Impossibile verificare i pacchetti.",
+    "remaining": "Resto della giornata",
+    "noRemaining": "Nessun altro appuntamento.",
+    "participants_one": "{{count}} partecipante",
+    "participants_other": "{{count}} partecipanti"
+  },
   "loadError": "Impossibile caricare la panoramica.",
+  "weather": {
+    "source": "Fonte delle previsioni",
+    "loading": "Meteo Bari…",
+    "unavailable": "Meteo Bari non disponibile · Riprova",
+    "summary": "Bari · {{average}} °C",
+    "forecast": "Bari: media prevista {{average}} °C, {{sky}}",
+    "clear": "sereno",
+    "partial": "poco nuvoloso",
+    "cloudy": "coperto",
+    "fog": "nebbia",
+    "drizzle": "pioviggine",
+    "rain": "pioggia",
+    "snow": "neve",
+    "storm": "temporali"
+  },
   "composition": {
     "month": {
       "title": "Il mese in cifre",
@@ -41,13 +110,17 @@
     "overbooked_other": "{{count}} prenotazioni oltre la capienza"
   },
   "period": {
+    "month": "Mese · {{month}}",
+    "year": "Anno solare {{year}}",
+    "yearToMonth": "Da gennaio a fine {{month}}",
+    "summary": "Mese: {{month}}. Nel riepilogo {{year}}, gli incassi coprono l’anno solare; le spese arrivano alla fine del mese indicato.",
     "label": "Periodo",
     "previous": "Mese precedente",
     "next": "Mese successivo",
-    "today": "Oggi",
+    "today": "Mese corrente",
     "announce": "Periodo selezionato: {{month}}",
     "helpTitle": "Cosa cambia quando scelgo un mese",
-    "help": "Incassi, spese, utile, flusso di cassa e migliori clienti seguono il mese scelto. La situazione di oggi e il netto paga oraria non cambiano."
+    "help": "Incassi, spese, utile, flusso di cassa e migliori clienti seguono il mese scelto. La situazione di oggi, il netto paga oraria e le conversioni non cambiano."
   },
   "unknownClient": "Cliente non disponibile",
   "income": {
@@ -59,6 +132,7 @@
     "footer": "Lezioni singole completate e pacchetti acquistati nel periodo."
   },
   "expenses": {
+    "details": "Vedi i movimenti delle spese del periodo",
     "title": "Spese",
     "helpTitle": "Quanto ho speso",
     "week": "Settimana",
@@ -105,6 +179,7 @@
     "footer": "Lezioni singole programmate o completate e pacchetti acquistati nel periodo."
   },
   "conversions": {
+    "scope": "Parametri fiscali attuali",
     "title": "Conversioni",
     "helpTitle": "Quanto mi resta a seconda di come incasso",
     "show": "Mostra la tabella",

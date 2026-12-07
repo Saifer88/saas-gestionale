@@ -106,25 +106,34 @@ test.describe('app shell', () => {
       await login(page)
       const tabBar = page.getByTestId('bottom-tab-bar')
       await expect(tabBar).toBeVisible()
-      await expect(tabBar.getByRole('link')).toHaveText(
-        width < 400
-          ? ['Panoramica', 'Agenda', 'Clienti', 'Pacchetti', 'Altro']
-          : ['Panoramica', 'Agenda', 'Clienti', 'Pacchetti', 'Spese', 'Servizi'],
-      )
-      await tabBar.getByRole('link', { name: 'Clienti', exact: true }).click()
+      await expect(tabBar.getByRole('link')).toHaveText([
+        'Panoramica',
+        'Oggi',
+        'Agenda',
+        'Pacchetti',
+        'Spese',
+      ])
+      const current = tabBar.locator('a[aria-current="page"]')
+      const today = tabBar.getByRole('link', { name: 'Oggi', exact: true })
+      const agenda = tabBar.getByRole('link', { name: 'Agenda', exact: true })
+      const agendaBadge = agenda.locator('span').first()
+      const background = () => agendaBadge.evaluate((el) => getComputedStyle(el).backgroundColor)
+      const idleBackground = await background()
+      expect(idleBackground).not.toBe('rgba(0, 0, 0, 0)')
+      const iconWidth = (link: typeof today) => link.locator('svg').evaluate((el) => el.getBoundingClientRect().width)
+      expect(await iconWidth(agenda)).toBeGreaterThanOrEqual(1.6 * await iconWidth(today))
+      await expect(current).toHaveText('Panoramica')
+      await today.click()
+      await expect(page).toHaveURL(/\/panoramica\/oggi$/)
+      await expect(current).toHaveText('Oggi')
+      await agenda.click()
+      await expect(current).toHaveText('Agenda')
+      await expect.poll(background).not.toBe(idleBackground)
+      await openSection(page, 'Clienti', true)
       await expect(page).toHaveURL(/\/clienti$/)
-      await expect(tabBar.getByRole('link', { name: 'Clienti', exact: true })).toHaveAttribute(
-        'aria-current',
-        'page',
-      )
-      if (width < 400) {
-        await tabBar.getByRole('link', { name: 'Altro', exact: true }).click()
-        await expect(
-          page.getByTestId('more-list').getByRole('link', { name: 'Corsi' }),
-        ).toBeVisible()
-      }
-      await tabBar.getByRole('link', { name: 'Panoramica', exact: true }).click()
-      await expect(page).toHaveURL(/\/panoramica$/)
+      await expect(current).toHaveCount(0)
+      await tabBar.getByRole('link', { name: 'Spese', exact: true }).click()
+      await expect(current).toHaveText('Spese')
     })
 
     test(`phone ${String(width)}px: fixed title and a menu sliding in from the right`, async ({

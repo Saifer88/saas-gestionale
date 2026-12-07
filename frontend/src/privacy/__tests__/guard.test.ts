@@ -96,8 +96,7 @@ describe('privacy guard', () => {
       'clients.json:editor.rateOption',
       'packages.json:editor.confirmIncome.body',
       'packages.json:editor.confirmUnpaid.body',
-      'packages.json:label.lessons_one',
-      'packages.json:label.lessons_other',
+      'packages.json:label.lessonSelection',
       'packages.json:row.purchase',
     ])
   })

@@ -4,6 +4,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.jboss.resteasy.reactive.RestPath;
 import org.jboss.resteasy.reactive.RestQuery;
 
@@ -103,14 +106,16 @@ public interface AgendaResource {
     Response deleteSession(@RestPath UUID id);
 
     /**
-     * Marks a session COMPLETED (no body). Idempotent: completing an already
-     * completed session answers 200 unchanged. 400 when the status cannot move
+     * Marks a session COMPLETED (no body). Optionally sets the paid flag of direct
+     * participants, including on an already completed session. 400 when the status cannot move
      * to COMPLETED or a participant's package is expired or out of credits.
      */
     @POST
     @Path("/sessions/{id}/complete")
     @Consumes(MediaType.WILDCARD)
-    SessionDetailDto completeSession(@RestPath UUID id);
+    SessionDetailDto completeSession(@RestPath UUID id, @RestQuery("paid")
+            @Parameter(description = "Set paid for direct participants only; omit to preserve payments.",
+                    schema = @Schema(type = SchemaType.BOOLEAN)) String paid);
 
     /**
      * Moves a PLANNED or PROVISIONAL session to a new start (and optional

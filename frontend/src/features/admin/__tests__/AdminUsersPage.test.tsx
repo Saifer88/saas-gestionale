@@ -517,7 +517,7 @@ describe('navigation entry', () => {
       within(list)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Panoramica', 'Agenda', 'Clienti', 'Corsi', 'Pacchetti', 'Spese', 'Servizi', 'Impostazioni'])
+    ).toEqual(['Panoramica', 'Oggi', 'Agenda', 'Clienti', 'Corsi', 'Pacchetti', 'Spese', 'Servizi', 'Impostazioni'])
   })
 
   it('lists "Utenti e studi" under the header Menu for an admin, before Impostazioni', async () => {
@@ -527,6 +527,6 @@ describe('navigation entry', () => {
       within(list)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Panoramica', 'Agenda', 'Clienti', 'Corsi', 'Pacchetti', 'Spese', 'Servizi', 'Utenti e studi', 'Impostazioni'])
+    ).toEqual(['Panoramica', 'Oggi', 'Agenda', 'Clienti', 'Corsi', 'Pacchetti', 'Spese', 'Servizi', 'Utenti e studi', 'Impostazioni'])
   })
 })

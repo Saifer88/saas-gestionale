@@ -12,6 +12,7 @@ import { PrivacyToggle } from '@/privacy/PrivacyToggle'
 import type { Theme } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
 import { sectionGroups, sectionsForRole } from './sections'
+import { TodayBadge } from './TodayBadge'
 
 const nextTheme: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
 const themeIcons = { system: Monitor, light: Sun, dark: Moon } as const
@@ -19,7 +20,7 @@ const themeIcons = { system: Monitor, light: Sun, dark: Moon } as const
 const COLLAPSED_KEY = 'gestionale.sidebar.collapsed'
 
 /** Desktop navigation (≥ lg); the compact rail keeps every destination available. */
-export function Sidebar() {
+export function Sidebar({ issueCount }: { issueCount?: number }) {
   const { t } = useTranslation(['common', 'settings'])
   const { session, logout } = useAuth()
   const { theme, setTheme } = useTheme()
@@ -97,10 +98,16 @@ export function Sidebar() {
                     <li key={section.id}>
                       <NavLink
                         to={section.path}
+                        end={section.id === 'overview'}
+                        aria-description={
+                          section.id === 'today' && issueCount
+                            ? t('nav.todayAttention', { count: issueCount })
+                            : undefined
+                        }
                         title={collapsed ? t(section.labelKey) : undefined}
                         className={({ isActive }) =>
                           cn(
-                            'flex h-10 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            'relative flex h-10 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             collapsed && 'justify-center px-0',
                             isActive
                               ? 'bg-secondary text-secondary-foreground'
@@ -112,6 +119,12 @@ export function Sidebar() {
                         <span className={collapsed ? 'sr-only' : undefined}>
                           {t(section.labelKey)}
                         </span>
+                        {section.id === 'today' && !!issueCount && (
+                          <TodayBadge
+                            count={issueCount}
+                            className={collapsed ? 'absolute top-0 right-0' : 'ml-auto'}
+                          />
+                        )}
                       </NavLink>
                     </li>
                   )

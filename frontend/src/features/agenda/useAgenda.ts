@@ -6,7 +6,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -42,7 +42,7 @@ import type {
 } from '@/api/types'
 import { fullName } from '@/features/clients/domain/search'
 import { useAllClients } from '@/features/clients/useClients'
-import { remaining } from '@/features/packages/domain/status'
+import { availableLessons, packagePayment, remaining } from '@/features/packages/domain/status'
 import { usablePackageServiceIds } from '@/features/packages/domain/status'
 import { usePackages } from '@/features/packages/usePackages'
 import { useServices } from '@/features/services/useServices'
@@ -51,6 +51,7 @@ import { useIsDesktop } from '@/lib/useMediaQuery'
 import { completionProblem, withClientNames } from './domain/completion'
 import { calendarQueryOf, isAgendaPeriod, type AgendaPeriod } from './domain/period'
 import { AGENDA_FILTER_STATUSES } from './domain/status'
+import { AgendaFeedback, useBriefFeedback } from './feedback'
 
 // ---- URL state ----
 
@@ -65,6 +66,7 @@ export const APPOINTMENT_PARAM = 'appuntamento'
 export const START_PARAM = 'inizio'
 /** Prefilled client of a new appointment `?appuntamento=new&cliente=<id>`. */
 export const CLIENT_PARAM = 'cliente'
+export const PREVIOUS_SERVICE_PARAM = 'servizioPrecedente'
 /** Reschedule sheet `?sposta=<id>`, FEAT-004. */
 export const MOVE_PARAM = 'sposta'
 /** Unavailability editor `?indisponibilita=new|<id>`. */
@@ -109,6 +111,7 @@ export function useAgendaParams() {
     period,
     date,
     dateKey,
+    sessionId: params.get(SESSION_PARAM),
     status,
     query,
     setPeriod: (next: AgendaPeriod) => {
@@ -118,10 +121,13 @@ export function useAgendaParams() {
       update((p) => p.set(DATE_PARAM, toLocalDate(next)))
     },
     /** Switches to Giorno on `day` (month grid, "+N"). */
-    showDay: (day: Date) => {
+    showDay: (day: Date, closeSheets = false) => {
       update((p) => {
         p.set(PERIOD_PARAM, 'giorno')
         p.set(DATE_PARAM, toLocalDate(day))
+        if (closeSheets) {
+          for (const key of [SESSION_PARAM, MOVE_PARAM, APPOINTMENT_PARAM, START_PARAM, CLIENT_PARAM, PREVIOUS_SERVICE_PARAM, UNAVAILABILITY_PARAM]) p.delete(key)
+        }
       })
     },
     setStatus: (next: SessionStatus | null) => {
@@ -200,7 +206,7 @@ export function useBusySlots(days: readonly Date[], enabled = true) {
       slots.push(slot)
     }
   }
-  return { slots, isPending: results.some((result) => result.isPending) }
+  return { slots, isPending: results.some((result) => result.isPending), queries: results }
 }
 
 /** Loads (or reads from the cache) the weeks containing `days` and returns their slots. */
@@ -270,14 +276,17 @@ export function useAgendaLookups() {
     return {
       packages: packages.data ?? [],
       packagesReady: packages.isSuccess,
+      packagesFailed: packages.isError,
+      retryPackages: packages.refetch,
       packageBalance: (id: Uuid) => {
         const pkg = packageMap.get(id)
-        if (!pkg) return { text: '', label: t('card.package') }
+        if (!pkg) return { text: t('card.package'), payment: '', compact: t('card.package') }
         const left = remaining(pkg)
-        if (left === null) return { text: t('card.timeShort'), label: t('card.timePackage') }
+        const quantity = left === null ? t('card.timeShort') : `${left}/${pkg.capacity}`
         return {
-          text: `${left}/${pkg.capacity}`,
-          label: t('card.packageBalance', { count: left, capacity: pkg.capacity }),
+          text: availableLessons(pkg),
+          payment: packagePayment(pkg),
+          compact: `${quantity} · ${t(pkg.paid ? 'card.paidLabel' : 'card.unpaidLabel')}`,
         }
       },
       packageLabel: (id: Uuid) => {
@@ -287,7 +296,7 @@ export function useAgendaLookups() {
           pkg.kind === 'TIME'
             ? t('card.timePackage')
             : t('card.lessonPackage', { count: pkg.capacity })
-        return [kind, agendaServiceName(pkg.serviceId)].filter(Boolean).join(' · ')
+        return [kind, agendaServiceName(pkg.serviceId), pkg.kind === 'LESSONS' && availableLessons(pkg), packagePayment(pkg)].filter(Boolean).join(' · ')
       },
       client: (id: Uuid) => clientMap.get(id),
       clientName,
@@ -300,7 +309,16 @@ export function useAgendaLookups() {
       agendaServiceName,
       courseName: (id: Uuid | null) => (id ? (courseMap.get(id)?.name ?? '') : ''),
     }
-  }, [clients.data, services.data, courses.data, packages.data, packages.isSuccess, t])
+  }, [
+    clients.data,
+    services.data,
+    courses.data,
+    packages.data,
+    packages.isSuccess,
+    packages.isError,
+    packages.refetch,
+    t,
+  ])
 }
 
 export type AgendaLookups = ReturnType<typeof useAgendaLookups>
@@ -395,6 +413,8 @@ export type SessionAction =
       start: LocalDateTime
       /** From the slot (GAP) or the detail; fetched when absent. */
       participants?: SessionParticipant[]
+      /** When specified, only direct payments are changed together with completion. */
+      paid?: boolean
     }
   | { type: 'status'; id: Uuid; status: SessionStatus }
   | { type: 'paid'; id: Uuid; participant: SessionParticipant }
@@ -414,11 +434,14 @@ function freshSession(queryClient: QueryClient, id: Uuid) {
  * data (credits, balances, agenda) has been refetched. Errors go to `onError` (default: toast).
  */
 export function useSessionActions(options: { onError?: (message: string) => void } = {}) {
+  const { t } = useTranslation('agenda')
+  const [success, setSuccess] = useBriefFeedback<{ action: SessionAction; before?: number }>()
+  const keepCompleted = useContext(AgendaFeedback)?.keepCompleted
   const queryClient = useQueryClient()
   const lookups = useAgendaLookups()
   const message = useAgendaErrorMessage()
   const mutation = useMutation({
-    mutationFn: async (action: SessionAction): Promise<void> => {
+    mutationFn: async (action: SessionAction): Promise<number | undefined> => {
       switch (action.type) {
         case 'complete': {
           const participants =
@@ -430,8 +453,10 @@ export function useSessionActions(options: { onError?: (message: string) => void
             lookups.clientName,
           )
           if (problem) throw new PrecheckError(problem)
-          await completeSession(action.id)
-          return
+          const pkg = participants.length === 1 && lookups.packages.find((p) => p.id === participants[0]?.packageId)
+          const before = pkg && lookups.packagesReady ? remaining(pkg) ?? undefined : undefined
+          await completeSession(action.id, action.paid)
+          return before
         }
         case 'status': {
           const detail = await freshSession(queryClient, action.id)
@@ -449,7 +474,12 @@ export function useSessionActions(options: { onError?: (message: string) => void
           return
       }
     },
-    onSuccess: () => invalidateBusinessData(queryClient),
+    onSuccess: async (before, action) => {
+      if (action.type === 'complete') keepCompleted?.(action.id)
+      await invalidateBusinessData(queryClient)
+      if (action.type === 'complete' || action.type === 'paid') setSuccess({ action, before })
+    },
+    onMutate: () => setSuccess(null),
     onError: (error) => {
       // A partial write (e.g. one of several participants) still changed data.
       void invalidateBusinessData(queryClient)
@@ -458,7 +488,22 @@ export function useSessionActions(options: { onError?: (message: string) => void
       else toast.error(text)
     },
   })
+  let feedback = ''
+  const action = success?.action
+  if (action?.type === 'complete') {
+    const packageId = action.participants?.length === 1 && action.participants[0]?.packageId
+    const pkg = lookups.packagesReady && lookups.packages.find((p) => p.id === packageId)
+    const after = pkg ? remaining(pkg) : null
+    feedback = success?.before !== undefined && after !== null && after < success.before
+      ? t('completion.creditChange', { before: success.before, count: after })
+      : t('completion.done')
+  } else if (action?.type === 'paid') {
+    feedback = t(action.participant.paid ? 'completion.unpaid' : 'completion.paid', {
+      name: lookups.clientName(action.participant.clientId),
+    })
+  }
   return {
+    feedback,
     run: (action: SessionAction) =>
       mutation.mutateAsync(action).then(
         () => true,
@@ -485,12 +530,14 @@ export function useSaveSession() {
 /** `POST /api/agenda/sessions/{id}/reschedule` (sheet and desktop drag). */
 export function useRescheduleSession() {
   const queryClient = useQueryClient()
+  const feedback = useContext(AgendaFeedback)
   return useMutation({
-    mutationFn: ({ id, draft }: { id: Uuid; draft: RescheduleDraft }) =>
+    mutationFn: ({ id, draft }: { id: Uuid; draft: RescheduleDraft; previousStart: string }) =>
       rescheduleSession(id, draft),
-    onSuccess: (session) => {
+    onSuccess: async (session, { previousStart }) => {
       queryClient.setQueryData(agendaKeys.session(session.id), session)
-      return invalidateBusinessData(queryClient)
+      await invalidateBusinessData(queryClient)
+      feedback?.onMoved(session, previousStart)
     },
   })
 }

@@ -5,6 +5,7 @@ import type {
   ClientDraftBody,
   ClientStatusFilter,
   ClientSummary,
+  LocalDateTime,
   Uuid,
 } from './types'
 
@@ -12,8 +13,13 @@ export const clientKeys = {
   all: ['clients'] as const,
   lists: () => [...clientKeys.all, 'list'] as const,
   list: (status: ClientStatusFilter) => [...clientKeys.lists(), status] as const,
+  latestLessonEnds: ['clients', 'latest-lesson-ends'] as const,
   details: () => [...clientKeys.all, 'detail'] as const,
   detail: (id: Uuid) => [...clientKeys.details(), id] as const,
+}
+
+export function latestLessonEnds(signal?: AbortSignal): Promise<Record<Uuid, LocalDateTime>> {
+  return apiFetch('/clients/latest-lesson-ends', { signal })
 }
 
 /** `GET /api/clients?status=` (default active). Search is client-side, so `q` is never sent. */

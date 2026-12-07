@@ -31,6 +31,7 @@ describe('PackageDetailPage', () => {
     expect(router.state.location.pathname).toBe(`/pacchetti/${pkg.id}`)
     await user.click(toggle)
     await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'))
+    expect(await screen.findByText('Pagamento registrato')).toBeVisible()
     expect((await getClient(pkg.clientId)).balanceCents).toBe(before.balanceCents)
   })
 
@@ -48,6 +49,7 @@ describe('PackageDetailPage', () => {
     const toggle = await screen.findByRole('button', { name: 'Pagato: Martina Rossi' })
     await user.click(toggle)
     expect(await screen.findByText('Pagamento non aggiornato')).toBeInTheDocument()
+    expect(screen.queryByText('Pagamento annullato')).not.toBeInTheDocument()
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
     expect((await getPackage(seedIds.packages.martina)).paid).toBe(true)
   })
@@ -59,7 +61,7 @@ describe('PackageDetailPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'Pacchetto da 10 lezioni' }),
     ).toBeInTheDocument()
     const summary = screen.getByTestId('package-summary')
-    expect(summary).toHaveTextContent('6/10 residue')
+    expect(summary).toHaveTextContent('6 lezioni rimaste su 10')
     expect(
       within(summary).getByRole('progressbar', { name: 'Lezioni utilizzate' }),
     ).toHaveAttribute('aria-valuenow', '4')
@@ -132,7 +134,7 @@ describe('PackageDetailPage', () => {
       screen.getByText('Nessuna prenotazione futura con questo pacchetto.'),
     ).toBeInTheDocument()
     const summary = screen.getByTestId('package-summary')
-    expect(summary).toHaveTextContent('5/5 residue')
+    expect(summary).toHaveTextContent('5 lezioni rimaste su 5')
     expect(summary).toHaveTextContent('Nessuna scadenza')
     expect(summary).toHaveTextContent('Nero')
     expect(summary).toHaveTextContent('Regalo di compleanno')

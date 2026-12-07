@@ -1,6 +1,9 @@
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { expenseDetailsUrl, type ExpensePeriod } from '@/features/expenses/domain/filter'
+import type { ExpenseSummary } from '@/features/expenses/domain/totals'
 import type { Overview, TaxBreakdown } from '@/api/types'
 import { InfoTip } from '@/components/app/InfoTip'
 import { MoneyText } from '@/components/app/MoneyText'
@@ -10,11 +13,13 @@ import { CARD, FigureTiles, OverviewHelp, SectionTitle } from './parts'
 
 export function PeriodComparison({
   period,
+  anchor,
   income,
   expenses,
   breakdown,
 }: {
   period: 'month' | 'year'
+  anchor: string
   income: number
   expenses: number
   breakdown: TaxBreakdown
@@ -159,13 +164,33 @@ export function PeriodComparison({
             </button>
           ))}
       </div>
+      {selected === 'expenses' && (
+        <Link
+          to={expenseDetailsUrl(anchor, period, 'business')}
+          className="mt-2 inline-flex min-h-11 items-center text-sm text-link underline"
+        >
+          {t('expenses.details')}
+        </Link>
+      )}
     </figure>
   )
 }
 
 const calculationAmount = (cents: number) => <MoneyText cents={cents} peek={false} />
 
-export function IncomeCard({ income }: { income: Overview['income'] }) {
+interface PeriodLabels {
+  month: string
+  year: string
+  yearToMonth: string
+}
+
+export function IncomeCard({
+  income,
+  periods,
+}: {
+  income: Overview['income']
+  periods: PeriodLabels
+}) {
   const { t } = useTranslation('overview')
   return (
     <section aria-labelledby="overview-income-title" data-testid="overview-income">
@@ -179,8 +204,8 @@ export function IncomeCard({ income }: { income: Overview['income'] }) {
         <FigureTiles
           testIdPrefix="overview-income"
           figures={[
-            { key: 'month', label: t('income.month'), cents: income.monthCents },
-            { key: 'year', label: t('income.year'), cents: income.yearCents },
+            { key: 'month', label: periods.month, cents: income.monthCents },
+            { key: 'year', label: periods.year, cents: income.yearCents },
           ]}
         />
       </div>
@@ -188,8 +213,16 @@ export function IncomeCard({ income }: { income: Overview['income'] }) {
   )
 }
 
-export function ExpensesCard({ expenses }: { expenses: Overview['expenses'] }) {
-  const { t } = useTranslation('overview')
+export function ExpensesCard({
+  expenses,
+  periods,
+  anchor,
+}: {
+  expenses: Overview['expenses']
+  periods: PeriodLabels
+  anchor: string
+}) {
+  const { t } = useTranslation(['overview', 'expenses'])
   return (
     <section aria-labelledby="overview-expenses-title" data-testid="overview-expenses">
       <SectionTitle
@@ -201,10 +234,21 @@ export function ExpensesCard({ expenses }: { expenses: Overview['expenses'] }) {
       <div className={cn(CARD, 'p-3')}>
         <FigureTiles
           testIdPrefix="overview-expenses"
-          figures={[
-            { key: 'month', label: t('expenses.month'), cents: expenses.monthCents },
-            { key: 'year', label: t('expenses.year'), cents: expenses.yearCents },
-          ]}
+          figures={(['month', 'year'] as const).map((period) => {
+            const label = period === 'month' ? periods.month : periods.yearToMonth
+            return {
+              key: period,
+              label,
+              cents: expenses[`${period}Cents`],
+              link: {
+                to: expenseDetailsUrl(anchor, period, 'business'),
+                label: t('expenses:list.view', {
+                  category: t('expenses:totals.business'),
+                  period: label,
+                }),
+              },
+            }
+          })}
         />
       </div>
     </section>
@@ -219,16 +263,34 @@ export function ExpensesCard({ expenses }: { expenses: Overview['expenses'] }) {
 export function PersonalCard({
   personal,
   expenses,
+  periods,
+  anchor,
 }: {
   personal: Overview['personal']
   expenses: Overview['expenses']
+  periods: PeriodLabels
+  anchor: string
 }) {
-  const { t } = useTranslation('overview')
+  const { t } = useTranslation(['overview', 'expenses'])
   const hidden = useAmountsHidden()
-  const periods = [
-    { key: 'month', label: t('personal.month'), data: personal.month },
-    { key: 'year', label: t('personal.year'), data: personal.year },
+  const rows = [
+    { key: 'month', label: periods.month, data: personal.month },
+    { key: 'year', label: periods.yearToMonth, data: personal.year },
   ] as const
+  const expenseAmount = (cents: number, period: ExpensePeriod, category: keyof ExpenseSummary) => (
+    <Link
+      to={expenseDetailsUrl(anchor, period, category)}
+      className="text-link underline underline-offset-4"
+    >
+      <span className="sr-only">
+        {t('expenses:list.view', {
+          category: t(`expenses:totals.${category}`),
+          period: period === 'month' ? periods.month : periods.yearToMonth,
+        })}{' '}
+      </span>
+      {calculationAmount(cents)}
+    </Link>
+  )
   return (
     <section aria-labelledby="overview-personal-title" data-testid="overview-personal">
       <SectionTitle
@@ -238,7 +300,7 @@ export function PersonalCard({
         {t('personal.title')}
       </SectionTitle>
       <div className={cn(CARD, 'grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0')}>
-        {periods.map(({ key, label, data }) => {
+        {rows.map(({ key, label, data }) => {
           const positive = data.balanceCents >= 0
           const Icon = positive ? TrendingUp : TrendingDown
           const balanceTitle = t(`personal.calculation.${key}`)
@@ -277,17 +339,17 @@ export function PersonalCard({
                         {
                           op: '−',
                           label: t('personal.operatingExpenses'),
-                          value: calculationAmount(expenses[`${key}Cents`]),
+                          value: expenseAmount(expenses[`${key}Cents`], key, 'business'),
                         },
                         {
                           op: '−',
                           label: t('personal.expenses'),
-                          value: calculationAmount(data.personalExpensesCents),
+                          value: expenseAmount(data.personalExpensesCents, key, 'personal'),
                         },
                         {
                           op: '−',
                           label: t('personal.taxPayments'),
-                          value: calculationAmount(data.taxPaymentsCents),
+                          value: expenseAmount(data.taxPaymentsCents, key, 'taxPayments'),
                         },
                         {
                           op: '=',

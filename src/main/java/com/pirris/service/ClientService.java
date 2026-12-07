@@ -47,6 +47,9 @@ public class ClientService {
     AccountService account;
 
     @Inject
+    StudioTime studioTime;
+
+    @Inject
     AnamnesisAttachments attachments;
 
     @Inject
@@ -58,6 +61,10 @@ public class ClientService {
     /** Active (non-archived) clients of the current studio, ordered by name. */
     public List<ClientSummaryDto> listActive() {
         return toSummaries(clients.listActive());
+    }
+
+    public Map<UUID, LocalDateTime> latestLessonEnds() {
+        return clients.latestLessonEnds(LocalDateTime.now(studioTime.currentZone()));
     }
 
     /** Case-insensitive search over name, phone and email within the studio (active clients). */

@@ -358,11 +358,20 @@ export const agendaHandlers = [
     const unauthorized = requireAuth(request)
     if (unauthorized) return unauthorized
     const result = transact((db) => {
+      const paid = new URL(request.url).searchParams.get('paid')
+      if (paid !== null && paid !== 'true' && paid !== 'false') {
+        throw badRequest('Parametri non validi.')
+      }
       const session = requireSession(db, params.id)
       if (session.status !== 'COMPLETED') {
         checkTransition(session.status, 'COMPLETED')
         session.status = 'COMPLETED'
         enforceCompletion(db, session)
+      }
+      if (paid !== null) {
+        for (const p of db.participants) {
+          if (p.sessionId === session.id && p.packageId == null) p.paid = paid === 'true'
+        }
       }
       return sessionDetail(db, session)
     })

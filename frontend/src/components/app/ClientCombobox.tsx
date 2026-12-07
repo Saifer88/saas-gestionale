@@ -1,6 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { clientKeys, latestLessonEnds } from '@/api/clients'
 import type { ClientSummary, Uuid } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -61,6 +63,14 @@ export function ClientCombobox({
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const [editing, setEditing] = useState(false)
+  const recent = useQuery({
+    queryKey: clientKeys.latestLessonEnds,
+    queryFn: ({ signal }) => latestLessonEnds(signal),
+    enabled: open && !disabled,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  })
+  const loading = clients.isPending || recent.isFetching
 
   const selected = useMemo(
     () => (value ? (clients.data ?? []).find((client) => client.id === value) : undefined),
@@ -74,12 +84,17 @@ export function ClientCombobox({
       .filter((client) => !excluded.has(client.id))
       .filter((client) => !client.archived || archivedAllowed.has(client.id))
       .filter((client) => matchesClient(client, query, 'all'))
-      .sort(byName)
-  }, [clients.data, exclude, includeArchived, query])
+      .sort((a, b) => {
+        const first = recent.data?.[a.id] ?? ''
+        const second = recent.data?.[b.id] ?? ''
+        return first === second ? byName(a, b) : first > second ? -1 : 1
+      })
+  }, [clients.data, recent.data, exclude, includeArchived, query])
 
   const showChip = !!selected && !editing
   const expanded = open && !disabled
-  const active = expanded ? options[Math.min(activeIndex, options.length - 1)] : undefined
+  const active =
+    expanded && !loading ? options[Math.min(activeIndex, options.length - 1)] : undefined
   const optionId = (clientId: Uuid) => `${generatedId}-option-${clientId}`
 
   const pick = (client: ClientSummary) => {
@@ -233,7 +248,7 @@ export function ClientCombobox({
         hidden={!expanded}
         className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-72 overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg"
       >
-        {clients.isPending ? (
+        {loading ? (
           <li role="presentation" className="px-3 py-3 text-sm text-muted-foreground">
             {t('clientPicker.loading')}
           </li>
@@ -282,14 +297,16 @@ export function ClientCombobox({
                   )}
                 </span>
                 {client.archived && (
-                  <span className="text-xs text-muted-foreground">{t('clientPicker.archived')}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t('clientPicker.archived')}
+                  </span>
                 )}
               </li>
             )
           })
         )}
       </ul>
-      {expanded && !clients.isPending && (
+      {expanded && !loading && (
         <span className="sr-only" aria-live="polite">
           {t('clientPicker.results', { count: options.length })}
         </span>

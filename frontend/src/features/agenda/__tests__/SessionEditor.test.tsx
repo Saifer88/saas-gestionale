@@ -65,7 +65,7 @@ describe('SessionEditor', () => {
     await waitFor(() => {
       expect(selectValue(pkg)).toBe(packages.martina)
     })
-    expect(await optionTexts(user, pkg)).toEqual(['No', 'Pacchetto da 10 · 400,00 € · 6 residui'])
+    expect(await optionTexts(user, pkg)).toEqual(['No', '6 lezioni rimaste su 10 · 400,00 € · Pacchetto pagato'])
     expect(within(dialog).queryByLabelText('Prezzo concordato (€)')).not.toBeInTheDocument()
     expect(within(dialog).queryByTestId('participant-accounting')).not.toBeInTheDocument()
 

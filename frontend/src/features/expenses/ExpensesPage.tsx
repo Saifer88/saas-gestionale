@@ -1,6 +1,7 @@
 import { AlertTriangle, Banknote, Plus } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import type { Expense } from '@/api/types'
 import { EmptyState } from '@/components/app/EmptyState'
@@ -8,8 +9,17 @@ import { ListSkeleton } from '@/components/app/ListSkeleton'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
+import { useLocale } from '@/i18n'
+import { formatMonth } from '@/lib/dates'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
-import { summarize } from './domain/totals'
+import { readExpenseFilter } from './domain/filter'
+import {
+  currentMonthWindow,
+  expenseCategory,
+  occurrences,
+  summarize,
+  yearToDateWindow,
+} from './domain/totals'
 import { EXPENSE_PARAM, ExpenseEditor } from './ExpenseEditor'
 import { ExpenseRow, ROW_GRID } from './ExpenseRow'
 import { ExpenseTotals } from './ExpenseTotals'
@@ -30,15 +40,33 @@ export function ExpensesPage() {
   const remove = useDeleteExpense()
   const recreate = useSaveExpense()
   const [now] = useState(() => new Date())
+  const [params] = useSearchParams()
+  const locale = useLocale()
+  const filter = useMemo(() => readExpenseFilter(params), [params])
+  const anchor = filter?.anchor ?? now
+  const monthLabel = formatMonth(anchor, locale)
+  const periodLabel =
+    filter?.period === 'year' ? t('totals.year', { month: monthLabel }) : monthLabel
 
-  const { recurring, oneTime, summary } = useMemo(() => {
+  const { recurring, oneTime, summary, counts } = useMemo(() => {
     const list = expenses.data ?? []
+    const window = filter?.period === 'year' ? yearToDateWindow(anchor) : currentMonthWindow(anchor)
+    const counts = new Map<string, number>()
+    const visible = filter
+      ? list.filter((expense) => {
+          if (expenseCategory(expense) !== filter.category) return false
+          const count = occurrences(expense, window.from, window.to)
+          counts.set(expense.id, count)
+          return count > 0
+        })
+      : list
     return {
-      recurring: list.filter((e) => e.kind === 'RECURRING').sort(newestFirst),
-      oneTime: list.filter((e) => e.kind !== 'RECURRING').sort(newestFirst),
-      summary: expenses.data ? summarize(expenses.data, now) : undefined,
+      counts,
+      recurring: visible.filter((e) => e.kind === 'RECURRING').sort(newestFirst),
+      oneTime: visible.filter((e) => e.kind !== 'RECURRING').sort(newestFirst),
+      summary: expenses.data ? summarize(expenses.data, anchor) : undefined,
     }
-  }, [expenses.data, now])
+  }, [expenses.data, anchor, filter])
 
   const openEditor = (expense: Expense) => {
     editor.open(expense.id)
@@ -91,6 +119,8 @@ export function ExpensesPage() {
         }
       />
     )
+  } else if (filter && !recurring.length && !oneTime.length) {
+    body = <p className="rounded-2xl border bg-card p-4">{t('list.noMatches')}</p>
   } else if (expenses.data.length === 0) {
     body = (
       <EmptyState
@@ -117,6 +147,7 @@ export function ExpensesPage() {
             id="expenses-recurring"
             title={t('list.recurring')}
             expenses={recurring}
+            counts={counts}
             onEdit={openEditor}
             onDelete={deleteExpense}
           />
@@ -156,10 +187,27 @@ export function ExpensesPage() {
       <div className="mx-auto max-w-[1200px] px-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8 lg:px-8">
         <ExpenseTotals
           summary={summary}
-          now={now}
+          now={anchor}
           className="mb-7 lg:sticky lg:top-[calc(var(--app-banner-height,0px)+3.5rem+env(safe-area-inset-top)+1rem)] lg:col-start-2 lg:row-start-1 lg:mb-0"
         />
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">{body}</div>
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">
+              {filter
+                ? t('list.filtered', {
+                    category: t(`totals.${filter.category}`),
+                    period: periodLabel,
+                  })
+                : t('list.all')}
+            </h2>
+            {filter && (
+              <Link to="/spese" className="text-sm text-link underline">
+                {t('list.clear')}
+              </Link>
+            )}
+          </div>
+          {body}
+        </div>
       </div>
       <ExpenseEditor />
     </>
@@ -170,11 +218,12 @@ interface ExpenseSectionProps {
   id: string
   title: string
   expenses: Expense[]
+  counts?: ReadonlyMap<string, number>
   onEdit: (expense: Expense) => void
   onDelete: (expense: Expense) => void
 }
 
-function ExpenseSection({ id, title, expenses, onEdit, onDelete }: ExpenseSectionProps) {
+function ExpenseSection({ id, title, expenses, counts, onEdit, onDelete }: ExpenseSectionProps) {
   const { t } = useTranslation('expenses')
   return (
     <section aria-labelledby={id} className="space-y-2">
@@ -198,7 +247,13 @@ function ExpenseSection({ id, title, expenses, onEdit, onDelete }: ExpenseSectio
         </div>
         <ul aria-labelledby={id} className="divide-y">
           {expenses.map((expense) => (
-            <ExpenseRow key={expense.id} expense={expense} onEdit={onEdit} onDelete={onDelete} />
+            <ExpenseRow
+              key={expense.id}
+              expense={expense}
+              count={counts?.get(expense.id)}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
           ))}
         </ul>
       </div>

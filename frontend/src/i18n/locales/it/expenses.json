@@ -7,10 +7,17 @@
     "personal": "Spese personali",
     "taxPayments": "Tasse pagate",
     "month": "Mese",
-    "year": "Anno",
+    "year": "Da gennaio a fine {{month}}",
     "footer": "Le spese ricorrenti mensili sono considerate il primo giorno di ogni mese, fino alla data di fine se indicata. Le spese personali e le tasse pagate sono escluse dai costi dell’attività."
   },
   "list": {
+    "all": "Movimenti · tutto lo storico",
+    "filtered": "{{category}} · {{period}}",
+    "view": "Vedi movimenti: {{category}}, {{period}}",
+    "clear": "Mostra tutti i movimenti",
+    "noMatches": "Nessun movimento per questa categoria nel periodo.",
+    "occurrences_one": "{{count}} mensilità nel periodo",
+    "occurrences_other": "{{count}} mensilità nel periodo",
     "recurring": "Ricorrenti mensili",
     "oneTime": "Una tantum",
     "since": "Dal {{day}}",

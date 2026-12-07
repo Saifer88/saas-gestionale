@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { useContext } from 'react'
+import { AgendaFeedback } from './feedback'
 import type { CalendarSlot, Uuid } from '@/api/types'
 import { cn } from '@/lib/cn'
 import { formatLongDay, formatTime, toLocalDate } from '@/lib/dates'
@@ -33,6 +35,7 @@ export function MonthView({
 }: MonthViewProps) {
   const { t } = useTranslation(['agenda', 'common'])
   const blockLabel = useBlockLabel()
+  const moved = useContext(AgendaFeedback)?.moved
   const days = monthGridDays(date)
   const today = new Date()
   const weekdays = Array.from({ length: 7 }, (_, i) => String(i + 1) as '1')
@@ -80,6 +83,7 @@ export function MonthView({
                 index % 7 !== 0 && 'border-l',
                 index >= 7 && 'border-t',
                 !inMonth && 'bg-muted/60',
+                variant === 'compact' && moved && daySessions.some((s) => s.id === moved.id && s.start === moved.startDate) && 'agenda-moved',
               )}
             >
               {variant === 'compact' ? (
@@ -154,6 +158,7 @@ export function MonthView({
                         className={cn(
                           'flex min-w-0 items-baseline gap-1 rounded-md px-1.5 py-0.5 text-left text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
                           slot.status === 'NO_SHOW' && 'text-muted-foreground line-through',
+                          moved?.id === slot.id && moved.startDate === slot.start && 'agenda-moved',
                         )}
                       >
                         <span

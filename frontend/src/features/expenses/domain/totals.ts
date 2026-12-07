@@ -71,23 +71,24 @@ export function recurringOccurrences(
   return count
 }
 
+export function occurrences(expense: ExpenseLike, from: Date, to: Date): number {
+  if (expense.kind === 'RECURRING') return recurringOccurrences(expense, from, to)
+  const date = parseLocalDateTime(expense.date)
+  return date && date >= from && date < to ? 1 : 0
+}
+
+export function expenseCategory(expense: ExpenseLike): keyof ExpenseSummary {
+  return expense.taxPayment ? 'taxPayments' : expense.personal ? 'personal' : 'business'
+}
+
 function sum(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
-  let cents = 0
-  for (const expense of expenses) {
-    if (expense.kind === 'RECURRING') {
-      cents += expense.amountCents * recurringOccurrences(expense, from, to)
-    } else {
-      const date = parseLocalDateTime(expense.date)
-      if (date && date >= from && date < to) cents += expense.amountCents
-    }
-  }
-  return cents
+  return expenses.reduce((cents, e) => cents + e.amountCents * occurrences(e, from, to), 0)
 }
 
 /** Business expenses (personal excluded) in `[from, to)`, in cents. */
 export function total(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
   return sum(
-    expenses.filter((expense) => !expense.personal && !expense.taxPayment),
+    expenses.filter((expense) => expenseCategory(expense) === 'business'),
     from,
     to,
   )
@@ -96,7 +97,7 @@ export function total(expenses: readonly ExpenseLike[], from: Date, to: Date): n
 /** Personal expenses only in `[from, to)`, in cents. */
 export function totalPersonal(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
   return sum(
-    expenses.filter((expense) => expense.personal && !expense.taxPayment),
+    expenses.filter((expense) => expenseCategory(expense) === 'personal'),
     from,
     to,
   )
@@ -104,7 +105,11 @@ export function totalPersonal(expenses: readonly ExpenseLike[], from: Date, to: 
 
 /** Tax payments actually recorded in `[from, to)`, in cents. */
 export function totalTaxPayments(expenses: readonly ExpenseLike[], from: Date, to: Date): number {
-  return sum(expenses.filter((expense) => expense.taxPayment), from, to)
+  return sum(
+    expenses.filter((expense) => expenseCategory(expense) === 'taxPayments'),
+    from,
+    to,
+  )
 }
 
 export interface ExpenseSummary {

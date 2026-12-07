@@ -29,6 +29,7 @@ import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { AnamnesisEditor } from './AnamnesisEditor'
 import { ClientAvatar } from './ClientAvatar'
 import { AnamnesisSection, BalanceSection, InfoSection, PersonalSection } from './ClientSections'
+import { ClientSnapshot } from './ClientSnapshot'
 import { parseAnamnesis, removeVersion, type AnamnesisVersion } from './domain/anamnesis'
 import { fullName } from './domain/search'
 import {
@@ -85,7 +86,7 @@ function DetailSkeleton() {
   )
 }
 
-/** `/clienti/:clientId`: Swift `ClientDetailView` (header, four quadrants, archive). */
+/** `/clienti/:clientId`: operational summary, quick actions and client records. */
 export function ClientDetailPage() {
   const { t } = useTranslation(['clients', 'common'])
   const { clientId } = useParams()
@@ -253,13 +254,14 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
             {t('common:actions.edit')}
           </Button>
         }
-      >
-        {/* Swift `quickActions`: only for active clients. */}
+      />
+      <div className="@container mx-auto max-w-[1200px] px-4 lg:px-8">
+        <ClientSnapshot client={client} />
         {!client.archived && (
           <div
             role="group"
             aria-label={t('detail.quickActions.label')}
-            className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap"
+            className="mt-4 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap"
             data-testid="client-quick-actions"
           >
             <QuickAction
@@ -278,10 +280,7 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
             />
           </div>
         )}
-      </PageHeader>
-
-      <div className="@container mx-auto max-w-[1200px] px-4 lg:px-8">
-        <div className="grid gap-4 @min-[720px]:grid-cols-2">
+        <div className="mt-6 grid gap-4 @min-[720px]:grid-cols-2">
           <PersonalSection client={client} />
           <InfoSection client={client} services={services} />
           <AnamnesisSection

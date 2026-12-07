@@ -8,6 +8,19 @@ import i18n from 'i18next'
 import type { LessonPackage, LocalDateTime, SessionParticipant, Uuid } from '@/api/types'
 import { isExpiredAt } from '@/features/packages/domain/status'
 
+export function completionEffects(
+  participants: readonly Pick<SessionParticipant, 'packageId'>[],
+  packages: readonly LessonPackage[],
+): string {
+  const effects = participants.map(({ packageId }) => {
+    if (!packageId) return i18n.t('agenda:completion.directEffect')
+    const pkg = packages.find((p) => p.id === packageId)
+    if (!pkg) return i18n.t('agenda:completion.packageEffect')
+    return i18n.t(pkg.kind === 'TIME' ? 'agenda:completion.timeEffect' : 'agenda:completion.lessonEffect')
+  })
+  return [...new Set(effects)].join(' ')
+}
+
 /**
  * The friendly message of the first participant that cannot complete (`null` when every
  * package is fine or unknown: the server still decides).

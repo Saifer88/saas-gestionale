@@ -58,8 +58,10 @@ function Podium({
 export function BestClientsCard({
   best,
   clientName,
+  periods,
 }: {
   best: Overview['bestClients']
+  periods: { month: string; year: string }
   clientName: (id: Uuid) => string | undefined
 }) {
   const { t } = useTranslation('overview')
@@ -74,16 +76,11 @@ export function BestClientsCard({
       <div className={cn(CARD, 'grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0')}>
         <Podium
           periodKey="month"
-          label={t('best.month')}
+          label={periods.month}
           ranking={best.month}
           clientName={clientName}
         />
-        <Podium
-          periodKey="year"
-          label={t('best.year')}
-          ranking={best.year}
-          clientName={clientName}
-        />
+        <Podium periodKey="year" label={periods.year} ranking={best.year} clientName={clientName} />
       </div>
     </section>
   )

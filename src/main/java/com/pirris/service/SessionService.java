@@ -119,19 +119,27 @@ public class SessionService {
     }
 
     /**
-     * Marks a session COMPLETED after the completion check. Idempotent: an
-     * already completed session is returned unchanged. 404 when not in the
+     * Marks a session COMPLETED and optionally sets direct payments in the same
+     * transaction. Repeating the same request has no further effect. 404 when not in the
      * studio; 400 when the transition or the completion check fails.
      */
     @Transactional
-    public SessionDetailDto complete(UUID id) {
+    public SessionDetailDto complete(UUID id, Boolean paid) {
         TrainingSessionModel session = requireSession(id);
         if (session.status != SessionStatus.COMPLETED) {
             checkTransition(session.status, SessionStatus.COMPLETED);
             session.status = SessionStatus.COMPLETED;
             enforceCompletion(session);
         }
-        return detail(session);
+        var bookings = participants.listBySession(session.id);
+        if (paid != null) {
+            for (var booking : bookings) {
+                if (booking.packageId == null) {
+                    booking.paid = paid;
+                }
+            }
+        }
+        return mapper.toSessionDetail(session, mapper.toParticipantDtos(bookings));
     }
 
     /**

@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useRef, useState, type PointerEvent } from 'react'
+import { useRef, type CSSProperties, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
@@ -29,12 +29,7 @@ export function WeekStrip({ date, busyDays, showWeekends, onSelect, onShiftWeek 
   const today = new Date()
   const start = useRef<{ x: number; y: number } | null>(null)
   const swiped = useRef(false)
-  const [direction, setDirection] = useState<-1 | 1>(1)
-
-  const shift = (next: -1 | 1) => {
-    setDirection(next)
-    onShiftWeek(next)
-  }
+  const selectedIndex = days.findIndex((day) => sameDay(day, date))
   const onPointerDown = (event: PointerEvent) => {
     start.current = { x: event.clientX, y: event.clientY }
     swiped.current = false
@@ -47,7 +42,7 @@ export function WeekStrip({ date, busyDays, showWeekends, onSelect, onShiftWeek 
     const dy = event.clientY - origin.y
     if (Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5) {
       swiped.current = true
-      shift(dx < 0 ? 1 : -1)
+      onShiftWeek(dx < 0 ? 1 : -1)
     }
   }
 
@@ -59,7 +54,7 @@ export function WeekStrip({ date, busyDays, showWeekends, onSelect, onShiftWeek 
         className="-ml-2 shrink-0 text-link"
         aria-label={t('nav.previousWeek')}
         onClick={() => {
-          shift(-1)
+          onShiftWeek(-1)
         }}
       >
         <ChevronLeft className="size-5" aria-hidden="true" />
@@ -74,6 +69,13 @@ export function WeekStrip({ date, busyDays, showWeekends, onSelect, onShiftWeek 
           start.current = null
         }}
       >
+        {selectedIndex >= 0 && (
+          <span
+            aria-hidden="true"
+            className="agenda-day-indicator rounded-2xl bg-primary shadow-card"
+            style={{ '--agenda-day-index': selectedIndex } as CSSProperties}
+          />
+        )}
         {days.map((day, index) => {
           const key = toLocalDate(day)
           const selected = sameDay(day, date)
@@ -95,13 +97,11 @@ export function WeekStrip({ date, busyDays, showWeekends, onSelect, onShiftWeek 
                 }
                 onSelect(day)
               }}
-              style={{ animationDelay: `${String(index * 18)}ms` }}
+              style={{ gridRow: 1, gridColumn: index + 1 }}
               className={cn(
                 'pressable relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-2xl outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring',
-                'animate-in fade-in-0 duration-200',
-                direction > 0 ? 'slide-in-from-right-2' : 'slide-in-from-left-2',
                 selected
-                  ? 'bg-primary text-primary-foreground shadow-card'
+                  ? 'text-primary-foreground'
                   : 'text-foreground hover:bg-accent',
               )}
             >
@@ -147,7 +147,7 @@ export function WeekStrip({ date, busyDays, showWeekends, onSelect, onShiftWeek 
         className="-mr-2 shrink-0 text-link"
         aria-label={t('nav.nextWeek')}
         onClick={() => {
-          shift(1)
+          onShiftWeek(1)
         }}
       >
         <ChevronRight className="size-5" aria-hidden="true" />

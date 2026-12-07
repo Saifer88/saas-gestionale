@@ -83,6 +83,14 @@
     "invalidPreference": "Seleziona un servizio attivo e una sua tariffa valida, oppure rimuovi le preferenze."
   },
   "detail": {
+    "snapshot": {
+      "label": "Riepilogo cliente",
+      "next": "Prossimo appuntamento",
+      "noSession": "Nessun appuntamento in programma",
+      "package": "Pacchetto residuo",
+      "noPackage": "Nessun pacchetto acquistato",
+      "expired": "Scaduto"
+    },
     "statusActive": "Cliente attivo",
     "statusArchived": "Cliente archiviato",
     "loadError": "Impossibile caricare la scheda del cliente.",

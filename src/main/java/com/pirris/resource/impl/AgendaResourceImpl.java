@@ -104,8 +104,11 @@ public class AgendaResourceImpl implements AgendaResource {
     }
 
     @Override
-    public SessionDetailDto completeSession(UUID id) {
-        return sessionService.complete(id);
+    public SessionDetailDto completeSession(UUID id, String paid) {
+        if (paid != null && !paid.equals("true") && !paid.equals("false")) {
+            throw new BusinessRuleException("Parametri non validi.");
+        }
+        return sessionService.complete(id, paid == null ? null : Boolean.valueOf(paid));
     }
 
     @Override

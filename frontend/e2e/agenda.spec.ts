@@ -147,6 +147,17 @@ test.describe('agenda', () => {
     test.skip(!isMobile(testInfo), 'mobile navigation only')
     await login(page, '/agenda?vista=giorno')
     await expect(page.getByTestId('strip-day')).toHaveCount(5)
+    const strip = page.getByTestId('week-strip')
+    const indicator = strip.locator('.agenda-day-indicator')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await strip.getByTestId('strip-day').nth(1).click()
+    await expect(indicator).toHaveCSS('transition-property', 'transform')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const friday = strip.getByTestId('strip-day').nth(4)
+    await friday.click()
+    await expect(friday).toHaveAttribute('aria-pressed', 'true')
+    await expect(indicator).toHaveCSS('transition-duration', '0s')
+    await expect.poll(async () => Math.abs((await indicator.boundingBox())!.x - (await friday.boundingBox())!.x)).toBeLessThan(1)
     await page.getByRole('radio', { name: 'Settimana' }).click()
     await expect(page.getByTestId('week-strip')).toHaveCount(0)
     const title = await page.getByTestId('period-title').innerText()
@@ -167,11 +178,15 @@ test.describe('agenda', () => {
     page,
   }, testInfo) => {
     const mobile = isMobile(testInfo)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await login(page, `/clienti/${ids.martina}`)
     const before = await balanceText(page, ids.martina)
     await page.goto('/agenda')
     if (mobile) {
       await complete(page, mobile, ids.martinaToday)
+      const feedback = session(page, mobile, ids.martinaToday).getByText('Completata · da 6 a 5 lezioni rimaste')
+      await expect(feedback).toBeVisible()
+      await expect(feedback).toHaveCSS('animation-name', 'none')
     } else {
       // Desktop: through the detail sheet and the Swift confirmation.
       await session(page, mobile, ids.martinaToday).click()
@@ -189,7 +204,7 @@ test.describe('agenda', () => {
     await page.goto('/pacchetti')
     await expect(
       page.getByTestId('package-row').filter({ hasText: 'Martina Rossi' }),
-    ).toContainText('5/10 residue')
+    ).toContainText('5 lezioni rimaste su 10')
     expect(await balanceText(page, ids.martina)).toBe(before)
   })
 
@@ -250,8 +265,8 @@ test.describe('agenda', () => {
         martina.getByRole('button', { name: /09:00 – 10:00.*Personal training/ }),
       ).toBeVisible()
       await expect(
-        martina.getByRole('img', { name: 'Pacchetto: 6 lezioni residue su 10' }),
-      ).toHaveText('6/10')
+        martina.getByTestId('session-package'),
+      ).toContainText('6 lezioni rimaste su 10 · Pacchetto pagato')
       await page.setViewportSize({ width: 320, height: 812 })
       for (const [appointment, action] of [
         [martina, 'Segna come completata'],
@@ -419,7 +434,7 @@ test.describe('agenda', () => {
     const pkg = editor.getByLabel('Pacchetto in uso')
     await expectSelectValue(service, ids.personal)
     await expectSelectValue(pkg, ids.martinaPackage)
-    await expectOptions(pkg, ['No', /Pacchetto da 10 · 400,00\s€ · 6 residui/])
+    await expectOptions(pkg, ['No', /6 lezioni rimaste su 10 · 400,00\s€ · Pacchetto pagato/])
     await expect(editor.getByLabel('Data')).toHaveValue(monday)
     await expect(editor.getByLabel('Ora di inizio')).toHaveValue('15:00')
     await shot(page, testInfo, 'agenda-editor')
@@ -582,6 +597,17 @@ test.describe('agenda', () => {
     await expect(page.getByText('Appuntamento spostato')).toBeVisible()
     await expect(sheet).toBeHidden()
     await expect(detail).toContainText('20:00')
+    await detail.getByRole('button', { name: 'Sposta' }).click()
+    const tomorrow = await localDay(page, { days: 1 })
+    await sheet.getByLabel('Data').fill(tomorrow)
+    await sheet.getByRole('button', { name: 'Sposta', exact: true }).click()
+    await expect(sheet).toBeHidden()
+    await expect(page).toHaveURL(new RegExp(`data=${today}`))
+    await page.getByRole('dialog').getByRole('button', { name: 'Vai al giorno' }).click()
+    await expect(page).toHaveURL(new RegExp(`data=${tomorrow}`))
+    const moved = session(page, isMobile(testInfo), ids.lorenzoProvisional)
+    await expect(moved).toHaveClass(/agenda-moved/)
+    await expect(moved.getByRole('button', { name: /20:00/ }).first()).toBeFocused()
   })
 
   test('mobile: drag a session to a half-hour and tap the handle to move to another day', async ({ page, context }, testInfo) => {

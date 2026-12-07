@@ -4,6 +4,7 @@ import { parseAnamnesis } from '@/features/clients/domain/anamnesis'
 import { key, phone } from '@/lib/text'
 import { getDb, mutateDb, type MockClient } from '../db'
 import { clientDetail, clientSummary } from '../derive'
+import { MOCK_STUDIO_ID } from '../seed'
 import {
   API,
   apiError,
@@ -15,6 +16,7 @@ import {
   notFound,
   nowLocal,
   requireAuth,
+  tokenClaims,
   uuid,
   validationError,
 } from './utils'
@@ -116,6 +118,37 @@ export const clientHandlers = [
       .sort(byName)
       .map(toSummary)
     return HttpResponse.json(list)
+  }),
+
+  http.get(`${API}/clients/latest-lesson-ends`, async ({ request }) => {
+    await latency()
+    const unauthorized = requireAuth(request)
+    if (unauthorized) return unauthorized
+    if (tokenClaims(request)?.studio_id !== MOCK_STUDIO_ID) return HttpResponse.json({})
+    const { sessions, participants, studios } = getDb()
+    const zone = studios.find((studio) => studio.id === MOCK_STUDIO_ID)?.timeZone ?? 'Europe/Rome'
+    const asOf = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: zone,
+      dateStyle: 'short',
+      timeStyle: 'medium',
+    })
+      .format(new Date())
+      .replace(' ', 'T')
+    const ends = new Map(
+      sessions
+        .filter((s) => s.status !== 'CANCELLED' && s.status !== 'NO_SHOW' && s.startDate <= asOf)
+        .map((s) => {
+          // Use UTC arithmetic on wall-clock values, independently of the browser's zone.
+          const end = Date.parse(`${s.startDate}Z`) + s.durationMinutes * 60_000
+          return [s.id, new Date(end).toISOString().slice(0, -1)]
+        }),
+    )
+    const latest: Record<string, string> = {}
+    for (const { clientId, sessionId } of participants) {
+      const end = ends.get(sessionId)
+      if (end && end > (latest[clientId] ?? '')) latest[clientId] = end
+    }
+    return HttpResponse.json(latest)
   }),
 
   http.get(`${API}/clients/:id`, async ({ request, params }) => {

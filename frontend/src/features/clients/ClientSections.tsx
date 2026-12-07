@@ -21,7 +21,7 @@ import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDateTime, formatDay } from '@/lib/dates'
 import { useAmountFormatter } from '@/privacy/usePrivacy'
-import { BalanceSummary } from './BalanceSummary'
+import { BalanceHistory } from './BalanceSummary'
 import { swiftSecondsToDate, type AnamnesisVersion } from './domain/anamnesis'
 import { rateOptions } from './domain/preferences'
 
@@ -305,21 +305,17 @@ export function AnamnesisSection({
   )
 }
 
-/** Bottom-right: Saldo (derived balance + movements). */
+/** Account movements and links to the client's full histories. */
 export function BalanceSection({ client }: { client: ClientDetail }) {
   const { t } = useTranslation('clients')
   return (
     <SectionCard
-      title={t('detail.sections.balance')}
+      title={t('detail.balance.history')}
       icon={Euro}
       tone="text-warning"
       testId="client-section-balance"
     >
-      <BalanceSummary
-        balanceCents={client.balanceCents}
-        history={client.history}
-        unpaidLessonCount={client.unpaidLessonCount}
-      />
+      <BalanceHistory history={client.history} />
       <Divider />
       <nav aria-label={t('detail.accountLinks.label')} className="-mx-2">
         <ul>

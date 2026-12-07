@@ -222,7 +222,7 @@ test.describe('clienti', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Pacchetto da 10 lezioni' }),
     ).toBeVisible()
-    await expect(page.getByTestId('package-summary')).toContainText('10/10')
+    await expect(page.getByTestId('package-summary')).toContainText('10 lezioni rimaste su 10')
   })
 
   test('detail account links: Pacchetti e utilizzi and Storico appuntamenti', async ({

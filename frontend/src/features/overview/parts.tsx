@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { InfoTip } from '@/components/app/InfoTip'
 import { MoneyText } from '@/components/app/MoneyText'
 
@@ -49,6 +50,7 @@ interface Figure {
   key: string
   label: string
   cents: number
+  link?: { to: string; label: string }
 }
 
 /** A group of labelled amounts as a two-column description list. */
@@ -69,7 +71,17 @@ export function FigureTiles({
         >
           <dt className="text-sm text-muted-foreground">{figure.label}</dt>
           <dd className="mt-1 text-xl font-semibold">
-            <MoneyText cents={figure.cents} animate />
+            {figure.link ? (
+              <Link
+                to={figure.link.to}
+                className="inline-flex min-h-11 items-center underline underline-offset-4"
+              >
+                <span className="sr-only">{figure.link.label} </span>
+                <MoneyText cents={figure.cents} peek={false} animate />
+              </Link>
+            ) : (
+              <MoneyText cents={figure.cents} animate />
+            )}
           </dd>
         </div>
       ))}

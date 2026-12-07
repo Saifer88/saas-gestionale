@@ -86,9 +86,9 @@ export function deleteSession(id: Uuid): Promise<void> {
   return apiFetch<undefined>(sessionPath(id), { method: 'DELETE' })
 }
 
-/** `POST /api/agenda/sessions/{id}/complete` (idempotent; 400 on expired/exhausted package). */
-export function completeSession(id: Uuid): Promise<SessionDetail> {
-  return apiFetch<SessionDetail>(`${sessionPath(id)}/complete`, { method: 'POST' })
+/** Complete the session and optionally set the paid flag for direct participants only. */
+export function completeSession(id: Uuid, paid?: boolean): Promise<SessionDetail> {
+  return apiFetch<SessionDetail>(`${sessionPath(id)}/complete`, { method: 'POST', query: { paid } })
 }
 
 /** `POST /api/agenda/sessions/{id}/reschedule` (PLANNED/PROVISIONAL only). */

@@ -1,4 +1,3 @@
-import { addMinutes } from 'date-fns'
 import {
   AlertTriangle,
   CalendarCheck,
@@ -25,13 +24,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { FormSection } from '@/features/clients/form'
 import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatDay, formatDateTime, formatLocalDateTime, parseLocalDateTime } from '@/lib/dates'
+import { formatDay, formatDateTime, parseLocalDateTime } from '@/lib/dates'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
-import { completionProblem } from './domain/completion'
+import { completionEffects, completionProblem } from './domain/completion'
 import { overlapsOf } from './domain/conflicts'
 import { canReschedule, EDIT_LOCKED, sessionStatusLabel } from './domain/status'
-import { timeRange } from './format'
+import { sessionEnd, timeRange } from './format'
+import { useMovedMessage } from './feedback'
 import { AccountingLabel, PackageBadge, PaidToggle } from './SessionCard'
 import {
   APPOINTMENT_PARAM,
@@ -43,11 +43,6 @@ import {
   useSessionActions,
   useSessionDetail,
 } from './useAgenda'
-
-function endOf(session: SessionDetail): string {
-  const start = parseLocalDateTime(session.startDate)
-  return start ? formatLocalDateTime(addMinutes(start, session.durationMinutes)) : session.startDate
-}
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -112,7 +107,7 @@ type PendingStatus = Exclude<SessionStatus, 'PROVISIONAL'>
  * course, participants with links, notes, overlaps, status actions with the Swift confirmation
  * texts, Modifica / Sposta (FEAT-004 sheets) and delete.
  */
-export function SessionDetailSheet() {
+export function SessionDetailSheet({ notice }: { notice?: ReactNode }) {
   const { t } = useTranslation(['agenda', 'common'])
   const isDesktop = useIsDesktop()
   const sheet = useSearchParamSheet(SESSION_PARAM)
@@ -151,6 +146,7 @@ export function SessionDetailSheet() {
         ) : undefined
       }
     >
+      {notice}
       {detail.isPending ? (
         <div role="status" aria-live="polite" className="space-y-4">
           <span className="sr-only">{t('common:status.loading')}</span>
@@ -199,16 +195,18 @@ function SessionDetailBody({
   const lookups = useAgendaLookups()
   const [error, setError] = useState<string | null>(null)
   const actions = useSessionActions({ onError: setError })
+  const moved = useMovedMessage(session.id, session.startDate)
   const removal = useSessionActions()
   const [pendingStatus, setPendingStatus] = useState<PendingStatus | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const start = parseLocalDateTime(session.startDate) ?? new Date()
   const week = useCalendar('settimana', start)
-  const end = endOf(session)
+  const end = sessionEnd(session)
   const status = session.status
   const busy = actions.isPending
   const serviceName = lookups.serviceName(session.serviceId)
   const courseName = lookups.courseName(session.courseId)
+  const completionEffect = completionEffects(session.participants, lookups.packages)
 
   const slots = week.data ?? []
   const overlaps = overlapsOf(
@@ -292,6 +290,7 @@ function SessionDetailBody({
 
   return (
     <div className="space-y-3 lg:space-y-6" data-testid="session-detail" data-status={status}>
+      <div role="status" className="empty:hidden">{(actions.feedback || moved) && <p className="agenda-result text-sm">{actions.feedback || moved}</p>}</div>
       {error && (
         <div
           role="alert"
@@ -403,7 +402,7 @@ function SessionDetailBody({
       {canReschedule(status) && (
         <FormSection
           title={t('detail.sections.actions')}
-          footer={t(`detail.footers.${status === 'PROVISIONAL' ? 'provisional' : 'planned'}`)}
+          footer={`${t(`detail.footers.${status === 'PROVISIONAL' ? 'provisional' : 'planned'}`)} ${completionEffect}`}
         >
           {status === 'PROVISIONAL' && (
             <ActionRow
@@ -510,7 +509,7 @@ function SessionDetailBody({
         title={pendingStatus ? t(`detail.confirm.${pendingStatus}.title`) : ''}
         description={
           pendingStatus === 'COMPLETED'
-            ? t('detail.confirm.completedMessage')
+            ? `${t('detail.confirm.completedMessage')} ${completionEffect}`
             : t('detail.confirm.otherMessage')
         }
         confirmLabel={pendingStatus ? t(`detail.confirm.${pendingStatus}.action`) : undefined}

@@ -8,6 +8,9 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 import com.pirris.support.Api;
@@ -23,6 +26,36 @@ import org.junit.jupiter.api.Test;
  */
 @QuarkusTest
 class ClientWriteTest {
+
+    @Test
+    void latestLessonEndsCountsEveryParticipantButNotFutureOrMissedLessons() {
+        Api api = Api.newStudio();
+        String a = api.client("Prima", "Cliente");
+        String b = api.client("Seconda", "Cliente");
+        String absent = api.client("Senza", "Storico");
+        String partA = Api.participant(a, 0, null);
+        String partB = Api.participant(b, 0, null);
+        String partAbsent = Api.participant(absent, 0, null);
+        var now = LocalDateTime.now(ZoneId.of("Europe/Rome")).withNano(0);
+        String ongoing = now.minusMinutes(1).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        String older = now.minusDays(4).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        api.session(older, "COMPLETED", null, partA, partB);
+        api.session(ongoing, "PLANNED", null, partA);
+        api.session(now.plusDays(1).toString(), "PLANNED", null, partB, partAbsent);
+        api.session(now.minusDays(1).toString(), "NO_SHOW", null, partAbsent, partB);
+        api.session(now.minusDays(2).toString(), "CANCELLED", null, partAbsent, partB);
+        Api foreign = Api.newStudio();
+        foreign.session(ongoing, "PLANNED", null, Api.participant(foreign.client("Altro", "Studio"), 0, null));
+
+        // A shorter overlapping lesson starts later but ends earlier.
+        api.json("""
+                {"startDate":"%s","durationMinutes":10,"status":"PROVISIONAL","participants":[%s]}
+                """.formatted(now.minusDays(4).plusMinutes(15), partB))
+                .post("/api/agenda/sessions").then().statusCode(201);
+        api.req().get("/api/clients/latest-lesson-ends").then().statusCode(200)
+                .body("$", is(Map.of(a, now.plusMinutes(44).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                        b, now.minusDays(4).plusMinutes(45).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME))));
+    }
 
     @Test
     void statusFilterAndRestoreWithoutBody() {

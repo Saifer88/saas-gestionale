@@ -66,7 +66,7 @@ export function ParticipantBilling({
       <Field
         label={t('editor.fields.package')}
         htmlFor={`${id}-package`}
-        hint={packageHint ? <span id={`${id}-package-hint`}>{packageHint}</span> : undefined}
+        hint={packageHint && <span id={`${id}-package-hint`}>{packageHint}</span>}
       >
         <FormSelect
           id={`${id}-package`}

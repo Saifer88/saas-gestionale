@@ -9,7 +9,7 @@ import { pickOption, selectValue } from '@/test/select'
 const { clients } = seedIds
 
 describe('ClientDetailPage', () => {
-  it('renders header and the four sections', async () => {
+  it('puts the operational snapshot and quick actions before personal details', async () => {
     renderClients(`/clienti/${clients.martina}`, { desktop: true })
     expect(await screen.findByRole('heading', { level: 1, name: 'Martina Rossi' })).toBeVisible()
     expect(screen.getByTestId('client-status')).toHaveTextContent('Cliente attivo')
@@ -41,9 +41,19 @@ describe('ClientDetailPage', () => {
     ])
     expect(anamnesis).toHaveTextContent('Buona mobilità generale')
 
+    const snapshot = screen.getByLabelText('Riepilogo cliente')
+    const quickActions = screen.getByTestId('client-quick-actions')
+    expect(snapshot).toAppearBefore(quickActions)
+    expect(quickActions).toAppearBefore(personal)
+    expect(quickActions).toAppearBefore(anamnesis)
+    expect(
+      await within(snapshot).findByRole('link', { name: '6 lezioni rimaste su 10' }),
+    ).toHaveAttribute('href', `/pacchetti/${seedIds.packages.martina}`)
+    expect(within(snapshot).getByTestId('client-balance')).toHaveTextContent(
+      /Da saldare.*100,00\s€/,
+    )
+    expect(within(snapshot).getByText('2 lezioni non pagate')).toBeVisible()
     const balance = screen.getByTestId('client-section-balance')
-    expect(within(balance).getByTestId('client-balance')).toHaveTextContent(/Da saldare.*100,00\s€/)
-    expect(within(balance).getByText('2 lezioni non pagate')).toBeVisible()
     expect(balance).toHaveTextContent('Pacchetto 10 lezioni')
     expect(balance).toHaveTextContent(/-400,00\s€/)
     expect(balance).toHaveTextContent(/\+50,00\s€/)
@@ -66,6 +76,18 @@ describe('ClientDetailPage', () => {
     )
     expect(screen.getByText('Nessuna anamnesi inserita.')).toBeInTheDocument()
     expect(screen.getByText('Nessun movimento registrato.')).toBeInTheDocument()
+    const snapshot = within(screen.getByLabelText('Riepilogo cliente'))
+    expect(await snapshot.findByText('Nessun pacchetto acquistato')).toBeVisible()
+    const appointment = await snapshot.findByRole('link', { name: /Programmata/ })
+    expect(appointment.getAttribute('href')).toContain(`sessione=${seedIds.sessions.chiaraPlanned}`)
+  })
+
+  it('does not present a cancelled appointment as upcoming', async () => {
+    const session = getDb().sessions.find((item) => item.id === seedIds.sessions.chiaraPlanned)
+    if (!session) throw new Error('Missing fixture')
+    session.status = 'CANCELLED'
+    renderClients(`/clienti/${clients.chiara}`)
+    expect(await screen.findByText('Nessun appuntamento in programma')).toBeVisible()
   })
 
   it('archives and restores the client, keeping the data', async () => {

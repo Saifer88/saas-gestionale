@@ -83,6 +83,7 @@ export function nowLocal(): string {
 }
 
 export interface TokenClaims {
+  studio_id?: string
   sub?: string
   sid?: string
   groups?: string[]

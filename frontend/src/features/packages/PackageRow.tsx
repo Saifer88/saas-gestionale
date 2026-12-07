@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Euro } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { LessonPackage } from '@/api/types'
@@ -6,7 +6,7 @@ import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDay } from '@/lib/dates'
 import { useAmountFormatter } from '@/privacy/usePrivacy'
-import { isExhausted, isExpiredAt, remaining } from './domain/status'
+import { availableLessons, isExhausted, isExpiredAt, packagePayment, remaining } from './domain/status'
 
 /** Marks detail entries opened from the list, so "back" can pop instead of pushing. */
 const LIST_STATE = { fromList: true }
@@ -43,7 +43,7 @@ export function PackageBadges({ pkg, now }: { pkg: LessonPackage; now: Date }) {
   )
 }
 
-/** Residual lessons ("6/10 residue", success tone) or "A tempo". */
+/** Remaining lessons (independent of payment) or a time pass. */
 export function PackageResidue({
   pkg,
   onAccent = false,
@@ -71,12 +71,7 @@ export function PackageResidue({
         className,
       )}
     >
-      <span aria-hidden="true">
-        {t('row.residue', { remaining: left, capacity: pkg.capacity })}
-      </span>
-      <span className="sr-only">
-        {t('row.residueLabel', { remaining: left, capacity: pkg.capacity })}
-      </span>
+      {availableLessons(pkg)}
     </span>
   )
 }
@@ -111,13 +106,14 @@ export function PackageRow({
       >
         <div className="flex min-w-0 flex-1 items-center gap-3 border-b py-3 pr-4 group-last:border-b-0 lg:border-b-0 lg:pr-3">
           <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="truncate text-[1.0625rem] leading-snug font-medium lg:text-[0.9375rem]">
-                {clientName}
-              </p>
-              <PackageResidue pkg={pkg} onAccent={selected} className="shrink-0" />
-            </div>
+            <p className="truncate text-[1.0625rem] leading-snug font-medium lg:text-[0.9375rem]">
+              {clientName}
+            </p>
             <p className="truncate text-sm text-muted-foreground">{serviceName}</p>
+            <PackageResidue pkg={pkg} onAccent={selected} />
+            <p className={cn('text-sm font-medium', pkg.paid ? 'text-muted-foreground' : 'text-warning')}>
+              {packagePayment(pkg)}
+            </p>
             <p className="tabular truncate text-[0.8125rem] text-muted-foreground">
               {t('row.purchase', {
                 date: formatDay(pkg.purchasedOn, locale),
@@ -136,22 +132,6 @@ export function PackageRow({
             </p>
             <PackageBadges pkg={pkg} now={now} />
           </div>
-          <span
-            role="img"
-            aria-label={pkg.paid ? t('payment.paid') : t('payment.unpaid')}
-            className={cn(
-              'grid size-7 shrink-0 place-items-center rounded-full',
-              pkg.paid
-                ? 'bg-success text-success-foreground'
-                : 'border-2 border-warning bg-card text-warning',
-            )}
-          >
-            {pkg.paid ? (
-              <Check className="size-4" strokeWidth={3} aria-hidden="true" />
-            ) : (
-              <Euro className="size-4" strokeWidth={2.25} aria-hidden="true" />
-            )}
-          </span>
           <ChevronRight
             className="size-4 shrink-0 text-muted-foreground/70 lg:hidden"
             aria-hidden="true"

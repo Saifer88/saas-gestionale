@@ -121,7 +121,7 @@ describe('PackageEditor', () => {
       black: false,
     })
     expect(getDb().packages).toHaveLength(before + 1)
-    expect(await screen.findByText('10/10 residue')).toBeInTheDocument()
+    expect(await screen.findByText('10 lezioni rimaste su 10')).toBeInTheDocument()
   })
 
   it('TIME purchase: client prefilled from ?cliente=, computed expiry, no capacity', async () => {

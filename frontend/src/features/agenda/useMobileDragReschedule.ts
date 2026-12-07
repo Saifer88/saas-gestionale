@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { CalendarSlot } from '@/api/types'
 import { clockLabel } from './domain/layout'
@@ -25,7 +24,6 @@ interface LiveDrag {
 }
 
 export function useMobileDragReschedule(busy: readonly CalendarSlot[], layout: 'day' | 'week') {
-  const { t } = useTranslation('agenda')
   const reschedule = useRescheduleSession()
   const errorMessage = useAgendaErrorMessage()
   const [active, setActive] = useState(false)
@@ -33,9 +31,9 @@ export function useMobileDragReschedule(busy: readonly CalendarSlot[], layout: '
   const [target, setTarget] = useState<Target | null>(null)
   const live = useRef<LiveDrag | null>(null)
   const suppressed = useRef(false)
-  const latest = useRef({ busy, reschedule, errorMessage, t })
+  const latest = useRef({ busy, reschedule, errorMessage })
   useEffect(() => {
-    latest.current = { busy, reschedule, errorMessage, t }
+    latest.current = { busy, reschedule, errorMessage }
   })
 
   useEffect(() => {
@@ -121,9 +119,8 @@ export function useMobileDragReschedule(busy: readonly CalendarSlot[], layout: '
       const startDate = `${selected.day}T${clockLabel(selected.minutes)}:00`
       if (startDate === state.slot.start.slice(0, 19)) return
       current.reschedule.mutate(
-        { id: state.slot.id, draft: { startDate } },
+        { id: state.slot.id, draft: { startDate }, previousStart: state.slot.start },
         {
-          onSuccess: () => toast.success(current.t('reschedule.done')),
           onError: (error) => toast.error(current.errorMessage(error)),
         },
       )

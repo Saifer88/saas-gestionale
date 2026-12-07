@@ -1,6 +1,8 @@
 package com.pirris.resource;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.jboss.resteasy.reactive.RestPath;
@@ -42,6 +44,11 @@ public interface ClientResource {
      */
     @GET
     List<ClientSummaryDto> list(@RestQuery("q") String q, @RestQuery("status") String status);
+
+    /** Latest end of an already started lesson per client, excluding cancellations and no-shows. */
+    @GET
+    @Path("/latest-lesson-ends")
+    Map<UUID, LocalDateTime> latestLessonEnds();
 
     /** Full profile of one client. */
     @GET

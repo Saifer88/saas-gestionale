@@ -86,6 +86,8 @@ export interface ProposalInput {
   now: Date
   /** The "+" of an hour: kept as the start. */
   presetStart?: LocalDateTime | null
+  /** Service of the attended session when no previous service has been recorded. */
+  fallbackServiceId?: Uuid | null
 }
 
 export interface Proposal {
@@ -137,6 +139,7 @@ export function proposeAppointment({
   busy,
   now,
   presetStart = null,
+  fallbackServiceId = null,
 }: ProposalInput): Proposal {
   const previous = snapshotOf(client, packages)
   const previousImportedService = previous?.packageId
@@ -169,7 +172,8 @@ export function proposeAppointment({
     }).some((pkg) => pkg.id === previous?.packageId)
   const service = reuseImported
     ? previousImportedService
-    : (configured ?? active.find((item) => item.id === previous?.serviceId) ?? active[0] ?? null)
+    : (configured ?? active.find((item) => item.id === previous?.serviceId) ??
+        active.find((item) => item.id === fallbackServiceId) ?? active[0] ?? null)
   const sameService =
     previous !== null && previous.serviceId !== null && previous.serviceId === service?.id
   const options: ServiceRate[] = service ? activeRates(service) : []

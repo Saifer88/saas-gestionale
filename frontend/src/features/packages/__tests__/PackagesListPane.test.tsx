@@ -27,14 +27,15 @@ describe('PackagesListPane', () => {
       'Niccolò Zanardelli',
     ])
     const martina = rowOf('Martina Rossi')
-    expect(martina).toHaveTextContent('6/10 residue')
+    expect(martina).toHaveTextContent('6 lezioni rimaste su 10')
+    expect(martina).toHaveTextContent('Pacchetto pagato')
     expect(martina).toHaveTextContent('Personal training')
     expect(martina).toHaveTextContent(/Acquisto .+ · 400,00\s€/)
     expect(martina).toHaveTextContent('Senza scadenza')
     expect(within(martina).queryByText('Esaurito')).not.toBeInTheDocument()
 
     const andrea = rowOf('Andrea Bruno')
-    expect(andrea).toHaveTextContent('0/5 residue')
+    expect(andrea).toHaveTextContent('0 lezioni rimaste su 5')
     expect(within(andrea).getByText('Esaurito')).toBeInTheDocument()
 
     const niccolo = rowOf('Niccolò Zanardelli')
@@ -43,7 +44,7 @@ describe('PackagesListPane', () => {
     expect(niccolo).toHaveTextContent('Posturale · archiviato')
 
     expect(rowOf('Giulia Esposito')).toHaveTextContent('A tempo')
-    expect(rowOf('Federica Mancini')).toHaveTextContent('9/10 residue')
+    expect(rowOf('Federica Mancini')).toHaveTextContent('9 lezioni rimaste su 10')
     expect(screen.getByText('7 pacchetti')).toBeInTheDocument()
   })
 

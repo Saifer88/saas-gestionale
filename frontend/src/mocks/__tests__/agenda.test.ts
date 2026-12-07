@@ -299,6 +299,23 @@ describe('sessions', () => {
     expect((await getSession(sessions.andreaExhausted)).status).toBe('PLANNED')
   })
 
+  it('sets only direct payments and preserves them when paid is omitted', async () => {
+    const session = await createSession(
+      draft({
+        participants: [
+          participant(),
+          participant({ clientId: clients.martina, packageId: packages.martina, priceCents: 0 }),
+        ],
+      }),
+    )
+    const paid = await completeSession(session.id, true)
+    expect(paid.participants).toEqual(
+      session.participants.map((p) => (p.packageId === null ? { ...p, paid: true } : p)),
+    )
+    expect(await completeSession(session.id)).toEqual(paid)
+    expect((await completeSession(session.id, false)).participants).toEqual(session.participants)
+  })
+
   it('completing a single lesson adds a "lesson" entry and raises the balance', async () => {
     const before = await getClient(clients.lorenzo)
     expect(before.balanceCents).toBe(-2000)

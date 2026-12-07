@@ -40,6 +40,12 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        path: 'panoramica/oggi',
+        lazy: async () => ({
+          Component: (await import('@/features/overview/TodayPage')).TodayPage,
+        }),
+      },
+      {
         path: 'agenda',
         lazy: async () => ({
           Component: (await import('@/features/agenda/AgendaPage')).AgendaPage,

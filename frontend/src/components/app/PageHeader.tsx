@@ -7,6 +7,7 @@ interface PageHeaderProps {
   title: string
   /** Under the large title. */
   subtitle?: ReactNode
+  titleAside?: ReactNode
   /** Leading slot of the compact bar (back button on mobile detail pages). */
   leading?: ReactNode
   /** Trailing actions (icon buttons). */
@@ -29,6 +30,7 @@ interface PageHeaderProps {
 export function PageHeader({
   title,
   subtitle,
+  titleAside,
   leading,
   actions,
   children,
@@ -92,13 +94,16 @@ export function PageHeader({
         <div className={cn(media && 'flex items-center gap-4')}>
           {media}
           <div className="min-w-0">
-            <h1
-              ref={titleRef}
-              id={titleId}
-              className="font-display text-[2.125rem] leading-[1.1] font-semibold tracking-tight text-balance text-foreground lg:text-[2.5rem]"
-            >
-              {title}
-            </h1>
+            <div className={cn(titleAside && 'flex items-center justify-between gap-3')}>
+              <h1
+                ref={titleRef}
+                id={titleId}
+                className="font-display text-[2.125rem] leading-[1.1] font-semibold tracking-tight text-balance text-foreground lg:text-[2.5rem]"
+              >
+                {title}
+              </h1>
+              {titleAside}
+            </div>
             {subtitle && (
               <div className="mt-1.5 text-[0.9375rem] text-muted-foreground">{subtitle}</div>
             )}

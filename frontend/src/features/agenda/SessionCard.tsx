@@ -17,7 +17,9 @@ import { MoneyText } from '@/components/app/MoneyText'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { cn } from '@/lib/cn'
 import { canReschedule, sessionStatusLabel } from './domain/status'
+import { completionEffects } from './domain/completion'
 import { timeRange } from './format'
+import { useMovedMessage } from './feedback'
 import { slotTitle, statusTone } from './slot'
 import { slotPeople, useSessionActions, type AgendaLookups } from './useAgenda'
 
@@ -44,12 +46,14 @@ export function SessionCard({
 }: SessionCardProps) {
   const { t } = useTranslation('agenda')
   const actions = useSessionActions()
+  const moved = useMovedMessage(slot.id, slot.start)
   const people = slotPeople(slot, lookups)
   const title = slotTitle(slot, lookups)
   const time = timeRange(slot.start, slot.end)
   const status = slot.status ?? 'PLANNED'
   const busy = actions.isPending
   const completing = actions.pending?.type === 'complete'
+  const effect = completionEffects(slot.participants ?? [], lookups.packages)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const openDetails = [people.map((p) => p.name).join(', '), sessionStatusLabel(status)]
     .filter(Boolean)
@@ -64,6 +68,7 @@ export function SessionCard({
       className={cn(
         'relative min-w-0 rounded-2xl border px-3 py-1.5 shadow-card transition-colors duration-150',
         statusTone(slot),
+        moved && 'agenda-moved',
         slot.courseId && 'border-l-4 border-l-info-soft',
       )}
     >
@@ -101,7 +106,8 @@ export function SessionCard({
               <button
                 type="button"
                 disabled={busy}
-                title={t('card.complete')}
+                title={[t('card.complete'), effect].filter(Boolean).join(' · ')}
+                aria-describedby={slot.participants?.some((p) => p.packageId) ? `effect-${slot.id}` : undefined}
                 aria-label={t('card.complete')}
                 onClick={() => {
                   void actions.run({
@@ -207,6 +213,9 @@ export function SessionCard({
             )
           })}
         </ul>
+        {status === 'PLANNED' && slot.participants?.some((p) => p.packageId) && (
+          <p id={`effect-${slot.id}`} className="mt-1 text-xs text-muted-foreground">{effect}</p>
+        )}
         {people.length === 0 && (
           <p className="mt-1 flex items-center gap-1 text-sm font-medium text-warning">
             <AlertTriangle className="size-3.5" aria-hidden="true" />
@@ -228,7 +237,7 @@ export function SessionCard({
           </p>
         )}
       </div>
-
+      <div role="status">{(actions.feedback || moved) && <p className="agenda-result text-xs">{actions.feedback || moved}</p>}</div>
       {confirmCancel && (
         <ConfirmDialog
           open
@@ -313,17 +322,31 @@ export function PackageBadge({ label }: { label: string }) {
     </span>
   )
 }
-export function CompactPackageBadge({ text, label }: { text: string; label: string }) {
+export function CompactPackageBadge({
+  text, payment, compact, dense = false,
+}: { text: string; payment: string; compact: string; dense?: boolean }) {
+  const label = [text, payment].filter(Boolean).join(' · ')
   return (
     <span
-      role="img"
-      aria-label={label}
       title={label}
       data-testid="session-package"
-      className="tabular inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium"
+      className={cn(
+        'tabular inline-flex min-w-0 max-w-full items-baseline gap-x-1 text-xs font-medium',
+        dense ? 'whitespace-nowrap' : 'flex-wrap',
+      )}
     >
       <Layers className="size-3.5" aria-hidden="true" />
-      {text}
+      {dense ? (
+        <>
+          <span aria-hidden="true" className="truncate @min-[28rem]:hidden">{compact}</span>
+          <span className="sr-only @min-[28rem]:not-sr-only">{label}</span>
+        </>
+      ) : (
+        <>
+          <span>{text}</span>
+          {payment && <span className="text-muted-foreground"> · {payment}</span>}
+        </>
+      )}
     </span>
   )
 }

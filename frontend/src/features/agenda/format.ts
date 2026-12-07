@@ -1,12 +1,24 @@
-import { format } from 'date-fns'
+import { addMinutes, format } from 'date-fns'
 import { it } from 'date-fns/locale'
 import i18n from 'i18next'
-import { addDays, formatLongDay, formatTime } from '@/lib/dates'
+import type { SessionDetail } from '@/api/types'
+import {
+  addDays,
+  formatLocalDateTime,
+  formatLongDay,
+  formatTime,
+  parseLocalDateTime,
+} from '@/lib/dates'
 import { periodRange, type AgendaPeriod } from './domain/period'
 
 /** `"09:00 – 10:00"` (Swift `hourLabel(start) – hourLabel(end)`). */
 export function timeRange(start: string, end: string): string {
   return `${formatTime(start)} – ${formatTime(end)}`
+}
+
+export function sessionEnd(session: Pick<SessionDetail, 'startDate' | 'durationMinutes'>): string {
+  const start = parseLocalDateTime(session.startDate)
+  return start ? formatLocalDateTime(addMinutes(start, session.durationMinutes)) : session.startDate
 }
 
 const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase('it-IT') + text.slice(1)

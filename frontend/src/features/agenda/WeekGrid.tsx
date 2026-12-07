@@ -34,6 +34,7 @@ import {
 import { cn } from '@/lib/cn'
 import { formatTime, toLocalDate } from '@/lib/dates'
 import { canReschedule, sessionStatusLabel } from './domain/status'
+import { completionEffects } from './domain/completion'
 import {
   clockLabel,
   hourBounds,
@@ -44,6 +45,7 @@ import {
 } from './domain/layout'
 import { sameDay, touchesDay } from './domain/period'
 import { HATCH, slotTitle, statusTone, useBlockLabel } from './slot'
+import { useMovedMessage } from './feedback'
 import { timeRange } from './format'
 import { AccountingLabel, CompactPackageBadge } from './SessionCard'
 import { slotPeople, useSessionActions, type AgendaLookups } from './useAgenda'
@@ -480,7 +482,7 @@ function GridBilling({
 }) {
   const { t } = useTranslation('agenda')
   if (participant.packageId)
-    return <CompactPackageBadge {...lookups.packageBalance(participant.packageId)} />
+    return <CompactPackageBadge dense {...lookups.packageBalance(participant.packageId)} />
   return (
     <span className="inline-flex items-center gap-1">
       <MoneyText cents={participant.priceCents} peek={false} className="font-medium" />
@@ -543,6 +545,7 @@ function SessionBlock({
 }) {
   const { t } = useTranslation('agenda')
   const actions = useSessionActions()
+  const moved = useMovedMessage(slot.id, slot.start)
   const [deleting, setDeleting] = useState(false)
   const status = slot.status ?? 'PLANNED'
   const people = slotPeople(slot, lookups)
@@ -570,7 +573,7 @@ function SessionBlock({
   const movable = canReschedule(status) && !busy
 
   return (
-    <div className={cn('@container absolute z-10', dragged && 'invisible')} style={style}>
+    <div className={cn('@container absolute', actions.feedback || moved ? 'z-30' : 'z-10', dragged && 'invisible')} style={style}>
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div
@@ -583,6 +586,7 @@ function SessionBlock({
             className={cn(
               'relative flex h-full w-full flex-col overflow-hidden rounded-lg border px-1.5 py-0.5 text-left text-xs leading-tight shadow-xs transition-shadow duration-150 hover:shadow-card',
               statusTone(slot),
+              moved && 'agenda-moved',
               slot.courseId && 'border-l-[3px] border-l-info-soft',
               status === 'NO_SHOW' && 'text-muted-foreground',
             )}
@@ -715,6 +719,13 @@ function SessionBlock({
           {menuItems(DropdownMenuItem)}
         </DropdownMenuContent>
       </DropdownMenu>
+      <div role="status">
+        {(actions.feedback || moved) && (
+          <p className="agenda-result pointer-events-none absolute inset-x-0 top-full rounded-md border bg-card px-1.5 py-1 text-xs shadow-card">
+            {actions.feedback || moved}
+          </p>
+        )}
+      </div>
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
@@ -744,6 +755,7 @@ function SessionBlock({
         {status === 'PLANNED' && (
           <Item
             disabled={actions.isPending}
+            title={completionEffects(participants, lookups.packages)}
             onSelect={() => {
               void actions.run({
                 type: 'complete',

@@ -15,7 +15,7 @@ describe('RescheduleSheet', () => {
   it('POSTs the new start (and the duration) to /reschedule', async () => {
     const user = userEvent.setup()
     const requests = captureRequests()
-    renderAgenda(`/agenda?sposta=${sessions.chiaraPlanned}`, { desktop: true })
+    const { router } = renderAgenda(`/agenda?sposta=${sessions.chiaraPlanned}`, { desktop: true })
     const dialog = await screen.findByRole('dialog', { name: 'Sposta appuntamento' })
     expect(await within(dialog).findByTestId('current-start')).toHaveTextContent('18:00')
     expect(within(dialog).getByTestId('quick-choices')).toBeInTheDocument()
@@ -34,6 +34,13 @@ describe('RescheduleSheet', () => {
     expect(getDb().sessions.find((s) => s.id === sessions.chiaraPlanned)?.startDate).toBe(
       '2030-01-08T10:30:00',
     )
+    expect(router.state.location.search).not.toContain('2030-01-08')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Vai al giorno' }))
+    expect(router.state.location.search).toContain('data=2030-01-08')
+    expect(router.state.location.search).toContain('vista=giorno')
+    expect(router.state.location.search).not.toContain('sposta')
+    expect(await screen.findByText('Spostata alle 10:30')).toBeVisible()
   })
 
   it('shows the 409 message of a PLANNED overlap and keeps the sheet open', async () => {

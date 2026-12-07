@@ -146,6 +146,7 @@ export function ConversionsCard({ conversions }: { conversions: Overview['conver
     <section aria-labelledby="overview-conversions-title" data-testid="overview-conversions">
       <SectionTitle
         id="overview-conversions-title"
+        trailing={<span className="text-sm text-muted-foreground">{t('conversions.scope')}</span>}
         help={{ title: t('conversions.helpTitle'), description: t('conversions.footer') }}
       >
         {t('conversions.title')}

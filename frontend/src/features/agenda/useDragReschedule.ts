@@ -5,7 +5,6 @@ import {
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { CalendarSlot, LocalDateTime, Uuid } from '@/api/types'
 import { clockLabel, minutesOf, SLOT_MINUTES, type HourBounds } from './domain/layout'
@@ -82,7 +81,6 @@ interface LiveDrag {
  * Keyboard and touch users have "Sposta" (context menu / detail sheet) instead.
  */
 export function useDragReschedule({ bounds, hourHeight, busy }: Options) {
-  const { t } = useTranslation('agenda')
   const reschedule = useRescheduleSession()
   const errorMessage = useAgendaErrorMessage()
   const [drag, setDrag] = useState<DragState | null>(null)
@@ -90,9 +88,9 @@ export function useDragReschedule({ bounds, hourHeight, busy }: Options) {
   const suppressClick = useRef<Uuid | null>(null)
 
   // Latest values for the window listeners (registered once per drag).
-  const latest = useRef({ bounds, hourHeight, busy, reschedule, errorMessage, t })
+  const latest = useRef({ bounds, hourHeight, busy, reschedule, errorMessage })
   useEffect(() => {
-    latest.current = { bounds, hourHeight, busy, reschedule, errorMessage, t }
+    latest.current = { bounds, hourHeight, busy, reschedule, errorMessage }
   })
 
   const active = drag !== null
@@ -157,11 +155,8 @@ export function useDragReschedule({ bounds, hourHeight, busy }: Options) {
       const current = latest.current
       current.reschedule.mutate(
         // The duration is kept by the backend when omitted.
-        { id: state.slot.id, draft: { startDate } },
+        { id: state.slot.id, draft: { startDate }, previousStart: state.slot.start },
         {
-          onSuccess: () => {
-            toast.success(current.t('reschedule.done'))
-          },
           onError: (error) => {
             toast.error(current.errorMessage(error))
           },

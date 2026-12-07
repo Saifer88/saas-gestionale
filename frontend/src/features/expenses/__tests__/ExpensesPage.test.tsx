@@ -55,6 +55,52 @@ describe('ExpensesPage', () => {
     expect(within(recurring).getByText(/^Dal .* al 31 dicembre 2025$/)).toBeInTheDocument()
   })
 
+  it('reconciles year-to-month movements with the total and restores the unfiltered list', async () => {
+    const user = userEvent.setup()
+    const template = mockExpense('Tappetini pilates')
+    mutateDb((db) => {
+      db.expenses = [
+        {
+          ...template,
+          id: 'rent',
+          name: 'Canone',
+          kind: 'RECURRING',
+          date: '2024-12-29T12:00:00',
+          endDate: '2025-03-15',
+          amountCents: 5000,
+        },
+        {
+          ...template,
+          id: 'last',
+          name: 'Ultimo giorno',
+          date: '2025-03-31T23:59:59',
+          amountCents: 1200,
+        },
+        { ...template, id: 'later', name: 'Mese dopo', date: '2025-04-01T00:00:00' },
+        {
+          ...template,
+          id: 'personal',
+          name: 'Privata',
+          date: '2025-03-01T00:00:00',
+          personal: true,
+        },
+      ]
+      db.packages = []
+    })
+    renderExpenses('/spese?mese=2025-03&periodo=year&categoria=business')
+    await screen.findByText('Ultimo giorno')
+    expect(rowNames()).toEqual(['Canone', 'Ultimo giorno'])
+    expect(rowOf('Canone')).toHaveTextContent('3 mensilità nel periodo')
+    expect(rowOf('Canone')).toHaveTextContent('150,00')
+    expect(screen.getByTestId('expense-totals-business-year')).toHaveTextContent('162,00')
+    await user.click(within(screen.getByTestId('expense-totals-personal-month')).getByRole('link'))
+    expect(rowNames()).toEqual(['Privata'])
+    await user.click(within(screen.getByTestId('expense-totals-tax-month')).getByRole('link'))
+    expect(screen.getByText('Nessun movimento per questa categoria nel periodo.')).toBeVisible()
+    await user.click(screen.getByRole('link', { name: 'Mostra tutti i movimenti' }))
+    expect(rowNames()).toContain('Mese dopo')
+  })
+
   it('shows an accessible category icon before each expense description', async () => {
     mutateDb((db) => {
       db.expenses.push(

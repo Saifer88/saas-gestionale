@@ -46,7 +46,8 @@ test('completare una lezione lascia una lezione residua anche dopo il reload', a
   expect(created.status()).toBe(201)
   const { id: packageId } = (await created.json()) as { id: string }
   const row = page.getByTestId('package-row').filter({ hasText: 'Ada Smoke' })
-  await expect(row).toContainText('2/2 residue')
+  await expect(row).toContainText('2 lezioni rimaste su 2')
+  await expect(row).toContainText('Pacchetto da pagare')
 
   const day = '2031-02-03' // Monday: visible even when the agenda hides weekends.
   const sessionId = await create('agenda/sessions', {
@@ -65,7 +66,8 @@ test('completare una lezione lascia una lezione residua anche dopo il reload', a
   await page.getByRole('button', { name: 'Completa lezione' }).click()
   await expect(detail.getByTestId('session-status')).toHaveText('Completata')
   await page.goto('/pacchetti')
-  await expect(row).toContainText('1/2 residue')
+  await expect(row).toContainText('1 lezione rimasta su 2')
   await page.reload()
-  await expect(row).toContainText('1/2 residue')
+  await expect(row).toContainText('1 lezione rimasta su 2')
+  await expect(row).toContainText('Pacchetto da pagare')
 })

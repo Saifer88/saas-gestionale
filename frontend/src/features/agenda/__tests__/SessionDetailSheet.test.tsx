@@ -29,7 +29,7 @@ describe('SessionDetailSheet', () => {
     )
     expect(
       within(dialog).getByRole('link', {
-        name: 'Pacchetto da 10 lezioni · Personal training',
+        name: 'Pacchetto da 10 lezioni · Personal training · 6 lezioni rimaste su 10 · Pacchetto pagato',
       }),
     ).toHaveAttribute('href', `/pacchetti/${packages.martina}`)
     for (const name of [
@@ -54,12 +54,13 @@ describe('SessionDetailSheet', () => {
     const { dialog } = await openDetail(ids.groupToday, 'Pilates')
     expect(within(dialog).getByRole('heading', { name: 'Partecipanti' })).toBeInTheDocument()
     expect(
-      within(dialog).getAllByRole('link', { name: 'Pacchetto a tempo · Pilates' }),
+      within(dialog).getAllByRole('link', { name: /Pacchetto a tempo · Pilates · Pacchetto/ }),
     ).toHaveLength(2)
     expect(within(dialog).getAllByRole('button', { name: /^Pagato:/ })).toHaveLength(1)
     const paid = within(dialog).getByRole('button', { name: 'Pagato: Elena De Luca' })
     expect(paid).toHaveAttribute('aria-pressed', 'false')
     await user.click(paid)
+    expect(await within(dialog).findByText('Pagamento registrato · Elena De Luca')).toBeVisible()
     await waitFor(() => {
       expect(
         getDb().participants.find(

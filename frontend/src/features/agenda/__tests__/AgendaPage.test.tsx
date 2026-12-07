@@ -79,11 +79,9 @@ describe('AgendaPage — phone day view', () => {
     expect(
       await within(martina).findByRole('button', { name: /09:00 – 10:00.*Personal training/ }),
     ).toBeVisible()
-    const balance = await within(martina).findByRole('img', {
-      name: 'Pacchetto: 6 lezioni residue su 10',
-    })
-    expect(balance).toHaveTextContent(/^6\/10$/)
-    expect(martina).not.toHaveTextContent(/pagato/i)
+    const balance = await within(martina).findByTestId('session-package')
+    expect(balance).toHaveTextContent('6 lezioni rimaste su 10')
+    expect(balance).toHaveTextContent('Pacchetto pagato')
     expect(within(martina).queryByTestId('accounting-dot')).not.toBeInTheDocument()
     expect(within(martina).queryByRole('button', { name: /Pagato/ })).not.toBeInTheDocument()
 
@@ -102,9 +100,7 @@ describe('AgendaPage — phone day view', () => {
     expect(elenaPaid).toHaveAttribute('aria-pressed', 'false')
     expect(within(group).getAllByTestId('session-package')).toHaveLength(2)
     const giulia = within(group).getByText('Giulia Esposito').closest('li')!
-    expect(within(giulia).getByRole('img', { name: 'Pacchetto a tempo' })).toHaveTextContent(
-      /^A tempo$/,
-    )
+    expect(within(giulia).getByTestId('session-package')).toHaveTextContent('A tempo · Pacchetto pagato')
     // Accounting is a read-only label per direct payer (not a button).
     expect(within(group).getByRole('img', { name: 'Contabilità: nero' })).toHaveAttribute(
       'data-black',
@@ -188,7 +184,7 @@ describe('AgendaPage — phone day view', () => {
       session.serviceId = pkg.serviceId = 'legacy'
       pkg.capacity = 5
     })
-    renderAgenda('/agenda')
+    renderAgenda('/agenda?stato=PLANNED')
     await waitFor(() => {
       expect(card(ids.martinaToday)).toHaveTextContent('Pacchetto importato')
     })
@@ -203,7 +199,7 @@ describe('AgendaPage — phone day view', () => {
       within(card(ids.martinaToday)).getByRole('img', { name: 'Completato' }),
     ).toBeInTheDocument()
     expect(usedCredits(getDb(), packages.martina)).toBe(5)
-    expect(await within(card(ids.martinaToday)).findByRole('img', { name: 'Pacchetto: 0 lezioni residue su 5' })).toHaveTextContent('0/5')
+    expect(await within(card(ids.martinaToday)).findByText('Completata · da 1 a 0 lezioni rimaste')).toBeVisible()
     await waitFor(() => expect(card(ids.martinaToday)).not.toHaveTextContent('Pacchetto importato'))
   })
 
@@ -223,6 +219,7 @@ describe('AgendaPage — phone day view', () => {
       ),
     ).toBeInTheDocument()
     expect(requests.some((r) => r.path.endsWith('/complete'))).toBe(false)
+    expect(within(card(ids.andreaExhausted)).queryByText(/^Completata ·/)).not.toBeInTheDocument()
     expect(card(ids.andreaExhausted)).toHaveAttribute('data-status', 'PLANNED')
   })
 

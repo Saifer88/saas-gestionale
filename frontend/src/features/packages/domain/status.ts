@@ -100,19 +100,25 @@ export function compatiblePackages({
     .sort((a, b) => time(a.purchasedOn) - time(b.purchasedOn))
 }
 
-/**
- * Picker label (Swift `SessionPackageChoices.label` adapted):
- * "Pacchetto da 10 · 400,00 € · 6 residui" / "A tempo · fino al 12 marzo 2025".
- */
+export function availableLessons(pkg: LessonPackage): string {
+  return pkg.kind === 'TIME' ? i18n.t('packages:row.time') :
+    i18n.t('packages:label.available', { count: remaining(pkg) ?? 0, capacity: pkg.capacity })
+}
+
+export function packagePayment(pkg: LessonPackage): string {
+  return i18n.t(pkg.paid ? 'packages:payment.packagePaid' : 'packages:payment.packageUnpaid')
+}
+
 export function packageLabel(pkg: LessonPackage, formatAmount: (cents: number) => string): string {
-  if (pkg.kind === 'TIME') {
-    return pkg.expiresOn
+  if (pkg.kind === 'LESSONS') {
+    return i18n.t('packages:label.lessonSelection', {
+      lessons: availableLessons(pkg),
+      price: formatAmount(pkg.priceCents),
+      payment: packagePayment(pkg),
+    })
+  }
+  const validity = pkg.expiresOn
       ? i18n.t('packages:label.timeUntil', { date: formatDay(pkg.expiresOn) })
       : i18n.t('packages:label.timeOpen')
-  }
-  return i18n.t('packages:label.lessons', {
-    capacity: pkg.capacity,
-    price: formatAmount(pkg.priceCents),
-    count: remaining(pkg) ?? 0,
-  })
+  return `${validity} · ${packagePayment(pkg)}`
 }

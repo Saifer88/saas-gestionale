@@ -1,4 +1,4 @@
-import { activeSectionIndex, sections, sectionsForRole } from '../sections'
+import { activeMobileTabIndex, activeSectionIndex, mobileTabs, sections, sectionsForRole } from '../sections'
 
 const ids = (list: readonly { id: string }[]) => list.map((item) => item.id)
 
@@ -24,5 +24,22 @@ describe('navigation sections', () => {
 
   it('knows which section owns /utenti', () => {
     expect(sections[activeSectionIndex('/utenti')]?.id).toBe('admin')
+  })
+
+  it.each([
+    ['/panoramica', 'overview'],
+    ['/panoramica/oggi/', 'today'],
+    ['/agenda', 'agenda'],
+    ['/pacchetti/123', 'packages'],
+    ['/spese', 'expenses'],
+    ['/clienti/123/appuntamenti', undefined],
+    ['/corsi/123', undefined],
+    ['/servizi', undefined],
+    ['/utenti', undefined],
+    ['/impostazioni', undefined],
+    ['/altro', undefined],
+    ['/pacchetti-speciali', undefined],
+  ] as const)('marks only the owning mobile destination for %s', (path, expected) => {
+    expect(mobileTabs[activeMobileTabIndex(path)]?.id).toBe(expected)
   })
 })

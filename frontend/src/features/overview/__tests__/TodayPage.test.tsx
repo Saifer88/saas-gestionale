@@ -1,0 +1,212 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { routes } from '@/app/router'
+import { useNow } from '@/features/agenda/useNow'
+import { addDays, toLocalDate } from '@/lib/dates'
+import { getDb, mutateDb } from '@/mocks/db'
+import { server } from '@/mocks/node'
+import { seedIds } from '@/mocks/seed'
+import { renderRoutes, signIn } from '@/test/utils'
+
+vi.mock('@/features/agenda/useNow', () => ({
+  useNow: vi.fn(() => new Date(new Date().setHours(9, 15, 0, 0))),
+}))
+
+function openToday() {
+  signIn()
+  window.scrollTo = () => undefined
+  renderRoutes(routes, '/panoramica/oggi')
+}
+
+beforeEach(() => {
+  server.use(
+    http.get('https://api.open-meteo.com/v1/forecast', () =>
+      HttpResponse.json({
+        daily_units: { temperature_2m_mean: '°C' },
+        daily: {
+          time: [new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date())],
+          temperature_2m_mean: [12.4],
+          weather_code: [63],
+        },
+      }),
+    ),
+  )
+})
+
+it('links directly to provisional and blocked sessions, including earlier ones today', async () => {
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(19, 0, 0, 0)))
+  openToday()
+  const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
+  const link = await issues.findByRole('link', { name: /Andrea Bruno.*residue/ })
+  expect(link.getAttribute('href')).toContain(`data=${toLocalDate(new Date())}`)
+  const provisional = issues.getByRole('link', {
+    name: /Lezione terminata da chiudere.*11:00.*Lorenzo Ricci/,
+  })
+  expect(provisional.getAttribute('href')).toContain(
+    `sessione=${seedIds.sessions.lorenzoProvisional}`,
+  )
+  expect(screen.getByText('Non ci sono altre sedute in programma oggi.')).toBeVisible()
+})
+
+it.each([
+  ['Completa e pagata', 'COMPLETED', false, true],
+  ['Completa e non pagata', 'COMPLETED', true, false],
+  ['Annullata', 'CANCELLED', false, false],
+] as const)(
+  'reveals an older session and applies %s directly without a confirmation dialog',
+  async (action, status, initialPaid, expectedPaid) => {
+    const user = userEvent.setup()
+    const date = toLocalDate(addDays(new Date(), -100))
+    const id = seedIds.sessions.conflictPlanned
+    mutateDb((db) => {
+      const session = db.sessions.find((s) => s.id === id)!
+      session.startDate = `${date}T10:30:00`
+      session.status = 'PROVISIONAL'
+      db.participants.find((p) => p.sessionId === id)!.paid = initialPaid
+    })
+    openToday()
+    const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
+    expect(issues.queryByRole('link', { name: /10:30.*Lorenzo Ricci/ })).not.toBeInTheDocument()
+    await user.click(await issues.findByRole('button', { name: /Mostra altro/ }))
+    const link = await issues.findByRole('link', { name: /10:30.*Lorenzo Ricci/ })
+    expect(link.getAttribute('href')).toContain(`data=${date}`)
+    const row = link.closest('li')!
+    expect(within(row).queryByRole('button', { name: /^Completa$/ })).not.toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: action }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(row).not.toBeInTheDocument())
+    expect(getDb().sessions.find((s) => s.id === id)?.status).toBe(status)
+    expect(getDb().participants.find((p) => p.sessionId === id)?.paid).toBe(expectedPaid)
+  },
+)
+it('offers group settlement only for direct payers and no payment choices for a package lesson', async () => {
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(19, 0, 0, 0)))
+  const user = userEvent.setup()
+  openToday()
+  const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
+  const groupLink = await issues.findByRole('link', { name: /17:00.*Giulia Esposito/ })
+  expect(groupLink).toHaveTextContent('Matteo Conti')
+  expect(groupLink).toHaveTextContent('Elena De Luca')
+  expect(groupLink).not.toHaveTextContent(/Pilates|3 partecipanti/i)
+  const group = within(groupLink.closest('li')!)
+  const individual = within(
+    (await issues.findByRole('link', { name: /09:00.*Martina Rossi/ })).closest('li')!,
+  )
+  expect(individual.queryByRole('button', { name: /pagata/i })).not.toBeInTheDocument()
+  expect(group.getByRole('link', { name: 'Vai a scheda' }).getAttribute('href')).toContain(
+    seedIds.sessions.groupToday,
+  )
+  const readGroup = () =>
+    getDb().participants.filter((p) => p.sessionId === seedIds.sessions.groupToday)
+  const covered = readGroup().filter((p) => p.packageId)
+  await user.click(group.getByRole('button', { name: 'Completa e pagata da tutti' }))
+  await waitFor(() =>
+    expect(getDb().sessions.find((s) => s.id === seedIds.sessions.groupToday)?.status).toBe(
+      'COMPLETED',
+    ),
+  )
+  expect(readGroup().filter((p) => p.packageId)).toEqual(covered)
+  expect(readGroup().find((p) => !p.packageId)?.paid).toBe(true)
+})
+
+it('keeps ongoing and upcoming sessions in the list while highlighting only the next start', async () => {
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(9, 15, 0, 0)))
+  openToday()
+  const next = within(await screen.findByRole('region', { name: 'Prossima seduta' }))
+  expect(await next.findByText(/11:00.*Lorenzo Ricci/)).toBeVisible()
+  expect(next.getByRole('link', { name: 'Apri seduta' }).getAttribute('href')).toContain(
+    seedIds.sessions.lorenzoProvisional,
+  )
+  expect(screen.queryByRole('heading', { name: 'Seduta in corso' })).not.toBeInTheDocument()
+  const rest = within(screen.getByRole('region', { name: 'Resto della giornata' }))
+  expect(rest.getByRole('link', { name: /09:00.*Martina Rossi/ })).toBeVisible()
+  expect(rest.getByRole('link', { name: /11:00.*Lorenzo Ricci/ })).toBeVisible()
+  expect(
+    await screen.findByRole('button', { name: /Bari: media prevista 12 °C, pioggia/ }),
+  ).toBeVisible()
+})
+
+it('lists the last appointment even when it is also the next session', async () => {
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(16, 59, 0, 0)))
+  openToday()
+  const rest = within(await screen.findByRole('region', { name: 'Resto della giornata' }))
+  expect(await rest.findByRole('link', { name: /17:00.*3 partecipanti/ })).toHaveAttribute(
+    'href',
+    expect.stringContaining(seedIds.sessions.groupToday),
+  )
+  expect(rest.getAllByRole('listitem')).toHaveLength(1)
+})
+
+it('does not report all clear when package checks are unavailable', async () => {
+  server.use(http.get('*/api/packages', () => new HttpResponse(null, { status: 503 })))
+  openToday()
+  expect(await screen.findByText('Impossibile verificare i pacchetti.')).toBeVisible()
+  expect(screen.queryByText('Tutto in ordine per oggi')).not.toBeInTheDocument()
+})
+
+it('excludes a second booking later today but not the lesson currently underway', async () => {
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(11, 15, 0, 0)))
+  mutateDb((db) => {
+    const later = db.sessions.find((s) => s.id === seedIds.sessions.martinaNextWeek)!
+    later.startDate = `${toLocalDate(new Date())}T18:00:00`
+    later.status = 'PROVISIONAL'
+  })
+  openToday()
+  const people = within(await screen.findByRole('region', { name: 'Prossimo appuntamento per' }))
+  expect(await people.findByRole('button', { name: 'Lorenzo Ricci' })).toBeVisible()
+  expect(people.queryByRole('button', { name: 'Martina Rossi' })).not.toBeInTheDocument()
+})
+
+it('offers weekends when enabled and lets the user choose another day if it is full', async () => {
+  mutateDb((db) => {
+    db.sessions.find((s) => s.id === seedIds.sessions.martinaNextWeek)!.status = 'CANCELLED'
+  })
+  const user = userEvent.setup()
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(9, 15, 0, 0)))
+  server.use(
+    http.get('*/api/agenda/preferences', () => HttpResponse.json({ showWeekends: true })),
+    http.get('*/api/agenda/free-slots', () => HttpResponse.json([])),
+  )
+  openToday()
+  const people = within(await screen.findByRole('region', { name: 'Prossimo appuntamento per' }))
+  await user.click(await people.findByRole('button', { name: 'Martina Rossi' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Scegli il giorno' }))
+  expect(await sheet.findByRole('button', { name: /^\d+ domenica$/ })).toBeVisible()
+  await user.click(sheet.getByRole('button', { name: /^\d+ sabato$/ }))
+  expect(await sheet.findByText(/Nessun orario libero/)).toBeVisible()
+  expect(sheet.queryByRole('link')).not.toBeInTheDocument()
+  await user.click(sheet.getByRole('button', { name: 'Cambia giorno' }))
+  expect(await sheet.findByRole('button', { name: /^\d+ sabato$/ })).toBeVisible()
+})
+
+it.each([
+  [8, 0, 1, '3 sedute rimanenti oggi'],
+  [17, 25, 3, '1 seduta rimanente oggi'],
+  [17, 50, 4, 'Nessuna seduta rimanente oggi'],
+] as const)(
+  'counts remaining sessions at %i:%i including a session until it ends',
+  async (h, m, finished, text) => {
+    mutateDb((db) => {
+      db.sessions.find((s) => s.id === seedIds.sessions.martinaToday)!.status = 'COMPLETED'
+    })
+    vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(h, m, 0, 0)))
+    openToday()
+    const bar = await screen.findByRole('progressbar', {
+      name: 'Avanzamento della giornata lavorativa',
+    })
+    expect(bar.children).toHaveLength(4)
+    expect(bar).toHaveAttribute('aria-valuenow', String(finished))
+    expect(screen.getByText(text)).toBeVisible()
+  },
+)
+
+it('keeps sessions with unresolved package references actionable', async () => {
+  server.use(http.get('*/api/packages', () => HttpResponse.json([])))
+  openToday()
+  const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
+  const unresolved = await issues.findByRole('link', {
+    name: /Verifica i pacchetti.*Martina Rossi/,
+  })
+  expect(unresolved.getAttribute('href')).toContain(seedIds.sessions.martinaToday)
+})

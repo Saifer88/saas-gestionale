@@ -6,11 +6,16 @@
   "backToList": "Pacchetti",
   "payment": {
     "paid": "Pagato",
-    "unpaid": "Da pagare"
+    "unpaid": "Da pagare",
+    "packagePaid": "Pacchetto pagato",
+    "packageUnpaid": "Pacchetto da pagare",
+    "registered": "Pagamento registrato",
+    "removed": "Pagamento annullato"
   },
   "label": {
-    "lessons_one": "Pacchetto da {{capacity}} · {{price}} · {{count}} residuo",
-    "lessons_other": "Pacchetto da {{capacity}} · {{price}} · {{count}} residui",
+    "available_one": "{{count}} lezione rimasta su {{capacity}}",
+    "available_other": "{{count}} lezioni rimaste su {{capacity}}",
+    "lessonSelection": "{{lessons}} · {{price}} · {{payment}}",
     "timeUntil": "A tempo · fino al {{date}}",
     "timeOpen": "A tempo · senza scadenza"
   },
@@ -72,7 +77,7 @@
     "clientAccount": "Movimenti e saldo cliente",
     "clientAccountFooter": "I pacchetti da pagare aumentano il dovuto del cliente. Segnali come pagati per registrare il pagamento alla data di acquisto, come per le lezioni completate. Nessun rinnovo automatico.",
     "usesEmpty": "Nessuna lezione utilizzata. Le prenotazioni non riducono le lezioni residue.",
-    "bookingsFooter": "Le prenotazioni non riducono le lezioni residue.",
+    "bookingsFooter": "Le prenotazioni non riducono le lezioni residue. Una lezione viene scalata solo quando la segni come completata, senza registrare un nuovo incasso.",
     "bookingsEmpty": "Nessuna prenotazione futura con questo pacchetto.",
     "sessionsError": "Impossibile caricare gli appuntamenti del pacchetto."
   },

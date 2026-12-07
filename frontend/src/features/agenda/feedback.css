@@ -1,0 +1,32 @@
+.agenda-day-indicator {
+  grid-row: 1;
+  grid-column: 1;
+  transform: translateX(calc(var(--agenda-day-index) * (100% + 0.25rem)));
+  pointer-events: none;
+}
+
+.agenda-result {
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.agenda-moved {
+  outline: 2px solid var(--color-link);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agenda-day-indicator {
+    transition: transform 180ms ease-out;
+  }
+
+  .agenda-result,
+  .agenda-moved {
+    animation: agenda-confirm 180ms ease-out;
+  }
+
+  @keyframes agenda-confirm {
+    from { opacity: 0.65; }
+    to { opacity: 1; }
+  }
+}

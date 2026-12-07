@@ -2831,6 +2831,13 @@
           "schema" : {
             "$ref" : "#/components/schemas/UUID"
           }
+        }, {
+          "description" : "Set paid for direct participants only; omit to preserve payments.",
+          "schema" : {
+            "type" : "boolean"
+          },
+          "name" : "paid",
+          "in" : "query"
         } ],
         "responses" : {
           "200" : {
@@ -3293,6 +3300,29 @@
           }
         },
         "summary" : "Create",
+        "tags" : [ "Client Resource Impl" ]
+      }
+    },
+    "/api/clients/latest-lesson-ends" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string",
+                    "format" : "date-time",
+                    "examples" : [ "2022-03-10T12:15:50" ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Latest Lesson Ends",
         "tags" : [ "Client Resource Impl" ]
       }
     },

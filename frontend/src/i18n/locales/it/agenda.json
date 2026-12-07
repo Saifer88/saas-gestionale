@@ -110,6 +110,15 @@
     "noRatio": "Nessun importo da ripartire."
   },
   "completion": {
+    "done": "Lezione completata",
+    "creditChange_one": "Completata · da {{before}} a {{count}} lezione rimasta",
+    "creditChange_other": "Completata · da {{before}} a {{count}} lezioni rimaste",
+    "paid": "Pagamento registrato · {{name}}",
+    "unpaid": "Pagamento annullato · {{name}}",
+    "lessonEffect": "Al completamento: 1 lezione in meno per partecipante con pacchetto a lezioni, nessun nuovo incasso.",
+    "timeEffect": "Con pacchetto a tempo: nessuna lezione scalata e nessun nuovo incasso.",
+    "packageEffect": "Con pacchetto: nessun nuovo incasso.",
+    "directEffect": "Per la singola seduta, l’importo risulta incassato solo se segnato come pagato.",
     "expired": "Il pacchetto di {{name}} è scaduto: la lezione non può essere completata.",
     "noCredits": "Il pacchetto di {{name}} non ha lezioni residue: la lezione non può essere completata."
   },
@@ -179,7 +188,7 @@
         "action": "Riporta a programmata"
       },
       "back": "Torna alla lezione",
-      "completedMessage": "La lezione diventerà non modificabile. Senza pacchetto verrà registrato anche l'incasso del prezzo concordato; con pacchetto verrà scalata una lezione senza un secondo incasso. Conferma solo una lezione realmente svolta.",
+      "completedMessage": "La lezione diventerà non modificabile. Conferma solo se è stata svolta.",
       "otherMessage": "Annullamento e assenza non applicano penali e non consumano lezioni dei pacchetti. Lo storico resta disponibile."
     },
     "delete": {
@@ -241,8 +250,6 @@
       "noServices": "Crea un servizio in Servizi e tariffe.",
       "packageNeedsService": "Scegli un servizio per usare un pacchetto.",
       "noPackages": "Nessun pacchetto utilizzabile per questo servizio e questa data.",
-      "incomeOnCompletion": "L'incasso viene registrato automaticamente quando segni la lezione come completata.",
-      "packageConsumption": "Il completamento scala una lezione. Il pacchetto è già stato conteggiato alla registrazione, senza un secondo incasso.",
       "durationSuffix": "min",
       "durationDecrease": "Riduci la durata",
       "durationIncrease": "Aumenta la durata",
@@ -286,6 +293,8 @@
     "submit": "Sposta",
     "moving": "Spostamento…",
     "done": "Appuntamento spostato",
+    "atTime": "Spostata alle {{time}}",
+    "goToDay": "Vai al giorno",
     "unchanged": "Scegli un orario diverso da quello attuale.",
     "notMovable": "Solo una sessione pianificata o provvisoria può essere spostata.",
     "failedTitle": "Spostamento non riuscito"

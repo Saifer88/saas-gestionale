@@ -106,6 +106,12 @@ function block(id: string, start: string, end: string): CalendarSlot {
 }
 
 describe('proposeAppointment', () => {
+  it('uses the attended service for a follow-up when the client has no saved choice', () => {
+    const presetStart = '2025-03-14T09:30:00'
+    expect(proposeAppointment(input({ fallbackServiceId: PILATES, presetStart }))).toMatchObject({
+      serviceId: PILATES, durationMinutes: 50, start: presetStart,
+    })
+  })
   it('uses the configured service and rate, the snapshot time, duration and package', () => {
     const proposal = proposeAppointment(
       input({

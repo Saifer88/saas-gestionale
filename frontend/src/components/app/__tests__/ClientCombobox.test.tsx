@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import type { Uuid } from '@/api/types'
+import type { SessionStatus, Uuid } from '@/api/types'
+import { getDb, type MockSession } from '@/mocks/db'
 import { seedIds } from '@/mocks/seed'
 import { renderWithProviders, signIn } from '@/test/utils'
 import { ClientCombobox } from '../ClientCombobox'
@@ -64,6 +65,7 @@ describe('ClientCombobox', () => {
   })
 
   it('selects with the keyboard and shows the chip with "Cambia"', async () => {
+    getDb().sessions = []
     const user = userEvent.setup()
     const onPicked = vi.fn()
     renderWithProviders(<Harness onPicked={onPicked} />)
@@ -86,7 +88,7 @@ describe('ClientCombobox', () => {
       within(chip).getByRole('button', { name: 'Cambia cliente (attuale: Matteo Conti)' }),
     )
     const again = await screen.findByRole('combobox', { name: 'Cliente' })
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(again).toHaveFocus()
     })
     expect(again).toHaveAttribute('aria-expanded', 'true')
@@ -95,11 +97,69 @@ describe('ClientCombobox', () => {
     expect(screen.getByTestId('client-combobox-selected')).toHaveTextContent('Matteo Conti')
   })
 
+  it('ranks started lessons, breaks ties by name and refreshes the cutoff when reopened', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2025-01-08T09:00:00Z')) // 10:00 in the demo studio
+      signIn()
+      const db = getDb()
+      const participant = db.participants[0]!
+      db.sessions = []
+      db.participants = []
+      const lesson = (
+        time: string,
+        durationMinutes: number,
+        status: SessionStatus,
+        ...ids: Uuid[]
+      ) => {
+        const session: MockSession = {
+          id: crypto.randomUUID(),
+          startDate: `2025-01-08T${time}:00`,
+          durationMinutes,
+          serviceId: null,
+          courseId: null,
+          notes: '',
+          invoiceDate: null,
+          status,
+        }
+        db.sessions.push(session)
+        ids.forEach((clientId) =>
+          db.participants.push({ ...participant, sessionId: session.id, clientId }),
+        )
+      }
+      lesson('08:00', 115, 'COMPLETED', clients.lorenzo, clients.martina)
+      lesson('09:20', 15, 'COMPLETED', clients.sofia)
+      lesson('07:30', 160, 'PLANNED', clients.niccolo)
+      lesson('10:01', 45, 'PLANNED', clients.matteo)
+      lesson('09:58', 45, 'NO_SHOW', clients.andrea)
+      lesson('09:59', 45, 'CANCELLED', clients.lorenzo)
+
+      const user = userEvent.setup()
+      renderWithProviders(<Harness />)
+      const input = screen.getByRole('combobox')
+      await user.click(input)
+      await screen.findByRole('option', { name: /Martina Rossi/ })
+      expect(optionNames().slice(0, 6)).toEqual([
+        'Niccolò Zanardelli',
+        'Lorenzo Ricci',
+        'Martina Rossi',
+        'Sofia Gallo',
+        'Andrea Bruno',
+        'Matteo Conti',
+      ])
+      await user.keyboard('{Escape}')
+      vi.setSystemTime(new Date('2025-01-08T09:01:00Z'))
+      await user.click(input)
+      await screen.findByRole('option', { name: /Matteo Conti/ })
+      expect(optionNames().slice(0, 2)).toEqual(['Matteo Conti', 'Niccolò Zanardelli'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('never offers excluded clients; offers the archived ones only when included', async () => {
     const user = userEvent.setup()
-    renderWithProviders(
-      <Harness exclude={[clients.martina]} includeArchived={[clients.davide]} />,
-    )
+    renderWithProviders(<Harness exclude={[clients.martina]} includeArchived={[clients.davide]} />)
     const input = screen.getByRole('combobox', { name: 'Cliente' })
     await user.click(input)
     await screen.findByRole('option', { name: /Lorenzo Ricci/ })

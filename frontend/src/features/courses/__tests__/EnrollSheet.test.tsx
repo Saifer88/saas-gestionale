@@ -73,7 +73,7 @@ describe('EnrollSheet', () => {
     const labels = await optionLabels(user, select)
     expect(labels).toHaveLength(2)
     expect(labels[0]).toMatch(/^A tempo · fino al /)
-    expect(labels[1]).toMatch(/^Pacchetto da 5 · /)
+    expect(labels[1]).toMatch(/^5 lezioni rimaste su 5 · /)
     expect(selectValue(select)).toBe(packages.giulia)
 
     await user.click(within(dialog).getByRole('button', { name: 'Iscrivi' }))

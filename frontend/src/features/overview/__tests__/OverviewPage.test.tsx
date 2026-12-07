@@ -266,6 +266,60 @@ describe('OverviewPage', () => {
     expect(screen.getByTestId('period-today')).toBeEnabled()
   })
 
+  it('keeps only period figures busy and links the figures actually displayed', async () => {
+    const user = userEvent.setup()
+    serve(payload())
+    renderOverview()
+    const expenses = await screen.findByTestId('overview-expenses')
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      http.get('*/api/overview', async () => {
+        await gate
+        return HttpResponse.json(
+          payload({
+            period: {
+              anchor: '2026-04-15',
+              weekStart: '2026-04-13',
+              monthStart: '2026-04-01',
+              yearStart: '2026-01-01',
+            },
+          }),
+        )
+      }),
+    )
+    const busy = '[aria-busy="true"]'
+    try {
+      await user.click(screen.getByTestId('period-previous'))
+      expect(expenses.closest(busy)).not.toBeNull()
+      for (const id of [
+        'overview-unpaid',
+        'overview-hourly',
+        'overview-conversions',
+        'overview-period',
+      ]) {
+        expect(screen.getByTestId(id).closest(`${busy}, [data-stale]`)).toBeNull()
+      }
+      expect(
+        within(expenses).getByRole('link', { name: /Da gennaio a fine maggio 2026/ }),
+      ).toHaveAttribute('href', '/spese?mese=2026-05&periodo=year&categoria=business')
+    } finally {
+      release()
+    }
+    const link = await within(expenses).findByRole('link', {
+      name: /Da gennaio a fine aprile 2026/,
+    })
+    expect(expenses.closest(busy)).toBeNull()
+    await user.click(link)
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Spese attività · Da gennaio a fine aprile 2026',
+      }),
+    ).toBeVisible()
+  })
+
   it('shows the largest three debts but totals all clients, including when collapsed again', async () => {
     const user = userEvent.setup()
     const unpaidByClient = Object.values(seedIds.clients)

@@ -897,7 +897,10 @@ export interface paths {
         /** Complete Session */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Set paid for direct participants only; omit to preserve payments. */
+                    paid?: boolean;
+                };
                 header?: never;
                 path: {
                     id: components["schemas"]["UUID"];
@@ -1486,6 +1489,44 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/latest-lesson-ends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest Lesson Ends */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;

@@ -1,6 +1,8 @@
 package com.pirris.resource.impl;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.pirris.dto.ClientDraftDto;
@@ -34,6 +36,11 @@ public class ClientResourceImpl implements ClientResource {
     @Override
     public List<ClientSummaryDto> list(String q, String status) {
         return clientService.search(q, ClientStatusFilter.parse(status));
+    }
+
+    @Override
+    public Map<UUID, LocalDateTime> latestLessonEnds() {
+        return clientService.latestLessonEnds();
     }
 
     @Override

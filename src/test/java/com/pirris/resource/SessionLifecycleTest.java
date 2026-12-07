@@ -1,12 +1,14 @@
 package com.pirris.resource;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.UUID;
 
 import com.pirris.model.ClientModel;
@@ -152,6 +154,38 @@ class SessionLifecycleTest {
     }
 
     @Test
+    void completeUpdatesOnlyDirectPaymentsAndPreservesParticipantIdentity() {
+        String directClient = createClient("Pagamento");
+        String coveredClient = createClient("Coperto");
+        String packageId = createPackage(coveredClient, "LESSONS", 3, null);
+        String sessionId = createSession("2033-01-15T10:00:00", "PLANNED", """
+                [{"clientId":"%s","priceCents":2450,"paymentMethod":"CARD","black":true},%s]
+                """.formatted(directClient, participantDraft(coveredClient, packageId)));
+        var before = given().when().get("/api/agenda/sessions/{id}", sessionId)
+                .then().statusCode(200).extract().jsonPath();
+        Map<String, Object> direct = before.getMap("participants.find { it.packageId == null }");
+        Map<String, Object> covered = before.getMap("participants.find { it.packageId != null }");
+
+        given().queryParam("paid", "invalid").when().post("/api/agenda/sessions/{id}/complete", sessionId)
+                .then().statusCode(400);
+        assertStatus(sessionId, "PLANNED");
+        for (boolean paid : new boolean[] { true, true, false }) {
+            direct.put("paid", paid);
+            given().queryParam("paid", paid).when().post("/api/agenda/sessions/{id}/complete", sessionId)
+                    .then().statusCode(200).body("status", is("COMPLETED"))
+                    .body("participants", containsInAnyOrder(direct, covered));
+            given().when().post("/api/agenda/sessions/{id}/complete", sessionId)
+                    .then().statusCode(200).body("participants", containsInAnyOrder(direct, covered));
+            given().when().get("/api/payments/clients/{id}/balance", directClient)
+                    .then().statusCode(200).body("chargesCents", is(2450))
+                    .body("paymentsCents", is(paid ? 2450 : 0))
+                    .body("balanceCents", is(paid ? 0 : 2450));
+            assertCredits(packageId, 1, 2);
+            given().when().get("/api/packages/{id}", packageId).then().body("paid", is(true));
+        }
+    }
+
+    @Test
     void exhaustedPackageRejectedAtCompletion() {
         String clientId = createClient("Esaurito");
         String packageId = createPackage(clientId, "LESSONS", 1, null);
@@ -159,11 +193,13 @@ class SessionLifecycleTest {
         complete(first, 200);
         assertCredits(packageId, 1, 0);
 
-        String second = createSession("2033-02-02T10:00:00", "PLANNED", withPackage(clientId, packageId));
-        given().when().post("/api/agenda/sessions/{id}/complete", second)
+        String second = createSession("2033-02-02T10:00:00", "PLANNED", "["
+                + participantDraft(createClient("Diretto"), null) + "," + participantDraft(clientId, packageId) + "]");
+        given().queryParam("paid", true).when().post("/api/agenda/sessions/{id}/complete", second)
                 .then().statusCode(400)
                 .body("message", is("Il pacchetto del partecipante " + clientId + " non ha crediti residui."));
-        assertStatus(second, "PLANNED");
+        given().when().get("/api/agenda/sessions/{id}", second).then().statusCode(200)
+                .body("status", is("PLANNED")).body("participants.find { it.packageId == null }.paid", is(false));
 
         putStatus(second, "2033-02-02T10:00:00", "COMPLETED", 400);
         assertStatus(second, "PLANNED");
@@ -345,7 +381,7 @@ class SessionLifecycleTest {
             return planned.id;
         });
 
-        given().when().post("/api/agenda/sessions/{id}/complete", foreignSessionId)
+        given().queryParam("paid", true).when().post("/api/agenda/sessions/{id}/complete", foreignSessionId)
                 .then().statusCode(404);
         given().contentType(ContentType.JSON)
                 .body("{\"startDate\":\"2033-07-01T15:00:00\"}")

@@ -1,15 +1,14 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 import { cn } from '@/lib/cn'
-import { useMediaQuery } from '@/lib/useMediaQuery'
-import { activeMobileTabIndex, COMPACT_TABS_QUERY, mobileTabsFor } from './sections'
+import { activeMobileTabIndex, mobileTabs } from './sections'
+import { TodayBadge } from './TodayBadge'
 
-/** Mobile navigation: six tabs, or the first four and "Altro" below 400px. */
-export function BottomTabBar() {
+/** Keep the same destinations across all widths below the desktop breakpoint. */
+export function BottomTabBar({ issueCount }: { issueCount?: number }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const mobileTabs = mobileTabsFor(useMediaQuery(COMPACT_TABS_QUERY))
-  const active = activeMobileTabIndex(mobileTabs, pathname)
+  const active = activeMobileTabIndex(pathname)
 
   return (
     <nav
@@ -17,10 +16,7 @@ export function BottomTabBar() {
       aria-label={t('nav.main')}
       className="pb-safe pl-safe pr-safe fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 backdrop-blur-xl backdrop-saturate-150 lg:hidden"
     >
-      <div
-        className="relative mx-auto grid h-(--tabbar-height) max-w-xl"
-        style={{ gridTemplateColumns: `repeat(${String(mobileTabs.length)}, minmax(0, 1fr))` }}
-      >
+      <div className="relative mx-auto grid h-(--tabbar-height) max-w-xl grid-cols-5">
         {active >= 0 && (
           <span
             aria-hidden="true"
@@ -36,18 +32,44 @@ export function BottomTabBar() {
         {mobileTabs.map((tab, index) => {
           const Icon = tab.icon
           const isActive = index === active
+          const isAgenda = tab.id === 'agenda'
           return (
             <Link
               key={tab.id}
               to={tab.path}
               aria-current={isActive ? 'page' : undefined}
+              aria-description={
+                tab.id === 'today' && issueCount
+                  ? t('nav.todayAttention', { count: issueCount })
+                  : undefined
+              }
               className={cn(
                 'pressable flex min-w-0 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                 isActive ? 'text-link' : 'text-muted-foreground',
               )}
             >
-              <Icon className="size-6" strokeWidth={isActive ? 2.1 : 1.75} aria-hidden="true" />
-              <span className="max-w-full truncate px-0.5">{t(tab.labelKey)}</span>
+              {isAgenda ? (
+                <span
+                  className={cn(
+                    'grid h-11 w-[3.75rem] max-w-full place-items-center rounded-2xl transition-colors',
+                    isActive ? 'bg-primary text-primary-foreground' : 'bg-primary/15 text-link',
+                  )}
+                >
+                  <Icon className="size-10" strokeWidth={isActive ? 2 : 1.75} aria-hidden="true" />
+                </span>
+              ) : (
+                <span className="relative">
+                  <Icon className="size-6" strokeWidth={isActive ? 2.1 : 1.75} aria-hidden="true" />
+                  {tab.id === 'today' && !!issueCount && (
+                    <TodayBadge count={issueCount} className="absolute -top-1 left-4" />
+                  )}
+                </span>
+              )}
+              <span
+                className={cn('max-w-full truncate px-0.5', isAgenda && 'text-xs font-semibold')}
+              >
+                {t(tab.labelKey)}
+              </span>
             </Link>
           )
         })}
