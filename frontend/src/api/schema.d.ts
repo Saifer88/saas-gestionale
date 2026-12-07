@@ -3762,6 +3762,8 @@ export interface components {
             balanceCents?: number;
             /** Format: int64 */
             receivableCents?: number;
+            /** Format: int64 */
+            paidIncomeCents?: number;
         };
         PushEndpointDto: {
             endpoint: string;

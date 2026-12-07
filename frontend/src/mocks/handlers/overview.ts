@@ -289,12 +289,13 @@ export function buildOverview(db: MockDb, reference: Date, anchor: Date = refere
   function cashFlow(from: Date, operating: number) {
     const personalExpensesCents = expenseTotal(expenses, from, monthEnd, true)
     const taxPaymentsCents = taxPaymentTotal(expenses, from, monthEnd)
+    const paidIncomeCents = sumIncome(paid, from, monthEnd)
     return {
       personalExpensesCents,
       taxPaymentsCents,
+      paidIncomeCents,
       receivableCents: sumIncome(unpaid, from, monthEnd),
-      balanceCents:
-        sumIncome(paid, from, monthEnd) - operating - personalExpensesCents - taxPaymentsCents,
+      balanceCents: paidIncomeCents - operating - personalExpensesCents - taxPaymentsCents,
     }
   }
   const revenues = revenuesOf(db)

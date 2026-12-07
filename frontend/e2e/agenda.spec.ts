@@ -317,7 +317,8 @@ test.describe('agenda', () => {
       const card = session(page, mobile, ids.lorenzoProvisional)
       const lorenzo = card.getByTestId('block-payment')
       await expect(lorenzo).toContainText(/50,00\s€/)
-      await expect(lorenzo.getByRole('img', { name: 'Da pagare' })).toBeVisible()
+      const paid = lorenzo.getByRole('button', { name: 'Pagato: Lorenzo Ricci' })
+      await expect(paid).toHaveAttribute('aria-pressed', 'false')
       await expect(lorenzo.getByRole('img', { name: 'Contabilità: bianco' })).toBeVisible()
       const name = card.getByText('Lorenzo Ricci')
       await expect(name).toBeVisible()
@@ -331,6 +332,12 @@ test.describe('agenda', () => {
       expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(paymentBox.x)
       expect(Math.abs(nameBox.y - paymentBox.y)).toBeLessThan(4)
       expect(paymentBox.y + paymentBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height)
+      await paid.click()
+      await expect(paid).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await paid.press('Space')
+      await expect(paid).toHaveAttribute('aria-pressed', 'false')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
       await session(page, mobile, ids.groupToday).screenshot({
         path: `${process.env.SCREENSHOT_DIR ?? 'test-results/screenshots'}/${testInfo.project.name}-week-block.png`,
       })
@@ -656,7 +663,7 @@ test.describe('agenda', () => {
     await expect(page.getByRole('menuitem', { name: 'Sposta' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(menu).toBeFocused()
-    await group.press('Enter')
+    await group.getByRole('button', { name: /^17:00.*Elena/ }).press('Enter')
     await expect(page.getByRole('dialog', { name: 'Pilates' })).toBeVisible()
   })
 
@@ -666,11 +673,11 @@ test.describe('agenda', () => {
     const today = await localDay(page, { days: 0 })
     const block = session(page, false, ids.martinaToday)
     await expect(block).toHaveAttribute('data-start', `${today}T09:00`)
-    await block.hover()
     const target = page.locator(
-      `[data-testid="grid-day"][data-date="${today}"] [data-testid="grid-slot"][data-start="${today}T08:00"]`,
+      `[data-testid="grid-day"][data-date="${today}"] [data-testid="grid-slot"][data-start="${today}T08:30"]`,
     )
     const dragTo = async (slot: Locator) => {
+      await slot.scrollIntoViewIfNeeded()
       const [b, cell] = await Promise.all([block.boundingBox(), slot.boundingBox()])
       if (!b || !cell) throw new Error('grid not laid out')
       const grabY = 10
@@ -681,11 +688,12 @@ test.describe('agenda', () => {
     await dragTo(target)
     const preview = page.getByTestId('drop-preview')
     await expect(preview).toHaveAttribute('data-state', 'free')
-    await expect(preview).toContainText('08:00 – 09:00')
-    await expect(page.getByTestId('drag-banner')).toContainText('Spostamento in corso')
+    await expect(preview).toContainText('08:30 – 09:30')
+    await expect(block).toBeHidden()
+    await expect(page.getByTestId('drag-banner')).toContainText('08:30 – 09:30')
     await page.mouse.up()
     await expect(page.getByText('Appuntamento spostato')).toBeVisible()
-    await expect(block).toHaveAttribute('data-start', `${today}T08:00`)
+    await expect(block).toHaveAttribute('data-start', `${today}T08:30`)
 
     const monday = await localDay(page, { weekday: 1 })
     const otherDay = monday === today ? await localDay(page, { weekday: 2 }) : monday
@@ -695,7 +703,7 @@ test.describe('agenda', () => {
     await page.mouse.move(0, 0)
     await expect(preview).toHaveCount(0)
     await page.mouse.up()
-    await expect(block).toHaveAttribute('data-start', `${today}T08:00`)
+    await expect(block).toHaveAttribute('data-start', `${today}T08:30`)
 
     await dragTo(otherSlot)
     await page.mouse.up()

@@ -134,7 +134,9 @@ export function DayView({
                         key={half}
                         className={cn(
                           'flex flex-1 items-center rounded-lg border border-dashed px-2 text-sm font-semibold',
-                          selected ? 'border-primary bg-primary/20' : 'border-border bg-card/60',
+                          selected
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-card',
                         )}
                       >
                         {clockLabel(minutes)}
@@ -223,7 +225,7 @@ export function WeekList({
     <section aria-label={t('week.label')} data-testid="week-list" className="space-y-5">
       {dragging.movingDay &&
         createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-2 select-none">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background p-2 select-none">
             <div className="flex max-h-full w-full max-w-md flex-col gap-2 rounded-2xl border bg-card p-3 shadow-card">
               <div className="flex h-16 shrink-0 items-center justify-between gap-2">
                 <span role="status" className="text-sm font-semibold">

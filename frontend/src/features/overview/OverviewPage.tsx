@@ -133,7 +133,7 @@ function OverviewBody({ data, now, clientName, offset, month, onOffsetChange, st
             breakdown={data.netProfit.year}
           />
         </div>
-        <PersonalCard personal={data.personal} />
+        <PersonalCard personal={data.personal} expenses={data.expenses} />
       </div>
       <aside
         aria-label={t('current')}

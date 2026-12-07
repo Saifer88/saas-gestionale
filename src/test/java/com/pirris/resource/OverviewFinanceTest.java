@@ -229,6 +229,8 @@ class OverviewFinanceTest {
                 // personal: month 800 + 600, year 800 + 3 × 600 (the May expense is outside)
                 .body("personal.month.personalExpensesCents", is(1_400))
                 .body("personal.month.balanceCents", is(-6_700))
+                .body("personal.month.paidIncomeCents", is(5_000))
+                .body("personal.year.paidIncomeCents", is(12_000))
                 .body("personal.month.receivableCents", is(13_333))
                 .body("personal.year.receivableCents", is(13_633))
                 .body("personal.year.personalExpensesCents", is(2_600))

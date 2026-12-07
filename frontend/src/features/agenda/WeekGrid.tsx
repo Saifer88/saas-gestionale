@@ -47,7 +47,7 @@ import { HATCH, slotTitle, statusTone, useBlockLabel } from './slot'
 import { timeRange } from './format'
 import { AccountingLabel, CompactPackageBadge } from './SessionCard'
 import { slotPeople, useSessionActions, type AgendaLookups } from './useAgenda'
-import { targetStart, useDragReschedule, type DragState } from './useDragReschedule'
+import { useDragReschedule, type DragState } from './useDragReschedule'
 
 /** Two pixels per minute leave space for participant rows without changing the time scale. */
 export const HOUR_HEIGHT = 120
@@ -130,6 +130,7 @@ export function WeekGrid({
   const weekday = (day: Date) =>
     t(`common:weekdaysShort.${String(((day.getDay() + 6) % 7) + 1) as '1'}`)
   const dragging = useDragReschedule({ bounds, hourHeight: HOUR_HEIGHT, busy })
+  const target = dragging.drag?.target
 
   return (
     <div
@@ -146,14 +147,17 @@ export function WeekGrid({
         role="status"
         aria-live="polite"
         className={cn(
-          'pointer-events-none sticky top-12 z-40 mx-auto -mb-9 flex h-9 w-max items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium shadow-card transition-opacity duration-150',
-          dragging.drag?.target ? 'opacity-100' : 'sr-only opacity-0',
+          'pointer-events-none sticky top-12 z-40 mx-auto -mb-9 flex h-9 w-max items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium shadow-card',
+          !target && 'sr-only',
         )}
         data-testid="drag-banner"
       >
-        {dragging.drag?.target && (
+        {target && dragging.drag && (
           <>
-            {t('drag.active')}
+            <span className="tabular font-bold">
+              {dropTime(target.minutes, dragging.drag.durationMinutes)}
+            </span>
+            <span>{t(`drag.${target.state}`)}</span>
             <span className="text-muted-foreground">{t('drag.cancelHint')}</span>
           </>
         )}
@@ -269,34 +273,35 @@ interface DayColumnProps extends Omit<WeekGridProps, 'days' | 'busy' | 'sessions
 }
 
 const DROP_TONE = {
-  free: 'border-success bg-success/10 text-success',
-  occupied: 'border-warning bg-warning/10 text-warning',
-  unavailable: 'border-destructive bg-destructive/10 text-destructive',
+  free: 'border-success text-success',
+  occupied: 'border-warning text-warning',
+  unavailable: 'border-destructive text-destructive',
 } as const
+
+function dropTime(start: number, duration: number) {
+  return `${clockLabel(start)} – ${clockLabel(start + duration)}`
+}
 
 /** Where the dragged block would land, tinted by what it would overlap. */
 function DropPreview({ drag, bounds }: { drag: DragState; bounds: HourBounds }) {
   const { t } = useTranslation('agenda')
   const target = drag.target
   if (!target) return null
-  const start = targetStart(target)
-  const end = clockLabel(target.minutes + drag.durationMinutes)
   return (
     <div
       aria-hidden="true"
       data-testid="drop-preview"
       data-state={target.state}
       className={cn(
-        'pointer-events-none absolute inset-x-0.5 z-20 flex flex-col overflow-hidden rounded-lg border-2 border-dashed px-2 py-1 text-xs font-semibold',
+        'pointer-events-none absolute inset-x-0.5 z-20 flex flex-col overflow-hidden rounded-lg border-2 border-dashed bg-card px-2 py-1 text-xs font-semibold shadow-card',
         DROP_TONE[target.state],
-        target.state === 'unavailable' && HATCH,
       )}
       style={{
         top: px(target.minutes - bounds.first * 60) + 1,
         height: Math.max(MIN_HEIGHT, px(drag.durationMinutes) - 2),
       }}
     >
-      <span className="tabular">{`${start.slice(11, 16)} – ${end}`}</span>
+      <span className="tabular font-bold">{dropTime(target.minutes, drag.durationMinutes)}</span>
       <span className="truncate font-medium">{t(`drag.${target.state}`)}</span>
     </div>
   )
@@ -388,7 +393,7 @@ function DayColumn({
             onMove={() => {
               onMove(item.id)
             }}
-            dragged={drag?.id === item.id}
+            dragged={drag?.id === item.id && drag.target !== null}
             saving={pendingId === item.id}
             onDragStart={(event) => {
               onDragStart(event, item)
@@ -462,10 +467,16 @@ function GridBilling({
   participant,
   lookups,
   roomy,
+  name,
+  disabled,
+  onToggle,
 }: {
   participant: SessionParticipant
   lookups: AgendaLookups
   roomy: boolean
+  name: string
+  disabled: boolean
+  onToggle?: () => void
 }) {
   const { t } = useTranslation('agenda')
   if (participant.packageId)
@@ -473,23 +484,29 @@ function GridBilling({
   return (
     <span className="inline-flex items-center gap-1">
       <MoneyText cents={participant.priceCents} peek={false} className="font-medium" />
-      <span
-        role="img"
-        aria-label={participant.paid ? t('card.paidLabel') : t('card.unpaidLabel')}
-        className={cn(
-          'hidden size-4 place-items-center rounded-full @min-[10rem]:grid',
-          roomy && 'grid',
-          participant.paid
-            ? 'bg-success text-success-foreground'
-            : 'border-[1.5px] border-warning text-warning',
-        )}
-      >
-        {participant.paid ? (
-          <Check className="size-2.5" aria-hidden="true" />
-        ) : (
-          <Euro className="size-2.5" aria-hidden="true" />
-        )}
-      </span>
+      {onToggle && (
+        <button
+          type="button"
+          aria-label={t('card.paid', { name })}
+          aria-pressed={participant.paid}
+          title={t(participant.paid ? 'card.paidHelpOn' : 'card.paidHelpOff', { name })}
+          disabled={disabled}
+          onClick={onToggle}
+          className={cn(
+            'relative z-20 hidden size-4 place-items-center rounded-full outline-none before:absolute before:-inset-0.5 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 @min-[10rem]:grid',
+            roomy && 'grid',
+            participant.paid
+              ? 'bg-success text-success-foreground'
+              : 'border-[1.5px] border-warning text-warning',
+          )}
+        >
+          {participant.paid ? (
+            <Check className="size-2.5" aria-hidden="true" />
+          ) : (
+            <Euro className="size-2.5" aria-hidden="true" />
+          )}
+        </button>
+      )}
       <AccountingLabel
         black={participant.black}
         size="sm"
@@ -518,7 +535,7 @@ function SessionBlock({
   conflict: boolean
   onOpen: (event?: MouseEvent) => void
   onMove: () => void
-  /** Being dragged: dimmed in place while the preview follows the pointer. */
+  /** Hide the original while a destination preview is visible. */
   dragged: boolean
   /** Its drop is being saved. */
   saving: boolean
@@ -553,33 +570,33 @@ function SessionBlock({
   const movable = canReschedule(status) && !busy
 
   return (
-    <div
-      className={cn(
-        '@container absolute z-10 transition-opacity duration-150',
-        dragged && 'opacity-40',
-      )}
-      style={style}
-    >
+    <div className={cn('@container absolute z-10', dragged && 'invisible')} style={style}>
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          <button
-            type="button"
+          <div
             data-testid="session-block"
             data-session-id={slot.id}
             data-status={status}
             data-start={slot.start.slice(0, 16)}
             aria-busy={busy || undefined}
             title={label}
-            onClick={(event) => onOpen(event)}
-            onPointerDown={movable ? onDragStart : undefined}
             className={cn(
-              'flex h-full w-full flex-col overflow-hidden rounded-lg border px-1.5 py-0.5 text-left text-xs leading-tight shadow-xs outline-none transition-shadow duration-150 hover:shadow-card focus-visible:ring-2 focus-visible:ring-ring',
+              'relative flex h-full w-full flex-col overflow-hidden rounded-lg border px-1.5 py-0.5 text-left text-xs leading-tight shadow-xs transition-shadow duration-150 hover:shadow-card',
               statusTone(slot),
-              movable && 'select-none cursor-grab active:cursor-grabbing',
               slot.courseId && 'border-l-[3px] border-l-info-soft',
               status === 'NO_SHOW' && 'text-muted-foreground',
             )}
           >
+            <button
+              type="button"
+              aria-label={label}
+              onClick={onOpen}
+              onPointerDown={movable ? onDragStart : undefined}
+              className={cn(
+                'absolute inset-0 z-10 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                movable && 'select-none cursor-grab active:cursor-grabbing',
+              )}
+            />
             <span className="flex h-[22px] w-full shrink-0 items-center gap-1 pr-5">
               <span className="tabular shrink-0 font-bold">
                 {formatTime(slot.start)}
@@ -646,7 +663,20 @@ function SessionBlock({
                 )}
                 {participant && (
                   <span data-testid="block-payment" className="shrink-0">
-                    <GridBilling participant={participant} lookups={lookups} roomy={roomy} />
+                    <GridBilling
+                      participant={participant}
+                      lookups={lookups}
+                      roomy={roomy}
+                      name={name}
+                      disabled={busy}
+                      onToggle={
+                        index < rows
+                          ? () => {
+                              void actions.run({ type: 'paid', id: slot.id, participant })
+                            }
+                          : undefined
+                      }
+                    />
                   </span>
                 )}
               </span>
@@ -666,13 +696,7 @@ function SessionBlock({
                 {slot.notes}
               </span>
             )}
-            <span className="sr-only">
-              {' · '}
-              {[sessionStatusLabel(status), conflict ? t('card.conflict') : '']
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          </button>
+          </div>
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-48">{menuItems(ContextMenuItem)}</ContextMenuContent>
       </ContextMenu>
@@ -682,7 +706,7 @@ function SessionBlock({
             type="button"
             aria-label={t('grid.actions', { time, name: names || title })}
             title={t('grid.actions', { time, name: names || title })}
-            className="absolute top-px right-px grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute top-px right-px z-20 grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MoreHorizontal aria-hidden="true" className="size-4" />
           </button>

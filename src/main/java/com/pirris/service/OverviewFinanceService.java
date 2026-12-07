@@ -156,8 +156,9 @@ public class OverviewFinanceService {
             LocalDateTime from, LocalDateTime to, long operating) {
         long personal = ExpenseTotals.total(expenses, from, to, true);
         long taxes = ExpenseTotals.taxPayments(expenses, from, to);
-        return new OverviewDto.PersonalPeriod(personal, taxes, sum(paid, from, to, null) - operating - personal - taxes,
-                sum(unpaid, from, to, null));
+        long paidIncome = sum(paid, from, to, null);
+        return new OverviewDto.PersonalPeriod(personal, taxes, paidIncome - operating - personal - taxes,
+                sum(unpaid, from, to, null), paidIncome);
     }
 
     private static long sum(List<Income> incomes, LocalDateTime from, LocalDateTime to, Boolean black) {

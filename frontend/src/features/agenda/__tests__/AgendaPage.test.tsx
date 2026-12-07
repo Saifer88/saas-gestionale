@@ -333,7 +333,10 @@ describe('AgendaPage — desktop week grid', () => {
     const block = (id: string) => blocks.find((b) => b.dataset.sessionId === id)!
     const lorenzo = within(block(ids.lorenzoProvisional)).getByTestId('block-payment')
     expect(lorenzo).toHaveTextContent(/50,00\s€/)
-    expect(within(lorenzo).getByRole('img', { name: 'Da pagare' })).toBeInTheDocument()
+    expect(within(lorenzo).getByRole('button', { name: 'Pagato: Lorenzo Ricci' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
     expect(within(lorenzo).getByRole('img', { name: 'Contabilità: bianco' })).toBeInTheDocument()
 
     fireEvent.contextMenu(block(ids.groupToday))

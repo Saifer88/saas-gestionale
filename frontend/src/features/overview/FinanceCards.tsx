@@ -179,7 +179,7 @@ export function IncomeCard({ income }: { income: Overview['income'] }) {
         <FigureTiles
           testIdPrefix="overview-income"
           figures={[
-            { key: 'week', label: t('income.week'), cents: income.weekCents },
+            { key: 'month', label: t('income.month'), cents: income.monthCents },
             { key: 'year', label: t('income.year'), cents: income.yearCents },
           ]}
         />
@@ -202,7 +202,7 @@ export function ExpensesCard({ expenses }: { expenses: Overview['expenses'] }) {
         <FigureTiles
           testIdPrefix="overview-expenses"
           figures={[
-            { key: 'week', label: t('expenses.week'), cents: expenses.weekCents },
+            { key: 'month', label: t('expenses.month'), cents: expenses.monthCents },
             { key: 'year', label: t('expenses.year'), cents: expenses.yearCents },
           ]}
         />
@@ -216,7 +216,13 @@ export function ExpensesCard({ expenses }: { expenses: Overview['expenses'] }) {
  * The sign is carried by an icon and a word (never by colour alone); both are dropped while
  * amounts are hidden, so the direction does not leak.
  */
-export function PersonalCard({ personal }: { personal: Overview['personal'] }) {
+export function PersonalCard({
+  personal,
+  expenses,
+}: {
+  personal: Overview['personal']
+  expenses: Overview['expenses']
+}) {
   const { t } = useTranslation('overview')
   const hidden = useAmountsHidden()
   const periods = [
@@ -235,10 +241,11 @@ export function PersonalCard({ personal }: { personal: Overview['personal'] }) {
         {periods.map(({ key, label, data }) => {
           const positive = data.balanceCents >= 0
           const Icon = positive ? TrendingUp : TrendingDown
+          const balanceTitle = t(`personal.calculation.${key}`)
           return (
             <div key={key} data-testid={`overview-personal-${key}`} className="px-4 py-3">
               <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
-              <dl className="mt-1 space-y-1">
+              <dl className="mt-1">
                 <div className="flex items-baseline justify-between gap-3">
                   <dt className="flex items-center gap-1.5 text-[0.9375rem]">
                     {!hidden && (
@@ -251,26 +258,44 @@ export function PersonalCard({ personal }: { personal: Overview['personal'] }) {
                       </span>
                     )}
                   </dt>
-                  <dd className="text-xl font-semibold">
-                    <MoneyText cents={data.balanceCents} animate tone="auto" />
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
-                  <dt>{t('personal.expenses')}</dt>
-                  <dd>
-                    <MoneyText cents={data.personalExpensesCents} animate tone="muted" />
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
-                  <dt>{t('personal.taxPayments')}</dt>
-                  <dd>
-                    <MoneyText cents={data.taxPaymentsCents} animate tone="muted" />
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
-                  <dt>{t('unpaid.title')}</dt>
-                  <dd>
-                    <MoneyText cents={data.receivableCents} animate tone="muted" />
+                  <dd className="flex shrink-0 items-center gap-2">
+                    <MoneyText
+                      cents={data.balanceCents}
+                      animate
+                      tone="auto"
+                      className="text-xl font-semibold"
+                    />
+                    <InfoTip
+                      label={t('tip.triggerLabel', { name: balanceTitle })}
+                      title={t('tip.title', { name: balanceTitle })}
+                      className="size-7 shrink-0"
+                      rows={[
+                        {
+                          label: t('personal.paidIncome'),
+                          value: calculationAmount(data.paidIncomeCents),
+                        },
+                        {
+                          op: '−',
+                          label: t('personal.operatingExpenses'),
+                          value: calculationAmount(expenses[`${key}Cents`]),
+                        },
+                        {
+                          op: '−',
+                          label: t('personal.expenses'),
+                          value: calculationAmount(data.personalExpensesCents),
+                        },
+                        {
+                          op: '−',
+                          label: t('personal.taxPayments'),
+                          value: calculationAmount(data.taxPaymentsCents),
+                        },
+                        {
+                          op: '=',
+                          label: t('personal.balance'),
+                          value: calculationAmount(data.balanceCents),
+                        },
+                      ]}
+                    />
                   </dd>
                 </div>
               </dl>

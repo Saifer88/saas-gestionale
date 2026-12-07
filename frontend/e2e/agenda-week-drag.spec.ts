@@ -11,7 +11,7 @@ async function touch(cdp: CDPSession, type: 'touchStart' | 'touchMove', item: Lo
 }
 
 async function begin(cdp: CDPSession, handle: Locator) {
-  await handle.scrollIntoViewIfNeeded()
+  await handle.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   await touch(cdp, 'touchStart', handle)
   await touch(cdp, 'touchMove', handle, 10)
   await expect(handle.page().locator('[data-drag-day]')).toHaveCount(7)

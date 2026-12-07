@@ -190,6 +190,7 @@ describe('buildOverview (hand-computed scenario)', () => {
       personalExpensesCents: 500,
       taxPaymentsCents: 0,
       balanceCents: 36_500,
+      paidIncomeCents: 40_000,
       receivableCents: 5000,
     })
   })

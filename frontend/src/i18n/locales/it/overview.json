@@ -78,9 +78,15 @@
     "expenses": "Spese personali",
     "taxPayments": "Tasse pagate",
     "balance": "Bilancio personale",
+    "calculation": {
+      "month": "Saldo di cassa del mese",
+      "year": "Saldo di cassa dell’anno"
+    },
+    "paidIncome": "Incassi pagati",
+    "operatingExpenses": "Spese operative",
     "positive": "Avanzo",
     "negative": "Disavanzo",
-    "footer": "Il saldo comprende le lezioni singole e i pacchetti pagati, meno le spese dell’attività, le spese personali e le tasse pagate. Conta la data della lezione o dell’acquisto. «Da incassare» mostra le lezioni singole completate e i pacchetti del periodo ancora da pagare: non aumenta il saldo. Le imposte stimate non contano."
+    "footer": "Il saldo comprende le lezioni singole e i pacchetti pagati, meno le spese dell’attività, le spese personali e le tasse pagate. Conta la data della lezione o dell’acquisto. Gli importi ancora da incassare non rientrano nel saldo. Le imposte stimate non contano."
   },
   "hourly": {
     "title": "Netto paga oraria",

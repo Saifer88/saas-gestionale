@@ -45,12 +45,14 @@ function payload(overrides: Partial<Overview> = {}): Overview {
         personalExpensesCents: 5500,
         taxPaymentsCents: 0,
         balanceCents: 88_800,
+        paidIncomeCents: 116_300,
         receivableCents: 4500,
       },
       year: {
         personalExpensesCents: 66_000,
-        taxPaymentsCents: 0,
+        taxPaymentsCents: 7400,
         balanceCents: -99_900,
+        paidIncomeCents: 303_500,
         receivableCents: 8500,
       },
     },
@@ -153,6 +155,10 @@ describe('OverviewPage', () => {
     serve(payload())
     renderOverview({ desktop: true })
     await screen.findByTestId('overview-income')
+    expect(screen.getByTestId('overview-income-month')).toHaveTextContent(/Mese.*340,00/)
+    expect(screen.getByTestId('overview-expenses-month')).toHaveTextContent(/Mese.*220,00/)
+    expect(screen.queryByTestId('overview-income-week')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('overview-expenses-week')).not.toBeInTheDocument()
     expect(screen.getByTestId('overview-income-year')).toHaveTextContent('5.600,00')
     expect(screen.getByTestId('overview-expenses-year')).toHaveTextContent('3.300,00')
     const month = screen.getByRole('figure', { name: 'Il mese in cifre' })
@@ -164,8 +170,9 @@ describe('OverviewPage', () => {
     expect(screen.getByTestId('overview-unpaid')).not.toHaveTextContent('7.777,00')
     expect(screen.queryByText('Utile netto reale')).not.toBeInTheDocument()
     expect(screen.getByTestId('overview-personal-month')).toHaveTextContent('888,00')
-    expect(screen.getByTestId('overview-personal-month')).toHaveTextContent(/Da incassare\s*45,00/)
-    expect(screen.getByTestId('overview-personal-year')).toHaveTextContent(/Da incassare\s*85,00/)
+    expect(screen.getByTestId('overview-personal')).not.toHaveTextContent(
+      /Spese personali|Tasse pagate|Da incassare/,
+    )
     expect(screen.getByTestId('overview-hourly')).toHaveTextContent('48,00')
     const best = screen.getByTestId('overview-best-month')
     const rows = within(best).getAllByTestId('overview-best-row')
@@ -391,7 +398,44 @@ describe('OverviewPage', () => {
     const tip = await screen.findByTestId('info-tip-content')
     expect(tip.textContent).not.toMatch(/\d,\d{2}/)
     expect(within(tip).getAllByTestId('amount-mask').length).toBe(7)
+    await user.keyboard('{Escape}')
+    await user.click(
+      screen.getByRole('button', { name: 'Come si calcola: Saldo di cassa dell’anno' }),
+    )
+    const cashFlow = await screen.findByRole('dialog', {
+      name: 'Come si calcola: Saldo di cassa dell’anno',
+    })
+    expect(within(cashFlow).getAllByTestId('amount-mask')).toHaveLength(5)
+    expect(cashFlow).not.toHaveTextContent(/\d,\d{2}/)
   })
+
+  it.each([
+    { period: 'del mese', amounts: ['1.163,00', '220,00', '55,00', '0,00', '888,00'] },
+    { period: 'dell’anno', amounts: ['3.035,00', '3.300,00', '660,00', '74,00', '-999,00'] },
+  ])(
+    'explains the cash balance $period without including outstanding amounts',
+    async ({ period, amounts }) => {
+      const user = userEvent.setup()
+      serve(payload())
+      renderOverview()
+      const name = `Come si calcola: Saldo di cassa ${period}`
+      await user.click(await screen.findByRole('button', { name }))
+      const dialog = await screen.findByRole('dialog', { name })
+      const rows = within(dialog).getAllByRole('row').slice(1)
+      const labels = [
+        'Incassi pagati',
+        'Spese operative',
+        'Spese personali',
+        'Tasse pagate',
+        'Bilancio personale',
+      ]
+      expect(rows).toHaveLength(labels.length)
+      for (const [index, row] of rows.entries()) {
+        expect(within(row).getByRole('rowheader')).toHaveTextContent(labels[index]!)
+        expect(within(row).getAllByRole('cell')[1]).toHaveTextContent(amounts[index]!)
+      }
+    },
+  )
 
   it('explanations: the net profit steps open on click and close with Escape', async () => {
     const user = userEvent.setup()
