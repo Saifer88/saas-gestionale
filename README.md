@@ -225,11 +225,11 @@ Template unico per dev e prod: `deploy/portainer/stack.yml`; esempi in
 `deploy/portainer/stack.env.example` (dev) e
 `deploy/portainer/stack.prod.env.example` (prod).
 
-Il frontend mostra un banner DEV con il commit per le immagini costruite da
-`master`; per le immagini costruite da un tag di rilascio mostra il tag in
-Impostazioni → Informazioni. L'indicazione descrive la build del frontend, non
-verifica lo stack: non usare immagini di rilascio nello stack dev o viceversa.
-Le build locali senza metadati continuano a mostrare la versione del pacchetto.
+Il frontend legge `APP_IMAGE_TAG` dallo stack a runtime: `master` e `sha-…`
+mostrano il banner DEV con il commit; una versione `X.Y.Z` viene mostrata in
+Impostazioni → Informazioni. Aggiorna il file Compose di **entrambi** gli stack
+Portainer prima di passare al nuovo flusso. Le build locali senza metadati
+continuano a mostrare la versione del pacchetto.
 
 | Variabile | Obbligatoria | Default | Descrizione |
 |-----------|:---:|---------|-------------|
@@ -318,7 +318,7 @@ Database e backup non pubblicano porte.
 
 Dopo aver creato e verificato lo stack iniziale, il runner privato già usato per
 dev può aggiornare prod. Nel repository privato installa i file
-`portainer.mjs`, `deploy-prod.mjs` e `.github/workflows/deploy-prod.yml` da
+`portainer.mjs`, `deploy-prod.mjs`, `release-images.mjs` e `.github/workflows/deploy-prod.yml` da
 `deploy/portainer/deploy-runner/`, insieme alla versione aggiornata di
 `deploy-dev.mjs`. Committali sul branch predefinito.
 
@@ -330,6 +330,8 @@ dev può aggiornare prod. Nel repository privato installa i file
    `PORTAINER_TUNNEL_TARGET=https://192.168.1.2:9443` e
    `PORTAINER_CA_CERT_PATH=/home/runner/portainer.crt`. Aggiungi i secret
    `PORTAINER_API_KEY` e `SOURCE_REPOSITORY_READ_TOKEN` con i permessi necessari;
+   se i package GHCR sono privati, configura anche `GHCR_READ_USERNAME` e
+   `GHCR_READ_TOKEN` (PAT classico con `read:packages`) nell'Environment `prod`.
    privilegia credenziali distinte e limitate per prod. Il runner esistente
    deve poter raggiungere le porte prod. Gli health check del workflow sono
    configurati per l'IP `192.168.1.2`: se cambia, aggiorna anche
@@ -339,8 +341,11 @@ dev può aggiornare prod. Nel repository privato installa i file
    `PROD_DEPLOY_DISPATCH_TOKEN` con un token fine-grained limitato al repository
    privato e permesso Contents read/write. Una volta verificati stack, backup,
    accessi e configurazione, imposta la variabile `ENABLE_PROD_DEPLOY=true`.
-3. I successivi tag stabili `vX.Y.Z` avviano il deploy solo dopo il successo di
-   entrambe le immagini. Il runner verifica tag, commit e risultati CI,
+3. Avvia **Actions → Promuovi in prod → Run workflow** su `master`. Indica
+   la versione stabile `X.Y.Z` (senza `v`), l'ID della run CI verde che hai
+   verificato in dev e conferma la verifica. Il workflow pubblica la versione
+   usando i due digest già testati e crea il tag Git `vX.Y.Z`, senza rebuild.
+   Il runner verifica tag Git, commit, risultati CI e digest in GHCR,
    aggiorna soltanto `gestionale-prod`, conserva le altre variabili e controlla
    gli health endpoint prod. Non pubblica tag più vecchi di `IMAGE_TAG`
    corrente; ripetere la stessa versione è consentito. Il rollback richiede un
@@ -485,12 +490,11 @@ Workflow `.github/workflows/ci.yml`:
 | Evento | Job | Immagine |
 |--------|-----|----------|
 | Pull request | test JVM, build nativa senza pubblicazione, smoke PWA/PostgreSQL | — |
-| Push su `master` | test → build nativa → smoke test → push | `master` (mobile) + `sha-<7 caratteri>` |
-| Tag `vX.Y.Z` | test → build nativa → smoke test → push | `X.Y.Z` + `X.Y` (nessun `latest`) |
+| Push su `master` | test → build nativa → smoke sul digest pubblicato | `master` (mobile) + `sha-<7 caratteri>` dopo lo smoke |
 | Push su `release/**` | test | — |
 | Pull request e ogni push | frontend (lint, typecheck, unit test, `check:gaps`, build) | — |
-| Push su `master` | frontend → frontend-image (build nginx → smoke test → push) | `saas-gestionale-frontend:master` + `sha-<7 caratteri>` |
-| Tag `vX.Y.Z` | frontend → frontend-image (build nginx → smoke test → push) | `saas-gestionale-frontend:X.Y.Z` + `X.Y` |
+| Push su `master` | frontend → frontend-image (build nginx → smoke sul digest pubblicato) | `saas-gestionale-frontend:master` + `sha-<7 caratteri>` dopo lo smoke |
+| Promozione manuale | riusa i due manifest della run CI selezionata | `X.Y.Z` per entrambe le immagini |
 
 Lo smoke test (`.github/scripts/native-smoke.sh`) avvia l'immagine contro PostgreSQL 16
 con chiavi JWT e VAPID da env e verifica health, login, cambio della password iniziale,
@@ -504,20 +508,14 @@ verifica `/healthz`, fallback SPA, header di cache e sicurezza, manifest e `/api
 La suite Playwright completa si lancia in locale (`npm run test:e2e`); sulle PR la CI
 esegue lo smoke dedicato contro PostgreSQL (`npm run test:e2e:postgres`).
 
-Flusso:
-- `master` è il branch "dev", sempre funzionante: ogni push produce l'immagine `master`
-  (da deployare sullo stack dev).
-- Release:
-  ```bash
-  git switch -c release/1.2 master
-  git push -u origin release/1.2
-  git tag v1.2.0 && git push origin v1.2.0     # → immagini 1.2.0 e 1.2
-  ```
-- Hotfix: commit su `release/1.2`, poi nuovo tag patch (i tag non si spostano mai):
-  ```bash
-  git tag v1.2.1 && git push origin v1.2.1     # → immagini 1.2.1 e 1.2
-  ```
-- Quando prod è stabile, merge manuale di `release/1.2` su `master`.
+Per una release o un hotfix, porta la modifica su `master`, verifica in dev
+il commit della run candidata e avvia **Promuovi in prod**. La build registra i
+digest dopo gli smoke test; gli artefatti della run restano disponibili per 28 giorni.
+Se un tentativo parziale non contiene entrambi i digest, riesegui **tutti** i job CI
+e verifica la nuova build in dev. Le run precedenti all'introduzione di questo flusso
+non hanno gli artefatti richiesti. I tag Git non avviano una build; non spostarli.
+Se una promozione si interrompe a metà, ripeti la stessa versione dalla stessa run:
+il workflow riusa solo tag che puntano già allo stesso commit e agli stessi digest.
 
 ### Backup
 #### Import da Paola Gestionale
@@ -575,8 +573,9 @@ docker exec <stack>-backup-1 cat /backups/last/gestionale-latest.sql.gz \
 ### Cleanup GHCR
 Workflow `.github/workflows/ghcr-cleanup.yml`, settimanale (lunedì 03:00 UTC) o manuale
 (con opzione *dry-run*). Per i package `saas-gestionale` e `saas-gestionale-frontend`
-cancella le immagini `sha-*` più vecchie di 30 giorni tenendo le 10 più recenti, e le
-versioni senza tag. Non tocca mai `master` né i tag di versione.
+cancella le immagini candidate `sha-*` / `run-*` più vecchie di 30 giorni
+tenendo le 10 più recenti, e le versioni senza tag. Protegge i manifest con
+`master` o un tag di versione anche quando hanno ancora i tag di candidatura.
 Richiede il secret di repository `GHCR_CLEANUP_TOKEN`: un PAT *classic* con scope
 `read:packages` e `delete:packages` (il `GITHUB_TOKEN` non supporta i filtri per tag).
 Senza secret il job si salta con un avviso.

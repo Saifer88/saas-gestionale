@@ -30,6 +30,10 @@ jobs:
           SOURCE_SHA: ${{ github.event.client_payload.sha }}
           SOURCE_RUN_ID: ${{ github.event.client_payload.run_id }}
           SOURCE_TAG: ${{ github.event.client_payload.tag }}
+          BACKEND_DIGEST: ${{ github.event.client_payload.backend_digest }}
+          FRONTEND_DIGEST: ${{ github.event.client_payload.frontend_digest }}
+          GHCR_READ_USERNAME: ${{ vars.GHCR_READ_USERNAME }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
           PORTAINER_URL: ${{ vars.PORTAINER_URL }}
           PORTAINER_TUNNEL_TARGET: ${{ vars.PORTAINER_TUNNEL_TARGET }}
           NODE_EXTRA_CA_CERTS: ${{ vars.PORTAINER_CA_CERT_PATH }}

@@ -2,9 +2,9 @@ name: GHCR cleanup
 
 # Weekly cleanup of old dev images in ghcr.io/saifer88/saas-gestionale and
 # ghcr.io/saifer88/saas-gestionale-frontend (same rules for both packages):
-# - sha-* tags older than 30 days, keeping the 10 most recent;
+# - sha-* and run-* candidates older than 30 days, keeping the 10 most recent;
 # - untagged versions older than 1 day.
-# Version tags (X.Y.Z, X.Y) and the moving "master" tag never match and are kept.
+# Exclude versions with release tags or master even when they also have dev tags.
 # Requires the repository secret GHCR_CLEANUP_TOKEN (classic PAT with
 # read:packages + delete:packages); without it the job is skipped with a notice.
 on:
@@ -38,14 +38,14 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Delete old sha-* dev images
+      - name: Delete old dev candidates (never release versions)
         if: steps.token.outputs.present == 'true'
         uses: snok/container-retention-policy@v3.1.0
         with:
           account: user
           token: ${{ secrets.GHCR_CLEANUP_TOKEN }}
           image-names: 'saas-gestionale, saas-gestionale-frontend'
-          image-tags: 'sha-*'
+          image-tags: 'sha-* run-* !master !*.*'
           tag-selection: tagged
           cut-off: 30d
           keep-n-most-recent: 10

@@ -1,0 +1,88 @@
+name: Promuovi in prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versione stabile X.Y.Z (senza v)
+        required: true
+        type: string
+      source_run_id:
+        description: ID della run CI di master verificata in dev
+        required: true
+        type: string
+      confirmed_in_dev:
+        description: Confermo di aver verificato in dev questa run
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: promote-prod
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master' && inputs.confirmed_in_dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+    outputs:
+      sha: ${{ steps.promote.outputs.sha }}
+      tag: ${{ steps.promote.outputs.tag }}
+      backend_digest: ${{ steps.promote.outputs.backend_digest }}
+      frontend_digest: ${{ steps.promote.outputs.frontend_digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Promote verified manifest digests
+        id: promote
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: node .github/scripts/promote-prod.mjs
+
+  notify-prod-deploy:
+    needs: publish
+    if: vars.ENABLE_PROD_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Notify private deploy repository
+        env:
+          GH_TOKEN: ${{ secrets.PROD_DEPLOY_DISPATCH_TOKEN }}
+          DEPLOY_REPOSITORY: ${{ vars.PROD_DEPLOY_REPOSITORY }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_SHA: ${{ needs.publish.outputs.sha }}
+          SOURCE_TAG: ${{ needs.publish.outputs.tag }}
+          BACKEND_DIGEST: ${{ needs.publish.outputs.backend_digest }}
+          FRONTEND_DIGEST: ${{ needs.publish.outputs.frontend_digest }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" || ! "$DEPLOY_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::Configure PROD_DEPLOY_REPOSITORY and PROD_DEPLOY_DISPATCH_TOKEN"
+            exit 1
+          fi
+          gh api --method POST "repos/$DEPLOY_REPOSITORY/dispatches" \
+            -f event_type=deploy-prod \
+            -f "client_payload[sha]=$SOURCE_SHA" \
+            -f "client_payload[run_id]=$SOURCE_RUN_ID" \
+            -f "client_payload[tag]=$SOURCE_TAG" \
+            -f "client_payload[backend_digest]=$BACKEND_DIGEST" \
+            -f "client_payload[frontend_digest]=$FRONTEND_DIGEST"

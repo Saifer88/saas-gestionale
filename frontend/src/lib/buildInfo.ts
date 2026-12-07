@@ -8,4 +8,30 @@ export function getBuildInfo(ref: string | undefined, sha: string | undefined) {
   return { kind: 'unknown' as const }
 }
 
-export const buildInfo = getBuildInfo(import.meta.env.VITE_BUILD_REF, import.meta.env.VITE_BUILD_SHA)
+declare global {
+  interface Window {
+    __APP_IMAGE_TAG__?: string
+  }
+}
+
+export function getDeployedBuildInfo(
+  tag: string | undefined,
+  ref: string | undefined,
+  sha: string | undefined,
+) {
+  if (!tag) return getBuildInfo(ref, sha)
+  if (tag === 'master' || /^sha-[0-9a-f]{7}$/.test(tag)) return getBuildInfo('master', sha)
+  return getBuildInfo(`v${tag}`, sha)
+}
+
+export const buildInfo = getDeployedBuildInfo(
+  window.__APP_IMAGE_TAG__,
+  import.meta.env.VITE_BUILD_REF,
+  import.meta.env.VITE_BUILD_SHA,
+)
+
+if (buildInfo.kind === 'dev') {
+  document
+    .querySelector('meta[name="apple-mobile-web-app-title"]')
+    ?.setAttribute('content', 'Gestionale Dev')
+}

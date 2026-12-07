@@ -38,7 +38,16 @@ export default defineConfig(({ mode }) => {
           // App shell only (JS, CSS, HTML, fonts, icons): the API is online-only and never cached.
           globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico}'],
           // Italian UI: Latin subsets only (other subsets load on demand via unicode-range).
-          globIgnores: ['**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
+          globIgnores: [
+            'deployment.js',
+            '**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2',
+          ],
+          manifestTransforms: [
+            (entries) => ({
+              manifest: entries.filter((entry) => entry.url !== 'manifest.webmanifest'),
+              warnings: [],
+            }),
+          ],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         },
         manifest: {

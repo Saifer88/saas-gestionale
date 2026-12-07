@@ -35,7 +35,7 @@ Creati come Public Hostname del tunnel (punto 6) o come record DNS proxied.
 ## 5. Primo tag e immagine
 
 - [ ] Creare il branch `release/x.y` dal master funzionante.
-- [ ] Creare il tag `vX.Y.Z` sul branch release.
+- [ ] Da **Actions → Promuovi in prod**, assegnare `X.Y.Z` a una run CI di `master` verificata in dev.
 - [ ] Attendere che la CI su GitHub Actions costruisca e pubblichi l'immagine su GHCR (`ghcr.io/saifer88/saas-gestionale:X.Y.Z`).
 - [ ] Verificare che l'immagine sia presente su GHCR.
 

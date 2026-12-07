@@ -28,7 +28,8 @@ fail() { echo "SMOKE FAIL: $*" >&2; exit 1; }
 
 # User-defined network: the embedded DNS (127.0.0.11) exists and answers NXDOMAIN for "app".
 docker network create "$NET" >/dev/null
-docker run -d --name "$WEB" --network "$NET" -p "$PORT:8080" "$IMAGE" >/dev/null
+docker run -d --name "$WEB" --network "$NET" -p "$PORT:8080" \
+  -e APP_IMAGE_TAG=1.2.3 "$IMAGE" >/dev/null
 
 ready=""
 for _ in $(seq 1 30); do
@@ -45,6 +46,11 @@ fetch() {
   code="$(curl -s -D "$TMP/headers" -o "$TMP/body" -w '%{http_code}' "$BASE$1")"
 }
 header() { grep -i "^$1:" "$TMP/headers" | head -n1 | cut -d: -f2- | tr -d '\r' | sed 's/^ *//'; }
+
+fetch /deployment.js
+[ "$code" = "200" ] || fail "/deployment.js returned $code"
+[ "$(header Cache-Control)" = "no-store" ] || fail "/deployment.js must not be cached"
+[ "$(cat "$TMP/body")" = 'window.__APP_IMAGE_TAG__ = "1.2.3";' ] || fail "wrong deployment tag"
 
 fetch /
 [ "$code" = "200" ] || fail "/ returned $code"

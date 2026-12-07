@@ -3,15 +3,18 @@ import test from 'node:test';
 import { deploy, rejectDowngrade } from './deploy-prod.mjs';
 
 const sha = 'a'.repeat(40);
+const backendDigest = `sha256:${'b'.repeat(64)}`;
+const frontendDigest = `sha256:${'f'.repeat(64)}`;
 const env = {
   GH_TOKEN: 'source-token', SOURCE_SHA: sha, SOURCE_RUN_ID: '123', SOURCE_TAG: 'v1.2.3',
+  BACKEND_DIGEST: backendDigest, FRONTEND_DIGEST: frontendDigest,
   PORTAINER_URL: 'https://localhost:9443', PORTAINER_STACK_ID: '7',
   PORTAINER_ENDPOINT_ID: '1', PORTAINER_API_KEY: 'portainer-key',
 };
 
 function fixture(overrides = {}) {
   const calls = [];
-  const run = { head_sha: sha, head_branch: 'v1.2.3', event: 'push',
+  const run = { head_sha: sha, head_branch: 'master', event: 'push', status: 'completed', conclusion: 'success',
     path: '.github/workflows/ci.yml', repository: { full_name: 'Saifer88/saas-gestionale' } };
   const jobs = { jobs: ['image', 'frontend-image'].map(name => ({
     name, status: 'completed', conclusion: 'success',
@@ -25,6 +28,13 @@ function fixture(overrides = {}) {
     if (path.endsWith('/actions/runs/123/jobs')) value = overrides.jobs ?? jobs;
     else if (path.endsWith('/actions/runs/123')) value = overrides.run ?? run;
     else if (path.endsWith('/commits/v1.2.3')) value = { sha: overrides.tagSha ?? sha };
+    else if (url.startsWith('https://ghcr.io/token?')) value = { token: 'registry-token' };
+    else if (path.includes('/manifests/')) {
+      assert.equal(options.method, 'HEAD');
+      assert.equal(options.headers.Authorization, 'Bearer registry-token');
+      const digest = path.includes('frontend') ? (overrides.frontendDigest ?? frontendDigest) : backendDigest;
+      return new Response(null, { headers: { 'docker-content-digest': digest } });
+    }
     else if (path.endsWith('/api/stacks/7/file')) value = { StackFileContent: 'services: {}' };
     else if (path.endsWith('/api/stacks/7') && options.method === 'PUT') value = { Status: 1 };
     else if (path.endsWith('/api/stacks/7')) value = overrides.stack ?? stack;
@@ -54,7 +64,7 @@ test('rejects invalid tags, unverified runs, failed builds and moved tags', asyn
   await assert.rejects(deploy({ ...env, SOURCE_TAG: 'v1.2.3-rc.1' }, invalid.request), /invalid/);
   assert.equal(invalid.calls.length, 0);
   for (const overrides of [
-    { run: { head_sha: sha, head_branch: 'master', event: 'push' } },
+    { run: { head_sha: sha, head_branch: 'v1.2.3', event: 'push' } },
     { jobs: { jobs: [{ name: 'image', status: 'completed', conclusion: 'success' }] } },
     { tagSha: 'b'.repeat(40) },
   ]) {
@@ -62,6 +72,12 @@ test('rejects invalid tags, unverified runs, failed builds and moved tags', asyn
     await assert.rejects(deploy(env, request, async () => {}));
     assert.equal(calls.some(call => call.url.includes('/api/stacks/')), false);
   }
+});
+
+test('refuses to update the stack if a release image points to a different digest', async () => {
+  const { calls, request } = fixture({ frontendDigest: backendDigest });
+  await assert.rejects(deploy(env, request, async () => {}), /do not match the verified manifest digests/);
+  assert.equal(calls.some(call => call.url.includes('/api/stacks/')), false);
 });
 
 test('rejects dev stacks and production downgrades before updating', async () => {

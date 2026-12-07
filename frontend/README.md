@@ -339,7 +339,8 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
   senza fondo e senza i dettagli del calendario, illeggibili a quelle dimensioni.
   `npm run gen:icons` rigenera anche questo badge (`notification-assets.config.ts`).
   La resa su iOS dipende dal sistema, che puo ignorare `badge` e usare l'icona installata.
-- Nome installato: `Gestionale Dev` per le build con `VITE_BUILD_REF=master`,
+- Nome installato: `Gestionale Dev` nello stack con `APP_IMAGE_TAG=master` o `sha-…`
+  (oppure nelle build locali con `VITE_BUILD_REF=master`),
   `Gestionale` per i tag di produzione e le build senza ref.
 - Aggiornamenti: l'app verifica la disponibilità di nuove versioni ogni minuto mentre è
   visibile e quando torna in primo piano. La nuova versione viene scaricata in background
