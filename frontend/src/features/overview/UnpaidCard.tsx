@@ -2,26 +2,21 @@ import { CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import type { Overview, Uuid } from '@/api/types'
 import { MoneyText } from '@/components/app/MoneyText'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { CARD, SectionTitle } from './parts'
 import { SettleSheet, type SettleTarget } from './SettleSheet'
+import type { useOverviewUnpaid } from './useOverview'
 
 const PREVIEW_SIZE = 3
 
-export function UnpaidCard({
-  unpaid,
-  clientName,
-}: {
-  unpaid: Overview['unpaidByClient']
-  clientName: (id: Uuid) => string | undefined
-}) {
-  const { t } = useTranslation('overview')
+export function UnpaidCard({ query }: { query: ReturnType<typeof useOverviewUnpaid> }) {
+  const { t } = useTranslation(['overview', 'common'])
   const [target, setTarget] = useState<SettleTarget | null>(null)
   const [expanded, setExpanded] = useState(false)
-  const total = unpaid.reduce((sum, row) => sum + row.totalCents, 0)
+  const unpaid = query.data
+  const total = unpaid?.reduce((sum, row) => sum + row.totalCents, 0) ?? 0
   return (
     <section aria-labelledby="overview-unpaid-title" data-testid="overview-unpaid">
       <SectionTitle id="overview-unpaid-title">
@@ -31,7 +26,16 @@ export function UnpaidCard({
         </span>
       </SectionTitle>
       <div className={cn(CARD, 'overflow-hidden')}>
-        {unpaid.length === 0 ? (
+        {query.isError ? (
+          <div className="p-3 text-sm" role="alert">
+            {t('unpaid.error')}
+            <Button variant="link" onClick={() => void query.refetch()}>
+              {t('common:actions.retry')}
+            </Button>
+          </div>
+        ) : !unpaid ? (
+          <p className="p-4 text-sm text-muted-foreground">{t('common:status.loading')}</p>
+        ) : unpaid.length === 0 ? (
           <p className="px-4 py-5 text-[0.9375rem] text-muted-foreground">{t('unpaid.empty')}</p>
         ) : (
           <>
@@ -52,7 +56,7 @@ export function UnpaidCard({
             </div>
             <ul id="overview-unpaid-list" className="divide-y">
               {(expanded ? unpaid : unpaid.slice(0, PREVIEW_SIZE)).map((row) => {
-                const name = clientName(row.clientId) ?? t('unknownClient')
+                const name = row.clientName?.trim().replace(/\s+/g, ' ') ?? t('unknownClient')
                 return (
                   <li key={row.clientId} data-testid="overview-unpaid-row" className="px-4 py-2">
                     <div className="flex items-center justify-between gap-3">

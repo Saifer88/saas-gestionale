@@ -1,6 +1,7 @@
 package com.pirris.resource.impl;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import com.pirris.dto.overview.OverviewDto;
 import com.pirris.resource.OverviewResource;
@@ -28,8 +29,13 @@ public class OverviewResourceImpl implements OverviewResource {
     StudioTime studioTime;
 
     @Override
-    public OverviewDto overview(LocalDate reference, LocalDate anchor) {
+    public OverviewDto overview(LocalDate reference, LocalDate anchor, boolean includeUnpaid) {
         LocalDate today = reference != null ? reference : studioTime.today();
-        return overviewService.overview(today, anchor != null ? anchor : today);
+        return overviewService.overview(today, anchor != null ? anchor : today, includeUnpaid);
+    }
+
+    @Override
+    public List<OverviewDto.UnpaidByClient> unpaid() {
+        return overviewService.unpaidByClient();
     }
 }

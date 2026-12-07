@@ -2253,6 +2253,7 @@ export interface paths {
             parameters: {
                 query?: {
                     anchor?: components["schemas"]["LocalDate"];
+                    includeUnpaid?: boolean;
                     reference?: components["schemas"]["LocalDate"];
                 };
                 header?: never;
@@ -2268,6 +2269,42 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["OverviewDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/overview/unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unpaid */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnpaidByClient"][];
                     };
                 };
             };
@@ -3973,6 +4010,7 @@ export interface components {
         };
         UnpaidByClient: {
             clientId?: components["schemas"]["UUID"];
+            clientName?: string;
             /** Format: int32 */
             sessionCount?: number;
             /** Format: int64 */

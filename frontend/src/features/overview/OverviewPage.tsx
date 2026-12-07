@@ -2,7 +2,8 @@ import { AlertTriangle } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import type { Overview, Uuid } from '@/api/types'
+import type { OverviewFigures } from '@/api/overview'
+import type { Uuid } from '@/api/types'
 import { EmptyState } from '@/components/app/EmptyState'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,7 @@ import { NetHourlyStat } from './NetHourlyStat'
 import { PeriodSwitcher } from './PeriodSwitcher'
 import { ActivePackagesCard } from './ActivePackagesCard'
 import { UnpaidCard } from './UnpaidCard'
-import { useNow, useOverview } from './useOverview'
+import { useNow, useOverview, useOverviewUnpaid } from './useOverview'
 
 /** Months the period stepper can go back or forward (keeps the URL parameter sane). */
 const MAX_OFFSET = 240
@@ -41,6 +42,7 @@ export function OverviewPage() {
     [today, offset],
   )
   const overview = useOverview(today, toLocalDate(anchorDate))
+  const unpaid = useOverviewUnpaid()
   const clients = useAllClients()
   const clientNames = useMemo(
     () => new Map(clients.data?.map((client) => [client.id, fullName(client)])),
@@ -79,6 +81,7 @@ export function OverviewPage() {
     body = (
       <OverviewBody
         data={overview.data}
+        unpaid={unpaid}
         now={now}
         clientName={(id) => clientNames.get(id)}
         offset={offset}
@@ -98,7 +101,8 @@ export function OverviewPage() {
 }
 
 interface BodyProps {
-  data: Overview
+  data: OverviewFigures
+  unpaid: ReturnType<typeof useOverviewUnpaid>
   now: Date
   clientName: (id: Uuid) => string | undefined
   offset: number
@@ -108,7 +112,16 @@ interface BodyProps {
   stale: boolean
 }
 
-function OverviewBody({ data, now, clientName, offset, month, onOffsetChange, stale }: BodyProps) {
+function OverviewBody({
+  data,
+  unpaid,
+  now,
+  clientName,
+  offset,
+  month,
+  onOffsetChange,
+  stale,
+}: BodyProps) {
   const { t } = useTranslation('overview')
   return (
     <div
@@ -140,7 +153,7 @@ function OverviewBody({ data, now, clientName, offset, month, onOffsetChange, st
         className="min-w-0 space-y-5 rounded-2xl bg-muted/50 p-4 lg:col-span-4 lg:row-span-2"
       >
         <p className="text-sm font-semibold text-muted-foreground">{t('current')}</p>
-        <UnpaidCard unpaid={data.unpaidByClient} clientName={clientName} />
+        <UnpaidCard query={unpaid} />
         <ActivePackagesCard now={now} clientName={clientName} />
       </aside>
       <div className="grid min-w-0 grid-cols-1 gap-5 lg:col-span-8 lg:grid-cols-2">

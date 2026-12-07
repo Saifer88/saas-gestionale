@@ -11,6 +11,7 @@ import {
   updateClient,
 } from '@/api/clients'
 import { isApiRequestError } from '@/api/http'
+import { overviewKeys } from '@/api/overview'
 import { listServices, serviceKeys } from '@/api/services'
 import type { ClientDetail, ClientDraftBody, ClientSummary, Uuid } from '@/api/types'
 import {
@@ -73,6 +74,7 @@ export function useSaveClient() {
     },
     onSuccess: (client) => {
       storeDetail(queryClient, client)
+      void queryClient.invalidateQueries({ queryKey: overviewKeys.unpaid })
     },
     onError: (error, { client }) => {
       if (client && isApiRequestError(error) && error.code === 'STALE_CLIENT') {

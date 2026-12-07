@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 /**
  * Payload for the Panoramica (overview) screen. All amounts are in cents.
  *
@@ -11,8 +13,8 @@ import java.util.UUID;
  *   <li>{@code income}, {@code expenses}, {@code netProfit}, {@code personal} and
  *   {@code bestClients} refer to the week / month / year containing the
  *   {@code period.anchor} (the month selected in the app);</li>
- *   <li>{@code income.forecastCents}, {@code netHourlyCents} and
- *   {@code unpaidByClient} refer to the real reference day;</li>
+ *   <li>{@code income.forecastCents} refers to the reference day; {@code netHourlyCents}
+ *   and {@code unpaidByClient} are all-time figures. {@code unpaidByClient} can be omitted;</li>
  *   <li>{@code conversions} carries the tax parameters and the fixed gross rows
  *   of the conversion table.</li>
  * </ul>
@@ -24,7 +26,7 @@ public record OverviewDto(
         NetProfit netProfit,
         PersonalBalance personal,
         BestClients bestClients,
-        List<UnpaidByClient> unpaidByClient,
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<UnpaidByClient> unpaidByClient,
         Long netHourlyCents,
         Conversions conversions) {
 
@@ -94,6 +96,7 @@ public record OverviewDto(
      */
     public record UnpaidByClient(
             UUID clientId,
+            String clientName,
             int sessionCount,
             long lessonCents,
             int packageCount,

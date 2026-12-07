@@ -333,7 +333,7 @@ export interface PushPayload {
   tag: string
 }
 // ---- Overview ----
-export type UnpaidByClient = Wire<Schemas['UnpaidByClient']>
+export type UnpaidByClient = Wire<Schemas['UnpaidByClient'], 'clientName'>
 export type TaxBreakdown = Wire<Schemas['TaxBreakdown']>
 export type PersonalPeriod = Wire<Schemas['PersonalPeriod']>
 export type ClientRanking = Wire<Schemas['ClientRanking']>

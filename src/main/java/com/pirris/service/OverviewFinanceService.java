@@ -206,7 +206,7 @@ public class OverviewFinanceService {
     }
 
     /** Lower-case "last first" per client of the studio, for deterministic tie-breaks. */
-    Map<UUID, String> clientNames() {
+    private Map<UUID, String> clientNames() {
         Map<UUID, String> names = new HashMap<>();
         for (ClientModel c : clients.listAllForTenant(Sort.by("lastName").and("firstName"))) {
             names.put(c.id, (c.lastName + " " + c.firstName).toLowerCase());

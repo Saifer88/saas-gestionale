@@ -7,7 +7,9 @@
  * Week Monday–Sunday; periods half-open; `anchor` selects the month, `reference` is "today".
  */
 import { http, HttpResponse } from 'msw'
+import type { OverviewFigures } from '@/api/overview'
 import type { ClientRanking, ConversionParams, Expense, Overview, TaxBreakdown } from '@/api/types'
+import { fullName } from '@/features/clients/domain/search'
 import { transactionFee, whiteSteps } from '@/features/overview/domain/conversions'
 import { parseLocalDate, startOfDayLocal, startOfWeekMonday, toLocalDate } from '@/lib/dates'
 import { getDb, type MockDb } from '../db'
@@ -216,6 +218,7 @@ function forecast(db: MockDb, day: Date): number {
 function unpaidByClient(db: MockDb): Overview['unpaidByClient'] {
   const completed = new Set(db.sessions.filter((s) => s.status === 'COMPLETED').map((s) => s.id))
   const names = new Map(db.clients.map((c) => [c.id, `${c.lastName} ${c.firstName}`.toLowerCase()]))
+  const displayNames = new Map(db.clients.map((client) => [client.id, fullName(client)]))
   const empty = () => ({
     sessions: new Set<string>(),
     lessonCents: 0,
@@ -240,6 +243,7 @@ function unpaidByClient(db: MockDb): Overview['unpaidByClient'] {
   return [...unpaid.entries()]
     .map(([clientId, { sessions, lessonCents, packageCount, packageCents }]) => ({
       clientId,
+      clientName: displayNames.get(clientId) ?? null,
       sessionCount: sessions.size,
       lessonCents,
       packageCount,
@@ -256,6 +260,10 @@ function unpaidByClient(db: MockDb): Overview['unpaidByClient'] {
 
 /** The overview of `reference` (a local day) with the periods of the month of `anchor`. */
 export function buildOverview(db: MockDb, reference: Date, anchor: Date = reference): Overview {
+  return { ...buildOverviewFigures(db, reference, anchor), unpaidByClient: unpaidByClient(db) }
+}
+
+function buildOverviewFigures(db: MockDb, reference: Date, anchor: Date): OverviewFigures {
   const today = startOfDayLocal(reference)
   const day = startOfDayLocal(anchor)
   const weekStart = startOfWeekMonday(day)
@@ -323,7 +331,6 @@ export function buildOverview(db: MockDb, reference: Date, anchor: Date = refere
       month: ranking(db, revenues, monthStart, monthEnd),
       year: ranking(db, revenues, yearStart, yearEnd),
     },
-    unpaidByClient: unpaidByClient(db),
     netHourlyCents: netHourly(db),
     conversions: {
       params: MOCK_TAX_PARAMS,
@@ -355,6 +362,17 @@ export const overviewHandlers = [
     const reference = rawReference === null ? new Date() : parseLocalDate(rawReference)
     const anchor = rawAnchor === null ? reference : parseLocalDate(rawAnchor)
     if (!reference || !anchor) return apiError(400, 'Bad Request', 'Parametri non validi.')
-    return HttpResponse.json(buildOverview(getDb(), reference, anchor))
+    const db = getDb()
+    return HttpResponse.json(
+      params.get('includeUnpaid') === 'false'
+        ? buildOverviewFigures(db, reference, anchor)
+        : buildOverview(db, reference, anchor),
+    )
+  }),
+  http.get(`${API}/overview/unpaid`, async ({ request }) => {
+    await latency()
+    const unauthorized = requireAuth(request)
+    if (unauthorized) return unauthorized
+    return HttpResponse.json(unpaidByClient(getDb()))
   }),
 ]

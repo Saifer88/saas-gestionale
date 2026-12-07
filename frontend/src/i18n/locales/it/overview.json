@@ -122,6 +122,7 @@
   },
   "unpaid": {
     "title": "Da incassare",
+    "error": "Impossibile caricare gli importi da incassare.",
     "empty": "Nessuna lezione completata o pacchetto da incassare.",
     "total": "Totale da incassare",
     "showAll": "Mostra tutti ({{count}})",

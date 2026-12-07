@@ -66,6 +66,7 @@ function payload(overrides: Partial<Overview> = {}): Overview {
     unpaidByClient: [
       {
         clientId: seedIds.clients.martina,
+        clientName: 'Martina Rossi',
         sessionCount: 2,
         lessonCents: 9000,
         packageCount: 0,
@@ -99,11 +100,16 @@ function payload(overrides: Partial<Overview> = {}): Overview {
   }
 }
 
-function serve(data: Overview, seen?: URL[]) {
+function serve(data: Overview, seen?: URL[], seenUnpaid?: URL[]) {
+  const { unpaidByClient, ...figures } = data
   server.use(
     http.get('*/api/overview', ({ request }) => {
       seen?.push(new URL(request.url))
-      return HttpResponse.json(data)
+      return HttpResponse.json(figures)
+    }),
+    http.get('*/api/overview/unpaid', ({ request }) => {
+      seenUnpaid?.push(new URL(request.url))
+      return HttpResponse.json(unpaidByClient)
     }),
   )
 }
@@ -146,9 +152,11 @@ describe('OverviewPage', () => {
     expect(screen.queryByText('Oggi', { selector: 'h2' })).not.toBeInTheDocument()
     expect(screen.queryByText('Domani')).not.toBeInTheDocument()
     const expected = buildOverview(getDb(), new Date())
-    expect(
-      within(screen.getByTestId('overview-unpaid')).queryAllByTestId('overview-unpaid-row'),
-    ).toHaveLength(Math.min(3, expected.unpaidByClient.length))
+    await waitFor(() => {
+      expect(
+        within(screen.getByTestId('overview-unpaid')).queryAllByTestId('overview-unpaid-row'),
+      ).toHaveLength(Math.min(3, expected.unpaidByClient.length))
+    })
   })
 
   it('renders the figures of the payload', async () => {
@@ -217,12 +225,14 @@ describe('OverviewPage', () => {
     expect(screen.getByTestId('conversion-custom-stripe')).toHaveTextContent('433,01')
   })
 
-  it('the month stepper changes the anchor of the request and is kept in the URL', async () => {
+  it('changes the financial period without requesting the unpaid summary again', async () => {
     const user = userEvent.setup()
     const seen: URL[] = []
-    serve(payload(), seen)
+    const seenUnpaid: URL[] = []
+    serve(payload(), seen, seenUnpaid)
     const { router } = renderOverview()
     await screen.findByTestId('overview-period')
+    await screen.findByTestId('overview-unpaid-row')
     expect(screen.getByTestId('period-today')).toBeDisabled()
     const today = seen[0]?.searchParams.get('reference')
     expect(seen[0]?.searchParams.get('anchor')).toBe(today)
@@ -234,6 +244,8 @@ describe('OverviewPage', () => {
       expect(seen.some((url) => url.searchParams.get('anchor') !== today)).toBe(true)
     })
     const last = seen[seen.length - 1]
+    expect(seen.every((url) => url.searchParams.get('includeUnpaid') === 'false')).toBe(true)
+    expect(seenUnpaid.map((url) => url.search)).toEqual([''])
     expect(last?.searchParams.get('reference')).toBe(today)
     expect(last?.searchParams.get('anchor')?.slice(0, 7)).not.toBe(today?.slice(0, 7))
     await user.click(screen.getByTestId('period-today'))
@@ -262,6 +274,7 @@ describe('OverviewPage', () => {
         const lessonCents = 5100 - index * 100
         return {
           clientId,
+          clientName: `Cliente ${index + 1}`,
           sessionCount: 1,
           lessonCents,
           packageCount: 0,

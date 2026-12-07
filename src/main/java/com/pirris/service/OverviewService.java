@@ -2,19 +2,14 @@ package com.pirris.service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.Set;
 
 import com.pirris.dto.overview.OverviewDto;
 import com.pirris.model.enums.SessionStatus;
+import com.pirris.repository.OverviewReceivablesRepository;
 import com.pirris.repository.SessionParticipantRepository;
 import com.pirris.repository.TrainingSessionRepository;
-import com.pirris.repository.LessonPackageRepository;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -45,14 +40,14 @@ public class OverviewService {
     @Inject
     OverviewFinanceService finance;
     @Inject
-    LessonPackageRepository packages;
+    OverviewReceivablesRepository receivables;
 
     /**
      * @param reference the "today" the forecast refers to
      * @param anchor    a date in the selected month (defaults to {@code reference}); week,
      *                  month and year of the period figures contain it
      */
-    public OverviewDto overview(LocalDate reference, LocalDate anchor) {
+    public OverviewDto overview(LocalDate reference, LocalDate anchor, boolean includeUnpaid) {
         OverviewFinanceService.Figures figures = finance.figures(anchor != null ? anchor : reference);
         return new OverviewDto(
                 figures.period(),
@@ -62,7 +57,7 @@ public class OverviewService {
                 figures.netProfit(),
                 figures.personal(),
                 figures.bestClients(),
-                unpaidByClient(),
+                includeUnpaid ? unpaidByClient() : null,
                 finance.netHourlyCents(),
                 finance.conversions());
     }
@@ -82,38 +77,7 @@ public class OverviewService {
      * balance), largest total first, then by client name; zero-price rows (e.g.
      * course occurrences without a package) are ignored.
      */
-    private List<OverviewDto.UnpaidByClient> unpaidByClient() {
-        class Debt {
-            final Set<UUID> sessions = new HashSet<>();
-            long lessonCents;
-            int packageCount;
-            long packageCents;
-        }
-        Map<UUID, Debt> totals = new HashMap<>();
-        Map<UUID, String> names = finance.clientNames();
-        for (var p : participants.listCompletedSingleLessons(null, false)) {
-            if (p.priceCents > 0) {
-                var debt = totals.computeIfAbsent(p.clientId, id -> new Debt());
-                debt.sessions.add(p.sessionId);
-                debt.lessonCents += p.priceCents;
-            }
-        }
-        for (var p : packages.listUnpaid(null)) {
-            if (p.priceCents > 0) {
-                var debt = totals.computeIfAbsent(p.clientId, id -> new Debt());
-                debt.packageCount++;
-                debt.packageCents += p.priceCents;
-            }
-        }
-        return totals.entrySet().stream()
-                .map(e -> {
-                    var debt = e.getValue();
-                    return new OverviewDto.UnpaidByClient(e.getKey(), debt.sessions.size(), debt.lessonCents,
-                            debt.packageCount, debt.packageCents, debt.lessonCents + debt.packageCents);
-                })
-                .sorted(Comparator.comparingLong(OverviewDto.UnpaidByClient::totalCents).reversed()
-                        .thenComparing(u -> names.getOrDefault(u.clientId(), ""))
-                        .thenComparing(u -> u.clientId().toString()))
-                .toList();
+    public List<OverviewDto.UnpaidByClient> unpaidByClient() {
+        return receivables.listByClient();
     }
 }

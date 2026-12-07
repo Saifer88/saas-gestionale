@@ -126,6 +126,7 @@ describe('buildOverview (hand-computed scenario)', () => {
     expect(unpaid.unpaidByClient).toEqual([
       {
         clientId: B,
+        clientName: 'Bruno Bianchi',
         sessionCount: 0,
         lessonCents: 0,
         packageCount: 1,
@@ -134,6 +135,7 @@ describe('buildOverview (hand-computed scenario)', () => {
       },
       {
         clientId: A,
+        clientName: 'Anna Rossi',
         sessionCount: 1,
         lessonCents: 5000,
         packageCount: 0,
@@ -219,6 +221,7 @@ describe('buildOverview (hand-computed scenario)', () => {
     expect(overview.unpaidByClient).toEqual([
       {
         clientId: A,
+        clientName: 'Anna Rossi',
         sessionCount: 1,
         lessonCents: 5000,
         packageCount: 0,

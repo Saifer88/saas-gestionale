@@ -1983,6 +1983,9 @@
           "clientId" : {
             "$ref" : "#/components/schemas/UUID"
           },
+          "clientName" : {
+            "type" : "string"
+          },
           "sessionCount" : {
             "type" : "integer",
             "format" : "int32"
@@ -3921,6 +3924,13 @@
             "$ref" : "#/components/schemas/LocalDate"
           }
         }, {
+          "name" : "includeUnpaid",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean",
+            "default" : true
+          }
+        }, {
           "name" : "reference",
           "in" : "query",
           "schema" : {
@@ -3940,6 +3950,27 @@
           }
         },
         "summary" : "Overview",
+        "tags" : [ "Overview Resource Impl" ]
+      }
+    },
+    "/api/overview/unpaid" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/UnpaidByClient"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Unpaid",
         "tags" : [ "Overview Resource Impl" ]
       }
     },

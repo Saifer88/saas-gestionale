@@ -177,7 +177,8 @@ a tutto il resto, e `http.ts` allinea la sessione). Il cambio password restituis
 (`replaceSession`): il vecchio è revocato dal backend. Mock: account demo `paola@studio.it` (admin) e
 `luca@palestra.it` (user); un'email sconosciuta entra come Paola, come prima.
 
-**Panoramica** (`src/features/overview`, `GET /api/overview?reference=<oggi>&anchor=<mese>`,
+**Panoramica** (`src/features/overview`, `GET /api/overview?reference=<oggi>&anchor=<mese>&includeUnpaid=false`,
+`GET /api/overview/unpaid`,
 `POST /api/payments/clients/{id}/settle`): il mese selezionato si apre con il netto, seguito da incassi, spese e tasse
 (rivalsa INPS + imposte + INPS),
 con cifre esatte e una barra interattiva che ripartisce gli incassi tra netto, spese e tasse.
@@ -186,7 +187,8 @@ Gli importi di riepilogo e le barre raggiungono il valore finale in 200 ms, senz
 in sequenza. Con «Riduci movimento» i valori appaiono subito.
 Se i costi superano gli incassi, la quota scoperta è tratteggiata. In modalità privacy
 la barra è nascosta. Segue
-il gruppo «a oggi»: «Da incassare» mostra totale, numero di clienti e i primi tre saldi, con
+il gruppo «a oggi»: «Da incassare» usa un riepilogo per cliente indipendente dal mese selezionato
+e mostra totale, numero di clienti e i primi tre saldi, con
 la possibilità di espandere l'elenco. Il saldo comprende lezioni e pacchetti; l'incasso delle
 lezioni conferma solo i partecipanti elencati, per l'importo esatto, e non salda i pacchetti.
 «Pacchetti attivi» mostra solo pacchetti a lezioni già acquistati, non scaduti e non esauriti.

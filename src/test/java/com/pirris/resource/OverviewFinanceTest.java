@@ -1,6 +1,7 @@
 package com.pirris.resource;
 
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
@@ -389,17 +390,29 @@ class OverviewFinanceTest {
                 {"clientId":"%s","serviceId":"%s","purchasedOn":"2038-01-01T10:00:00","priceCents":8099,
                  "capacity":5,"paymentMethod":"CARD","kind":"LESSONS","paid":false}""".formatted(big, service))
                 .when().post("/api/packages").then().statusCode(201);
+        api.json("""
+                {"clientId":"%s","serviceId":"%s","purchasedOn":"2038-01-02T10:00:00","priceCents":2300,
+                 "capacity":1,"paymentMethod":"CARD","kind":"LESSONS","paid":false}""".formatted(big, service))
+                .when().post("/api/packages").then().statusCode(201);
 
-        overview(api, "2038-03-10", null)
-                .body("unpaidByClient.size()", is(3))
-                .body("unpaidByClient[0].clientId", is(big))
-                .body("unpaidByClient[0].sessionCount", is(2))
-                .body("unpaidByClient[0].lessonCents", is(3_500))
-                .body("unpaidByClient[0].packageCount", is(1))
-                .body("unpaidByClient[0].packageCents", is(8_099))
-                .body("unpaidByClient[0].totalCents", is(11_599))
-                .body("unpaidByClient[1].clientId", is(alfa))
-                .body("unpaidByClient[2].clientId", is(zeta));
+        var unpaid = api.req().when().get("/api/overview/unpaid").then().statusCode(200)
+                .body("size()", is(3))
+                .body("[0].clientId", is(big))
+                .body("[0].clientName", is("Grande Grande"))
+                .body("[0].sessionCount", is(2))
+                .body("[0].lessonCents", is(3_500))
+                .body("[0].packageCount", is(2))
+                .body("[0].packageCents", is(10_399))
+                .body("[0].totalCents", is(13_899))
+                .body("[1].clientId", is(alfa))
+                .body("[2].clientId", is(zeta))
+                .extract().jsonPath().getList("$");
+        overview(api, "2038-03-10", null).body("unpaidByClient", is(unpaid));
+        api.req().queryParam("includeUnpaid", false)
+                .when().get("/api/overview").then().statusCode(200)
+                .body("$", not(hasKey("unpaidByClient")));
+        Api.newStudio().req().when().get("/api/overview/unpaid").then().statusCode(200)
+                .body("$", empty());
     }
 
     @Test

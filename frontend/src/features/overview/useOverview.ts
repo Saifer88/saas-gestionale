@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { invalidateBusinessData } from '@/api/invalidate'
-import { getOverview, overviewKeys } from '@/api/overview'
+import { getOverviewFigures, getOverviewUnpaid, overviewKeys } from '@/api/overview'
 import { listUnpaidLessons, paymentKeys, settleLessons } from '@/api/payments'
 import type { LocalDate, Uuid } from '@/api/types'
 
@@ -12,8 +12,15 @@ import type { LocalDate, Uuid } from '@/api/types'
 export function useOverview(reference: LocalDate, anchor: LocalDate) {
   return useQuery({
     queryKey: overviewKeys.day(reference, anchor),
-    queryFn: ({ signal }) => getOverview(reference, anchor, signal),
+    queryFn: ({ signal }) => getOverviewFigures(reference, anchor, signal),
     placeholderData: (previous) => previous,
+  })
+}
+
+export function useOverviewUnpaid() {
+  return useQuery({
+    queryKey: overviewKeys.unpaid,
+    queryFn: ({ signal }) => getOverviewUnpaid(signal),
   })
 }
 
