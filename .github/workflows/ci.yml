@@ -248,3 +248,8 @@ jobs:
             -f "client_payload[sha]=$SOURCE_SHA" \
             -f "client_payload[run_id]=$SOURCE_RUN_ID" \
             -f "client_payload[run_attempt]=$SOURCE_RUN_ATTEMPT"
+      - name: Link alla promozione in produzione
+        if: vars.ENABLE_PROD_DEPLOY == 'true'
+        run: |
+          printf '## Promozione in produzione\n\nDopo un deploy dev riuscito, cerca **Promozione proposta · CI #%s / tentativo %s** in [Promuovi in prod](%s/%s/actions/workflows/promote-prod.yml).\n' \
+            "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"

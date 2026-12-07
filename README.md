@@ -347,11 +347,15 @@ Committali sul branch predefinito prima di pubblicare il nuovo flusso nell'app.
    al valore `IMAGE_TAG` verificato nello stack prod (senza `v`). Puoi rimuoverla
    dopo il primo deploy riuscito con i workflow aggiornati. Una volta verificati
    stack, backup e configurazione, imposta `ENABLE_PROD_DEPLOY=true`.
-3. Dopo un deploy dev con i workflow aggiornati, avvia **Actions → Promuovi in
-   prod → Run workflow** su `master`. Inserisci solo la versione `X.Y.Z` (senza `v`).
-   Il riepilogo mostra l'ultima versione prod confermata, la prossima patch
-   suggerita e il commit dell'ultimo deploy dev riuscito. Controlla il candidato
-   prima di approvare **Review deployments**. Dopo l'approvazione il workflow
+3. Con `ENABLE_DEV_DEPLOY=true` e `ENABLE_PROD_DEPLOY=true`, una CI verde su
+   `master` avvia **Promuovi in prod**: il job aspetta il deploy dev di quello
+   stesso tentativo, mostra versione prod, patch proposta e commit, poi si
+   ferma su **Review deployments**. Il Summary della CI contiene il link e il
+   nome della proposta. Approvala solo dopo aver verificato il candidato in dev.
+   Se il candidato è stato superato o la versione è già in prod, l'approvazione
+   non pubblica nulla. Per un'anteprima o per scegliere un'altra versione, usa
+   **Run workflow** su `master`: lascia vuoto per leggere il suggerimento, o inserisci
+   `X.Y.Z` (senza `v`) per proporre quella versione. Dopo l'approvazione il workflow
    pubblica i due digest e crea il tag Git `vX.Y.Z`, senza rebuild.
    Il runner verifica tag Git, commit, risultati CI e digest in GHCR,
    aggiorna soltanto `gestionale-prod`, conserva le altre variabili e controlla
