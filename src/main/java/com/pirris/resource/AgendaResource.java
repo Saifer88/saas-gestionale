@@ -5,8 +5,10 @@ import java.util.List;
 import java.util.UUID;
 
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.RestPath;
 import org.jboss.resteasy.reactive.RestQuery;
 
@@ -14,6 +16,7 @@ import com.pirris.dto.agenda.CalendarSlotDto;
 import com.pirris.dto.agenda.CalendarView;
 import com.pirris.dto.agenda.FreeSlotDto;
 import com.pirris.dto.agenda.RescheduleDraftDto;
+import com.pirris.dto.agenda.SessionBatchDraftDto;
 import com.pirris.dto.agenda.SessionDetailDto;
 import com.pirris.dto.agenda.SessionDraftDto;
 import com.pirris.dto.agenda.SessionParticipantDraftDto;
@@ -23,6 +26,7 @@ import com.pirris.dto.agenda.UnavailabilityDto;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -94,6 +98,13 @@ public interface AgendaResource {
     @POST
     @Path("/sessions")
     Response createSession(@Valid SessionDraftDto draft);
+
+    /** Creates planned sessions atomically; row-level rule errors identify the failing session. */
+    @POST
+    @Path("/sessions/batch")
+    @APIResponse(responseCode = "201", description = "Created sessions in request order",
+            content = @Content(schema = @Schema(implementation = SessionDetailDto[].class)))
+    Response createSessionBatch(@NotNull @Valid SessionBatchDraftDto draft);
 
     /** Updates a session and its participants. */
     @PUT

@@ -58,8 +58,8 @@ export function usablePackageServiceIds(
 export interface CompatiblePackagesInput {
   packages: readonly LessonPackage[]
   clientId: Uuid | null
-  /** The session (or course) service: `null` → no package can be used. */
-  serviceId: Uuid | null
+  /** `null` means no service; `undefined` allows choosing a package before the service. */
+  serviceId: Uuid | null | undefined
   /** Session start. */
   at: Instant
   /** The package already chosen (edit): always listed for the same client. */
@@ -84,8 +84,7 @@ export function compatiblePackages({
       if (pkg.clientId !== clientId) return false
       if (selectedId && pkg.id === selectedId) return true
       return (
-        serviceId !== null &&
-        pkg.serviceId === serviceId &&
+        (serviceId === undefined || pkg.serviceId === serviceId) &&
         !isExpiredAt(pkg, at) &&
         !isExhausted(pkg)
       )

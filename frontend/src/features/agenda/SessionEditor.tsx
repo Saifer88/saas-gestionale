@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Info, Loader2, Lock, UserPlus } from 'lucide-react'
+import { AlertTriangle, CalendarPlus, Info, Loader2, Lock, UserPlus } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -21,6 +21,7 @@ import type {
   LocalDateTime,
   PaymentMethod,
   SessionDetail,
+  SessionDraft,
   SessionStatus,
   TrainingService,
   Uuid,
@@ -49,6 +50,7 @@ import {
   startOfWeekMonday,
 } from '@/lib/dates'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
+import { useIsDesktop } from '@/lib/useMediaQuery'
 import {
   dropIncompatiblePackages,
   emptyParticipant,
@@ -117,6 +119,7 @@ interface SessionEditorProps {
   clientId?: Uuid
   /** After a successful save (the sheet is already closing). */
   onSaved?: (session: SessionDetail, previousStart?: string) => void
+  onPlanMultiple?: (draft: SessionDraft) => void
 }
 
 /**
@@ -126,7 +129,7 @@ interface SessionEditorProps {
  * PROVISIONAL, "Programma" PLANNED; a 409 on "Programma" offers "Salva come provvisorio".
  * Route-agnostic: it only reads its search params.
  */
-export function SessionEditor({ clientId: fixedClientId, onSaved }: SessionEditorProps) {
+export function SessionEditor({ clientId: fixedClientId, onSaved, onPlanMultiple }: SessionEditorProps) {
   const { t } = useTranslation(['agenda', 'common'])
   const sheet = useSearchParamSheet(APPOINTMENT_PARAM)
   const [params, setParams] = useSearchParams()
@@ -243,6 +246,9 @@ export function SessionEditor({ clientId: fixedClientId, onSaved }: SessionEdito
         statusRef={statusRef}
         onDirtyChange={setDirty}
         onSubmit={(values, status) => void submit(values, status)}
+        onPlanMultiple={!editing && onPlanMultiple
+          ? (values) => onPlanMultiple(toSessionDraftDto(values, 'PLANNED'))
+          : undefined}
       />
     )
   }
@@ -331,6 +337,7 @@ interface SessionFormProps {
   statusRef: RefObject<SessionStatus>
   onDirtyChange: (dirty: boolean) => void
   onSubmit: (values: SessionFormValues, status: SessionStatus) => void
+  onPlanMultiple?: (values: SessionFormValues) => void
 }
 
 function SessionForm({
@@ -348,6 +355,7 @@ function SessionForm({
   statusRef,
   onDirtyChange,
   onSubmit,
+  onPlanMultiple,
 }: SessionFormProps) {
   const { t } = useTranslation(['agenda', 'common'])
   const locale = useLocale()
@@ -355,6 +363,8 @@ function SessionForm({
   const queryClient = useQueryClient()
   const id = useId()
   const editing = !!stored
+  const isDesktop = useIsDesktop()
+  const compactBilling = !editing && !isDesktop
   const [initial] = useState(() =>
     stored
       ? sessionToValues(stored, services)
@@ -474,6 +484,7 @@ function SessionForm({
                       packages,
                       at: proposal.start,
                       updatePackage: true,
+                      preferAvailablePackage: true,
                     }),
                   )
                 : participant,
@@ -537,7 +548,10 @@ function SessionForm({
               p.key === key && p.clientId === clientId
                 ? withDefaults(
                     p,
-                    participantDefaults({ client, service, packages, at, updatePackage: true }),
+                    participantDefaults({
+                      client, service, packages, at, updatePackage: true,
+                      preferAvailablePackage: !editing,
+                    }),
                   )
                 : p,
             ),
@@ -548,10 +562,13 @@ function SessionForm({
   }
 
   /** Swift `selectService` + plan rule: incompatible packages are dropped with a notice. */
-  const selectService = (serviceId: Uuid | null) => {
+  const selectService = (serviceId: Uuid | null, selectedPackage?: LessonPackage) => {
     const service = services.find((item) => item.id === serviceId) ?? null
     const at = start ?? `${values.day}T00:00:00`
-    const configured = values.participants.map((participant, index) => {
+    const configured = values.participants.map((current, index) => {
+      const participant = index === 0 && selectedPackage
+        ? { ...current, packageId: selectedPackage.id }
+        : current
       if (!service) return participant
       if (service.importedPackagesOnly) {
         const eligible = compatiblePackages({
@@ -617,6 +634,7 @@ function SessionForm({
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
+    const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null
     const status = statusRef.current
     statusRef.current = 'PLANNED'
     if (readOnly) return
@@ -641,10 +659,62 @@ function SessionForm({
       else if (found.time) document.getElementById(`${id}-time`)?.focus()
       return
     }
-    onSubmit(values, status)
+    if (submitter?.id === `${id}-plan-multiple` && onPlanMultiple) onPlanMultiple(values)
+    else onSubmit(values, status)
   }
 
   const directPayers = values.participants.some((p) => p.packageId === null)
+  const paymentField = directPayers && (
+    <Field
+      label={t('editor.fields.paymentMethod')}
+      htmlFor={`${id}-method`}
+      className={compactBilling ? 'min-w-0' : undefined}
+    >
+      <FormSelect
+        id={`${id}-method`}
+        value={values.paymentMethod}
+        onChange={(event) => {
+          const method: unknown = event.target.value
+          if (isPaymentMethod(method)) update((prev) => ({ ...prev, paymentMethod: method }))
+        }}
+      >
+        {PAYMENT_METHODS.map((method: PaymentMethod) => (
+          <option key={method} value={method}>
+            {paymentMethodLabel(method)}
+          </option>
+        ))}
+      </FormSelect>
+    </Field>
+  )
+  const pairPayment = compactBilling && main?.packageId === null
+  const serviceField = (
+    <Field
+      label={t('editor.fields.service')}
+      htmlFor={`${id}-service`}
+      hint={
+        selectableServices.length === 0 ? (
+          <span className="text-warning">{t('editor.hints.noServices')}</span>
+        ) : serviceNotice ? (
+          <span role="status" className="text-warning" data-testid="service-notice">
+            {serviceNotice}
+          </span>
+        ) : undefined
+      }
+    >
+      <FormSelect
+        id={`${id}-service`}
+        value={values.serviceId ?? ''}
+        onChange={(event) => selectService(event.target.value || null)}
+      >
+        <option value="">{t('editor.fields.servicePlaceholder')}</option>
+        {selectableServices.map((service) => (
+          <option key={service.id} value={service.id}>
+            {serviceLabel(service, formatAmount)}
+          </option>
+        ))}
+      </FormSelect>
+    </Field>
+  )
   const end = start ? plusMinutesLocal(start, values.durationMinutes) : null
   const banner = errors.form ?? submitError
   useEffect(() => {
@@ -727,34 +797,7 @@ function SessionForm({
             <FormSection
               title={t('editor.sections.billing')}
             >
-              <Field
-                label={t('editor.fields.service')}
-                htmlFor={`${id}-service`}
-                hint={
-                  selectableServices.length === 0 ? (
-                    <span className="text-warning">{t('editor.hints.noServices')}</span>
-                  ) : serviceNotice ? (
-                    <span role="status" className="text-warning" data-testid="service-notice">
-                      {serviceNotice}
-                    </span>
-                  ) : undefined
-                }
-              >
-                <FormSelect
-                  id={`${id}-service`}
-                  value={values.serviceId ?? ''}
-                  onChange={(event) => {
-                    selectService(event.target.value || null)
-                  }}
-                >
-                  <option value="">{t('editor.fields.servicePlaceholder')}</option>
-                  {selectableServices.map((service) => (
-                    <option key={service.id} value={service.id}>
-                      {serviceLabel(service, formatAmount)}
-                    </option>
-                  ))}
-                </FormSelect>
-              </Field>
+              {editing && serviceField}
               <ParticipantBilling
                 participant={main}
                 onChange={(next) => {
@@ -767,27 +810,15 @@ function SessionForm({
                 paymentMethod={values.paymentMethod}
                 priceError={errors.prices?.[main.key]}
                 disabled={readOnly}
+                compact={compactBilling}
+                paymentField={pairPayment ? paymentField : undefined}
+                packageFirst={!editing ? {
+                  services: selectableServices,
+                  serviceField,
+                  onSelect: (pkg) => selectService(pkg.serviceId, pkg),
+                } : undefined}
               />
-              {directPayers && (
-                <Field label={t('editor.fields.paymentMethod')} htmlFor={`${id}-method`}>
-                  <FormSelect
-                    id={`${id}-method`}
-                    value={values.paymentMethod}
-                    onChange={(event) => {
-                      const method: unknown = event.target.value
-                      if (isPaymentMethod(method)) {
-                        update((prev) => ({ ...prev, paymentMethod: method }))
-                      }
-                    }}
-                  >
-                    {PAYMENT_METHODS.map((method: PaymentMethod) => (
-                      <option key={method} value={method}>
-                        {paymentMethodLabel(method)}
-                      </option>
-                    ))}
-                  </FormSelect>
-                </Field>
-              )}
+              {!pairPayment && paymentField}
             </FormSection>
 
             {others.map((participant, index) => (
@@ -806,6 +837,7 @@ function SessionForm({
                 paymentMethod={values.paymentMethod}
                 priceError={errors.prices?.[participant.key]}
                 disabled={readOnly}
+                compact={compactBilling}
                 onChange={(next) => {
                   updateParticipant(participant.key, next)
                 }}
@@ -822,15 +854,32 @@ function SessionForm({
               />
             ))}
             {!readOnly && (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full justify-center gap-2 sm:w-auto"
-                onClick={addParticipant}
-              >
-                <UserPlus aria-hidden="true" />
-                {t('editor.addParticipant')}
-              </Button>
+              <div className="flex flex-col items-start gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-center gap-2 sm:w-auto"
+                  onClick={addParticipant}
+                >
+                  <UserPlus aria-hidden="true" />
+                  {t('editor.addParticipant')}
+                </Button>
+                {onPlanMultiple && (
+                  <>
+                    <Button
+                      id={`${id}-plan-multiple`}
+                      type="submit"
+                      variant="outline"
+                      disabled={proposing}
+                      className="w-full sm:w-auto"
+                    >
+                      <CalendarPlus aria-hidden="true" />
+                      {t('batch.start')}
+                    </Button>
+                    <p className="text-sm text-muted-foreground">{t('batch.startHint')}</p>
+                  </>
+                )}
+              </div>
             )}
 
             {!editing && (

@@ -54,6 +54,60 @@ async function complete(page: Page, mobile: boolean, id: string) {
 }
 
 test.describe('agenda', () => {
+  test('plans several lessons directly in the calendar', async ({ page }, testInfo) => {
+    const mobile = isMobile(testInfo)
+    const first = '2031-04-07T09:00'
+    const second = '2031-04-08T11:30'
+    await login(page, `/agenda?appuntamento=new&inizio=${first}`)
+    const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
+    const startBatch = editor.getByRole('button', { name: 'Pianifica più sessioni' })
+    await editor.getByRole('combobox', { name: 'Cliente' }).fill('andrea')
+    await page.getByRole('option', { name: /Andrea Bruno/ }).click()
+    await expect(editor.getByRole('button', { name: 'Aggiungi partecipante' }).locator(
+      'xpath=following-sibling::*[1]',
+    )).toHaveText('Pianifica più sessioni')
+    if (mobile) {
+      const pairs = [
+        [editor.getByText('Tariffa', { exact: true }), editor.getByText('Prezzo concordato (€)', { exact: true })],
+        [editor.getByText('Modalità di pagamento', { exact: true }), editor.getByText('Contabilità', { exact: true })],
+      ] as const
+      for (const [left, right] of pairs) {
+        await expect(left).toBeVisible()
+        await expect(right).toBeVisible()
+        const leftBox = await left.boundingBox()
+        const rightBox = await right.boundingBox()
+        expect(leftBox!.x).toBeLessThan(rightBox!.x)
+        expect(leftBox!.y).toBe(rightBox!.y)
+      }
+    }
+    await startBatch.click()
+    await expect(page.getByRole('button', { name: `Orario ${first}`, pressed: true })).toBeVisible()
+    if (mobile) await page.getByTestId('strip-day').nth(1).click()
+    await page.getByRole('button', { name: `Orario ${second}` }).click()
+    await expect(page.getByText('2 lezioni selezionate')).toBeVisible()
+    const selected = page.getByRole('list', { name: 'Orari delle lezioni selezionate' })
+    const pickHint = page.getByText(/^Seleziona gli orari in agenda\./)
+    if (mobile) {
+      await expect(pickHint).toBeHidden()
+      await expect(selected.getByRole('listitem')).toHaveText([
+        /Lunedì 7 aprile\s*09:00/,
+        /Martedì 8 aprile\s*11:30/,
+      ])
+    } else {
+      await expect(pickHint).toBeVisible()
+      await expect(selected).toBeHidden()
+    }
+    await expect(page.getByRole('button', { name: 'Scarta pianificazione' })).toBeInViewport()
+    await page.getByRole('button', { name: 'Conferma', exact: true }).click()
+    const review = page.getByRole('dialog', { name: 'Rivedi le lezioni' })
+    await expect(review.getByLabel('Lezione 2', { exact: true })).toHaveValue(second)
+    await review.getByRole('button', { name: 'Programma 2 lezioni' }).click()
+    await expect(page.getByText('2 lezioni programmate', { exact: true })).toBeVisible()
+    await expect(page.getByTestId(mobile ? 'session-card' : 'session-block').filter({
+      hasText: 'Andrea Bruno',
+    })).toHaveCount(mobile ? 1 : 2)
+  })
+
   test('day / week grid: seed sessions, course occurrence, unavailability; screenshots and axe', async ({
     page,
   }, testInfo) => {
@@ -436,7 +490,7 @@ test.describe('agenda', () => {
     await expect(block).toHaveCount(0)
   })
 
-  test('new appointment for Martina from "+": only her Personal package; Pilates drops it; screenshot and axe', async ({
+  test('new appointment from "+": package before service; manual override and re-selection; screenshot and axe', async ({
     page,
   }, testInfo) => {
     const mobile = isMobile(testInfo)
@@ -457,6 +511,7 @@ test.describe('agenda', () => {
     const pkg = editor.getByLabel('Pacchetto in uso')
     await expectSelectValue(service, ids.personal)
     await expectSelectValue(pkg, ids.martinaPackage)
+    expect((await pkg.boundingBox())!.y).toBeLessThan((await service.boundingBox())!.y)
     await expectOptions(pkg, ['No', /6 lezioni rimaste su 10 · 400,00\s€ · Pacchetto pagato/])
     await expect(editor.getByLabel('Data')).toHaveValue(monday)
     await expect(editor.getByLabel('Ora di inizio')).toHaveValue('15:00')
@@ -468,10 +523,9 @@ test.describe('agenda', () => {
       editor.getByText('Il pacchetto non è valido per il nuovo servizio: rimosso.'),
     ).toBeVisible()
     await expectSelectValue(pkg, '')
-    await expectOptions(pkg, ['No'])
-
-    await pickOption(service, { value: ids.personal })
+    await expectOptions(pkg, ['No', /6 lezioni rimaste su 10/])
     await pickOption(pkg, { value: ids.martinaPackage })
+    await expectSelectValue(service, ids.personal)
     await editor.getByRole('button', { name: 'Programma' }).click()
     await expect(editor).toBeHidden()
     const created = page

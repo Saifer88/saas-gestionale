@@ -1,5 +1,7 @@
 package com.pirris.resource.error;
 
+import java.util.List;
+
 import jakarta.ws.rs.core.Response;
 
 /**
@@ -12,6 +14,7 @@ public class BusinessRuleException extends RuntimeException {
 
     private final Response.Status status;
     private final String code;
+    private final List<String> details;
 
     public BusinessRuleException(String message) {
         this(Response.Status.BAD_REQUEST, message);
@@ -22,9 +25,14 @@ public class BusinessRuleException extends RuntimeException {
     }
 
     public BusinessRuleException(Response.Status status, String code, String message) {
+        this(status, code, message, List.of());
+    }
+
+    public BusinessRuleException(Response.Status status, String code, String message, List<String> details) {
         super(message);
         this.status = status;
         this.code = code;
+        this.details = List.copyOf(details);
     }
 
     public Response.Status status() {
@@ -34,6 +42,10 @@ public class BusinessRuleException extends RuntimeException {
     /** Stable machine code, or {@code null}. */
     public String code() {
         return code;
+    }
+
+    public List<String> details() {
+        return details;
     }
 
     /** 409 Conflict: the request clashes with the current state (e.g. duplicate enrollment). */

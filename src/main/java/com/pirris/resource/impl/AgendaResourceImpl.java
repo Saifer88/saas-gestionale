@@ -8,6 +8,7 @@ import com.pirris.dto.agenda.CalendarSlotDto;
 import com.pirris.dto.agenda.CalendarView;
 import com.pirris.dto.agenda.FreeSlotDto;
 import com.pirris.dto.agenda.RescheduleDraftDto;
+import com.pirris.dto.agenda.SessionBatchDraftDto;
 import com.pirris.dto.agenda.SessionDetailDto;
 import com.pirris.dto.agenda.SessionDraftDto;
 import com.pirris.dto.agenda.SessionParticipantDraftDto;
@@ -90,6 +91,11 @@ public class AgendaResourceImpl implements AgendaResource {
     public Response createSession(SessionDraftDto draft) {
         SessionDetailDto created = agendaService.createSession(draft);
         return Response.status(Response.Status.CREATED).entity(created).build();
+    }
+
+    @Override
+    public Response createSessionBatch(SessionBatchDraftDto draft) {
+        return Response.status(Response.Status.CREATED).entity(agendaService.createSessionBatch(draft)).build();
     }
 
     @Override

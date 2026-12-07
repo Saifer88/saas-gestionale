@@ -20,7 +20,7 @@ import type {
   TrainingService,
   Uuid,
 } from '@/api/types'
-import { compatiblePackages } from '@/features/packages/domain/status'
+import { compatiblePackages, isAvailable as isPackageAvailable } from '@/features/packages/domain/status'
 import { byServiceName } from '@/features/services/domain/search'
 import { activeRates } from '@/features/services/domain/draft'
 import { formatLocalDateTime, parseTime } from '@/lib/dates'
@@ -142,38 +142,33 @@ export function proposeAppointment({
   fallbackServiceId = null,
 }: ProposalInput): Proposal {
   const previous = snapshotOf(client, packages)
-  const previousImportedService = previous?.packageId
-    ? services.find(
-        (service) =>
-          service.id === previous.serviceId && service.importedPackagesOnly && !service.archived,
-      )
-    : undefined
   const active = services
     .filter((service) => !service.archived && !service.importedPackagesOnly)
     .sort(byServiceName)
   const configured = active.find((service) => service.id === client.preferredServiceId)
-  const importedSchedule = previousImportedService
-    ? proposeSchedule(
-        previous?.durationMinutes ?? previousImportedService.durationMinutes,
-        previous?.time,
-        busy,
-        now,
-        presetStart,
-      )
-    : null
-  // An imported service can only be reused together with the saved, still usable package.
-  const reuseImported =
-    !!importedSchedule &&
-    compatiblePackages({
-      packages,
-      clientId: client.id,
-      serviceId: previousImportedService?.id ?? null,
-      at: importedSchedule.start,
-    }).some((pkg) => pkg.id === previous?.packageId)
-  const service = reuseImported
-    ? previousImportedService
-    : (configured ?? active.find((item) => item.id === previous?.serviceId) ??
-        active.find((item) => item.id === fallbackServiceId) ?? active[0] ?? null)
+  const defaultService = configured ?? active.find((item) => item.id === previous?.serviceId) ??
+    active.find((item) => item.id === fallbackServiceId) ?? active[0] ?? null
+  const durationFor = (service: TrainingService | null) =>
+    (previous?.serviceId === service?.id ? previous?.durationMinutes : null) ??
+    service?.durationMinutes ?? FALLBACK_DURATION
+  const schedules = new Map<TrainingService | null, ReturnType<typeof proposeSchedule>>()
+  const scheduleFor = (service: TrainingService | null) => {
+    const schedule = schedules.get(service) ??
+      proposeSchedule(durationFor(service), previous?.time, busy, now, presetStart)
+    schedules.set(service, schedule)
+    return schedule
+  }
+  const candidates = packages.flatMap((pkg) => {
+    if (pkg.clientId !== client.id) return []
+    const service = services.find((item) => item.id === pkg.serviceId && !item.archived)
+    if (!service || !isPackageAvailable(pkg, scheduleFor(service).start)) return []
+    return [{ pkg, service }]
+  }).sort((a, b) => a.pkg.purchasedOn.localeCompare(b.pkg.purchasedOn))
+  const saved = candidates.find(({ pkg }) => pkg.id === previous?.packageId)
+  const selected = (saved?.pkg.kind === 'LESSONS' ? saved : undefined) ??
+    candidates.find(({ pkg }) => pkg.kind === 'LESSONS') ??
+    (saved && (saved.service === defaultService || saved.service.importedPackagesOnly) ? saved : undefined)
+  const service = selected?.service ?? defaultService
   const sameService =
     previous !== null && previous.serviceId !== null && previous.serviceId === service?.id
   const options: ServiceRate[] = service ? activeRates(service) : []
@@ -205,29 +200,18 @@ export function proposeAppointment({
         notices.push(notice('preferredRateMissing'))
       }
     }
-  } else if (previous?.serviceId != null && !sameService) {
+  } else if (previous?.serviceId != null && !sameService &&
+      !services.some((item) => item.id === previous.serviceId && !item.archived &&
+        (!item.importedPackagesOnly || candidates.some((candidate) => candidate.service === item)))) {
     notices.push(notice('previousServiceInactive'))
   }
 
-  const durationMinutes =
-    (sameService ? previous.durationMinutes : null) ?? service?.durationMinutes ?? FALLBACK_DURATION
-
-  const { start, notices: scheduleNotices } = reuseImported
-    ? importedSchedule
-    : proposeSchedule(durationMinutes, previous?.time, busy, now, presetStart)
+  const durationMinutes = durationFor(service)
+  const { start, notices: scheduleNotices } = scheduleFor(service)
   notices.push(...scheduleNotices)
 
-  let packageId: Uuid | null = null
-  if (previous?.packageId) {
-    const usable = compatiblePackages({
-      packages,
-      clientId: client.id,
-      serviceId: service?.id ?? null,
-      at: start,
-    }).some((pkg) => pkg.id === previous.packageId)
-    if (usable) packageId = previous.packageId
-    else notices.push(notice('previousPackageUnavailable'))
-  }
+  const packageId = selected?.pkg.id ?? null
+  if (previous?.packageId && !saved) notices.push(notice('previousPackageUnavailable'))
 
   return {
     serviceId: service?.id ?? null,
@@ -295,12 +279,14 @@ export function participantDefaults({
   packages,
   at: start,
   updatePackage,
+  preferAvailablePackage = false,
 }: {
   client: Preferences | null
   service: TrainingService | null
   packages: readonly LessonPackage[]
   at: LocalDateTime
   updatePackage: boolean
+  preferAvailablePackage?: boolean
 }): ParticipantDefaults {
   const options = service ? activeRates(service) : []
   let rate: ServiceRate | null = options[0] ?? null
@@ -317,18 +303,9 @@ export function participantDefaults({
   }
   const result: ParticipantDefaults = { rateId: rate?.id ?? null, priceCents: price }
   if (updatePackage) {
-    const id = previous?.packageId ?? null
-    result.packageId =
-      id &&
-      client &&
-      compatiblePackages({
-        packages,
-        clientId: client.id,
-        serviceId: service?.id ?? null,
-        at: start,
-      }).some((pkg) => pkg.id === id)
-        ? id
-        : null
+    const eligible = compatiblePackages({ packages, clientId: client?.id ?? null, serviceId: service?.id ?? null, at: start })
+    result.packageId = eligible.find((pkg) => pkg.id === previous?.packageId)?.id ??
+      (preferAvailablePackage ? eligible.find((pkg) => pkg.kind === 'LESSONS')?.id : undefined) ?? null
   }
   return result
 }

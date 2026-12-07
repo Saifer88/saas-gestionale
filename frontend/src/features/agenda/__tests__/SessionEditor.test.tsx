@@ -38,6 +38,59 @@ async function pickClient(
 }
 
 describe('SessionEditor', () => {
+  it('selects another week on the calendar and fixes a late conflict without recreating the draft', async () => {
+    const first = '2031-04-07T09:00'
+    const second = '2031-04-14T11:30'
+    const corrected = '2031-04-14T13:00'
+    const requests = captureRequests()
+    const { user, dialog } = await openNew(`/agenda?appuntamento=new&inizio=${first}`)
+    await pickClient(
+      user,
+      await within(dialog).findByRole('combobox', { name: 'Cliente' }),
+      'andrea',
+      /Andrea Bruno/,
+    )
+    const startBatch = await within(dialog).findByRole('button', { name: 'Pianifica più sessioni' })
+    await waitFor(() => expect(startBatch).toBeEnabled())
+    await user.click(startBatch)
+    expect(await screen.findByRole('button', { name: `Orario ${first}`, pressed: true })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Periodo successivo' }))
+    const nextSlot = await screen.findByRole('button', { name: `Orario ${second}` })
+    await waitFor(() => expect(nextSlot).toBeEnabled())
+    await user.click(nextSlot)
+    expect(screen.getByText('2 lezioni selezionate')).toBeVisible()
+    mutateDb((db) => {
+      db.sessions.push({
+        id: 'late-conflict',
+        startDate: `${second}:00`,
+        durationMinutes: 60,
+        serviceId: null,
+        courseId: null,
+        notes: '',
+        status: 'PLANNED',
+        invoiceDate: null,
+      })
+    })
+    await user.click(screen.getByRole('button', { name: 'Conferma' }))
+    const review = await screen.findByRole('dialog', { name: 'Rivedi le lezioni' })
+    await user.click(within(review).getByRole('button', { name: 'Programma 2 lezioni' }))
+    await waitFor(() => expect(within(review).getByLabelText('Lezione 2')).toHaveAttribute('aria-invalid', 'true'))
+    expect(getDb().sessions.some(({ startDate }) => startDate.startsWith(first))).toBe(false)
+    fireEvent.change(within(review).getByLabelText('Lezione 2'), { target: { value: corrected } })
+    await user.click(within(review).getByRole('button', { name: 'Programma 2 lezioni' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rivedi le lezioni' })).not.toBeInTheDocument())
+    const batches = requests.filter((r) => r.method === 'POST' && r.path === '/api/agenda/sessions/batch')
+    expect(batches).toHaveLength(2)
+    expect(batches[1]?.body).toMatchObject({
+      sessions: [first, corrected].map((start) => ({
+        startDate: `${start}:00`,
+        serviceId: services.personal,
+        participants: [{ clientId: clients.andrea }],
+      })),
+    })
+    expect(sessionPosts(requests)).toHaveLength(0)
+  })
+
   it('asks for the client first', async () => {
     const { dialog } = await openNew()
     expect(
@@ -48,7 +101,13 @@ describe('SessionEditor', () => {
     expect(within(dialog).getByRole('button', { name: 'Programma' })).toBeInTheDocument()
   })
 
-  it("offers only the client's packages of the session service; a new service drops it", async () => {
+  it('preselects a usable package without a saved preference and lets it drive the service', async () => {
+    mutateDb((db) => {
+      const client = db.clients.find((entry) => entry.id === clients.martina)
+      if (!client) throw new Error('Missing client fixture')
+      client.preferredPackageId = null
+      client.preferredServiceId = services.pilates
+    })
     const { user, dialog } = await openNew()
     await pickClient(
       user,
@@ -62,7 +121,6 @@ describe('SessionEditor', () => {
     })
 
     const pkg = within(dialog).getByLabelText('Pacchetto in uso')
-    // Proposal: Martina's snapshot package, the only Personal package she can use.
     await waitFor(() => {
       expect(selectValue(pkg)).toBe(packages.martina)
     })
@@ -75,8 +133,13 @@ describe('SessionEditor', () => {
       await within(dialog).findByText('Il pacchetto non è valido per il nuovo servizio: rimosso.'),
     ).toBeInTheDocument()
     expect(selectValue(pkg)).toBe('')
-    expect(await optionTexts(user, pkg)).toEqual(['No'])
+    expect(await optionTexts(user, pkg)).toEqual([
+      'No', expect.stringContaining('6 lezioni rimaste su 10'),
+    ])
     expect(within(dialog).getByLabelText('Prezzo concordato (€)')).toBeEnabled()
+    await pickOption(user, pkg, packages.martina)
+    expect(selectValue(service)).toBe(services.personal)
+    expect(selectValue(pkg)).toBe(packages.martina)
   })
 
   it('lets a client use a package for a session before the purchase date', async () => {

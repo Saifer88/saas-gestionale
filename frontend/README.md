@@ -282,8 +282,23 @@ mostrano una conferma locale solo dopo il salvataggio, anche con movimento ridot
 
 **Nuovo appuntamento**: per il primo partecipante il modulo ripropone le scelte salvate con
 l'ultimo appuntamento creato: servizio, orario se libero, durata, prezzo e pacchetto se
-ancora utilizzabile. Un servizio impostato esplicitamente nella scheda cliente e un orario
-scelto dalla griglia hanno la precedenza.
+ancora utilizzabile. Il pacchetto viene prima del servizio: se il cliente ha un
+pacchetto a lezioni con crediti residui, valido per l'orario proposto o scelto dalla
+griglia, il modulo seleziona il pacchetto e il suo servizio. Preferisce l'ultimo
+pacchetto usato se ancora valido, altrimenti il più vecchio tra quelli utilizzabili.
+Si può scegliere un altro pacchetto, «No» o cambiare servizio; senza pacchetto
+utilizzabile resta la normale proposta del servizio.
+Su mobile, il nuovo appuntamento affianca tariffa e prezzo concordato, poi modalità
+di pagamento e contabilità quando entrambi sono disponibili per il primo partecipante.
+Nell'Agenda, **Pianifica più sessioni** si trova subito dopo **Aggiungi partecipante**.
+Riusa i dati del modulo e porta alla selezione degli orari nella griglia Settimana su
+desktop e nella vista Giorno su mobile, dove è visibile l'elenco degli orari selezionati
+in ordine cronologico, con giorno e ora.
+La prima lezione è già selezionata. **Conferma** apre il riepilogo, dove si possono
+modificare o rimuovere gli orari prima di programmare le lezioni (al massimo 30).
+**Scarta pianificazione** annulla la selezione. Un conflitto o un pacchetto
+non valido per una data blocca l'intero salvataggio e indica la lezione da correggere.
+Dopo il salvataggio ogni appuntamento si gestisce separatamente.
 Un pacchetto importato già usato per il cliente viene riproposto insieme al suo servizio
 tecnico se ha ancora crediti ed è valido alla data della lezione.
 Un pacchetto può coprire anche lezioni precedenti all'acquisto, purché sia compatibile,

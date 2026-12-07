@@ -14,6 +14,7 @@ import {
   agendaKeys,
   completeSession,
   createSession,
+  createSessionBatch,
   createUnavailability,
   deleteSession,
   deleteUnavailability,
@@ -112,6 +113,7 @@ export function useAgendaParams() {
     date,
     dateKey,
     sessionId: params.get(SESSION_PARAM),
+    appointment: params.get(APPOINTMENT_PARAM),
     status,
     query,
     setPeriod: (next: AgendaPeriod) => {
@@ -119,6 +121,13 @@ export function useAgendaParams() {
     },
     setDate: (next: Date) => {
       update((p) => p.set(DATE_PARAM, toLocalDate(next)))
+    },
+    closeBatch: () => {
+      update((p) => {
+        for (const key of [APPOINTMENT_PARAM, START_PARAM, CLIENT_PARAM, PREVIOUS_SERVICE_PARAM]) {
+          p.delete(key)
+        }
+      })
     },
     /** Switches to Giorno on `day` (month grid, "+N"). */
     showDay: (day: Date, closeSheets = false) => {
@@ -522,6 +531,19 @@ export function useSaveSession() {
       id ? updateSession(id, draft) : createSession(draft),
     onSuccess: (session) => {
       queryClient.setQueryData(agendaKeys.session(session.id), session)
+      return invalidateBusinessData(queryClient)
+    },
+  })
+}
+
+export function useSaveSessionBatch() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: createSessionBatch,
+    onSuccess: (sessions) => {
+      for (const session of sessions) {
+        queryClient.setQueryData(agendaKeys.session(session.id), session)
+      }
       return invalidateBusinessData(queryClient)
     },
   })

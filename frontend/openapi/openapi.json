@@ -1594,6 +1594,20 @@
         },
         "required" : [ "name" ]
       },
+      "SessionBatchDraftDto" : {
+        "type" : "object",
+        "required" : [ "sessions" ],
+        "properties" : {
+          "sessions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SessionDraftDto"
+            },
+            "minItems" : 1,
+            "maxItems" : 30
+          }
+        }
+      },
       "SessionDetailDto" : {
         "type" : "object",
         "properties" : {
@@ -2734,6 +2748,40 @@
           }
         },
         "summary" : "Create Session",
+        "tags" : [ "Agenda Resource Impl" ]
+      }
+    },
+    "/api/agenda/sessions/batch" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SessionBatchDraftDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created sessions in request order",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SessionDetailDto"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Create Session Batch",
         "tags" : [ "Agenda Resource Impl" ]
       }
     },

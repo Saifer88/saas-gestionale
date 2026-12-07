@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { CalendarSlot, Uuid } from '@/api/types'
 import { cn } from '@/lib/cn'
 import { formatLongDay, toLocalDate } from '@/lib/dates'
+import { batchIntervals, batchStart, type BatchSlots } from './domain/batch'
 import { clockLabel, hourRows, slotStarts } from './domain/layout'
 import { sameDay, touchesDay } from './domain/period'
 import { timeRange } from './format'
@@ -69,11 +70,13 @@ export function DayView({
   onOpenSession,
   onOpenBlock,
   onCreateAt,
+  batch,
   busy,
   onMove,
 }: SharedProps & {
   day: Date
   onCreateAt: (start: string) => void
+  batch?: BatchSlots
   busy: readonly CalendarSlot[]
   onMove: (id: Uuid) => void
 }) {
@@ -81,7 +84,7 @@ export function DayView({
   const date = toLocalDate(day)
   const allDay = blocks.filter((b) => b.allDay && touchesDay(b, day))
   const timed = blocks.filter((b) => !b.allDay)
-  const rows = hourRows(day, sessions, timed)
+  const rows = hourRows(day, sessions, timed, batchIntervals(batch))
   const dragging = useMobileDragReschedule(busy, 'day')
   return (
     <section aria-label={t('day.label')} data-testid="day-view" className="space-y-2">
@@ -101,13 +104,14 @@ export function DayView({
         </div>
       )}
       {allDay.map((block) => (
-        <UnavailabilityCard
-          key={block.id}
-          slot={block}
-          onOpen={() => {
-            onOpenBlock(block.id)
-          }}
-        />
+        <div key={block.id} inert={!!batch}>
+          <UnavailabilityCard
+            slot={block}
+            onOpen={() => {
+              onOpenBlock(block.id)
+            }}
+          />
+        </div>
       ))}
       <ol className="space-y-1.5">
         {rows.map((row) => {
@@ -149,31 +153,64 @@ export function DayView({
                 {label}
               </span>
               <div className="min-w-0 flex-1 space-y-1.5">
-                {row.blocks.map((block) => (
-                  <UnavailabilityCard
-                    key={block.id}
-                    slot={block}
-                    onOpen={() => {
-                      onOpenBlock(block.id)
-                    }}
-                  />
-                ))}
-                {row.sessions.map((slot) => (
-                  <SessionCard
-                    key={slot.id}
-                    slot={slot}
-                    lookups={lookups}
-                    conflict={conflicts.has(slot.id)}
-                    onOpen={() => {
-                      onOpenSession(slot.id)
-                    }}
-                    onDragStart={dragging.begin}
-                    onMove={() => onMove(slot.id)}
-                    dragPending={dragging.pending}
-                    didDrag={dragging.didDrag}
-                  />
-                ))}
-                {empty &&
+                {!empty && (
+                  <div inert={!!batch} className="space-y-1.5">
+                    {row.blocks.map((block) => (
+                      <UnavailabilityCard
+                        key={block.id}
+                        slot={block}
+                        onOpen={() => {
+                          onOpenBlock(block.id)
+                        }}
+                      />
+                    ))}
+                    {row.sessions.map((slot) => (
+                      <SessionCard
+                        key={slot.id}
+                        slot={slot}
+                        lookups={lookups}
+                        conflict={conflicts.has(slot.id)}
+                        onOpen={() => {
+                          onOpenSession(slot.id)
+                        }}
+                        onDragStart={dragging.begin}
+                        onMove={() => onMove(slot.id)}
+                        dragPending={dragging.pending}
+                        didDrag={dragging.didDrag}
+                      />
+                    ))}
+                  </div>
+                )}
+                {batch && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {[...new Set([
+                      label,
+                      clockLabel(row.hour * 60 + 30),
+                      ...batch.rows.filter((item) => item.start.slice(0, 13) === `${date}T${label.slice(0, 2)}`)
+                        .map((item) => item.start.slice(11, 16)),
+                    ])].sort().map((time) => {
+                      const start = `${date}T${time}`
+                      const selected = batch.rows.some((item) => item.start === batchStart(start))
+                      return (
+                        <button
+                          key={time}
+                          type="button"
+                          aria-pressed={selected}
+                          aria-label={t('batch.slot', { start })}
+                          disabled={!selected && batch.unavailable(start)}
+                          onClick={() => onCreateAt(start)}
+                          className={cn(
+                            'min-h-11 flex-1 rounded-lg border border-dashed px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
+                            selected ? 'border-primary bg-primary/10 text-primary' : 'bg-card',
+                          )}
+                        >
+                          {time}{selected && ` · ${t('batch.draft')}`}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+                {!batch && empty &&
                   (row.covered ? (
                     <div aria-hidden="true" className={cn('h-11 rounded-xl', HATCH)} />
                   ) : (

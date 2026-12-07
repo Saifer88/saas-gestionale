@@ -792,6 +792,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agenda/sessions/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Session Batch */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SessionBatchDraftDto"];
+                };
+            };
+            responses: {
+                /** @description Created sessions in request order */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionDetailDto"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agenda/sessions/{id}": {
         parameters: {
             query?: never;
@@ -3912,6 +3959,9 @@ export interface components {
             durationMinutes?: number;
             /** Format: int32 */
             sortOrder?: number;
+        };
+        SessionBatchDraftDto: {
+            sessions: components["schemas"]["SessionDraftDto"][];
         };
         SessionDetailDto: {
             id?: components["schemas"]["UUID"];

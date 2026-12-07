@@ -1,13 +1,14 @@
 import { UserMinus } from 'lucide-react'
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { LessonPackage, LocalDateTime, PaymentMethod, ServiceRate, Uuid } from '@/api/types'
+import type { LessonPackage, LocalDateTime, PaymentMethod, ServiceRate, TrainingService, Uuid } from '@/api/types'
 import { ClientCombobox } from '@/components/app/ClientCombobox'
 import { SegmentedControl } from '@/components/app/SegmentedControl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, FormSection, FormSelect } from '@/features/clients/form'
 import { compatiblePackages, packageLabel } from '@/features/packages/domain/status'
+import { cn } from '@/lib/cn'
 import { tryParseMoney } from '@/lib/money'
 import { useAmountFormatter } from '@/privacy/usePrivacy'
 import { withPrice, withRate, type ParticipantValues } from './domain/draft'
@@ -26,6 +27,13 @@ interface BillingProps {
   paymentMethod: PaymentMethod
   priceError?: string
   disabled?: boolean
+  compact?: boolean
+  paymentField?: ReactNode
+  packageFirst?: {
+    services: readonly TrainingService[]
+    serviceField: ReactNode
+    onSelect: (pkg: LessonPackage) => void
+  }
 }
 
 /**
@@ -43,6 +51,9 @@ export function ParticipantBilling({
   paymentMethod,
   priceError,
   disabled = false,
+  compact = false,
+  paymentField,
+  packageFirst,
 }: BillingProps) {
   const { t } = useTranslation('agenda')
   const formatAmount = useAmountFormatter()
@@ -51,15 +62,78 @@ export function ParticipantBilling({
   const options = compatiblePackages({
     packages,
     clientId: participant.clientId,
-    serviceId,
+    serviceId: packageFirst ? undefined : serviceId,
     at: start ?? new Date(),
     selectedId: participant.packageId,
-  })
-  const packageHint = !serviceId
+  }).filter((pkg) => !packageFirst || packageFirst.services.some((service) => service.id === pkg.serviceId))
+  const packageHint = !packageFirst && !serviceId
     ? t('editor.hints.packageNeedsService')
     : options.length === 0
       ? t('editor.hints.noPackages')
       : undefined
+
+  const rate = rates.length > 0 && (
+    <Field label={t('editor.fields.rate')} htmlFor={`${id}-rate`} className={compact ? 'min-w-0' : undefined}>
+      <FormSelect
+        id={`${id}-rate`}
+        value={participant.rateId ?? ''}
+        disabled={disabled}
+        onChange={(event) => {
+          onChange(withRate(participant, event.target.value || null, rates))
+        }}
+      >
+        <option value="">{t('editor.fields.customPrice')}</option>
+        {rates.map((option) => (
+          <option key={option.id} value={option.id}>
+            {`${option.name} · ${formatAmount(option.priceCents)}`}
+          </option>
+        ))}
+      </FormSelect>
+    </Field>
+  )
+  const price = (
+    <Field
+      label={t('editor.fields.price')}
+      htmlFor={`${id}-price`}
+      error={priceError}
+      errorId={`${id}-price-error`}
+      className={compact ? 'min-w-0' : undefined}
+    >
+      <Input
+        id={`${id}-price`}
+        value={participant.price}
+        inputMode="decimal"
+        autoComplete="off"
+        enterKeyHint="done"
+        className="tabular"
+        disabled={disabled}
+        aria-invalid={!!priceError}
+        aria-describedby={priceError ? `${id}-price-error` : undefined}
+        onChange={(event) => {
+          onChange(withPrice(participant, event.target.value, rates))
+        }}
+      />
+    </Field>
+  )
+  const accounting = (
+    <div className={cn('space-y-2 px-4 py-3', compact && 'min-w-0')} data-testid="participant-accounting">
+      <p id={`${id}-accounting`} className="text-sm leading-snug font-medium">
+        {t('editor.fields.accounting')}
+      </p>
+      <SegmentedControl
+        value={black ? 'black' : 'white'}
+        onValueChange={(choice) => {
+          onChange({ ...participant, black: choice === 'black' })
+        }}
+        options={[
+          { value: 'white', label: t('card.whiteLabel') },
+          { value: 'black', label: t('card.blackLabel') },
+        ]}
+        className={compact && paymentField ? '[&_[role=radio]]:px-1' : undefined}
+        aria-labelledby={`${id}-accounting`}
+      />
+    </div>
+  )
 
   return (
     <>
@@ -71,11 +145,16 @@ export function ParticipantBilling({
         <FormSelect
           id={`${id}-package`}
           value={participant.packageId ?? ''}
-          disabled={disabled || (!serviceId && !participant.packageId)}
+          disabled={disabled || (!packageFirst && !serviceId && !participant.packageId)}
           aria-describedby={packageHint ? `${id}-package-hint` : undefined}
           data-testid="package-select"
           onChange={(event) => {
             const packageId = event.target.value || null
+            const selected = options.find((pkg) => pkg.id === packageId)
+            if (packageFirst && selected && selected.serviceId !== serviceId) {
+              packageFirst.onSelect(selected)
+              return
+            }
             const next = { ...participant, packageId }
             // Back to a direct payer: a zero price (package) returns to the rate price.
             const rate = rates.find((r) => r.id === next.rateId) ?? rates[0]
@@ -87,71 +166,24 @@ export function ParticipantBilling({
           }}
         >
           <option value="">{t('editor.fields.noPackage')}</option>
-          {options.map((pkg) => (
-            <option key={pkg.id} value={pkg.id}>
-              {packageLabel(pkg, formatAmount)}
-            </option>
-          ))}
+          {options.map((pkg) => {
+            const name = pkg.serviceId !== serviceId
+              ? packageFirst?.services.find((service) => service.id === pkg.serviceId)?.name
+              : undefined
+            const label = packageLabel(pkg, formatAmount)
+            return <option key={pkg.id} value={pkg.id}>{name ? `${name} · ${label}` : label}</option>
+          })}
         </FormSelect>
       </Field>
-      {rates.length > 0 && participant.packageId === null && (
-        <Field label={t('editor.fields.rate')} htmlFor={`${id}-rate`}>
-          <FormSelect
-            id={`${id}-rate`}
-            value={participant.rateId ?? ''}
-            disabled={disabled}
-            onChange={(event) => {
-              onChange(withRate(participant, event.target.value || null, rates))
-            }}
-          >
-            <option value="">{t('editor.fields.customPrice')}</option>
-            {rates.map((rate) => (
-              <option key={rate.id} value={rate.id}>
-                {`${rate.name} · ${formatAmount(rate.priceCents)}`}
-              </option>
-            ))}
-          </FormSelect>
-        </Field>
-      )}
+      {packageFirst?.serviceField}
       {participant.packageId === null && (
         <>
-          <Field
-            label={t('editor.fields.price')}
-            htmlFor={`${id}-price`}
-            error={priceError}
-            errorId={`${id}-price-error`}
-          >
-            <Input
-              id={`${id}-price`}
-              value={participant.price}
-              inputMode="decimal"
-              autoComplete="off"
-              enterKeyHint="done"
-              className="tabular"
-              disabled={disabled}
-              aria-invalid={!!priceError}
-              aria-describedby={priceError ? `${id}-price-error` : undefined}
-              onChange={(event) => {
-                onChange(withPrice(participant, event.target.value, rates))
-              }}
-            />
-          </Field>
-          <div className="space-y-2 px-4 py-3" data-testid="participant-accounting">
-            <p id={`${id}-accounting`} className="text-sm leading-snug font-medium">
-              {t('editor.fields.accounting')}
-            </p>
-            <SegmentedControl
-              value={black ? 'black' : 'white'}
-              onValueChange={(choice) => {
-                onChange({ ...participant, black: choice === 'black' })
-              }}
-              options={[
-                { value: 'white', label: t('card.whiteLabel') },
-                { value: 'black', label: t('card.blackLabel') },
-              ]}
-              aria-labelledby={`${id}-accounting`}
-            />
-          </div>
+          {compact && rate ? (
+            <div className="grid grid-cols-2 items-start">{rate}{price}</div>
+          ) : <>{rate}{price}</>}
+          {compact && paymentField ? (
+            <div className="grid grid-cols-2 items-start">{paymentField}{accounting}</div>
+          ) : accounting}
         </>
       )}
     </>

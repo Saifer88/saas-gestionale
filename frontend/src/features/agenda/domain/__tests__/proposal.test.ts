@@ -82,7 +82,7 @@ function input(overrides: Partial<ProposalInput> = {}): ProposalInput {
   return {
     client: noPreferences,
     services,
-    packages: [pkg()],
+    packages: [],
     busy: [],
     now: NOW,
     ...overrides,
@@ -115,6 +115,7 @@ describe('proposeAppointment', () => {
   it('uses the configured service and rate, the snapshot time, duration and package', () => {
     const proposal = proposeAppointment(
       input({
+        packages: [pkg()],
         client: {
           ...noPreferences,
           preferredServiceId: PERSONAL,
@@ -250,11 +251,10 @@ describe('proposeAppointment', () => {
     ])
   })
 
-  it('notices a previous package that is exhausted, expired or of another service', () => {
+  it('notices a previous package that is exhausted or expired', () => {
     for (const previous of [
       pkg({ usedCredits: 10 }),
       pkg({ expiresOn: '2025-03-01T23:59:59' }),
-      pkg({ serviceId: PILATES }),
     ]) {
       const proposal = proposeAppointment(
         input({
@@ -267,6 +267,22 @@ describe('proposeAppointment', () => {
         'Il pacchetto precedente è esaurito, scaduto o non disponibile: verifica la scelta prima di salvare.',
       )
     }
+  })
+
+  it('chooses the oldest usable lesson package and its service before the preferred service', () => {
+    const proposal = proposeAppointment(input({
+      client: { ...noPreferences, preferredServiceId: PERSONAL },
+      presetStart: '2025-03-20T18:00:00',
+      packages: [
+        pkg({ id: 'later', purchasedOn: '2025-03-03T09:00:00' }),
+        pkg({ id: 'expired', expiresOn: '2025-03-19T23:59:59', purchasedOn: '2025-03-01T09:00:00' }),
+        pkg({ id: 'oldest-usable', serviceId: PILATES, purchasedOn: '2025-03-02T09:00:00' }),
+      ],
+    }))
+    expect(proposal).toMatchObject({
+      serviceId: PILATES, packageId: 'oldest-usable', durationMinutes: 50,
+      start: '2025-03-20T18:00:00',
+    })
   })
 
   it('reuses the imported package and its service only when usable at the proposed date', () => {

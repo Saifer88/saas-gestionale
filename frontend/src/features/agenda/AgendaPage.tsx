@@ -2,7 +2,7 @@ import { AlertTriangle, Ban, CalendarDays, EllipsisVertical, Plus } from 'lucide
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { CalendarSlot, SessionDetail, SessionStatus, Uuid } from '@/api/types'
+import type { CalendarSlot, SessionDetail, SessionDraft, SessionStatus, Uuid } from '@/api/types'
 import { EmptyState } from '@/components/app/EmptyState'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -19,7 +19,9 @@ import { useLocale } from '@/i18n'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useAgendaPreferences } from './useAgendaPreferences'
 import { AgendaFilters, PeriodNavigator, PeriodSwitch } from './AgendaToolbar'
+import { BatchPlanner } from './BatchPlanner'
 import { DayView, WeekList } from './DayView'
+import { BATCH_LIMIT, batchSlotBusy, batchStart, type BatchRow } from './domain/batch'
 import { conflictIds } from './domain/conflicts'
 import { matchesSlot } from './domain/filter'
 import { daysOf, periodRange, shiftPeriod, visibleWeekDays } from './domain/period'
@@ -80,7 +82,15 @@ export function AgendaPage() {
   const [justCompleted, setJustCompleted] = useBriefFeedback<{ id: Uuid; filter: SessionStatus }>()
   const isDesktop = useIsDesktop()
   const params = useAgendaParams()
-  const { period, date, status, query } = params
+  const nextBatchRowId = useRef(0)
+  const [batch, setBatch] = useState<{ draft: SessionDraft; rows: BatchRow[] } | null>(null)
+  const [selectionMessage, setSelectionMessage] = useState<string | null>(null)
+  if (batch && params.appointment !== 'new') {
+    setBatch(null)
+    setSelectionMessage(null)
+  }
+  const { date, status, query } = params
+  const period = batch ? (isDesktop ? 'settimana' : 'giorno') : params.period
   const calendar = useCalendar(period, date)
   const preferences = useAgendaPreferences()
   const lookups = useAgendaLookups()
@@ -113,10 +123,10 @@ export function AgendaPage() {
         service: lookups.agendaServiceName(slot.serviceId),
         course: lookups.courseName(slot.courseId),
       })
-    const matching = sessionSlots.filter((slot) => matches(slot))
+    const matching = batch ? sessionSlots : sessionSlots.filter((slot) => matches(slot))
     const sessions = matching.filter((s) => startsIn(s, from, to))
     // Keep the just-completed row in place briefly without counting it in filtered totals.
-    const retained = justCompleted?.filter === status && sessionSlots.find((slot) =>
+    const retained = !batch && justCompleted?.filter === status && sessionSlots.find((slot) =>
       slot.id === justCompleted.id &&
       slot.status === 'COMPLETED' &&
       startsIn(slot, from, to) &&
@@ -134,19 +144,48 @@ export function AgendaPage() {
       totalsAvailable: totalsAreComplete(sessions),
       minutes: scheduledMinutes(sessions),
     }
-  }, [calendar.data, period, date, status, query, lookups, justCompleted])
+  }, [calendar.data, period, date, status, query, lookups, justCompleted, batch])
 
   const today = new Date()
   const isCurrent = today >= view.range.start && today < view.range.end
   const title = periodTitle(period, date)
   const onOpenSession = (id: Uuid) => {
-    openSheet(SESSION_PARAM, id)
+    if (!batch) openSheet(SESSION_PARAM, id)
   }
   const onOpenBlock = (id: Uuid) => {
-    openSheet(UNAVAILABILITY_PARAM, id)
+    if (!batch) openSheet(UNAVAILABILITY_PARAM, id)
   }
+  const setBatchRows = (rows: BatchRow[]) => {
+    setBatch((current) => current && { ...current, rows })
+    setSelectionMessage(null)
+  }
+  const batchSlots = batch ? {
+    rows: batch.rows,
+    duration: batch.draft.durationMinutes,
+    unavailable: (start: string) =>
+      calendar.isPlaceholderData || batchSlotBusy(start, batch.draft.durationMinutes, calendar.data ?? []),
+  } : undefined
   const onCreateAt = (start: string) => {
+    if (batch && batchSlots) {
+      const value = batchStart(start)
+      const existing = batch.rows.find((row) => row.start === value)
+      if (existing) setBatchRows(batch.rows.filter((row) => row.id !== existing.id))
+      else if (batch.rows.length >= BATCH_LIMIT) setSelectionMessage(t('batch.limit', { count: BATCH_LIMIT }))
+      else if (!batchSlots.unavailable(start)) {
+        setBatchRows([...batch.rows, { id: String(++nextBatchRowId.current), start: value }])
+      }
+      return
+    }
     openSheet(APPOINTMENT_PARAM, 'new', { [START_PARAM]: start })
+  }
+  const startBatch = (draft: SessionDraft) => {
+    const first = parseLocalDateTime(draft.startDate)
+    if (!first) {
+      toast.error(t('batch.invalidStart'))
+      return
+    }
+    setBatch({ draft, rows: [{ id: String(++nextBatchRowId.current), start: batchStart(draft.startDate) }] })
+    params.setDate(first)
   }
   const newAppointment = () => {
     openSheet(APPOINTMENT_PARAM, 'new')
@@ -244,15 +283,18 @@ export function AgendaPage() {
     const days =
       period === 'giorno'
         ? [view.range.start]
-        : visibleWeekDays(daysOf(view.range), [...view.displaySessions, ...view.blocks])
+        : batch
+          ? daysOf(view.range)
+          : visibleWeekDays(daysOf(view.range), [...view.displaySessions, ...view.blocks])
     body = (
       <WeekGrid
         {...shared}
         days={days}
         busy={calendar.data}
         onCreateAt={onCreateAt}
+        batch={batchSlots}
         onMove={(id) => {
-          openSheet(MOVE_PARAM, id)
+          if (!batch) openSheet(MOVE_PARAM, id)
         }}
       />
     )
@@ -263,8 +305,9 @@ export function AgendaPage() {
         {...shared}
         day={date}
         onCreateAt={onCreateAt}
+        batch={batchSlots}
         busy={calendar.data}
-        onMove={(id) => openSheet(MOVE_PARAM, id)}
+        onMove={(id) => { if (!batch) openSheet(MOVE_PARAM, id) }}
       />
     )
   } else {
@@ -311,7 +354,7 @@ export function AgendaPage() {
       <PageHeader
         title={t('title')}
         actions={
-          isDesktop ? (
+          batch ? undefined : isDesktop ? (
             <div className="flex items-center gap-2">
               <Button variant="outline" onClick={newUnavailability}>
                 <Ban aria-hidden="true" />
@@ -373,7 +416,7 @@ export function AgendaPage() {
               aria-label={t('nav.toolbar')}
               className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3"
             >
-              <PeriodSwitch period={period} onChange={params.setPeriod} className="w-[22rem]" />
+              {!batch && <PeriodSwitch period={period} onChange={params.setPeriod} className="w-[22rem]" />}
               <PeriodNavigator
                 title={title}
                 isCurrent={isCurrent}
@@ -384,9 +427,9 @@ export function AgendaPage() {
                   params.setDate(new Date())
                 }}
               />
-              {filters}
+              {!batch && filters}
             </div>
-            {totals}
+            {!batch && totals}
           </div>
         ) : (
           <div className="space-y-2">
@@ -423,7 +466,7 @@ export function AgendaPage() {
                   <WeekStrip
                     date={date}
                     busyDays={view.busyDays}
-                    showWeekends={preferences.data.showWeekends}
+                    showWeekends={!!batch || preferences.data.showWeekends}
                     onSelect={params.setDate}
                     onShiftWeek={(direction) => {
                       params.setDate(shiftPeriod('settimana', date, direction))
@@ -434,9 +477,9 @@ export function AgendaPage() {
                 )}
               </>
             )}
-            <PeriodSwitch period={period} onChange={params.setPeriod} />
-            {filters}
-            {period !== 'giorno' && totals}
+            {!batch && <PeriodSwitch period={period} onChange={params.setPeriod} />}
+            {!batch && filters}
+            {!batch && period !== 'giorno' && totals}
           </div>
         )}
       </PageHeader>
@@ -449,12 +492,21 @@ export function AgendaPage() {
           calendar.isPlaceholderData && 'opacity-60',
         )}
       >
-        {params.sessionId !== destination?.id && destinationNotice}
+        {batch && (
+          <BatchPlanner
+            draft={batch.draft}
+            rows={batch.rows}
+            onRowsChange={setBatchRows}
+            selectionMessage={selectionMessage}
+            onClose={params.closeBatch}
+          />
+        )}
+        {!batch && params.sessionId !== destination?.id && destinationNotice}
         {body}
-        {!isDesktop && period === 'giorno' && <div className="mt-4">{totals}</div>}
+        {!batch && !isDesktop && period === 'giorno' && <div className="mt-4">{totals}</div>}
       </div>
       <SessionDetailSheet notice={params.sessionId === destination?.id ? destinationNotice : null} />
-      <SessionEditor onSaved={onSaved} />
+      {!batch && <SessionEditor onSaved={onSaved} onPlanMultiple={startBatch} />}
       <RescheduleSheet />
       <UnavailabilityEditor />
     </AgendaFeedback.Provider>

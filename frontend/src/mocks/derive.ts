@@ -40,7 +40,12 @@ const REASONS = { 400: 'Bad Request', 404: 'Not Found', 409: 'Conflict' } as con
 export class RuleError extends Error {
   readonly status: keyof typeof REASONS
 
-  constructor(status: keyof typeof REASONS, message: string) {
+  constructor(
+    status: keyof typeof REASONS,
+    message: string,
+    readonly details: string[] = [],
+    readonly code?: string,
+  ) {
     super(message)
     this.status = status
   }
@@ -55,7 +60,7 @@ export const missing = (entity: string, id: unknown) =>
 /** The `ApiError` response of a {@link RuleError}; rethrows anything else. */
 export function ruleResponse(error: unknown): Response {
   if (error instanceof RuleError) {
-    return apiError(error.status, REASONS[error.status], error.message)
+    return apiError(error.status, REASONS[error.status], error.message, error.details, error.code)
   }
   throw error
 }

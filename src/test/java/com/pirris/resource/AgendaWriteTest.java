@@ -84,6 +84,74 @@ class AgendaWriteTest {
                 .extract().path("id");
     }
 
+    @Test
+    void batchCreatesIndependentSessionsWithSharedParticipants() {
+        String client = createClient("Batch");
+        String service = createService("Batch");
+        String participants = "[" + participantDraft(client, null, 4500, "CARD") + "]";
+        var response = given().contentType(ContentType.JSON)
+                .body("""
+                        {"sessions":[%s,%s]}
+                        """.formatted(
+                        sessionDraft("2031-04-07T09:00:00", "PLANNED", service, null, participants),
+                        sessionDraft("2031-04-09T15:30:00", "PLANNED", service, null, participants)))
+                .when().post("/api/agenda/sessions/batch")
+                .then().statusCode(201)
+                .body("size()", is(2))
+                .body("[0].participants[0].clientId", is(client))
+                .body("[1].participants[0].priceCents", is(4500))
+                .extract().jsonPath();
+
+        given().when().delete("/api/agenda/sessions/{id}", response.getString("[0].id"))
+                .then().statusCode(204);
+        given().when().get("/api/agenda/sessions/{id}", response.getString("[1].id"))
+                .then().statusCode(200);
+    }
+
+    @Test
+    void overlappingBatchRollsBackEveryRowAndIdentifiesTheConflict() {
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {"sessions":[%s,%s]}
+                        """.formatted(
+                        sessionDraft("2031-04-08T09:00:00", "PLANNED", null, null, null),
+                        sessionDraft("2031-04-08T09:30:00", "PLANNED", null, null, null)))
+                .when().post("/api/agenda/sessions/batch")
+                .then().statusCode(409)
+                .body("code", is("SESSION_BATCH_ROW"))
+                .body("details[0]", is("1"));
+
+        given().queryParam("from", "2031-04-08").queryParam("to", "2031-04-08")
+                .when().get("/api/agenda/sessions")
+                .then().statusCode(200).body("size()", is(0));
+    }
+
+    @Test
+    void batchValidatesThePackageAtEachLessonDate() {
+        String client = createClient("BatchExpiry");
+        String service = createService("BatchExpiry");
+        String lessonPackage = createPackage(client, service);
+        QuarkusTransaction.requiringNew().run(() -> {
+            LessonPackageModel stored = LessonPackageModel.findById(UUID.fromString(lessonPackage));
+            stored.expiresOn = LocalDateTime.parse("2031-05-01T23:59:59");
+        });
+        String participants = "[" + participantDraft(client, lessonPackage, 0, "CARD") + "]";
+
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {"sessions":[%s,%s]}
+                        """.formatted(
+                        sessionDraft("2031-05-01T09:00:00", "PLANNED", service, null, participants),
+                        sessionDraft("2031-05-02T09:00:00", "PLANNED", service, null, participants)))
+                .when().post("/api/agenda/sessions/batch")
+                .then().statusCode(400)
+                .body("code", is("SESSION_BATCH_ROW"))
+                .body("details[0]", is("1"));
+
+        given().queryParam("clientId", client).when().get("/api/agenda/sessions")
+                .then().statusCode(200).body("size()", is(0));
+    }
+
     private static String createService(String name) {
         return given().contentType(ContentType.JSON)
                 .body("""

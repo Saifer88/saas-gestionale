@@ -73,13 +73,14 @@ export function hourRows<S extends Timed, B extends Timed>(
   day: Date,
   sessions: readonly S[],
   blocks: readonly B[],
+  additional: readonly Timed[] = [],
 ): HourRow<S, B>[] {
   const date = toLocalDate(day)
   const daySessions = sessions.filter((s) => s.start.startsWith(date))
   const dayBlocks = blocks
     .map((block) => ({ block, span: dayInterval(block, day) }))
     .filter((entry): entry is { block: B; span: { start: number; end: number } } => !!entry.span)
-  const bounds = hourBounds([day], [...daySessions, ...dayBlocks.map((entry) => entry.block)])
+  const bounds = hourBounds([day], [...daySessions, ...dayBlocks.map((entry) => entry.block), ...additional])
   const rows: HourRow<S, B>[] = []
   for (let hour = bounds.first; hour <= bounds.last; hour += 1) {
     const from = hour * 60

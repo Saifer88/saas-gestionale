@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
 import { formatTime, toLocalDate } from '@/lib/dates'
+import { batchIntervals, batchStart, type BatchSlots } from './domain/batch'
 import { canReschedule, sessionStatusLabel } from './domain/status'
 import { completionEffects } from './domain/completion'
 import {
@@ -84,6 +85,7 @@ interface WeekGridProps {
   onOpenSession: (id: Uuid) => void
   onOpenBlock: (id: Uuid) => void
   onCreateAt: (start: string) => void
+  batch?: BatchSlots
   onMove: (id: Uuid) => void
 }
 
@@ -103,13 +105,14 @@ export function WeekGrid({
   onOpenSession,
   onOpenBlock,
   onCreateAt,
+  batch,
   onMove,
 }: WeekGridProps) {
   const { t } = useTranslation(['agenda', 'common'])
   const now = useNow()
   const timedBlocks = blocks.filter((b) => !b.allDay)
   const allDayBlocks = blocks.filter((b) => b.allDay)
-  const bounds = hourBounds(days, [...sessions, ...timedBlocks])
+  const bounds = hourBounds(days, [...sessions, ...timedBlocks, ...batchIntervals(batch)])
   const height = (bounds.last + 1 - bounds.first) * HOUR_HEIGHT
   const hours = Array.from({ length: bounds.last + 1 - bounds.first }, (_, i) => bounds.first + i)
   const dayLayouts = days.map((day) => ({
@@ -251,6 +254,7 @@ export function WeekGrid({
             onOpenSession={onOpenSession}
             onOpenBlock={onOpenBlock}
             onCreateAt={onCreateAt}
+            batch={batch}
             onMove={onMove}
             drag={dragging.drag}
             pendingId={dragging.pendingId}
@@ -321,6 +325,7 @@ function DayColumn({
   onOpenSession,
   onOpenBlock,
   onCreateAt,
+  batch,
   onMove,
   drag,
   pendingId,
@@ -344,26 +349,32 @@ function DayColumn({
     >
       {slotStarts(bounds).map((minute) => {
         const label = clockLabel(minute)
+        const start = `${date}T${label}`
+        const coveredByDraft = batch?.rows.some((row) => row.start === batchStart(start))
         return (
           <button
             key={minute}
             type="button"
-            tabIndex={-1}
-            aria-hidden="true"
+            tabIndex={batch && !coveredByDraft ? undefined : -1}
+            aria-hidden={!batch || coveredByDraft ? true : undefined}
+            aria-label={batch && !coveredByDraft ? t('batch.slot', { start }) : undefined}
+            disabled={batch?.unavailable(start)}
             title={t('grid.slot', { time: label })}
             data-testid="grid-slot"
-            data-start={`${date}T${label}`}
+            data-start={start}
             onClick={() => {
-              onCreateAt(`${date}T${label}`)
+              onCreateAt(start)
             }}
             className={cn(
               'absolute inset-x-0 block border-t outline-none transition-colors duration-150 hover:bg-accent/70',
               minute % 60 === 0 ? 'border-border' : 'border-dashed border-border/60',
+              batch && 'focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:hover:bg-transparent',
             )}
             style={{ top: px(minute - bounds.first * 60), height: px(30) }}
           />
         )
       })}
+      <div inert={!!batch} className="contents">
       {placed.map(({ item, top, height: span, lane, lanes }) => {
         const blockHeight = Math.max(MIN_HEIGHT, px(span) - 2)
         const style: CSSProperties = {
@@ -402,6 +413,30 @@ function DayColumn({
               onDragStart(event, item)
             }}
           />
+        )
+      })}
+      </div>
+      {batch?.rows.filter((row) => row.start.startsWith(`${date}T`)).map((row) => {
+        const time = formatTime(row.start)
+        const minutes = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+        const top = px(minutes - bounds.first * 60)
+        return (
+          <div
+            key={row.id}
+            className="pointer-events-none absolute inset-x-0.5 z-20 rounded-lg border-2 border-dashed border-primary bg-primary/10 text-primary"
+            style={{ top, height: Math.min(height - top, Math.max(MIN_HEIGHT, px(batch.duration))) }}
+          >
+            <button
+              type="button"
+              aria-pressed="true"
+              aria-label={t('batch.slot', { start: row.start.slice(0, 16) })}
+              className="pointer-events-auto flex max-w-full items-center gap-1 rounded bg-card px-2 py-1 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => onCreateAt(row.start)}
+            >
+              <Check className="size-3 shrink-0" aria-hidden="true" />
+              {time} · {t('batch.draft')}
+            </button>
+          </div>
         )
       })}
       {drag?.target?.day === date && <DropPreview drag={drag} bounds={bounds} />}

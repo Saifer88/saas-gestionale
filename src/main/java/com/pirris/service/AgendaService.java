@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 import com.pirris.dto.agenda.CalendarSlotDto;
 import com.pirris.dto.agenda.CalendarView;
+import com.pirris.dto.agenda.SessionBatchDraftDto;
 import com.pirris.dto.agenda.SessionDetailDto;
 import com.pirris.dto.agenda.SessionDraftDto;
 import com.pirris.dto.agenda.SessionParticipantDraftDto;
@@ -174,6 +175,28 @@ public class AgendaService {
      */
     @Transactional
     public SessionDetailDto createSession(SessionDraftDto draft) {
+        return persistSession(draft);
+    }
+
+    @Transactional
+    public List<SessionDetailDto> createSessionBatch(SessionBatchDraftDto batch) {
+        List<SessionDetailDto> created = new ArrayList<>(batch.sessions().size());
+        for (int i = 0; i < batch.sessions().size(); i++) {
+            SessionDraftDto draft = batch.sessions().get(i);
+            try {
+                if (draft.status() != SessionStatus.PLANNED) {
+                    throw new BusinessRuleException("La lezione deve essere programmata.");
+                }
+                created.add(persistSession(draft));
+            } catch (BusinessRuleException e) {
+                throw new BusinessRuleException(e.status(), "SESSION_BATCH_ROW", e.getMessage(),
+                        List.of(Integer.toString(i)));
+            }
+        }
+        return created;
+    }
+
+    private SessionDetailDto persistSession(SessionDraftDto draft) {
         checkReferences(draft, null);
         TrainingSessionModel session = new TrainingSessionModel();
         mapper.applySessionDraft(session, draft);

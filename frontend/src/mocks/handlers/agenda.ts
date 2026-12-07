@@ -31,6 +31,7 @@ import {
   requireCourse,
   requireService,
   requireSession,
+  RuleError,
   ruleResponse,
   badRequest,
   sessionDetail,
@@ -218,6 +219,28 @@ function transact<T>(change: (db: MockDb) => T): T | Response {
   }
 }
 
+function createSession(db: MockDb, draft: Partial<SessionDraft>) {
+  checkReferences(db, draft)
+  const session: MockSession = {
+    id: uuid(),
+    startDate: '',
+    durationMinutes: 60,
+    serviceId: null,
+    courseId: null,
+    notes: '',
+    status: 'PLANNED',
+    invoiceDate: null,
+  }
+  applySessionDraft(session, draft)
+  checkPlannedSlot(db, session)
+  db.sessions.push(session)
+  insertParticipants(db, session.id, draft.participants)
+  checkPackageServices(db, session)
+  enforceCompletion(db, session)
+  snapshotPreferences(db, session)
+  return sessionDetail(db, session)
+}
+
 function inclusiveDayRange(from: string | null, to: string | null): [number, number] {
   const start = from ? parseLocalDate(from) : null
   const end = to ? parseLocalDate(to) : null
@@ -286,28 +309,35 @@ export const agendaHandlers = [
     const invalid = validateSession('createSession.draft', raw)
     if (invalid) return invalid
     if (malformedSession(raw)) return invalidJson()
-    const draft = raw
-    const result = transact((db) => {
-      checkReferences(db, draft)
-      const session: MockSession = {
-        id: uuid(),
-        startDate: '',
-        durationMinutes: 60,
-        serviceId: null,
-        courseId: null,
-        notes: '',
-        status: 'PLANNED',
-        invoiceDate: null,
+    const result = transact((db) => createSession(db, raw))
+    return result instanceof Response ? result : HttpResponse.json(result, { status: 201 })
+  }),
+
+  http.post(`${API}/agenda/sessions/batch`, async ({ request }) => {
+    await latency()
+    const unauthorized = requireAuth(request)
+    if (unauthorized) return unauthorized
+    const { sessions } = await jsonBody<{ sessions: SessionDraft[] }>(request)
+    if (!Array.isArray(sessions) || sessions.length < 1 || sessions.length > 30) return invalidJson()
+    const rows: readonly unknown[] = sessions
+    for (const [index, row] of rows.entries()) {
+      if (row == null || typeof row !== 'object') return invalidJson()
+      const draft: Body<SessionDraft> = row
+      const invalid = validateSession(`createSessionBatch.draft.sessions[${String(index)}]`, draft)
+      if (invalid) return invalid
+      if (malformedSession(draft)) return invalidJson()
+    }
+    const result = transact((db) => sessions.map((draft, index) => {
+      try {
+        if (draft.status !== 'PLANNED') throw badRequest('La lezione deve essere programmata.')
+        return createSession(db, draft)
+      } catch (error) {
+        if (error instanceof RuleError && error.status !== 404) {
+          throw new RuleError(error.status, error.message, [String(index)], 'SESSION_BATCH_ROW')
+        }
+        throw error
       }
-      applySessionDraft(session, draft)
-      checkPlannedSlot(db, session)
-      db.sessions.push(session)
-      insertParticipants(db, session.id, draft.participants)
-      checkPackageServices(db, session)
-      enforceCompletion(db, session)
-      snapshotPreferences(db, session)
-      return sessionDetail(db, session)
-    })
+    }))
     return result instanceof Response ? result : HttpResponse.json(result, { status: 201 })
   }),
 

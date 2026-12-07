@@ -76,6 +76,13 @@ export function createSession(draft: SessionDraft): Promise<SessionDetail> {
   return apiFetch<SessionDetail>('/agenda/sessions', { method: 'POST', body: draft })
 }
 
+export function createSessionBatch(sessions: SessionDraft[]): Promise<SessionDetail[]> {
+  return apiFetch<SessionDetail[]>('/agenda/sessions/batch', {
+    method: 'POST',
+    body: { sessions },
+  })
+}
+
 /** `PUT /api/agenda/sessions/{id}`. */
 export function updateSession(id: Uuid, draft: SessionDraft): Promise<SessionDetail> {
   return apiFetch<SessionDetail>(sessionPath(id), { method: 'PUT', body: draft })
