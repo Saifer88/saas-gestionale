@@ -1,4 +1,5 @@
 name: Deploy prod
+run-name: Deploy prod ${{ github.event.client_payload.tag }}
 
 on:
   repository_dispatch:

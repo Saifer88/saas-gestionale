@@ -20,7 +20,8 @@ export function getDeployedBuildInfo(
   sha: string | undefined,
 ) {
   if (!tag) return getBuildInfo(ref, sha)
-  if (tag === 'master' || /^sha-[0-9a-f]{7}$/.test(tag)) return getBuildInfo('master', sha)
+  if (tag === 'master' || /^(?:sha-[0-9a-f]{7}|run-[1-9]\d*-[1-9]\d*)$/.test(tag))
+    return getBuildInfo('master', sha)
   return getBuildInfo(`v${tag}`, sha)
 }
 

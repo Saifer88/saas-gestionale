@@ -13,7 +13,7 @@ const env = {
 
 function fixture(overrides = {}) {
   const calls = [];
-  const run = { head_sha: sha, head_branch: 'master', event: 'push',
+  const run = { head_sha: sha, head_branch: 'master', event: 'push', run_attempt: 2,
     path: '.github/workflows/ci.yml', repository: { full_name: 'Saifer88/saas-gestionale' } };
   const jobs = { jobs: ['image', 'frontend-image'].map(name => ({
     name, status: 'completed', conclusion: 'success',
@@ -25,7 +25,8 @@ function fixture(overrides = {}) {
     calls.push({ url, options });
     const path = new URL(url).pathname;
     let value;
-    if (path.endsWith('/actions/runs/123/jobs')) value = overrides.jobs ?? jobs;
+    if (path.endsWith('/actions/runs/123/jobs') || path.endsWith('/actions/runs/123/attempts/2/jobs'))
+      value = overrides.jobs ?? jobs;
     else if (path.endsWith('/actions/runs/123')) value = overrides.run ?? run;
     else if (path.endsWith('/commits/master')) value = { sha: overrides.head ?? sha };
     else if (path.endsWith('/api/stacks/7/file')) value = { StackFileContent: 'services: {}' };
@@ -61,6 +62,17 @@ test('rejects failed image builds and stale commits before contacting Portainer'
     await assert.rejects(deploy(env, request, async () => {}));
     assert.equal(calls.some(call => call.url.includes('/api/stacks/')), false);
   }
+});
+
+test('deploys the candidate of the verified CI attempt and rejects superseded attempts', async () => {
+  const { calls, request } = fixture();
+  await assert.rejects(deploy({ ...env, SOURCE_RUN_ATTEMPT: '1' }, request), /superseded/);
+  assert.equal(calls.some(call => call.url.includes('/api/stacks/')), false);
+
+  await deploy({ ...env, SOURCE_RUN_ATTEMPT: '2' }, request, async () => {});
+  assert.ok(calls.some(call => call.url.includes('/attempts/2/jobs')));
+  const update = calls.find(call => call.options.method === 'PUT');
+  assert.equal(JSON.parse(update.options.body).Env.find(item => item.name === 'IMAGE_TAG').value, 'run-123-2');
 });
 
 test('does not modify an unexpected stack or accept a failed deployment', async () => {

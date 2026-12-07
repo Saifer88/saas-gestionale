@@ -134,7 +134,7 @@ jobs:
         run: npm run check:ci
       - name: Deployment and smoke script tests
         working-directory: .
-        run: node --test deploy/portainer/deploy-runner/deploy-dev.test.mjs deploy/portainer/deploy-runner/deploy-prod.test.mjs .github/scripts/native-smoke.test.mjs
+        run: node --test deploy/portainer/deploy-runner/deploy-dev.test.mjs deploy/portainer/deploy-runner/deploy-prod.test.mjs .github/scripts/native-smoke.test.mjs .github/scripts/prepare-promotion.test.mjs
 
   pwa-postgres-smoke:
     if: github.event_name == 'pull_request'
@@ -236,6 +236,7 @@ jobs:
           DEPLOY_REPOSITORY: ${{ vars.DEV_DEPLOY_REPOSITORY }}
           SOURCE_SHA: ${{ github.sha }}
           SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
           if [[ -z "$GH_TOKEN" || ! "$DEPLOY_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
@@ -245,4 +246,5 @@ jobs:
           gh api --method POST "repos/$DEPLOY_REPOSITORY/dispatches" \
             -f event_type=deploy-dev \
             -f "client_payload[sha]=$SOURCE_SHA" \
-            -f "client_payload[run_id]=$SOURCE_RUN_ID"
+            -f "client_payload[run_id]=$SOURCE_RUN_ID" \
+            -f "client_payload[run_attempt]=$SOURCE_RUN_ATTEMPT"

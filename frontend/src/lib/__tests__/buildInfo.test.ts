@@ -32,5 +32,9 @@ describe('build metadata', () => {
       kind: 'dev',
       commit: 'a123456',
     })
+    expect(getDeployedBuildInfo('run-47801959001-1', undefined, sha)).toEqual({
+      kind: 'dev',
+      commit: 'a123456',
+    })
   })
 })

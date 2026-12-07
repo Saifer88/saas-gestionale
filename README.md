@@ -225,7 +225,7 @@ Template unico per dev e prod: `deploy/portainer/stack.yml`; esempi in
 `deploy/portainer/stack.env.example` (dev) e
 `deploy/portainer/stack.prod.env.example` (prod).
 
-Il frontend legge `APP_IMAGE_TAG` dallo stack a runtime: `master` e `sha-…`
+Il frontend legge `APP_IMAGE_TAG` dallo stack a runtime: `master`, `sha-…` e `run-…`
 mostrano il banner DEV con il commit; una versione `X.Y.Z` viene mostrata in
 Impostazioni → Informazioni. Aggiorna il file Compose di **entrambi** gli stack
 Portainer prima di passare al nuovo flusso. Le build locali senza metadati
@@ -318,9 +318,9 @@ Database e backup non pubblicano porte.
 
 Dopo aver creato e verificato lo stack iniziale, il runner privato già usato per
 dev può aggiornare prod. Nel repository privato installa i file
-`portainer.mjs`, `deploy-prod.mjs`, `release-images.mjs` e `.github/workflows/deploy-prod.yml` da
-`deploy/portainer/deploy-runner/`, insieme alla versione aggiornata di
-`deploy-dev.mjs`. Committali sul branch predefinito.
+`portainer.mjs`, `deploy-prod.mjs`, `release-images.mjs`, `deploy-dev.mjs` e
+i workflow `deploy-dev.yml` e `deploy-prod.yml` da `deploy/portainer/deploy-runner/`.
+Committali sul branch predefinito prima di pubblicare il nuovo flusso nell'app.
 
 1. Nel repository privato crea l'Environment `prod`. Imposta
    `PORTAINER_STACK_ID` all'ID dello stack **gestionale-prod** e
@@ -339,12 +339,20 @@ dev può aggiornare prod. Nel repository privato installa i file
 2. Nel repository dell'app imposta la variabile
    `PROD_DEPLOY_REPOSITORY=Saifer88/saas-gestionale-deploy` e il secret
    `PROD_DEPLOY_DISPATCH_TOKEN` con un token fine-grained limitato al repository
-   privato e permesso Contents read/write. Una volta verificati stack, backup,
-   accessi e configurazione, imposta la variabile `ENABLE_PROD_DEPLOY=true`.
-3. Avvia **Actions → Promuovi in prod → Run workflow** su `master`. Indica
-   la versione stabile `X.Y.Z` (senza `v`), l'ID della run CI verde che hai
-   verificato in dev e conferma la verifica. Il workflow pubblica la versione
-   usando i due digest già testati e crea il tag Git `vX.Y.Z`, senza rebuild.
+   privato e permesso Contents read/write. Aggiungi `DEPLOY_STATUS_READ_TOKEN`,
+   un token distinto con permesso Actions read sul solo repository privato.
+   Crea l'Environment `prod-promotion` **nel repository dell'app**, con
+   **Required reviewers** e accesso limitato a `master`. Se non c'è ancora
+   uno storico prod nel nuovo formato, imposta la variabile `PROD_BASELINE_VERSION`
+   al valore `IMAGE_TAG` verificato nello stack prod (senza `v`). Puoi rimuoverla
+   dopo il primo deploy riuscito con i workflow aggiornati. Una volta verificati
+   stack, backup e configurazione, imposta `ENABLE_PROD_DEPLOY=true`.
+3. Dopo un deploy dev con i workflow aggiornati, avvia **Actions → Promuovi in
+   prod → Run workflow** su `master`. Inserisci solo la versione `X.Y.Z` (senza `v`).
+   Il riepilogo mostra l'ultima versione prod confermata, la prossima patch
+   suggerita e il commit dell'ultimo deploy dev riuscito. Controlla il candidato
+   prima di approvare **Review deployments**. Dopo l'approvazione il workflow
+   pubblica i due digest e crea il tag Git `vX.Y.Z`, senza rebuild.
    Il runner verifica tag Git, commit, risultati CI e digest in GHCR,
    aggiorna soltanto `gestionale-prod`, conserva le altre variabili e controlla
    gli health endpoint prod. Non pubblica tag più vecchi di `IMAGE_TAG`
@@ -438,7 +446,7 @@ Per abilitare il deploy dopo entrambe le immagini:
 
 Da allora, un push su `master` notifica il repository privato solo dopo il
 successo di entrambi i job immagini. Il runner verifica commit, branch e risultati
-CI, rifiuta commit non più in testa a `master`, imposta `IMAGE_TAG=sha-<7>`
+CI, rifiuta commit non più in testa a `master`, imposta `IMAGE_TAG=run-<id>-<tentativo>`
 conservando le altre variabili, chiede a Portainer il re-pull e verifica lo stato
 dello stack e gli health endpoint. I deploy sono serializzati; un errore è
 visibile nel workflow del repository privato. La notifica riuscita nella CI
@@ -514,8 +522,9 @@ digest dopo gli smoke test; gli artefatti della run restano disponibili per 28 g
 Se un tentativo parziale non contiene entrambi i digest, riesegui **tutti** i job CI
 e verifica la nuova build in dev. Le run precedenti all'introduzione di questo flusso
 non hanno gli artefatti richiesti. I tag Git non avviano una build; non spostarli.
-Se una promozione si interrompe a metà, ripeti la stessa versione dalla stessa run:
-il workflow riusa solo tag che puntano già allo stesso commit e agli stessi digest.
+Se una promozione si interrompe a metà, ripeti il job fallito della run di
+promozione per mantenere il candidato già selezionato: il workflow riusa solo
+tag che puntano già allo stesso commit e agli stessi digest.
 
 ### Backup
 #### Import da Paola Gestionale

@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { digestPattern, releaseDigest, releaseImages, versionPattern } from '../../deploy/portainer/deploy-runner/release-images.mjs';
 
-const { VERSION, SOURCE_RUN_ID, GH_TOKEN, GITHUB_ACTOR, GITHUB_REPOSITORY, GITHUB_OUTPUT } = process.env;
+const { VERSION, SOURCE_RUN_ID, SOURCE_RUN_ATTEMPT, SOURCE_SHA, GH_TOKEN,
+  GITHUB_ACTOR, GITHUB_REPOSITORY, GITHUB_OUTPUT } = process.env;
 const repo = 'Saifer88/saas-gestionale';
 
 function gh(...args) {
@@ -27,8 +28,8 @@ async function promote() {
   const run = JSON.parse(gh('api', `repos/${repo}/actions/runs/${SOURCE_RUN_ID}`));
   if (run.path !== '.github/workflows/ci.yml' || run.head_branch !== 'master' || run.event !== 'push' ||
       run.status !== 'completed' || run.conclusion !== 'success' || !/^[a-f0-9]{40}$/.test(run.head_sha ?? '') ||
-      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) {
-    throw new Error('Source must be a successful CI push to master');
+      String(run.run_attempt) !== SOURCE_RUN_ATTEMPT || run.head_sha !== SOURCE_SHA) {
+    throw new Error('Source must match the approved successful CI push to master');
   }
   const sha = run.head_sha;
   const tag = `v${VERSION}`;

@@ -1,4 +1,5 @@
 name: Deploy dev
+run-name: Deploy dev ${{ github.event.client_payload.run_id }}/${{ github.event.client_payload.run_attempt }} ${{ github.event.client_payload.sha }}
 
 on:
   repository_dispatch:
@@ -29,6 +30,7 @@ jobs:
           GH_TOKEN: ${{ secrets.SOURCE_REPOSITORY_READ_TOKEN }}
           SOURCE_SHA: ${{ github.event.client_payload.sha }}
           SOURCE_RUN_ID: ${{ github.event.client_payload.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.event.client_payload.run_attempt }}
           PORTAINER_URL: ${{ vars.PORTAINER_URL }}
           PORTAINER_TUNNEL_TARGET: ${{ vars.PORTAINER_TUNNEL_TARGET }}
           NODE_EXTRA_CA_CERTS: ${{ vars.PORTAINER_CA_CERT_PATH }}

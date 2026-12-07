@@ -7,15 +7,6 @@ on:
         description: Versione stabile X.Y.Z (senza v)
         required: true
         type: string
-      source_run_id:
-        description: ID della run CI di master verificata in dev
-        required: true
-        type: string
-      confirmed_in_dev:
-        description: Confermo di aver verificato in dev questa run
-        required: true
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -24,8 +15,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run_id: ${{ steps.candidate.outputs.run_id }}
+      attempt: ${{ steps.candidate.outputs.attempt }}
+      sha: ${{ steps.candidate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Mostra versione prod e candidato dev
+        id: candidate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_STATUS_READ_TOKEN: ${{ secrets.DEPLOY_STATUS_READ_TOKEN }}
+          DEPLOY_REPOSITORY: ${{ vars.PROD_DEPLOY_REPOSITORY }}
+          PROD_BASELINE_VERSION: ${{ vars.PROD_BASELINE_VERSION }}
+          VERSION: ${{ inputs.version }}
+        run: node .github/scripts/prepare-promotion.mjs
+
   publish:
-    if: github.ref == 'refs/heads/master' && inputs.confirmed_in_dev
+    needs: prepare
+    environment: prod-promotion
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -55,11 +75,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ inputs.version }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ID: ${{ needs.prepare.outputs.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ needs.prepare.outputs.attempt }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
         run: node .github/scripts/promote-prod.mjs
 
   notify-prod-deploy:
-    needs: publish
+    needs: [prepare, publish]
     if: vars.ENABLE_PROD_DEPLOY == 'true'
     runs-on: ubuntu-latest
     permissions: {}
@@ -68,7 +90,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PROD_DEPLOY_DISPATCH_TOKEN }}
           DEPLOY_REPOSITORY: ${{ vars.PROD_DEPLOY_REPOSITORY }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_ID: ${{ needs.prepare.outputs.run_id }}
           SOURCE_SHA: ${{ needs.publish.outputs.sha }}
           SOURCE_TAG: ${{ needs.publish.outputs.tag }}
           BACKEND_DIGEST: ${{ needs.publish.outputs.backend_digest }}
