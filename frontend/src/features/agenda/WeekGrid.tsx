@@ -13,6 +13,7 @@ import {
   MoreHorizontal,
   MoveRight,
   Trash2,
+  XCircle,
 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -547,6 +548,7 @@ function SessionBlock({
   const actions = useSessionActions()
   const moved = useMovedMessage(slot.id, slot.start)
   const [deleting, setDeleting] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const status = slot.status ?? 'PLANNED'
   const people = slotPeople(slot, lookups)
   const names = people.map((p) => p.name).join(', ')
@@ -571,6 +573,14 @@ function SessionBlock({
 
   const busy = actions.isPending || saving
   const movable = canReschedule(status) && !busy
+  const complete = () => {
+    void actions.run({
+      type: 'complete',
+      id: slot.id,
+      start: slot.start,
+      participants: slot.participants,
+    })
+  }
 
   return (
     <div className={cn('@container absolute', actions.feedback || moved ? 'z-30' : 'z-10', dragged && 'invisible')} style={style}>
@@ -601,7 +611,36 @@ function SessionBlock({
                 movable && 'select-none cursor-grab active:cursor-grabbing',
               )}
             />
-            <span className="flex h-[22px] w-full shrink-0 items-center gap-1 pr-5">
+            {canReschedule(status) && (
+              <span className="absolute top-px right-[25px] z-20 flex">
+                {status === 'PLANNED' && (
+                  <button
+                    type="button"
+                    aria-label={t('card.complete')}
+                    title={[t('card.complete'), completionEffects(participants, lookups.packages)].filter(Boolean).join(' · ')}
+                    disabled={busy}
+                    onClick={complete}
+                    className="grid size-6 place-items-center rounded-md text-success outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="size-4" aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label={t('detail.actions.cancel')}
+                  title={t('detail.actions.cancel')}
+                  disabled={busy}
+                  onClick={() => setConfirmCancel(true)}
+                  className="grid size-6 place-items-center rounded-md text-destructive outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                >
+                  <XCircle className="size-4" aria-hidden="true" />
+                </button>
+              </span>
+            )}
+            <span className={cn(
+              'flex h-[22px] w-full shrink-0 items-center gap-1',
+              status === 'PLANNED' ? 'pr-[4.5rem]' : canReschedule(status) ? 'pr-12' : 'pr-5',
+            )}>
               <span className="tabular shrink-0 font-bold">
                 {formatTime(slot.start)}
                 <span
@@ -727,6 +766,19 @@ function SessionBlock({
         )}
       </div>
       <ConfirmDialog
+        open={confirmCancel}
+        onOpenChange={setConfirmCancel}
+        title={t('detail.confirm.CANCELLED.title')}
+        description={t('detail.confirm.otherMessage')}
+        confirmLabel={t('detail.confirm.CANCELLED.action')}
+        cancelLabel={t('detail.confirm.back')}
+        destructive
+        onConfirm={() => {
+          setConfirmCancel(false)
+          void actions.run({ type: 'status', id: slot.id, status: 'CANCELLED' })
+        }}
+      />
+      <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
         title={t('detail.delete.title')}
@@ -756,14 +808,7 @@ function SessionBlock({
           <Item
             disabled={actions.isPending}
             title={completionEffects(participants, lookups.packages)}
-            onSelect={() => {
-              void actions.run({
-                type: 'complete',
-                id: slot.id,
-                start: slot.start,
-                participants: slot.participants,
-              })
-            }}
+            onSelect={complete}
           >
             <CheckCircle2 aria-hidden="true" />
             {t('menu.complete')}

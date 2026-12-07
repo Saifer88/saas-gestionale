@@ -60,6 +60,7 @@ describe('SessionEditor', () => {
     await waitFor(() => {
       expect(selectValue(service)).toBe(services.personal)
     })
+
     const pkg = within(dialog).getByLabelText('Pacchetto in uso')
     // Proposal: Martina's snapshot package, the only Personal package she can use.
     await waitFor(() => {
@@ -76,6 +77,34 @@ describe('SessionEditor', () => {
     expect(selectValue(pkg)).toBe('')
     expect(await optionTexts(user, pkg)).toEqual(['No'])
     expect(within(dialog).getByLabelText('Prezzo concordato (€)')).toBeEnabled()
+  })
+
+  it('lets a client use a package for a session before the purchase date', async () => {
+    mutateDb((db) => {
+      const pkg = db.packages.find((p) => p.id === packages.martina)
+      if (!pkg) throw new Error('Missing package fixture')
+      pkg.purchasedOn = '2025-03-01T10:00:00'
+      pkg.expiresOn = null
+    })
+    const requests = captureRequests()
+    const { user, dialog } = await openNew('/agenda?appuntamento=new&inizio=2025-02-20T09:00')
+    await pickClient(
+      user,
+      await within(dialog).findByRole('combobox', { name: 'Cliente' }),
+      'martina',
+      /Martina Rossi/,
+    )
+    const packageSelect = await within(dialog).findByLabelText('Pacchetto in uso')
+    await waitFor(() => expect(selectValue(packageSelect)).toBe(packages.martina))
+    await user.click(within(dialog).getByRole('button', { name: 'Programma' }))
+    await waitFor(() => expect(sessionPosts(requests)).toHaveLength(1))
+    expect(sessionPosts(requests)[0]?.body).toMatchObject({
+      startDate: '2025-02-20T09:00:00',
+      participants: [{ clientId: clients.martina, packageId: packages.martina }],
+    })
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Nuovo appuntamento' })).not.toBeInTheDocument(),
+    )
   })
 
   it('never offers exhausted packages (Andrea) or packages of other clients', async () => {

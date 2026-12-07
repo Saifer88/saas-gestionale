@@ -58,7 +58,7 @@ describe('credits', () => {
     const at = new Date(2025, 2, 12, 12)
     const unavailable = [
       pkg({ capacity: 1, usedCredits: 1 }),
-      pkg({ purchasedOn: '2025-03-13T10:00:00' }),
+      pkg({ purchasedOn: '2025-03-13T10:00:00', usedCredits: 10 }),
       pkg({ kind: 'TIME', expiresOn: '2025-03-11T23:59:59' }),
       pkg({ serviceId: PILATES }),
     ]
@@ -102,12 +102,17 @@ describe('compatiblePackages', () => {
     pkg({ id: 'time', kind: 'TIME', usedCredits: 30 }),
   ]
 
-  it('keeps same client, same service, bought by the session day, not expired, with credits', () => {
+  it('allows purchases after the session while enforcing client, service, expiry and credits', () => {
     const ids = compatiblePackages({ packages, clientId: CLIENT, serviceId: PERSONAL, at }).map(
       (p) => p.id,
     )
     // Oldest purchase first (Swift).
-    expect(ids).toEqual(['ok-old', 'last-day', 'time', 'ok-new', 'same-day'])
+    expect(ids).toEqual(['ok-old', 'last-day', 'time', 'ok-new', 'same-day', 'future'])
+  })
+
+  it('exposes an imported service whose usable package is purchased after the session date', () => {
+    expect(usablePackageServiceIds([pkg({ purchasedOn: '2025-03-13T10:00:00' })], new Date(2025, 2, 12)))
+      .toEqual(new Set([PERSONAL]))
   })
 
   it('offers nothing without a client or a session service', () => {

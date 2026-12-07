@@ -62,15 +62,15 @@ export function FigureTiles({
   testIdPrefix: string
 }) {
   return (
-    <dl className="grid grid-cols-2 gap-2.5">
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2.5">
       {figures.map((figure) => (
         <div
           key={figure.key}
           data-testid={`${testIdPrefix}-${figure.key}`}
           className="min-w-0 rounded-xl bg-[color-mix(in_srgb,var(--primary)_9%,var(--card))] px-3 pt-2.5 pb-3"
         >
-          <dt className="text-sm text-muted-foreground">{figure.label}</dt>
-          <dd className="mt-1 text-xl font-semibold">
+          <dt className="min-h-[2lh] text-sm text-muted-foreground">{figure.label}</dt>
+          <dd className="mt-1 flex min-h-11 items-center text-xl font-semibold">
             {figure.link ? (
               <Link
                 to={figure.link.to}

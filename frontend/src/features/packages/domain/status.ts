@@ -6,18 +6,13 @@
  */
 import i18n from 'i18next'
 import type { LessonPackage, LocalDateTime, Uuid } from '@/api/types'
-import { formatDay, parseLocalDateTime, toLocalDate } from '@/lib/dates'
+import { formatDay, parseLocalDateTime } from '@/lib/dates'
 
 type Instant = LocalDateTime | Date
 
 function time(value: Instant): number {
   const date = typeof value === 'string' ? parseLocalDateTime(value) : value
   return date ? date.getTime() : Number.NaN
-}
-
-function day(value: Instant): string {
-  const date = typeof value === 'string' ? parseLocalDateTime(value) : value
-  return date ? toLocalDate(date) : ''
 }
 
 /**
@@ -53,10 +48,9 @@ export function usablePackageServiceIds(
   packages: readonly LessonPackage[],
   at = new Date(),
 ): Set<Uuid> {
-  const today = toLocalDate(at)
   return new Set(
     packages
-      .filter((pkg) => day(pkg.purchasedOn) <= today && isAvailable(pkg, at))
+      .filter((pkg) => isAvailable(pkg, at))
       .map((pkg) => pkg.serviceId),
   )
 }
@@ -73,8 +67,8 @@ export interface CompatiblePackagesInput {
 }
 
 /**
- * Packages a participant may use: same client, same service as the session, purchased on or
- * before the session day, not expired at the start (last day included), LESSONS with residual
+ * Packages a participant may use: same client, same service as the session,
+ * not expired at the start (last day included), LESSONS with residual
  * credits. The selected package stays listed. Oldest purchase first (Swift).
  */
 export function compatiblePackages({
@@ -92,7 +86,6 @@ export function compatiblePackages({
       return (
         serviceId !== null &&
         pkg.serviceId === serviceId &&
-        day(pkg.purchasedOn) <= day(at) &&
         !isExpiredAt(pkg, at) &&
         !isExhausted(pkg)
       )

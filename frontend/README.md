@@ -262,6 +262,8 @@ spostamento; l'azione **Sposta** resta disponibile anche senza trascinamento, ne
 o con il tasto destro. La settimana occupa tutta la larghezza disponibile. **Riduci barra
 laterale** lascia visibili le icone e conserva la preferenza. Nei blocchi brevi o affiancati
 la griglia privilegia orario, servizio e partecipanti; apri il blocco per tutti i dettagli.
+Nei blocchi programmati, i pulsanti permettono di completare o annullare direttamente
+la lezione; l'annullamento richiede conferma.
 
 **Agenda mobile**: nella vista Giorno gli appuntamenti precedono il riepilogo economico.
 Ogni scheda mostra orario e servizio, poi i partecipanti con il prezzo o le lezioni rimaste
@@ -284,6 +286,8 @@ ancora utilizzabile. Un servizio impostato esplicitamente nella scheda cliente e
 scelto dalla griglia hanno la precedenza.
 Un pacchetto importato già usato per il cliente viene riproposto insieme al suo servizio
 tecnico se ha ancora crediti ed è valido alla data della lezione.
+Un pacchetto può coprire anche lezioni precedenti all'acquisto, purché sia compatibile,
+non scaduto alla data della lezione e disponga di crediti.
 
 Il metodo di pagamento è condiviso tra nuovi appuntamenti e nuovi acquisti di pacchetti
 per lo stesso cliente. Il salvataggio di una lezione coperta da pacchetto non lo sovrascrive.

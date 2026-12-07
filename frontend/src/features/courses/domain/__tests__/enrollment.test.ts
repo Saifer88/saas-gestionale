@@ -53,7 +53,7 @@ const packages: LessonPackage[] = [
   pkg('andrea', { clientId: 'andrea', usedCredits: 10, remainingCredits: 0 }),
   // Other service.
   pkg('martina', { clientId: 'martina', serviceId: PERSONAL }),
-  // Bought in the future.
+  // Bought after today, but still usable for earlier lessons.
   pkg('sofia', { clientId: 'sofia', purchasedOn: '2025-03-13T09:00:00' }),
   // Archived client with a valid package.
   pkg('elena', { clientId: 'elena' }),
@@ -77,7 +77,7 @@ describe('enrollment eligibility', () => {
   it('offers only active clients with a compatible package valid today', () => {
     expect(
       eligibleClients({ clients, packages, serviceId: PILATES, now: NOW }).map((c) => c.id),
-    ).toEqual(['giulia', 'matteo'])
+    ).toEqual(['giulia', 'matteo', 'sofia'])
   })
 
   it('never offers clients already enrolled, nor anyone for a course without service', () => {
@@ -89,7 +89,7 @@ describe('enrollment eligibility', () => {
         enrolledClientIds: ['giulia'],
         now: NOW,
       }).map((c) => c.id),
-    ).toEqual(['matteo'])
+    ).toEqual(['matteo', 'sofia'])
     expect(eligibleClients({ clients, packages, serviceId: null, now: NOW })).toEqual([])
   })
 

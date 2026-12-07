@@ -81,6 +81,11 @@ test.describe('panoramica', () => {
     const unpaid = await box(page, 'overview-unpaid')
     const income = await box(page, 'overview-income')
     const expenses = await box(page, 'overview-expenses')
+    for (const section of ['overview-income', 'overview-expenses']) {
+      const monthAmount = await page.getByTestId(`${section}-month`).locator('dd').boundingBox()
+      const yearAmount = await page.getByTestId(`${section}-year`).locator('dd').boundingBox()
+      expect(Math.abs(monthAmount!.y - yearAmount!.y)).toBeLessThan(1)
+    }
     const month = page.getByRole('figure', { name: 'Il mese in cifre' })
     const year = page.getByRole('figure', { name: 'L’anno in cifre' })
     await expect(month).toBeVisible()
@@ -100,6 +105,10 @@ test.describe('panoramica', () => {
     } else {
       // 12-column grid: Incassi | Spese side by side, "Da incassare" in the right column.
       expect(Math.abs(income.y - expenses.y)).toBeLessThan(2)
+      const incomeAmount = await page.getByTestId('overview-income-month').locator('dd').boundingBox()
+      const expensesAmount = await page.getByTestId('overview-expenses-month').locator('dd').boundingBox()
+      expect(Math.abs(incomeAmount!.y - expensesAmount!.y)).toBeLessThan(1)
+      expect(Math.abs(income.height - expenses.height)).toBeLessThan(1)
       expect(expenses.x).toBeGreaterThan(income.x + income.width - 1)
       expect(unpaid.x).toBeGreaterThan(expenses.x + expenses.width - 1)
       await expect(page.getByTestId('conversions-toggle')).toHaveAttribute('aria-expanded', 'true')

@@ -208,6 +208,29 @@ test.describe('agenda', () => {
     expect(await balanceText(page, ids.martina)).toBe(before)
   })
 
+  for (const view of ['giorno', 'settimana'] as const) {
+    test(`desktop ${view}: complete a package session and cancel a session from the grid`, async ({ page }, testInfo) => {
+      test.skip(isMobile(testInfo), 'desktop grid only')
+      await login(page, `/agenda?vista=${view}`)
+      const packageSession = session(page, false, ids.martinaToday)
+      await expect(packageSession).toContainText('Martina Rossi')
+      await packageSession.getByRole('button', { name: 'Segna come completata' }).click()
+      await expect(packageSession).toHaveAttribute('data-status', 'COMPLETED')
+
+      const group = session(page, false, ids.groupToday)
+      await group.getByRole('button', { name: 'Annulla appuntamento' }).click()
+      const confirm = page.getByRole('alertdialog', { name: "Annullare l'appuntamento?" })
+      await confirm.getByRole('button', { name: 'Annulla appuntamento' }).click()
+      await expect(group).toHaveCount(0)
+      await page.goto(`/agenda?vista=${view}&sessione=${ids.groupToday}`)
+      await expect(page.getByRole('dialog', { name: 'Pilates' }).getByTestId('session-status'))
+        .toHaveText('Annullata')
+      await page.goto('/pacchetti')
+      await expect(page.getByTestId('package-row').filter({ hasText: 'Martina Rossi' }))
+        .toContainText('5 lezioni rimaste su 10')
+    })
+  }
+
   test('complete a single lesson: the client owes it', async ({ page }, testInfo) => {
     const mobile = isMobile(testInfo)
     await login(page, `/clienti/${ids.chiara}`)
