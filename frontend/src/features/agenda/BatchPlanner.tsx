@@ -1,5 +1,5 @@
-import { CalendarCheck, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { CalendarCheck, ListChecks, X } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { isApiRequestError } from '@/api/http'
@@ -33,6 +33,8 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMess
   const errorMessage = useAgendaErrorMessage()
   const heading = useRef<HTMLParagraphElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
+  const plannerRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const id = useId()
 
   useEffect(() => {
@@ -41,6 +43,22 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMess
   useEffect(() => {
     if (error) errorRef.current?.focus()
   }, [error])
+  useLayoutEffect(() => {
+    const planner = plannerRef.current
+    const list = listRef.current
+    if (!planner) return
+    if (!list) {
+      planner.style.setProperty('--batch-list-height', '0px')
+      return
+    }
+    const measure = () => {
+      planner.style.setProperty('--batch-list-height', `${list.getBoundingClientRect().height + 8}px`)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [rows.length])
 
   const sorted = [...rows].sort((a, b) => a.start.localeCompare(b.start))
   const invalid = sorted.some((row) => !row.start || !parseLocalDateTime(row.start))
@@ -68,8 +86,13 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMess
 
   return (
     <>
+      <div ref={plannerRef}>
       {rows.length > 0 && (
-        <div data-testid="batch-planner" className="sticky top-[calc(var(--app-banner-height,0px)+env(safe-area-inset-top)+3.5rem)] z-40 mb-2 rounded-xl border bg-card p-2 shadow-card">
+        <div ref={listRef} data-testid="batch-planner" className="sticky top-[calc(var(--app-banner-height,0px)+env(safe-area-inset-top)+3.5rem)] z-40 mb-2 rounded-xl border bg-card p-2 shadow-card">
+          <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            <ListChecks className="size-4" aria-hidden="true" />
+            <span>{t('batch.selectedList')}</span>
+          </div>
           <ul
             aria-label={t('batch.selectedList')}
             className="grid grid-cols-2 gap-x-1 text-xs"
@@ -113,6 +136,7 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMess
           <Button size="sm" disabled={rows.length === 0} onClick={() => setReview(true)}>{t('batch.review')}</Button>
         </div>
         {selectionMessage && <p role="alert" className="text-sm text-destructive">{selectionMessage}</p>}
+      </div>
       </div>
 
       <ResponsiveSheet

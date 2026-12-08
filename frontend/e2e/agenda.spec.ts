@@ -103,22 +103,39 @@ test.describe('agenda', () => {
       await expect(nextWeek).toHaveAttribute('aria-pressed', 'true')
       await nextWeek.click()
       await expect(page.getByText('1 lezione pianificata')).toBeVisible()
+      await expect(page.getByTestId('batch-planner')).toContainText('Orari delle lezioni selezionate')
       const late = page.getByRole('button', { name: 'Orario 2031-04-07T21:00' })
-      await page.evaluate(() => window.scrollTo(0, 0))
-      const startScroll = await page.evaluate(() => window.scrollY)
-      const gridStart = await grid.boundingBox()
+      const scroller = page.getByTestId('week-grid-scroll')
+      await scroller.evaluate((element) => { element.scrollTo(0, 0) })
+      await scroller.scrollIntoViewIfNeeded()
+      const gridStart = await scroller.boundingBox()
       const touch = await page.context().newCDPSession(page)
-      for (let i = 0; i < 3; i++) {
+      await touch.send('Input.synthesizeScrollGesture', {
+        x: gridStart!.x + gridStart!.width * 0.8,
+        y: Math.min(gridStart!.y + gridStart!.height * 0.75, page.viewportSize()!.height - 150),
+        xDistance: -160,
+        yDistance: -250,
+        speed: 1200,
+        gestureSourceType: 'touch',
+      })
+      await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(10)
+      await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(10)
+      const dayHeader = headers.filter({ hasText: 'Mar' }).first()
+      const dayColumn = grid.locator('[data-testid="grid-day"][data-date="2031-04-08"]')
+      const headerBox = await dayHeader.boundingBox()
+      const columnBox = await dayColumn.boundingBox()
+      expect(Math.abs(headerBox!.x - columnBox!.x)).toBeLessThan(2)
+      await scroller.evaluate((element) => { element.scrollTo(0, element.scrollHeight) })
+      for (let i = 0; i < 2; i++) {
         await touch.send('Input.synthesizeScrollGesture', {
           x: gridStart!.x + gridStart!.width / 2,
           y: page.viewportSize()!.height - 150,
-          yDistance: -500,
-          speed: 1500,
+          yDistance: -350,
+          speed: 1200,
           gestureSourceType: 'touch',
         })
       }
       await touch.detach()
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(startScroll)
       const lateBox = await late.boundingBox()
       const tabBarBox = await page.getByTestId('bottom-tab-bar').boundingBox()
       const actionsBox = await page.getByTestId('batch-actions').boundingBox()
@@ -126,8 +143,10 @@ test.describe('agenda', () => {
       expect(actionsBox!.y + actionsBox!.height).toBeLessThanOrEqual(tabBarBox!.y + 1)
       await expect(page.getByTestId('batch-planner')).toBeInViewport()
       await expect(page.getByRole('list', { name: 'Orari delle lezioni selezionate' })).toBeInViewport()
-      await late.click()
-      await late.click()
+      await page.touchscreen.tap(lateBox!.x + lateBox!.width / 2, lateBox!.y + lateBox!.height / 2)
+      await expect(late).toHaveAttribute('aria-pressed', 'true')
+      await page.touchscreen.tap(lateBox!.x + lateBox!.width / 2, lateBox!.y + lateBox!.height / 2)
+      await expect(page.getByText('1 lezione pianificata')).toBeVisible()
     }
     await page.getByRole('button', { name: `Orario ${second}` }).click()
     await page.getByRole('button', { name: 'Orario 2031-04-09T10:00' }).click()
@@ -152,6 +171,9 @@ test.describe('agenda', () => {
     if (mobile) {
       await page.evaluate(() => window.scrollBy(0, 150))
       await expect(selected).toBeInViewport()
+      const selectedBox = await page.getByTestId('batch-planner').boundingBox()
+      const dayHeaderBox = await page.getByTestId('batch-grid-header').boundingBox()
+      expect(dayHeaderBox!.y).toBeGreaterThanOrEqual(selectedBox!.y + selectedBox!.height - 1)
       expect(await lessons.nth(1).evaluate((item) => {
         const box = item.getBoundingClientRect()
         const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)

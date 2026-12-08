@@ -309,8 +309,8 @@ preferenza dell'agenda. Gli appuntamenti occupati mostrano solo i cognomi dei
 partecipanti; le celle compatte riportano l'ora. Il riepilogo rimane in alto durante
 lo scorrimento e mostra giorno e ora delle sessioni in ordine cronologico su due
 colonne, rimovibili direttamente dalla lista, che si espande con le selezioni. Su mobile
-la barra con il numero di sessioni e le azioni resta in basso, sopra la navigazione;
-la pagina scorre fino agli orari serali senza che le barre li coprano.
+i giorni restano visibili sotto la lista e la griglia scorre anche in diagonale; la barra
+con il numero di sessioni e le azioni resta in basso, sopra la navigazione.
 La prima lezione è già selezionata. **Conferma** apre il riepilogo, dove si possono
 modificare o rimuovere gli orari prima di programmare le lezioni (al massimo 30).
 **Scarta** chiede conferma prima di annullare la selezione. Un conflitto o un pacchetto

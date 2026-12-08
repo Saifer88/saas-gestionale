@@ -15,7 +15,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react'
-import { useEffect, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CalendarSlot, SessionParticipant, Uuid } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
@@ -74,6 +74,97 @@ function useNow(): Date {
   return now
 }
 
+function useBatchTouchScroll() {
+  const gesture = useRef<{
+    id: number
+    x: number
+    y: number
+    time: number
+    startX: number
+    startY: number
+    moved: boolean
+    vx: number
+    vy: number
+  } | null>(null)
+  const suppressClick = useRef(false)
+  const animation = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (animation.current !== null) cancelAnimationFrame(animation.current)
+  }, [])
+
+  const scroll = (element: HTMLElement, dx: number, dy: number) => {
+    const before = element.scrollTop
+    element.scrollBy(dx, dy)
+    const remaining = dy - (element.scrollTop - before)
+    if ((dy < 0 && element.scrollTop === 0) ||
+        (dy > 0 && element.scrollTop + element.clientHeight >= element.scrollHeight - 1)) {
+      window.scrollBy(0, remaining)
+    }
+  }
+
+  return {
+    onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType !== 'touch' || !event.isPrimary) return
+      if (animation.current !== null) cancelAnimationFrame(animation.current)
+      animation.current = null
+      suppressClick.current = false
+      gesture.current = {
+        id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
+        startX: event.clientX, startY: event.clientY, moved: false, vx: 0, vy: 0,
+      }
+    },
+    onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
+      const current = gesture.current
+      if (current?.id !== event.pointerId) return
+      if (!current.moved && Math.hypot(event.clientX - current.startX, event.clientY - current.startY) < 6) return
+      if (!current.moved) event.currentTarget.setPointerCapture(event.pointerId)
+      current.moved = true
+      const dx = current.x - event.clientX
+      const dy = current.y - event.clientY
+      const elapsed = Math.max(1, event.timeStamp - current.time)
+      current.vx = dx / elapsed
+      current.vy = dy / elapsed
+      current.x = event.clientX
+      current.y = event.clientY
+      current.time = event.timeStamp
+      scroll(event.currentTarget, dx, dy)
+    },
+    onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
+      const current = gesture.current
+      if (current?.id !== event.pointerId) return
+      gesture.current = null
+      if (!current.moved) return
+      suppressClick.current = true
+      window.setTimeout(() => { suppressClick.current = false }, 0)
+      if (event.timeStamp - current.time > 80) return
+      const element = event.currentTarget
+      let { vx, vy } = current
+      let previous: number | null = null
+      const tick = (time: number) => {
+        if (previous !== null) {
+          const elapsed = Math.min(time - previous, 32)
+          scroll(element, vx * elapsed, vy * elapsed)
+          const friction = Math.pow(0.92, elapsed / 16)
+          vx *= friction
+          vy *= friction
+        }
+        previous = time
+        if (Math.hypot(vx, vy) > 0.02) animation.current = requestAnimationFrame(tick)
+        else animation.current = null
+      }
+      animation.current = requestAnimationFrame(tick)
+    },
+    onPointerCancel: () => { gesture.current = null },
+    onClickCapture: (event: MouseEvent<HTMLDivElement>) => {
+      if (!suppressClick.current) return
+      suppressClick.current = false
+      event.preventDefault()
+      event.stopPropagation()
+    },
+  }
+}
+
 interface WeekGridProps {
   days: Date[]
   sessions: CalendarSlot[]
@@ -112,6 +203,8 @@ export function WeekGrid({
   compactBatch = false,
 }: WeekGridProps) {
   const { t } = useTranslation(['agenda', 'common'])
+  const compactHeader = useRef<HTMLDivElement>(null)
+  const batchTouchScroll = useBatchTouchScroll()
   const now = useNow()
   const timedBlocks = blocks.filter((b) => !b.allDay)
   const allDayBlocks = blocks.filter((b) => b.allDay)
@@ -149,18 +242,72 @@ export function WeekGrid({
   }
   const dragging = useDragReschedule({ bounds, hourHeight, busy })
   const target = dragging.drag?.target
+  const headers = (
+    <>
+      <div className={cn('sticky top-0 border-b bg-card', compactBatch ? 'z-20' : 'z-30')} aria-hidden="true" />
+      {days.map((day, index) => {
+        const isToday = sameDay(day, now)
+        return (
+          <div
+            key={toLocalDate(day)}
+            data-testid="grid-day-header"
+            data-date={toLocalDate(day)}
+            className={cn(
+              'sticky top-0 flex items-baseline gap-1.5 border-b border-l bg-card px-3 py-2.5',
+              compactBatch ? 'z-20' : 'z-30',
+              compactBatch && 'justify-center gap-0.5 px-0.5',
+              weekendGap(index) && 'border-l-2 border-l-destructive',
+            )}
+          >
+            {weekendGap(index) && <span className="sr-only">{t('batch.skippedWeekend')}</span>}
+            <span className={cn('text-sm font-medium', isToday ? 'text-success' : 'text-muted-foreground')}>
+              {weekday(day)}
+            </span>
+            <span
+              className={cn(
+                'tabular grid min-w-7 place-items-center rounded-full px-1 text-base font-semibold',
+                isToday && 'bg-success text-success-foreground',
+              )}
+              aria-current={isToday ? 'date' : undefined}
+            >
+              {day.getDate()}
+            </span>
+            {isToday && <span className="sr-only">{t('today')}</span>}
+          </div>
+        )
+      })}
+    </>
+  )
 
   return (
     <div
       role="region"
       aria-label={t('grid.label')}
       data-testid="week-grid"
+      className="relative"
+    >
+      {compactBatch && (
+        <div
+          ref={compactHeader}
+          data-testid="batch-grid-header"
+          className="sticky top-[calc(var(--app-banner-height,0px)+env(safe-area-inset-top)+3.5rem+var(--batch-list-height,0px))] z-30 overflow-hidden rounded-t-2xl border border-b-0 bg-card"
+        >
+          <div className="grid" style={columns}>{headers}</div>
+        </div>
+      )}
+    <div
+      data-testid="week-grid-scroll"
       data-dragging={dragging.drag ? 'true' : undefined}
       className={cn(
-        'relative overflow-x-auto rounded-2xl border bg-card shadow-card',
+        'relative overflow-auto rounded-2xl border bg-card shadow-card',
+        compactBatch && 'max-h-[max(14rem,calc(100dvh-20rem))] rounded-t-none border-t-0 [touch-action:pinch-zoom]',
         !compactBatch && 'max-h-[max(28rem,calc(100dvh-15.5rem))] overflow-y-auto overscroll-contain',
         dragging.drag?.target && 'cursor-grabbing select-none',
       )}
+      onScroll={(event) => {
+        if (compactBatch && compactHeader.current) compactHeader.current.scrollLeft = event.currentTarget.scrollLeft
+      }}
+      {...(compactBatch ? batchTouchScroll : {})}
     >
       <p
         role="status"
@@ -182,44 +329,7 @@ export function WeekGrid({
         )}
       </p>
       <div className="grid" style={columns}>
-        {/* Day headers */}
-        <div className={cn('sticky top-0 border-b bg-card', compactBatch ? 'z-20' : 'z-30')} aria-hidden="true" />
-        {days.map((day, index) => {
-          const isToday = sameDay(day, now)
-          return (
-            <div
-              key={toLocalDate(day)}
-              data-testid="grid-day-header"
-              data-date={toLocalDate(day)}
-              className={cn(
-                'sticky top-0 flex items-baseline gap-1.5 border-b border-l bg-card px-3 py-2.5',
-                compactBatch ? 'z-20' : 'z-30',
-                compactBatch && 'justify-center gap-0.5 px-0.5',
-                weekendGap(index) && 'border-l-2 border-l-destructive',
-              )}
-            >
-              {weekendGap(index) && <span className="sr-only">{t('batch.skippedWeekend')}</span>}
-              <span
-                className={cn(
-                  'text-sm font-medium',
-                  isToday ? 'text-success' : 'text-muted-foreground',
-                )}
-              >
-                {weekday(day)}
-              </span>
-              <span
-                className={cn(
-                  'tabular grid min-w-7 place-items-center rounded-full px-1 text-base font-semibold',
-                  isToday && 'bg-success text-success-foreground',
-                )}
-                aria-current={isToday ? 'date' : undefined}
-              >
-                {day.getDate()}
-              </span>
-              {isToday && <span className="sr-only">{t('today')}</span>}
-            </div>
-          )
-        })}
+        {!compactBatch && headers}
 
         {/* All-day unavailability */}
         {hasAllDay && (
@@ -288,6 +398,7 @@ export function WeekGrid({
           />
         ))}
       </div>
+    </div>
     </div>
   )
 }
