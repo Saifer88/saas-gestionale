@@ -3,7 +3,7 @@
  * of the backend `OverviewService` / `OverviewFinanceService`: income = completed single lessons
  * + purchased packages (split black/white), expenses with monthly recurrences (year capped at the
  * end of the anchor month), annual net through the reference date, conversions, personal
- * balance, best clients (max 3), net hourly rate, unpaid completed single lessons per client.
+ * balance, best clients (max 3), unpaid completed single lessons per client.
  * Week Monday–Sunday; periods half-open; `anchor` selects the month, `reference` is "today".
  */
 import { http, HttpResponse } from 'msw'
@@ -179,32 +179,6 @@ function revenuesOf(db: MockDb): Revenue[] {
   return result
 }
 
-/** Net hourly rate in cents (half-up) over all completed sessions, `null` without hours. */
-function netHourly(db: MockDb): number | null {
-  const packages = new Map(db.packages.map((p) => [p.id, p]))
-  let cents = 0
-  let minutes = 0
-  for (const session of db.sessions.filter((s) => s.status === 'COMPLETED')) {
-    if (session.durationMinutes <= 0) continue
-    let sessionCents = 0
-    for (const p of db.participants.filter((row) => row.sessionId === session.id)) {
-      if (p.packageId === null) {
-        if (p.priceCents > 0) sessionCents += p.priceCents
-      } else {
-        const pkg = packages.get(p.packageId)
-        if (pkg?.kind === 'LESSONS' && pkg.capacity > 0 && pkg.priceCents > 0) {
-          sessionCents += Math.trunc(pkg.priceCents / pkg.capacity)
-        }
-      }
-    }
-    if (sessionCents > 0) {
-      cents += sessionCents
-      minutes += session.durationMinutes
-    }
-  }
-  return minutes > 0 ? Math.floor((cents * 60) / minutes + 0.5) : null
-}
-
 function forecast(db: MockDb, day: Date): number {
   const planned = new Set(
     db.sessions
@@ -350,7 +324,6 @@ function buildOverviewFigures(db: MockDb, reference: Date, anchor: Date): Overvi
       month: ranking(db, revenues, monthStart, monthEnd),
       year: ranking(db, revenues, yearStart, yearEnd),
     },
-    netHourlyCents: netHourly(db),
     netMonthlyAverageCents:
       average === null ? null : Math.sign(average) * Math.round(Math.abs(average)),
     conversions: {

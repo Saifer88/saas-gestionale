@@ -1216,10 +1216,6 @@
               "$ref" : "#/components/schemas/UnpaidByClient"
             }
           },
-          "netHourlyCents" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
           "netMonthlyAverageCents" : {
             "type" : "integer",
             "format" : "int64"

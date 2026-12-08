@@ -547,8 +547,7 @@ gli altri studi. Assegna poi gli account al nuovo studio dal pannello admin.
   almeno un pacchetto importato utilizzabile (non esaurito né scaduto). Nelle
   nuove lezioni è selezionabile solo per partecipanti con un pacchetto compatibile.
   Non si può vendere un nuovo pacchetto con questo servizio.
-  Nel netto orario, i pacchetti a tempo hanno sempre quota per lezione pari a zero. Le
-  lezioni e i corsi associati a quei pacchetti vengono collegati allo stesso servizio;
+  Le lezioni e i corsi associati ai pacchetti importati vengono collegati allo stesso servizio;
   il nome storico del servizio e il luogo della lezione restano nelle note.
   I corsi con più giorni diventano un corso settimanale per giorno. I riferimenti
   opzionali a vecchie tariffe o pacchetti non più presenti vengono scollegati.

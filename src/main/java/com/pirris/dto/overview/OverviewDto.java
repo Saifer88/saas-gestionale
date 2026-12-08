@@ -15,8 +15,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  *   {@code period.anchor} (the month selected in the app);</li>
  *   <li>Annual {@code netProfit} and {@code netMonthlyAverageCents} use the selected
  *   year through the reference day, or the end of the year when earlier;</li>
- *   <li>{@code income.forecastCents} refers to the reference day; {@code netHourlyCents}
- *   and {@code unpaidByClient} are all-time figures. {@code unpaidByClient} can be omitted;</li>
+ *   <li>{@code income.forecastCents} refers to the reference day;
+ *   {@code unpaidByClient} covers all time and can be omitted;</li>
  *   <li>{@code conversions} carries the tax parameters and the fixed gross rows
  *   of the conversion table.</li>
  * </ul>
@@ -29,7 +29,6 @@ public record OverviewDto(
         PersonalBalance personal,
         BestClients bestClients,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<UnpaidByClient> unpaidByClient,
-        Long netHourlyCents,
         Long netMonthlyAverageCents,
         Conversions conversions) {
 

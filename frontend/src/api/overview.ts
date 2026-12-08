@@ -10,7 +10,7 @@ export const overviewKeys = {
 
 /**
  * `GET /api/overview?reference=&anchor=` — figures of the Panoramica. `reference` is the
- * client's local day (forecast, net hourly, amounts to collect); `anchor` is a day of the
+ * client's local day (forecast and annual net cutoff); `anchor` is a day of the
  * selected month (week/month/year figures), default `reference`.
  */
 export function getOverview(

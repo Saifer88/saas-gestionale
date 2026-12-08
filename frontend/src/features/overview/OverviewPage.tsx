@@ -22,7 +22,6 @@ import {
 import { BestClientsCard } from './BestClientsCard'
 import { ConversionsCard } from './ConversionsCard'
 import { ExpensesCard, IncomeCard, PeriodComparison, PersonalCard } from './FinanceCards'
-import { NetHourlyStat } from './NetHourlyStat'
 import { PeriodSwitcher } from './PeriodSwitcher'
 import { ActivePackagesCard } from './ActivePackagesCard'
 import { UnpaidCard } from './UnpaidCard'
@@ -193,7 +192,7 @@ function OverviewBody({
                         peek={false}
                       />
                     ) : (
-                      t('hourly.unavailable')
+                      t('net.unavailable')
                     )}
                   </>
                 }
@@ -205,7 +204,7 @@ function OverviewBody({
             {data.netMonthlyAverageCents != null ? (
               <MoneyText cents={data.netMonthlyAverageCents} animate tone="auto" wholeEuros />
             ) : (
-              <span className="text-xl text-muted-foreground">{t('hourly.unavailable')}</span>
+              <span className="text-xl text-muted-foreground">{t('net.unavailable')}</span>
             )}
           </p>
         </section>
@@ -253,9 +252,6 @@ function OverviewBody({
           <div className="min-w-0 lg:col-span-2">
             <BestClientsCard best={data.bestClients} clientName={clientName} periods={periods} />
           </div>
-        </div>
-        <div className="min-w-0">
-          <NetHourlyStat cents={data.netHourlyCents} />
         </div>
       </div>
       <div className="min-w-0 lg:col-span-12">

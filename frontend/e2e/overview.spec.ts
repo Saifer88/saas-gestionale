@@ -32,7 +32,6 @@ const SECTIONS = [
   'overview-income',
   'overview-expenses',
   'overview-personal',
-  'overview-hourly',
   'overview-best',
   'overview-conversions',
 ] as const

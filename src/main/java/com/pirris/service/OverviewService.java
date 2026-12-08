@@ -26,7 +26,7 @@ import jakarta.inject.Inject;
  *   on, with no end bound.</li>
  *   <li><b>Unpaid by client</b>: completed single lessons and packages not yet paid, per
  *   client, largest total first, then by name (all time).</li>
- *   <li>Net hourly rate and the conversion table do not depend on the period.</li>
+ *   <li>The conversion table does not depend on the period.</li>
  * </ul>
  */
 @ApplicationScoped
@@ -57,7 +57,6 @@ public class OverviewService {
                 figures.personal(),
                 figures.bestClients(),
                 includeUnpaid ? unpaidByClient() : null,
-                finance.netHourlyCents(),
                 finance.netMonthlyAverageCents(reference, figures.period().yearStart(),
                         figures.netProfit().year().netCents()),
                 finance.conversions());

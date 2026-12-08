@@ -214,11 +214,6 @@ describe('buildOverview (hand-computed scenario)', () => {
     ])
   })
 
-  it('net hourly: a package lesson is worth price / capacity', () => {
-    // (5000 + 4000 + 3000) cents over 150 minutes = 4800 cents/hour
-    expect(overview.netHourlyCents).toBe(4800)
-  })
-
   it('projects annual net over inclusive calendar days since the first non-cancelled session', () => {
     const db = scenario()
     db.sessions = [
@@ -273,14 +268,6 @@ describe('buildOverview (hand-computed scenario)', () => {
     expect(future.netMonthlyAverageCents).toBeNull()
   })
 
-  it('assigns no per-lesson value to a time package even with a stored capacity', () => {
-    const db = scenario()
-    const pkg = db.packages[0]
-    if (!pkg) throw new Error('Missing package fixture')
-    pkg.kind = 'TIME'
-    expect(buildOverview(db, new Date(2026, 4, 15)).netHourlyCents).toBe(4500)
-  })
-
   it('unpaid: completed single lessons not paid, per client', () => {
     expect(overview.unpaidByClient).toEqual([
       {
@@ -313,12 +300,6 @@ describe('buildOverview (hand-computed scenario)', () => {
     expect(april.expenses.monthCents).toBe(2000)
     expect(april.income.forecastCents).toBe(6000)
     expect(april.unpaidByClient).toHaveLength(1)
-  })
-
-  it('net hourly is null without hours', () => {
-    const empty = scenario()
-    empty.sessions = []
-    expect(buildOverview(empty, new Date(2026, 4, 15)).netHourlyCents).toBeNull()
   })
 })
 

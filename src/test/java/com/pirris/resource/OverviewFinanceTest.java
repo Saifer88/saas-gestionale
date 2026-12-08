@@ -23,7 +23,7 @@ import io.restassured.response.ValidatableResponse;
  * Panoramica money figures on fixtures with hand-computed numbers (Swift
  * formulas): income split in neri/bianchi, expenses (one-time, recurring, week /
  * month / year-to-month / future), net profit, personal balance, best clients,
- * net hourly rate, period and time-zone boundaries and tenant isolation. Every
+ * period and time-zone boundaries and tenant isolation. Every
  * test runs in its own fresh studio, so figures never mix.
  *
  * <p>Calendar of the fixture: 2038-03-08 is a Monday; the reference day is
@@ -377,44 +377,6 @@ class OverviewFinanceTest {
     }
 
     @Test
-    void netHourlyRateOverAllCompletedSessions() {
-        Api api = Api.newStudio();
-        String service = api.service("Hourly");
-        String a = api.client("Ora", "Alfa");
-        String b = api.client("Ora", "Beta");
-        // package worth 10000 / 4 lessons = 2500 per lesson
-        String packageId = pack(api, b, service, 10_000, 4, "2038-01-02T09:00:00", false);
-        session(api, service, "2038-01-10T10:00:00", "COMPLETED", 60, row(a, 5000, false, false, null)); // 5000 / 60'
-        session(api, service, "2038-01-11T10:00:00", "COMPLETED", 30, row(a, 2000, false, false, null),
-                row(b, 0, false, false, packageId)); // 4500 / 30'
-        // sum 0: skipped, and its minutes do not count
-        session(api, service, "2038-01-12T10:00:00", "COMPLETED", 60, row(a, 0, false, false, null));
-        String timed = api.json("""
-                {"clientId":"%s","serviceId":"%s","kind":"TIME","capacity":1,"priceCents":12000,
-                 "paymentMethod":"CARD","purchasedOn":"2038-01-01T00:00:00","expiresOn":"2038-02-01T00:00:00"}"""
-                .formatted(a, service)).post("/api/packages").then().statusCode(201).extract().path("id");
-        session(api, service, "2038-01-14T10:00:00", "COMPLETED", 60, row(a, 0, false, false, timed));
-        // not completed: ignored
-        session(api, service, "2038-01-13T10:00:00", "PLANNED", 60, row(a, 7000, false, false, null));
-
-        // (5000 + 4500) cents over 90 minutes = 9500 × 60 / 90 = 6333,33 -> 6333
-        overview(api, "2038-03-10", null).body("netHourlyCents", is(6_333));
-    }
-
-    @Test
-    void netHourlyRateRoundsHalfUpAndIsNullWithoutValidHours() {
-        Api empty = Api.newStudio();
-        overview(empty, "2038-03-10", null).body("netHourlyCents", nullValue());
-
-        Api api = Api.newStudio();
-        String service = api.service("Half");
-        String a = api.client("Mezzo", "Alfa");
-        // 5 cents in 40 minutes = 7,5 -> 8
-        session(api, service, "2038-01-10T10:00:00", "COMPLETED", 40, row(a, 5, false, false, null));
-        overview(api, "2038-03-10", null).body("netHourlyCents", is(8));
-    }
-
-    @Test
     void unpaidByClientIsSortedByTotalThenByName() {
         Api api = Api.newStudio();
         String service = api.service("Unpaid");
@@ -507,7 +469,7 @@ class OverviewFinanceTest {
                 .body("personal.year.personalExpensesCents", is(0))
                 .body("bestClients.year", empty())
                 .body("unpaidByClient", empty())
-                .body("netHourlyCents", nullValue());
+                .body("$", not(hasKey("netHourlyCents")));
         // and the owner still sees its own
         overview(owner, "2038-03-10", null).body("income.yearCents", is(25_333));
     }

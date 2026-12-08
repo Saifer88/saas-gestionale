@@ -143,6 +143,7 @@
     "net": "Netto",
     "loss": "Perdita",
     "monthlyAverage": "Guadagno medio mensile netto",
+    "unavailable": "Non disponibile",
     "thirteenthMonth": "Con tredicesima",
     "monthlyAverageHelpTitle": "Quanto vedrei in busta paga se fossi un dipendente?",
     "monthlyAverageHelp": "Netto annuo ÷ giorni di calendario dal 1° gennaio o dalla prima sessione non annullata, se successiva, fino a oggi (o al 31 dicembre per gli anni passati) × 30,44. Incassi e spese coprono lo stesso periodo: è una stima, non una busta paga."
@@ -164,13 +165,6 @@
     "positive": "Avanzo",
     "negative": "Disavanzo",
     "footer": "Il saldo comprende le lezioni singole e i pacchetti pagati, meno le spese dell’attività, le spese personali e le tasse pagate. Conta la data della lezione o dell’acquisto. Gli importi ancora da incassare non rientrano nel saldo. Le imposte stimate non contano."
-  },
-  "hourly": {
-    "title": "Netto paga oraria",
-    "unit": "/ h",
-    "allTime": "tutto lo storico",
-    "unavailable": "Non disponibile",
-    "help": "Incassato per ora lavorata su tutte le lezioni completate."
   },
   "best": {
     "title": "Migliori clienti",

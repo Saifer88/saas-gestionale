@@ -74,7 +74,6 @@ function payload(overrides: Partial<Overview> = {}): Overview {
         totalCents: 9000,
       },
     ],
-    netHourlyCents: 4800,
     netMonthlyAverageCents: -15051,
     conversions: {
       params: {
@@ -137,7 +136,6 @@ describe('OverviewPage', () => {
       'Incassi',
       'Spese',
       'Flusso di cassa',
-      'Netto paga oraria · tutto lo storico',
       'Migliori clienti',
       'Conversioni',
       'Da incassare',
@@ -190,7 +188,7 @@ describe('OverviewPage', () => {
     expect(screen.getByTestId('overview-personal')).not.toHaveTextContent(
       /Spese personali|Tasse pagate|Da incassare/,
     )
-    expect(screen.getByTestId('overview-hourly')).toHaveTextContent('48,00')
+    expect(screen.queryByRole('heading', { name: /Netto paga oraria/ })).not.toBeInTheDocument()
     const best = screen.getByTestId('overview-best-month')
     const rows = within(best).getAllByTestId('overview-best-row')
     expect(rows[0]).toHaveTextContent('Martina Rossi')
@@ -209,13 +207,6 @@ describe('OverviewPage', () => {
       within(screen.getByTestId('overview-conversions')).getAllByTestId('conversion-row'),
     ).toHaveLength(1)
     expect(screen.getByTestId('conversion-60000-white')).toHaveTextContent('442,26')
-  })
-
-  it('shows a dash when the net hourly rate is not available', async () => {
-    serve(payload({ netHourlyCents: null }))
-    renderOverview()
-    const stat = await screen.findByTestId('overview-hourly')
-    expect(within(stat).getByText('Non disponibile')).toBeInTheDocument()
   })
 
   it('explains the monthly average and shows when it is unavailable', async () => {
@@ -361,12 +352,7 @@ describe('OverviewPage', () => {
     try {
       await user.click(screen.getByTestId('period-previous'))
       expect(expenses.closest(busy)).not.toBeNull()
-      for (const id of [
-        'overview-unpaid',
-        'overview-hourly',
-        'overview-conversions',
-        'overview-period',
-      ]) {
+      for (const id of ['overview-unpaid', 'overview-conversions', 'overview-period']) {
         expect(screen.getByTestId(id).closest(`${busy}, [data-stale]`)).toBeNull()
       }
       expect(

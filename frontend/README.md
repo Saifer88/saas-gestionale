@@ -204,8 +204,7 @@ lezioni conferma solo i partecipanti elencati, per l'importo esatto, e non salda
 «Pacchetti attivi» mostra solo pacchetti a lezioni già acquistati, non scaduti e non esauriti.
 La barra distingue disponibili (verde petrolio), prenotate (rame: pianificate o provvisorie) e fatte
 (grigio); le prenotazioni oltre capienza sono segnalate senza rendere negative le disponibili.
-«Netto paga oraria» resta una metrica storica. Cambiando mese si aggiornano solo le cifre
-del periodo: situazione di oggi, netto orario e conversioni rimangono leggibili.
+Cambiando mese si aggiornano solo le cifre del periodo: situazione di oggi e conversioni rimangono leggibili.
 Il dettaglio del periodo (`?mese=<scarto>`, ‹ › e icona per il mese corrente) mostra incassi (mese e anno solare),
 spese (mese e da gennaio a fine mese), utile netto reale (mese e anno: neri, bianchi, rivalsa INPS, INPS,
 imposte, spese, netto), spese personali e bilancio personale, migliori clienti (top 3 mese/anno);

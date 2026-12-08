@@ -21,7 +21,6 @@ import com.pirris.model.LessonPackageModel;
 import com.pirris.model.SessionParticipantModel;
 import com.pirris.model.TrainingSessionModel;
 import com.pirris.model.enums.SessionStatus;
-import com.pirris.model.enums.PackageKind;
 import com.pirris.repository.ClientRepository;
 import com.pirris.repository.LessonPackageRepository;
 import com.pirris.repository.SessionParticipantRepository;
@@ -48,8 +47,6 @@ import jakarta.inject.Inject;
  *   recorded tax payments; the year runs through the anchor month.</li>
  *   <li><b>Best clients</b>: top 3 by single lessons (planned or completed, no
  *   package) starting in the period + packages purchased in it; ties by name.</li>
- *   <li><b>Net hourly</b>: over all completed sessions, a package lesson is worth
- *   {@code price / capacity} (integer division).</li>
  * </ul>
  */
 @ApplicationScoped
@@ -231,48 +228,6 @@ public class OverviewFinanceService {
             names.put(c.id, (c.lastName + " " + c.firstName).toLowerCase());
         }
         return names;
-    }
-
-    /**
-     * Net hourly rate in cents (half-up) over all completed sessions with a
-     * positive duration, or {@code null} when no hours are valid.
-     */
-    public Long netHourlyCents() {
-        Map<UUID, LessonPackageModel> packageById = packages.listAllSorted().stream()
-                .collect(Collectors.toMap(p -> p.id, p -> p));
-        List<TrainingSessionModel> completed = sessions.listByStatus(SessionStatus.COMPLETED);
-        Map<UUID, List<SessionParticipantModel>> bySession = participants
-                .listBySessions(completed.stream().map(s -> s.id).toList()).stream()
-                .collect(Collectors.groupingBy(p -> p.sessionId));
-        long cents = 0;
-        long minutes = 0;
-        for (TrainingSessionModel session : completed) {
-            if (session.durationMinutes <= 0) {
-                continue;
-            }
-            long sessionCents = 0;
-            for (SessionParticipantModel p : bySession.getOrDefault(session.id, List.of())) {
-                if (p.packageId == null) {
-                    if (p.priceCents > 0) {
-                        sessionCents += p.priceCents;
-                    }
-                } else {
-                    LessonPackageModel pkg = packageById.get(p.packageId);
-                    if (pkg != null && pkg.kind == PackageKind.LESSONS && pkg.capacity > 0 && pkg.priceCents > 0) {
-                        sessionCents += pkg.priceCents / pkg.capacity;
-                    }
-                }
-            }
-            if (sessionCents > 0) {
-                cents += sessionCents;
-                minutes += session.durationMinutes;
-            }
-        }
-        if (minutes <= 0) {
-            return null;
-        }
-        return BigDecimal.valueOf(cents).multiply(BigDecimal.valueOf(60))
-                .divide(BigDecimal.valueOf(minutes), 0, RoundingMode.HALF_UP).longValueExact();
     }
 
     public OverviewDto.Conversions conversions() {
