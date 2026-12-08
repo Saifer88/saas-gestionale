@@ -85,10 +85,10 @@
       "title": "L’anno in cifre",
       "netTitle": "Netto dell’anno",
       "helpTitle": "Quanto rende la mia attività nell’anno",
-      "net": "Gli incassi dell’anno scelto, meno le spese fino a fine mese e le tasse stimate sugli incassi.",
-      "income": "Il totale degli incassi dell’anno scelto.",
-      "expenses": "I costi dell’attività dall’inizio dell’anno fino alla fine del mese scelto, incluse le commissioni.",
-      "taxes": "Rivalsa INPS, imposte e contributi INPS stimati sugli incassi dell’anno.",
+      "net": "Incassi meno spese e tasse stimate: fino a oggi per l’anno corrente, per l’intero anno per quelli passati.",
+      "income": "Gli incassi fino a oggi per l’anno corrente, o dell’intero anno passato.",
+      "expenses": "I costi dell’attività fino a oggi per l’anno corrente, o dell’intero anno passato, incluse le commissioni.",
+      "taxes": "Rivalsa INPS, imposte e contributi INPS stimati sugli incassi dello stesso periodo.",
       "empty": "Nessun incasso o costo nel riepilogo annuale."
     },
     "shortfall": "La parte tratteggiata indica i costi non coperti dagli incassi."
@@ -119,7 +119,7 @@
     "today": "Mese corrente",
     "announce": "Periodo selezionato: {{month}}",
     "helpTitle": "Cosa cambia quando scelgo un mese",
-    "help": "Incassi, spese, utile, flusso di cassa e migliori clienti seguono il mese scelto. La situazione di oggi, il netto paga oraria e le conversioni non cambiano."
+    "help": "I dati mensili, il flusso di cassa e i dettagli di incassi e spese seguono il mese scelto. Il netto annuale e la media dipendono dall’anno, non dal mese."
   },
   "unknownClient": "Cliente non disponibile",
   "income": {
@@ -143,8 +143,9 @@
     "net": "Netto",
     "loss": "Perdita",
     "monthlyAverage": "Guadagno medio mensile netto",
+    "thirteenthMonth": "Con tredicesima",
     "monthlyAverageHelpTitle": "Quanto vedrei in busta paga se fossi un dipendente?",
-    "monthlyAverageHelp": "Netto annuo ÷ giorni di calendario dal 1° gennaio o dalla prima sessione non annullata, se successiva, fino a oggi (o al 31 dicembre per gli anni passati) × 30,44. Gli incassi coprono l’anno, le spese arrivano a fine {{month}}: è una stima, non una busta paga."
+    "monthlyAverageHelp": "Netto annuo ÷ giorni di calendario dal 1° gennaio o dalla prima sessione non annullata, se successiva, fino a oggi (o al 31 dicembre per gli anni passati) × 30,44. Incassi e spese coprono lo stesso periodo: è una stima, non una busta paga."
   },
   "personal": {
     "title": "Flusso di cassa",

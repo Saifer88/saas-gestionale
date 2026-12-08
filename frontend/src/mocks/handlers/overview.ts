@@ -2,7 +2,7 @@
  * `OverviewResource`: the Panoramica payload derived from the mock database, with the rules
  * of the backend `OverviewService` / `OverviewFinanceService`: income = completed single lessons
  * + purchased packages (split black/white), expenses with monthly recurrences (year capped at the
- * end of the anchor month), net profit and conversions with the tax parameters, personal
+ * end of the anchor month), annual net through the reference date, conversions, personal
  * balance, best clients (max 3), net hourly rate, unpaid completed single lessons per client.
  * Week Monday–Sunday; periods half-open; `anchor` selects the month, `reference` is "today".
  */
@@ -273,6 +273,12 @@ function buildOverviewFigures(db: MockDb, reference: Date, anchor: Date): Overvi
   const monthEnd = at(day.getFullYear(), day.getMonth() + 1)
   const yearStart = at(day.getFullYear(), 0)
   const yearEnd = at(day.getFullYear() + 1, 0)
+  const yearNetEnd =
+    today < yearStart
+      ? yearStart
+      : today < yearEnd
+        ? at(today.getFullYear(), today.getMonth(), today.getDate() + 1)
+        : yearEnd
 
   const events = incomes(db)
   const items = events.filter((item) => item.earned)
@@ -289,9 +295,9 @@ function buildOverviewFigures(db: MockDb, reference: Date, anchor: Date): Overvi
     expenseCounters.monthCents,
   )
   const yearNet = breakdown(
-    sumIncome(items, yearStart, yearEnd, true),
-    sumIncome(items, yearStart, yearEnd, false),
-    expenseCounters.yearCents,
+    sumIncome(items, yearStart, yearNetEnd, true),
+    sumIncome(items, yearStart, yearNetEnd, false),
+    expenseTotal(expenses, yearStart, yearNetEnd, false),
   )
   const paid = events.filter((item) => item.paid)
   const unpaid = items.filter((item) => !item.paid && item.cents > 0)

@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { useLocale } from '@/i18n'
-import { formatMonth } from '@/lib/dates'
+import { addDays, formatDay, formatMonth } from '@/lib/dates'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { readExpenseFilter } from './domain/filter'
 import {
@@ -18,6 +18,9 @@ import {
   expenseCategory,
   occurrences,
   summarize,
+  total,
+  totalPersonal,
+  totalTaxPayments,
   yearToDateWindow,
 } from './domain/totals'
 import { EXPENSE_PARAM, ExpenseEditor } from './ExpenseEditor'
@@ -45,12 +48,19 @@ export function ExpensesPage() {
   const filter = useMemo(() => readExpenseFilter(params), [params])
   const anchor = filter?.anchor ?? now
   const monthLabel = formatMonth(anchor, locale)
-  const periodLabel =
-    filter?.period === 'year' ? t('totals.year', { month: monthLabel }) : monthLabel
+  const periodLabel = filter?.through
+    ? t('totals.yearThrough', { day: formatDay(filter.through, locale) })
+    : filter?.period === 'year'
+      ? t('totals.year', { month: monthLabel })
+      : monthLabel
 
   const { recurring, oneTime, summary, counts } = useMemo(() => {
     const list = expenses.data ?? []
-    const window = filter?.period === 'year' ? yearToDateWindow(anchor) : currentMonthWindow(anchor)
+    const window = filter?.through
+      ? { from: new Date(anchor.getFullYear(), 0, 1), to: addDays(filter.through, 1) }
+      : filter?.period === 'year'
+        ? yearToDateWindow(anchor)
+        : currentMonthWindow(anchor)
     const counts = new Map<string, number>()
     const visible = filter
       ? list.filter((expense) => {
@@ -60,11 +70,17 @@ export function ExpensesPage() {
           return count > 0
         })
       : list
+    const summary = expenses.data ? summarize(expenses.data, anchor) : undefined
+    if (summary && filter?.through) {
+      summary.business.year = total(list, window.from, window.to)
+      summary.personal.year = totalPersonal(list, window.from, window.to)
+      summary.taxPayments.year = totalTaxPayments(list, window.from, window.to)
+    }
     return {
       counts,
       recurring: visible.filter((e) => e.kind === 'RECURRING').sort(newestFirst),
       oneTime: visible.filter((e) => e.kind !== 'RECURRING').sort(newestFirst),
-      summary: expenses.data ? summarize(expenses.data, anchor) : undefined,
+      summary,
     }
   }, [expenses.data, anchor, filter])
 
@@ -188,6 +204,7 @@ export function ExpensesPage() {
         <ExpenseTotals
           summary={summary}
           now={anchor}
+          yearThrough={filter?.through ?? undefined}
           className="mb-7 lg:sticky lg:top-[calc(var(--app-banner-height,0px)+3.5rem+env(safe-area-inset-top)+1rem)] lg:col-start-2 lg:row-start-1 lg:mb-0"
         />
         <div className="min-w-0 lg:col-start-1 lg:row-start-1">

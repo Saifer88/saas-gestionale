@@ -9,7 +9,7 @@ export const CARD = 'rounded-2xl border bg-card shadow-card'
 
 interface SectionHelp {
   title: string
-  description: string
+  description: ReactNode
 }
 
 export function OverviewHelp({ section, title, description }: SectionHelp & { section: string }) {

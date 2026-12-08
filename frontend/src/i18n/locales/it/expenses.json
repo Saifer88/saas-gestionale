@@ -8,6 +8,7 @@
     "taxPayments": "Tasse pagate",
     "month": "Mese",
     "year": "Da gennaio a fine {{month}}",
+    "yearThrough": "Dal 1° gennaio al {{day}}",
     "footer": "Le spese ricorrenti mensili sono considerate il primo giorno di ogni mese, fino alla data di fine se indicata. Le spese personali e le tasse pagate sono escluse dai costi dell’attività."
   },
   "list": {

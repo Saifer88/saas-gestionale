@@ -101,6 +101,34 @@ describe('ExpensesPage', () => {
     expect(rowNames()).toContain('Mese dopo')
   })
 
+  it('limits annual net expense details to the specified day', async () => {
+    const template = mockExpense('Tappetini pilates')
+    mutateDb((db) => {
+      db.expenses = [
+        {
+          ...template,
+          id: 'before',
+          name: 'Fino al giorno',
+          date: '2025-03-15T23:59:00',
+          amountCents: 1200,
+        },
+        {
+          ...template,
+          id: 'after',
+          name: 'Giorno successivo',
+          date: '2025-03-16T00:00:00',
+          amountCents: 900,
+        },
+      ]
+      db.packages = []
+    })
+    renderExpenses('/spese?mese=2025-01&periodo=year&categoria=business&fino=2025-03-15')
+    await screen.findByText('Fino al giorno')
+    expect(screen.queryByText('Giorno successivo')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Dal 1° gennaio al 15 marzo 2025/ })).toBeVisible()
+    expect(screen.getByTestId('expense-totals-business-year')).toHaveTextContent('12,00')
+  })
+
   it('shows an accessible category icon before each expense description', async () => {
     mutateDb((db) => {
       db.expenses.push(

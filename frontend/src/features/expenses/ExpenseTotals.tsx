@@ -4,7 +4,7 @@ import { MoneyText } from '@/components/app/MoneyText'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
-import { formatMonth, toLocalDate } from '@/lib/dates'
+import { formatDay, formatMonth, toLocalDate } from '@/lib/dates'
 import { expenseDetailsUrl } from './domain/filter'
 import type { ExpenseSummary } from './domain/totals'
 
@@ -12,6 +12,7 @@ interface ExpenseTotalsProps {
   /** `undefined` while the list loads. */
   summary: ExpenseSummary | undefined
   now?: Date
+  yearThrough?: Date
   className?: string
 }
 
@@ -19,7 +20,12 @@ interface ExpenseTotalsProps {
  * Totals card (Swift `ExpensesView` top section): business expenses, personal expenses and
  * tax payments, each with the current month and the year up to the end of the current month.
  */
-export function ExpenseTotals({ summary, now = new Date(), className }: ExpenseTotalsProps) {
+export function ExpenseTotals({
+  summary,
+  now = new Date(),
+  yearThrough,
+  className,
+}: ExpenseTotalsProps) {
   const { t } = useTranslation('expenses')
   const locale = useLocale()
   return (
@@ -41,6 +47,7 @@ export function ExpenseTotals({ summary, now = new Date(), className }: ExpenseT
             year={summary?.business.year}
             tint="business"
             anchor={now}
+            yearThrough={yearThrough}
           />
           <TotalsColumn
             testId="expense-totals-personal"
@@ -49,6 +56,7 @@ export function ExpenseTotals({ summary, now = new Date(), className }: ExpenseT
             year={summary?.personal.year}
             tint="personal"
             anchor={now}
+            yearThrough={yearThrough}
           />
           <TotalsColumn
             testId="expense-totals-tax"
@@ -57,6 +65,7 @@ export function ExpenseTotals({ summary, now = new Date(), className }: ExpenseT
             year={summary?.taxPayments.year}
             tint="tax"
             anchor={now}
+            yearThrough={yearThrough}
           />
         </div>
       </div>
@@ -72,15 +81,30 @@ interface TotalsColumnProps {
   year: number | undefined
   tint: 'business' | 'personal' | 'tax'
   anchor: Date
+  yearThrough?: Date
 }
 
-function TotalsColumn({ testId, title, month, year, tint, anchor }: TotalsColumnProps) {
+function TotalsColumn({
+  testId,
+  title,
+  month,
+  year,
+  tint,
+  anchor,
+  yearThrough,
+}: TotalsColumnProps) {
   const { t } = useTranslation('expenses')
   const locale = useLocale()
   const monthLabel = formatMonth(anchor, locale)
   const rows = [
     { key: 'month', label: monthLabel, cents: month },
-    { key: 'year', label: t('totals.year', { month: monthLabel }), cents: year },
+    {
+      key: 'year',
+      label: yearThrough
+        ? t('totals.yearThrough', { day: formatDay(yearThrough, locale) })
+        : t('totals.year', { month: monthLabel }),
+      cents: year,
+    },
   ] as const
   return (
     <div
@@ -119,6 +143,7 @@ function TotalsColumn({ testId, title, month, year, tint, anchor }: TotalsColumn
                     toLocalDate(anchor).slice(0, 7),
                     row.key,
                     tint === 'tax' ? 'taxPayments' : tint,
+                    row.key === 'year' && yearThrough ? toLocalDate(yearThrough) : undefined,
                   )}
                   className="inline-flex min-h-11 items-center underline underline-offset-4"
                 >

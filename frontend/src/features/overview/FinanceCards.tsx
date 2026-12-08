@@ -17,12 +17,14 @@ export function PeriodComparison({
   income,
   expenses,
   breakdown,
+  expensesThrough,
 }: {
   period: 'month' | 'year'
   anchor: string
   income: number
   expenses: number
   breakdown: TaxBreakdown
+  expensesThrough?: string
 }) {
   const { t } = useTranslation('overview')
   const hidden = useAmountsHidden()
@@ -174,9 +176,9 @@ export function PeriodComparison({
             </button>
           ))}
       </div>
-      {selected === 'expenses' && (
+      {selected === 'expenses' && (period === 'month' || expensesThrough) && (
         <Link
-          to={expenseDetailsUrl(anchor, period, 'business')}
+          to={expenseDetailsUrl(anchor, period, 'business', expensesThrough)}
           className="mt-2 inline-flex min-h-11 items-center text-sm text-link underline"
         >
           {t('expenses.details')}

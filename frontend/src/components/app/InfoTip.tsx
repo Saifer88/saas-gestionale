@@ -30,7 +30,7 @@ interface InfoTipProps {
 }
 
 type InfoTipContent =
-  { rows: TipRow[]; description?: never } | { description: string; rows?: never }
+  { rows: TipRow[]; description?: never } | { description: ReactNode; rows?: never }
 
 const CLOSE_DELAY_MS = 120
 

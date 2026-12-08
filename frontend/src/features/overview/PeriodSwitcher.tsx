@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
@@ -14,7 +14,7 @@ interface PeriodSwitcherProps {
 }
 
 /**
- * Month stepper (Swift `monthSelectorControls`): ‹ month › and "Oggi". The new period is
+ * Month stepper (Swift `monthSelectorControls`): ‹ month › and return to the current month. The new period is
  * announced politely to screen readers.
  */
 export function PeriodSwitcher({ offset, month, onChange }: PeriodSwitcherProps) {
@@ -59,14 +59,17 @@ export function PeriodSwitcher({ offset, month, onChange }: PeriodSwitcherProps)
         <Button
           type="button"
           variant="ghost"
-          className="h-11 shrink-0 px-3 text-link"
+          size="icon"
+          className="size-11 shrink-0 text-link"
+          aria-label={t('period.today')}
+          title={t('period.today')}
           disabled={offset === 0}
           data-testid="period-today"
           onClick={() => {
             onChange(0)
           }}
         >
-          {t('period.today')}
+          <CalendarDays className="size-5" aria-hidden="true" />
         </Button>
         <OverviewHelp
           section={t('period.label')}

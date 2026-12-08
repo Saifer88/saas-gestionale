@@ -244,6 +244,35 @@ describe('buildOverview (hand-computed scenario)', () => {
     ).toBeNull()
   })
 
+  it('uses the same elapsed year for annual net and monthly average regardless of the month', () => {
+    const db = scenario()
+    db.sessions = [
+      session('first', '2025-01-10T10:00:00', 60, 'COMPLETED'),
+      session('future', '2025-03-16T10:00:00', 60, 'COMPLETED'),
+    ] as MockDb['sessions']
+    db.participants = [
+      participant('first-p', 'first', A, 10000, { black: true }),
+      participant('future-p', 'future', A, 20000, { black: true }),
+    ] as MockDb['participants']
+    db.packages = []
+    db.expenses = [
+      expense('today', '2025-03-15T23:59:00', 1000, 'ONE_TIME', false),
+      expense('future', '2025-03-16T00:00:00', 3000, 'ONE_TIME', false),
+    ] as MockDb['expenses']
+    for (const month of [0, 11]) {
+      const result = buildOverview(db, new Date(2025, 2, 15), new Date(2025, month, 1))
+      expect(result.netProfit.year.netCents).toBe(9000)
+      expect(result.netProfit.year.expensesCents).toBe(1000)
+      expect(result.netMonthlyAverageCents).toBe(4215)
+    }
+    expect(
+      buildOverview(db, new Date(2026, 0, 1), new Date(2025, 0, 1)).netProfit.year.netCents,
+    ).toBe(26000)
+    const future = buildOverview(db, new Date(2025, 2, 15), new Date(2026, 0, 1))
+    expect(future.netProfit.year.netCents).toBe(0)
+    expect(future.netMonthlyAverageCents).toBeNull()
+  })
+
   it('assigns no per-lesson value to a time package even with a stored capacity', () => {
     const db = scenario()
     const pkg = db.packages[0]

@@ -342,7 +342,8 @@ export type ConversionRow = Wire<Schemas['ConversionRow']>
 /**
  * `GET /api/overview?reference=<today>&anchor=<day of the selected month>`; `anchor` defaults to
  * `reference`. Income, expenses, net profit, personal balance and best clients refer to the
- * week/month/year containing `period.anchor`; forecast, net hourly and unpaid to `reference`.
+ * week/month/year containing `period.anchor`, except annual net and its monthly average, which
+ * use the selected year through `reference`; forecast, net hourly and unpaid use `reference`.
  * `netHourlyCents` is `null` when it cannot be computed.
  */
 export interface Overview {

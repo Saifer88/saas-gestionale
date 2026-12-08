@@ -206,17 +206,20 @@ La barra distingue disponibili (verde petrolio), prenotate (rame: pianificate o 
 (grigio); le prenotazioni oltre capienza sono segnalate senza rendere negative le disponibili.
 «Netto paga oraria» resta una metrica storica. Cambiando mese si aggiornano solo le cifre
 del periodo: situazione di oggi, netto orario e conversioni rimangono leggibili.
-Il dettaglio del periodo (`?mese=<scarto>`, ‹ › e «Mese corrente») mostra incassi (mese e anno solare),
+Il dettaglio del periodo (`?mese=<scarto>`, ‹ › e icona per il mese corrente) mostra incassi (mese e anno solare),
 spese (mese e da gennaio a fine mese), utile netto reale (mese e anno: neri, bianchi, rivalsa INPS, INPS,
 imposte, spese, netto), spese personali e bilancio personale, migliori clienti (top 3 mese/anno);
+il netto annuale e il relativo grafico considerano incassi e spese fino a oggi nell'anno corrente,
+oppure l'intero anno per gli anni passati, indipendentemente dal mese selezionato.
 il guadagno medio mensile netto è in evidenza all'inizio della pagina, arrotondato all'euro
 per la sola visualizzazione, con l'anno selezionato
 in alto e una spiegazione accessibile tramite il pulsante informativo. È il netto annuale mostrato diviso per
 i giorni di calendario inclusivi dall'inizio dell'anno (o dalla prima sessione non annullata,
 se successiva) fino a oggi per l'anno corrente o al 31 dicembre per gli anni passati, moltiplicato
-per 30,44. Incassi, spese e giorni possono coprire periodi diversi; non rappresenta
-necessariamente l'incassato effettivo. Non è disponibile senza sessioni precedenti alla fine
-del periodo o per anni futuri.
+per 30,44. Incassi e spese coprono il medesimo periodo annuale fino a oggi o al 31 dicembre;
+la media non rappresenta necessariamente l'incassato effettivo. Non è disponibile senza sessioni precedenti alla fine
+del periodo o per anni futuri. L'informativa mostra anche l'equivalente su 13 mensilità
+(media × 12 / 13), arrotondato all'euro per la visualizzazione.
 infine la tabella Conversioni (lordo → contanti/bianco/carta/Stripe, riga libera calcolata nel
 browser con i parametri del payload, `domain/conversions.ts`). Spiegazioni dei calcoli con
 `InfoTip` (popover Radix: tap, click, hover col mouse, focus da tastiera; Escape chiude).
@@ -228,7 +231,8 @@ portate: note generali (non richieste). La pagina riutilizza l'anagrafica client
 caricare corsi; la lista pacchetti comprende i contatori delle prenotazioni. Il catalogo servizi serve solo aprendo il dettaglio dell'incasso.
 
 I totali spese aprono `/spese?mese=YYYY-MM&periodo=month|year&categoria=business|personal|taxPayments`.
-Il dettaglio usa la stessa finestra del totale selezionato e mostra il numero di mensilità
+Il dettaglio usa la stessa finestra del totale selezionato (anche tramite `fino=YYYY-MM-DD`
+per il netto annuale) e mostra il numero di mensilità
 e il contributo complessivo di ogni ricorrenza. «Mostra tutti i movimenti» torna allo storico completo.
 
 **Oggi** (`/panoramica/oggi`): apri il riepilogo operativo dalla barra inferiore su mobile

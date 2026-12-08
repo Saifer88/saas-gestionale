@@ -143,6 +143,12 @@ function OverviewBody({
   const monthLabel = formatMonth(data.period.monthStart, locale)
   const yearLabel = data.period.yearStart.slice(0, 4)
   const anchor = data.period.monthStart.slice(0, 7)
+  const annualEnd =
+    Number(yearLabel) > now.getFullYear()
+      ? undefined
+      : Number(yearLabel) === now.getFullYear()
+        ? toLocalDate(now)
+        : `${yearLabel}-12-31`
   const periods = {
     month: t('period.month', { month: monthLabel }),
     year: t('period.year', { year: yearLabel }),
@@ -174,7 +180,23 @@ function OverviewBody({
               <OverviewHelp
                 section={t('net.monthlyAverage')}
                 title={t('net.monthlyAverageHelpTitle')}
-                description={t('net.monthlyAverageHelp', { month: monthLabel })}
+                description={
+                  <>
+                    {t('net.monthlyAverageHelp')}
+                    <br />
+                    <br />
+                    <strong>{t('net.thirteenthMonth')}:</strong>{' '}
+                    {data.netMonthlyAverageCents != null ? (
+                      <MoneyText
+                        cents={Math.round((data.netMonthlyAverageCents * 12) / 13)}
+                        wholeEuros
+                        peek={false}
+                      />
+                    ) : (
+                      t('hourly.unavailable')
+                    )}
+                  </>
+                }
               />
             </div>
             <span className="shrink-0 text-sm font-medium text-muted-foreground">{yearLabel}</span>
@@ -200,9 +222,10 @@ function OverviewBody({
             <PeriodComparison
               period="year"
               anchor={anchor}
-              income={data.income.yearCents}
-              expenses={data.expenses.yearCents}
+              income={data.netProfit.year.blackCents + data.netProfit.year.whiteCents}
+              expenses={data.netProfit.year.expensesCents}
               breakdown={data.netProfit.year}
+              expensesThrough={annualEnd}
             />
           </div>
         </div>

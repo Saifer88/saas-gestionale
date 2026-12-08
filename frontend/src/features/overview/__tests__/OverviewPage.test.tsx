@@ -231,7 +231,46 @@ describe('OverviewPage', () => {
       name: 'Quanto vedrei in busta paga se fossi un dipendente?',
     })
     expect(tip).toHaveTextContent('Netto annuo ÷ giorni di calendario')
-    expect(tip).toHaveTextContent('Gli incassi coprono l’anno, le spese arrivano a fine')
+    expect(tip).toHaveTextContent('Incassi e spese coprono lo stesso periodo')
+    expect(tip).toHaveTextContent('Con tredicesima: Non disponibile')
+  })
+
+  it('shows the monthly equivalent over thirteen payments', async () => {
+    const user = userEvent.setup()
+    serve(payload())
+    renderOverview()
+    const average = await screen.findByTestId('overview-monthly-average')
+    await user.click(
+      within(average).getByRole('button', { name: 'Informazioni: Guadagno medio mensile netto' }),
+    )
+    const tip = await screen.findByRole('dialog', {
+      name: 'Quanto vedrei in busta paga se fossi un dipendente?',
+    })
+    expect(tip).toHaveTextContent(/Con tredicesima:\s*-139/)
+    expect(tip).not.toHaveTextContent('138,93')
+  })
+
+  it('links annual net expenses through today, independently of the selected month', async () => {
+    const user = userEvent.setup()
+    const today = toLocalDate(new Date())
+    const year = today.slice(0, 4)
+    serve(
+      payload({
+        period: {
+          anchor: `${year}-01-01`,
+          weekStart: `${year}-01-01`,
+          monthStart: `${year}-01-01`,
+          yearStart: `${year}-01-01`,
+        },
+      }),
+    )
+    renderOverview()
+    const annual = await screen.findByRole('figure', { name: 'L’anno in cifre' })
+    await user.click(within(annual).getByRole('button', { name: 'Spese' }))
+    expect(within(annual).getByRole('link', { name: /Vedi i movimenti/ })).toHaveAttribute(
+      'href',
+      `/spese?mese=${year}-01&periodo=year&categoria=business&fino=${today}`,
+    )
   })
 
   it('conversions: collapsed on a phone, the input row converts a free amount', async () => {
@@ -258,7 +297,10 @@ describe('OverviewPage', () => {
     const { router } = renderOverview()
     await screen.findByTestId('overview-period')
     await screen.findByTestId('overview-unpaid-row')
-    expect(screen.getByTestId('period-today')).toBeDisabled()
+    const currentMonth = screen.getByRole('button', { name: 'Mese corrente' })
+    expect(currentMonth).toBeDisabled()
+    expect(currentMonth.textContent).toBe('')
+    expect(currentMonth.querySelector('svg')).toBeInTheDocument()
     const today = seen[0]?.searchParams.get('reference')
     expect(seen[0]?.searchParams.get('anchor')).toBe(today)
     await user.click(screen.getByRole('button', { name: 'Mese precedente' }))
@@ -273,7 +315,7 @@ describe('OverviewPage', () => {
     expect(seenUnpaid.map((url) => url.search)).toEqual([''])
     expect(last?.searchParams.get('reference')).toBe(today)
     expect(last?.searchParams.get('anchor')?.slice(0, 7)).not.toBe(today?.slice(0, 7))
-    await user.click(screen.getByTestId('period-today'))
+    await user.click(currentMonth)
     await waitFor(() => {
       expect(router.state.location.search).toBe('')
     })
@@ -483,6 +525,17 @@ describe('OverviewPage', () => {
     expect(
       within(screen.getByTestId('overview-monthly-average')).getByTestId('amount-mask'),
     ).toBeVisible()
+    await user.click(
+      within(screen.getByTestId('overview-monthly-average')).getByRole('button', {
+        name: 'Informazioni: Guadagno medio mensile netto',
+      }),
+    )
+    const averageTip = await screen.findByRole('dialog', {
+      name: 'Quanto vedrei in busta paga se fossi un dipendente?',
+    })
+    expect(within(averageTip).getByTestId('amount-mask')).toBeVisible()
+    expect(averageTip).not.toHaveTextContent('-139')
+    await user.keyboard('{Escape}')
     // The sign of the profit/balance (icon and word) does not leak while hidden.
     expect(net).not.toHaveTextContent('Perdita')
     expect(

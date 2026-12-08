@@ -42,7 +42,8 @@ import jakarta.inject.Inject;
  *   split in black ("neri") and white by the {@code black} flag.</li>
  *   <li><b>Expenses</b>: see {@link ExpenseTotals}; the year is capped at the end
  *   of the anchor month, "future" runs from the next month to 31 December.</li>
- *   <li><b>Net profit</b>: {@link OverviewTaxCalculator#breakdown}.</li>
+ *   <li><b>Net profit</b>: {@link OverviewTaxCalculator#breakdown}; the year runs
+ *   through the reference date or the end of the selected year, whichever is earlier.</li>
  *   <li><b>Personal balance</b>: paid receipts less operating and personal expenses and
  *   recorded tax payments; the year runs through the anchor month.</li>
  *   <li><b>Best clients</b>: top 3 by single lessons (planned or completed, no
@@ -91,8 +92,8 @@ public class OverviewFinanceService {
             OverviewDto.BestClients bestClients) {
     }
 
-    /** The finance part of the overview for the periods containing {@code anchor}. */
-    public Figures figures(LocalDate anchor) {
+    /** The finance part of the overview; annual net is capped at {@code reference}. */
+    public Figures figures(LocalDate anchor, LocalDate reference) {
         LocalDate weekStartDate = anchor.with(DayOfWeek.MONDAY);
         LocalDateTime weekStart = weekStartDate.atStartOfDay();
         LocalDateTime weekEnd = weekStart.plusDays(7);
@@ -100,6 +101,9 @@ public class OverviewFinanceService {
         LocalDateTime monthEnd = monthStart.plusMonths(1);
         LocalDateTime yearStart = anchor.withDayOfYear(1).atStartOfDay();
         LocalDateTime yearEnd = yearStart.plusYears(1);
+        LocalDateTime yearNetEnd = reference.plusDays(1).atStartOfDay();
+        if (yearNetEnd.isBefore(yearStart)) yearNetEnd = yearStart;
+        if (yearNetEnd.isAfter(yearEnd)) yearNetEnd = yearEnd;
 
         List<Income> events = incomes(min(weekStart, yearStart), max(weekEnd, yearEnd));
         List<Income> incomes = events.stream().filter(Income::earned).toList();
@@ -116,9 +120,9 @@ public class OverviewFinanceService {
                 sum(incomes, monthStart, monthEnd, false),
                 expenseCounters.monthCents());
         OverviewDto.TaxBreakdown yearNet = tax.breakdown(
-                sum(incomes, yearStart, yearEnd, true),
-                sum(incomes, yearStart, yearEnd, false),
-                expenseCounters.yearCents());
+                sum(incomes, yearStart, yearNetEnd, true),
+                sum(incomes, yearStart, yearNetEnd, false),
+                ExpenseTotals.total(allExpenses, yearStart, yearNetEnd, false));
         List<Income> paid = events.stream().filter(Income::paid).toList();
         List<Income> unpaid = incomes.stream().filter(i -> !i.paid() && i.cents() > 0).toList();
 

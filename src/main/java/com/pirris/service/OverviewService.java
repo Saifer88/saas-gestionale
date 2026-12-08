@@ -19,9 +19,8 @@ import jakarta.inject.Inject;
  * Amounts in cents; the week is Monday–Sunday.
  *
  * <ul>
- *   <li>Figures of the selected month (income, expenses, net profit, personal
- *   balance, best clients) come from {@link OverviewFinanceService} for the
- *   periods containing {@code anchor}.</li>
+ *   <li>Figures come from {@link OverviewFinanceService}; monthly figures use
+ *   {@code anchor}, annual net and its monthly average are capped at {@code reference}.</li>
  *   <li><b>Forecast</b>: Σ {@code priceCents} of participants without a package
  *   in PLANNED sessions (PROVISIONAL excluded) starting from the reference day
  *   on, with no end bound.</li>
@@ -48,7 +47,7 @@ public class OverviewService {
      *                  month and year of the period figures contain it
      */
     public OverviewDto overview(LocalDate reference, LocalDate anchor, boolean includeUnpaid) {
-        OverviewFinanceService.Figures figures = finance.figures(anchor != null ? anchor : reference);
+        OverviewFinanceService.Figures figures = finance.figures(anchor != null ? anchor : reference, reference);
         return new OverviewDto(
                 figures.period(),
                 new OverviewDto.IncomeCounters(figures.weekIncomeCents(), figures.monthIncomeCents(),

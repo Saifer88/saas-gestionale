@@ -94,6 +94,30 @@ class OverviewFinanceTest {
         overview(api, "2024-03-01", "2025-01-01").body("netMonthlyAverageCents", nullValue());
     }
 
+    @Test
+    void annualNetAndAverageUseTheSameElapsedPeriodRegardlessOfSelectedMonth() {
+        Api api = Api.newStudio();
+        String client = api.client("Ada", "Periodo");
+        String service = api.service("Lezione");
+        session(api, service, "2025-01-10T10:00:00", "COMPLETED", 60, row(client, 10000, false, true, null));
+        session(api, service, "2025-03-16T10:00:00", "COMPLETED", 60, row(client, 20000, false, true, null));
+        expense(api, "2025-03-15T23:59:00", 1000, "ONE_TIME", null, false);
+        expense(api, "2025-03-16T00:00:00", 3000, "ONE_TIME", null, false);
+
+        for (String anchor : new String[] { "2025-01-01", "2025-12-01" }) {
+            overview(api, "2025-03-15", anchor)
+                    .body("netProfit.year.blackCents", is(10000))
+                    .body("netProfit.year.expensesCents", is(1000))
+                    .body("netProfit.year.netCents", is(9000))
+                    .body("netMonthlyAverageCents", is(4215));
+        }
+        overview(api, "2026-01-01", "2025-01-01")
+                .body("netProfit.year.netCents", is(26000));
+        overview(api, "2025-03-15", "2026-01-01")
+                .body("netProfit.year.netCents", is(0))
+                .body("netMonthlyAverageCents", nullValue());
+    }
+
     /** The shared dataset described in the comments below; returns {Alfa, Beta, Gamma, Delta}. */
     private static String[] dataset(Api api) {
         String service = api.service("Overview");
@@ -235,14 +259,14 @@ class OverviewFinanceTest {
                 .body("netProfit.month.taxCents", is(438))
                 .body("netProfit.month.expensesCents", is(10_300))
                 .body("netProfit.month.netCents", is(2_871))
-                // year: black 7.500, white 17.833
-                .body("netProfit.year.blackCents", is(7_500))
-                .body("netProfit.year.whiteCents", is(17_833))
-                .body("netProfit.year.rivalsaCents", is(713))
-                .body("netProfit.year.inpsCents", is(3_481))
-                .body("netProfit.year.taxCents", is(494))
-                .body("netProfit.year.expensesCents", is(14_400))
-                .body("netProfit.year.netCents", is(6_245))
+                // year through 03-10: black 6.000, white 14.522
+                .body("netProfit.year.blackCents", is(6_000))
+                .body("netProfit.year.whiteCents", is(14_522))
+                .body("netProfit.year.rivalsaCents", is(581))
+                .body("netProfit.year.inpsCents", is(2_835))
+                .body("netProfit.year.taxCents", is(402))
+                .body("netProfit.year.expensesCents", is(12_400))
+                .body("netProfit.year.netCents", is(4_304))
                 // personal: month 800 + 600, year 800 + 3 × 600 (the May expense is outside)
                 .body("personal.month.personalExpensesCents", is(1_400))
                 .body("personal.month.balanceCents", is(-6_700))
