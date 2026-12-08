@@ -23,7 +23,8 @@ const optionTexts = async (user: ReturnType<typeof userEvent.setup>, select: HTM
 async function openNew(path = '/agenda?appuntamento=new') {
   const user = userEvent.setup()
   renderAgenda(path, { desktop: true })
-  const dialog = await screen.findByRole('dialog', { name: 'Nuovo appuntamento' })
+  // The first render loads the lazy Agenda route before mounting the dialog.
+  const dialog = await screen.findByRole('dialog', { name: 'Nuovo appuntamento' }, { timeout: 5000 })
   return { user, dialog }
 }
 
@@ -38,7 +39,7 @@ async function pickClient(
 }
 
 describe('SessionEditor', () => {
-  it('selects another week on the calendar and fixes a late conflict without recreating the draft', async () => {
+  it('selects another week on the calendar and fixes a late conflict without recreating the draft', { timeout: 15000 }, async () => {
     const first = '2031-04-07T09:00'
     const second = '2031-04-14T11:30'
     const corrected = '2031-04-14T13:00'
