@@ -19,6 +19,15 @@ function openToday() {
   renderRoutes(routes, '/panoramica/oggi')
 }
 
+function cancelTodayCourseOccurrences() {
+  const today = toLocalDate(new Date())
+  mutateDb((db) => {
+    for (const session of db.sessions) {
+      if (session.courseId && session.startDate.startsWith(today)) session.status = 'CANCELLED'
+    }
+  })
+}
+
 beforeEach(() => {
   server.use(
     http.get('https://api.open-meteo.com/v1/forecast', () =>
@@ -128,6 +137,7 @@ it('keeps ongoing and upcoming sessions in the list while highlighting only the 
 })
 
 it('lists the last appointment even when it is also the next session', async () => {
+  cancelTodayCourseOccurrences()
   vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(16, 59, 0, 0)))
   openToday()
   const rest = within(await screen.findByRole('region', { name: 'Resto della giornata' }))
@@ -187,6 +197,7 @@ it.each([
 ] as const)(
   'counts remaining sessions at %i:%i including a session until it ends',
   async (h, m, finished, text) => {
+    cancelTodayCourseOccurrences()
     mutateDb((db) => {
       db.sessions.find((s) => s.id === seedIds.sessions.martinaToday)!.status = 'COMPLETED'
     })
