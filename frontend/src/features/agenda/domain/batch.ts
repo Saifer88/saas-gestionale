@@ -3,6 +3,8 @@ import { addDays, startOfDayLocal } from '@/lib/dates'
 import { plusMinutesLocal } from './suggestions'
 
 export const BATCH_LIMIT = 30
+export const BATCH_WINDOW_STEP = 5
+export const BATCH_WINDOW_SIZE = 15
 export const batchStart = (start: string): LocalDateTime => `${start.slice(0, 16)}:00`
 
 const isWeekend = (day: Date) => day.getDay() === 0 || day.getDay() === 6

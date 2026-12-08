@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import type { SessionDraft } from '@/api/types'
 import { getDb, mutateDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
+import { API } from '@/mocks/handlers/utils'
 import { seedIds } from '@/mocks/seed'
 import { toLocalDate } from '@/lib/dates'
 import { captureRequests, renderAgenda } from './helpers'
@@ -39,6 +41,51 @@ async function pickClient(
 }
 
 describe('SessionEditor', () => {
+  it('loads the preceding week for a session crossing midnight into the first displayed day', async () => {
+    mutateDb((db) => {
+      db.sessions.push({
+        id: 'overnight',
+        startDate: '2031-04-06T23:30:00',
+        durationMinutes: 90,
+        serviceId: null,
+        courseId: null,
+        notes: '',
+        status: 'PLANNED',
+        invoiceDate: null,
+      })
+    })
+    const { user, dialog } = await openNew('/agenda?appuntamento=new&inizio=2031-04-12T09:00')
+    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'andrea', /Andrea Bruno/)
+    const startBatch = within(dialog).getByRole('button', { name: 'Pianifica più sessioni' })
+    await waitFor(() => expect(startBatch).toBeEnabled())
+    await user.click(startBatch)
+    const slot = await screen.findByRole('button', { name: 'Orario 2031-04-07T00:00' })
+    const freeSlot = screen.getByRole('button', { name: 'Orario 2031-04-07T01:00' })
+    await waitFor(() => expect(freeSlot).toBeEnabled())
+    expect(slot).toBeDisabled()
+  })
+
+  it('disables batch selection when a calendar week fails and enables it after retry', async () => {
+    const first = '2031-04-07T09:00'
+    const { user, dialog } = await openNew(`/agenda?appuntamento=new&inizio=${first}`)
+    await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'andrea', /Andrea Bruno/)
+    let fail = true
+    server.use(http.get(`${API}/agenda`, ({ request }) => {
+      if (new URL(request.url).searchParams.get('reference') === '2031-04-14' && fail) {
+        return new HttpResponse(null, { status: 503 })
+      }
+    }))
+    const startBatch = within(dialog).getByRole('button', { name: 'Pianifica più sessioni' })
+    await waitFor(() => expect(startBatch).toBeEnabled())
+    await user.click(startBatch)
+    const slot = await screen.findByRole('button', { name: 'Orario 2031-04-14T11:30' })
+    const error = await screen.findByRole('alert')
+    expect(slot).toBeDisabled()
+    fail = false
+    await user.click(within(error).getByRole('button', { name: 'Riprova' }))
+    await waitFor(() => expect(slot).toBeEnabled())
+  })
+
   it('selects another week on the calendar and fixes a late conflict without recreating the draft', { timeout: 15000 }, async () => {
     const first = '2031-04-07T09:00'
     const second = '2031-04-14T11:30'
@@ -55,7 +102,6 @@ describe('SessionEditor', () => {
     await waitFor(() => expect(startBatch).toBeEnabled())
     await user.click(startBatch)
     expect(await screen.findByRole('button', { name: `Orario ${first}`, pressed: true })).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Periodo successivo' }))
     const nextSlot = await screen.findByRole('button', { name: `Orario ${second}` })
     await waitFor(() => expect(nextSlot).toBeEnabled())
     await user.click(nextSlot)

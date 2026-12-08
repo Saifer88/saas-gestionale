@@ -88,11 +88,11 @@ test.describe('agenda', () => {
     if (mobile) {
       const grid = page.getByTestId('week-grid')
       const headers = grid.getByTestId('grid-day-header')
-      await expect(headers).toHaveCount(7)
+      await expect(headers).toHaveCount(15)
       const gridBox = await grid.boundingBox()
-      const fourthBox = await headers.nth(3).boundingBox()
+      const fourthBox = await grid.locator('[data-testid="grid-day-header"][data-date="2031-04-10"]').boundingBox()
       expect(fourthBox!.x + fourthBox!.width).toBeLessThanOrEqual(gridBox!.x + gridBox!.width + 1)
-      const monday = headers.filter({ hasText: 'Lun' }).nth(1)
+      const monday = grid.locator('[data-testid="grid-day-header"][data-date="2031-04-14"]')
       await expect(monday).toHaveAttribute('data-date', '2031-04-14')
       await expect(monday).toContainText('Fine settimana nascosto')
       await expect(monday).toHaveCSS('border-left-width', '2px')
@@ -120,12 +120,14 @@ test.describe('agenda', () => {
       })
       await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(10)
       await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(10)
-      const dayHeader = headers.filter({ hasText: 'Mar' }).first()
+      await expect(page.getByText('1 lezione pianificata')).toBeVisible()
+      const dayHeader = grid.locator('[data-testid="grid-day-header"][data-date="2031-04-08"]')
       const dayColumn = grid.locator('[data-testid="grid-day"][data-date="2031-04-08"]')
       const headerBox = await dayHeader.boundingBox()
       const columnBox = await dayColumn.boundingBox()
       expect(Math.abs(headerBox!.x - columnBox!.x)).toBeLessThan(2)
-      await scroller.evaluate((element) => { element.scrollTo(0, element.scrollHeight) })
+      await late.scrollIntoViewIfNeeded()
+      await scroller.evaluate((element) => { element.scrollTo(element.scrollLeft, element.scrollHeight) })
       for (let i = 0; i < 2; i++) {
         await touch.send('Input.synthesizeScrollGesture', {
           x: gridStart!.x + gridStart!.width / 2,
@@ -174,6 +176,7 @@ test.describe('agenda', () => {
       const selectedBox = await page.getByTestId('batch-planner').boundingBox()
       const dayHeaderBox = await page.getByTestId('batch-grid-header').boundingBox()
       expect(dayHeaderBox!.y).toBeGreaterThanOrEqual(selectedBox!.y + selectedBox!.height - 1)
+      await expect(page.getByTestId('batch-grid-header')).toBeInViewport()
       expect(await lessons.nth(1).evaluate((item) => {
         const box = item.getBoundingClientRect()
         const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
@@ -229,18 +232,59 @@ test.describe('agenda', () => {
     await expect(todayColumn.getByTestId('batch-busy').filter({ hasText: 'De Luca' })).toHaveText('De Luca, Esposito, Conti')
     await expect(page.getByRole('button', { name: `Orario ${today}T09:00` })).toBeDisabled()
     if (mobile) {
-      await expect(grid.getByTestId('grid-day-header')).toHaveCount(7)
+      await expect(grid.getByTestId('grid-day-header')).toHaveCount(15)
       await expect(grid.getByTestId('grid-day-header').filter({ hasText: 'Fine settimana nascosto' })).toHaveCount(0)
-      await expect(grid.getByTestId('grid-day-header').filter({ hasText: 'Sab' })).toHaveCount(1)
-      await expect(grid.getByTestId('grid-day-header').filter({ hasText: 'Dom' })).toHaveCount(1)
+      expect(await grid.getByTestId('grid-day-header').filter({ hasText: 'Sab' }).count()).toBeGreaterThanOrEqual(2)
+      expect(await grid.getByTestId('grid-day-header').filter({ hasText: 'Dom' }).count()).toBeGreaterThanOrEqual(2)
     }
     const nextMonday = await localDay(page, { weekday: 1, days: 7 })
     if (await grid.locator(`[data-testid="grid-day"][data-date="${nextMonday}"]`).count() === 0) {
-      await page.getByRole('button', { name: 'Periodo successivo' }).click()
+      const scroller = page.getByTestId('week-grid-scroll')
+      await scroller.evaluate((element) => { element.scrollLeft = element.scrollWidth })
     }
     const nextWeekColumn = grid.locator(`[data-testid="grid-day"][data-date="${nextMonday}"]`)
     await expect(nextWeekColumn.getByTestId('batch-busy').filter({ hasText: 'Gallo' })).toHaveText('Gallo')
     await expect(page.getByRole('button', { name: `Orario ${nextMonday}T09:00` })).toBeDisabled()
+  })
+
+  test('batch calendar scrolls continuously in both directions across years', async ({ page }) => {
+    const first = '2031-12-29T09:00'
+    await login(page, `/agenda?appuntamento=new&inizio=${first}`)
+    const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
+    await editor.getByRole('combobox', { name: 'Cliente' }).fill('andrea')
+    await page.getByRole('option', { name: /Andrea Bruno/ }).click()
+    await editor.getByRole('button', { name: 'Pianifica più sessioni' }).click()
+    await expect(page.getByRole('button', { name: 'Periodo successivo' })).toHaveCount(0)
+    const grid = page.getByTestId('week-grid')
+    const scroller = page.getByTestId('week-grid-scroll')
+    const columns = grid.locator('[data-testid="grid-day"]')
+    const initialDay = await columns.first().getAttribute('data-date')
+    await expect(grid.getByTestId('grid-day-header').filter({ hasText: /gen.*32/i }).first()).toBeAttached()
+
+    let selectedDay = ''
+    for (const [index, direction] of [1, 1, 1, 1, -1, -1, -1, -1].entries()) {
+      const previous = await columns.first().getAttribute('data-date')
+      const anchor = await columns.nth(direction === 1 ? 5 : 0).getAttribute('data-date')
+      const before = await scroller.evaluate((element, { direction, anchor }) => {
+        element.scrollLeft = direction === 1 ? element.scrollWidth : 0
+        return element.querySelector<HTMLElement>(`[data-testid="grid-day"][data-date="${anchor}"]`)!.getBoundingClientRect().left
+      }, { direction, anchor })
+      await expect.poll(() => columns.first().getAttribute('data-date')).not.toBe(previous)
+      const after = await grid.locator(`[data-testid="grid-day"][data-date="${anchor}"]`).evaluate(
+        (element) => element.getBoundingClientRect().left,
+      )
+      expect(Math.abs(after - before)).toBeLessThan(2)
+      if (index === 3) {
+        selectedDay = (await columns.nth(7).getAttribute('data-date'))!
+        const slot = page.getByRole('button', { name: `Orario ${selectedDay}T11:30` })
+        await expect(slot).toBeEnabled()
+        await slot.click()
+      }
+      await expect(page.getByText(index < 3 ? '1 lezione pianificata' : '2 lezioni pianificate')).toBeVisible()
+    }
+    await expect(columns.first()).toHaveAttribute('data-date', initialDay!)
+    await expect(page.getByRole('button', { name: `Orario ${first}`, pressed: true })).toBeAttached()
+    await expect(page.getByRole('list', { name: 'Orari delle lezioni selezionate' }).locator(`time[datetime^="${selectedDay}"]`)).toHaveCount(1)
   })
 
   test('day / week grid: seed sessions, course occurrence, unavailability; screenshots and axe', async ({

@@ -303,8 +303,8 @@ Su mobile, il nuovo appuntamento affianca tariffa e prezzo concordato, poi modal
 di pagamento e contabilità quando entrambi sono disponibili per il primo partecipante.
 Nell'Agenda, **Pianifica più sessioni** si trova subito dopo **Aggiungi partecipante**.
 Riusa i dati del modulo e porta alla selezione degli orari in una griglia. Su mobile
-mostra almeno quattro giorni affiancati, con scorrimento orizzontale e navigazione
-per quattro giorni; una linea rossa segnala i fine settimana nascosti secondo la
+mostra almeno quattro giorni affiancati; su mobile e desktop lo scorrimento orizzontale
+prosegue senza limiti in entrambe le direzioni, mantenendo le selezioni. Una linea rossa segnala i fine settimana nascosti secondo la
 preferenza dell'agenda. Gli appuntamenti occupati mostrano solo i cognomi dei
 partecipanti; le celle compatte riportano l'ora. Il riepilogo rimane in alto durante
 lo scorrimento e mostra giorno e ora delle sessioni in ordine cronologico su due

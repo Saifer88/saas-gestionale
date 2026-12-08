@@ -15,7 +15,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CalendarSlot, SessionParticipant, Uuid } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
@@ -33,8 +33,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
-import { addDays, formatTime, toLocalDate } from '@/lib/dates'
-import { batchIntervals, batchStart, type BatchSlots } from './domain/batch'
+import { addDays, formatDay, formatTime, toLocalDate } from '@/lib/dates'
+import { useLocale } from '@/i18n'
+import { BATCH_WINDOW_STEP, batchIntervals, batchStart, type BatchSlots } from './domain/batch'
 import { canReschedule, sessionStatusLabel } from './domain/status'
 import { completionEffects } from './domain/completion'
 import {
@@ -180,6 +181,8 @@ interface WeekGridProps {
   onMove: (id: Uuid) => void
   /** Compact, horizontally scrollable columns for mobile batch planning. */
   compactBatch?: boolean
+  batchAnchor?: string
+  onBatchShift?: (direction: -1 | 1) => void
 }
 
 /**
@@ -201,9 +204,15 @@ export function WeekGrid({
   batch,
   onMove,
   compactBatch = false,
+  batchAnchor,
+  onBatchShift,
 }: WeekGridProps) {
   const { t } = useTranslation(['agenda', 'common'])
+  const locale = useLocale()
   const compactHeader = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const initialized = useRef(false)
+  const pendingShift = useRef<{ first: string; anchor: string; left: number } | null>(null)
   const batchTouchScroll = useBatchTouchScroll()
   const now = useNow()
   const timedBlocks = blocks.filter((b) => !b.allDay)
@@ -227,7 +236,9 @@ export function WeekGrid({
     gridTemplateColumns: compactBatch ? `40px repeat(${days.length}, minmax(calc((100% - 40px) / 4), 1fr))` : [
       `${GUTTER}px`,
       ...dayLayouts.map(
-        ({ placed }) => `minmax(${Math.max(9, ...placed.map(({ lanes }) => lanes * 8))}rem, 1fr)`,
+        ({ placed }) => batchAnchor
+          ? `minmax(max(${Math.max(9, ...placed.map(({ lanes }) => lanes * 8))}rem, (100% - ${GUTTER}px) / 7), 1fr)`
+          : `minmax(${Math.max(9, ...placed.map(({ lanes }) => lanes * 8))}rem, 1fr)`,
       ),
     ].join(' '),
   }
@@ -242,6 +253,22 @@ export function WeekGrid({
   }
   const dragging = useDragReschedule({ bounds, hourHeight, busy })
   const target = dragging.drag?.target
+  const firstDay = days[0] ? toLocalDate(days[0]) : ''
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!element || !batchAnchor || !firstDay) return
+    const pending = pendingShift.current
+    if (pending && pending.first !== firstDay) {
+      const anchor = element.querySelector<HTMLElement>(`[data-testid="grid-day"][data-date="${pending.anchor}"]`)
+      if (anchor) element.scrollLeft += anchor.getBoundingClientRect().left - pending.left
+      pendingShift.current = null
+    } else if (!initialized.current) {
+      const anchor = element.querySelector<HTMLElement>(`[data-testid="grid-day"][data-date="${batchAnchor}"]`)
+      if (anchor) element.scrollLeft += anchor.getBoundingClientRect().left - element.getBoundingClientRect().left - (compactBatch ? 40 : GUTTER)
+      initialized.current = true
+    }
+    if (compactHeader.current) compactHeader.current.scrollLeft = element.scrollLeft
+  }, [firstDay, batchAnchor, compactBatch])
   const headers = (
     <>
       <div className={cn('sticky top-0 border-b bg-card', compactBatch ? 'z-20' : 'z-30')} aria-hidden="true" />
@@ -252,10 +279,12 @@ export function WeekGrid({
             key={toLocalDate(day)}
             data-testid="grid-day-header"
             data-date={toLocalDate(day)}
+            aria-label={batchAnchor ? formatDay(day, locale) : undefined}
             className={cn(
               'sticky top-0 flex items-baseline gap-1.5 border-b border-l bg-card px-3 py-2.5',
               compactBatch ? 'z-20' : 'z-30',
               compactBatch && 'justify-center gap-0.5 px-0.5',
+              batchAnchor && 'flex-wrap',
               weekendGap(index) && 'border-l-2 border-l-destructive',
             )}
           >
@@ -272,6 +301,11 @@ export function WeekGrid({
             >
               {day.getDate()}
             </span>
+            {batchAnchor && (
+              <span className="w-full text-center text-[0.625rem] text-muted-foreground">
+                {new Intl.DateTimeFormat(locale, { month: 'short', year: '2-digit' }).format(day)}
+              </span>
+            )}
             {isToday && <span className="sr-only">{t('today')}</span>}
           </div>
         )
@@ -296,6 +330,10 @@ export function WeekGrid({
         </div>
       )}
     <div
+      ref={scroller}
+      role={batchAnchor ? 'region' : undefined}
+      tabIndex={batchAnchor ? 0 : undefined}
+      aria-label={batchAnchor ? t('grid.label') : undefined}
       data-testid="week-grid-scroll"
       data-dragging={dragging.drag ? 'true' : undefined}
       className={cn(
@@ -305,7 +343,26 @@ export function WeekGrid({
         dragging.drag?.target && 'cursor-grabbing select-none',
       )}
       onScroll={(event) => {
-        if (compactBatch && compactHeader.current) compactHeader.current.scrollLeft = event.currentTarget.scrollLeft
+        const element = event.currentTarget
+        if (compactBatch && compactHeader.current) compactHeader.current.scrollLeft = element.scrollLeft
+        if (!onBatchShift || !initialized.current || pendingShift.current) return
+        const column = element.querySelector<HTMLElement>('[data-testid="grid-day"]')
+        if (!column) return
+        const width = column.getBoundingClientRect().width
+        if (!width) return
+        const direction = element.scrollLeft < width
+          ? -1
+          : element.scrollWidth - element.clientWidth - element.scrollLeft < width
+            ? 1
+            : 0
+        if (!direction) return
+        const anchorDay = days[direction === 1 ? BATCH_WINDOW_STEP : 0]
+        if (!anchorDay) return
+        const anchorKey = toLocalDate(anchorDay)
+        const anchor = element.querySelector<HTMLElement>(`[data-testid="grid-day"][data-date="${anchorKey}"]`)
+        if (!anchor) return
+        pendingShift.current = { first: firstDay, anchor: anchorKey, left: anchor.getBoundingClientRect().left }
+        onBatchShift(direction)
       }}
       {...(compactBatch ? batchTouchScroll : {})}
     >
