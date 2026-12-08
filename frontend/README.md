@@ -209,6 +209,14 @@ del periodo: situazione di oggi, netto orario e conversioni rimangono leggibili.
 Il dettaglio del periodo (`?mese=<scarto>`, ‹ › e «Mese corrente») mostra incassi (mese e anno solare),
 spese (mese e da gennaio a fine mese), utile netto reale (mese e anno: neri, bianchi, rivalsa INPS, INPS,
 imposte, spese, netto), spese personali e bilancio personale, migliori clienti (top 3 mese/anno);
+il guadagno medio mensile netto è in evidenza all'inizio della pagina, arrotondato all'euro
+per la sola visualizzazione, con l'anno selezionato
+in alto e una spiegazione accessibile tramite il pulsante informativo. È il netto annuale mostrato diviso per
+i giorni di calendario inclusivi dall'inizio dell'anno (o dalla prima sessione non annullata,
+se successiva) fino a oggi per l'anno corrente o al 31 dicembre per gli anni passati, moltiplicato
+per 30,44. Incassi, spese e giorni possono coprire periodi diversi; non rappresenta
+necessariamente l'incassato effettivo. Non è disponibile senza sessioni precedenti alla fine
+del periodo o per anni futuri.
 infine la tabella Conversioni (lordo → contanti/bianco/carta/Stripe, riga libera calcolata nel
 browser con i parametri del payload, `domain/conversions.ts`). Spiegazioni dei calcoli con
 `InfoTip` (popover Radix: tap, click, hover col mouse, focus da tastiera; Escape chiude).

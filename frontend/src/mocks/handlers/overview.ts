@@ -7,6 +7,7 @@
  * Week Monday–Sunday; periods half-open; `anchor` selects the month, `reference` is "today".
  */
 import { http, HttpResponse } from 'msw'
+import { differenceInCalendarDays } from 'date-fns'
 import type { OverviewFigures } from '@/api/overview'
 import type { ClientRanking, ConversionParams, Expense, Overview, TaxBreakdown } from '@/api/types'
 import { fullName } from '@/features/clients/domain/search'
@@ -307,6 +308,18 @@ function buildOverviewFigures(db: MockDb, reference: Date, anchor: Date): Overvi
     }
   }
   const revenues = revenuesOf(db)
+  const end = today < yearEnd ? today : at(day.getFullYear(), 11, 31)
+  const endDate = toLocalDate(end)
+  const firstSession = db.sessions
+    .filter(
+      (session) => session.status !== 'CANCELLED' && session.startDate.slice(0, 10) <= endDate,
+    )
+    .map((session) => session.startDate.slice(0, 10))
+    .sort()[0]
+  const first = firstSession ? parseLocalDate(firstSession) : null
+  const start = first && first > yearStart ? first : yearStart
+  const days = differenceInCalendarDays(end, start) + 1
+  const average = days > 0 && first ? (yearNet.netCents * 30.44) / days : null
 
   return {
     period: {
@@ -332,6 +345,8 @@ function buildOverviewFigures(db: MockDb, reference: Date, anchor: Date): Overvi
       year: ranking(db, revenues, yearStart, yearEnd),
     },
     netHourlyCents: netHourly(db),
+    netMonthlyAverageCents:
+      average === null ? null : Math.sign(average) * Math.round(Math.abs(average)),
     conversions: {
       params: MOCK_TAX_PARAMS,
       rows: CONVERSION_GROSS.map((gross) => {

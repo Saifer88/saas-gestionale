@@ -3822,6 +3822,8 @@ export interface components {
             unpaidByClient?: components["schemas"]["UnpaidByClient"][];
             /** Format: int64 */
             netHourlyCents?: number;
+            /** Format: int64 */
+            netMonthlyAverageCents?: number;
             conversions?: components["schemas"]["Conversions"];
         };
         /** @enum {string} */

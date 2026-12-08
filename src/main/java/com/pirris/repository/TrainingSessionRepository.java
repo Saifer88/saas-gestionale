@@ -42,6 +42,13 @@ public class TrainingSessionRepository extends TenantRepository<TrainingSessionM
                 .firstResultOptional().map(s -> s.startDate);
     }
 
+    /** Earliest non-cancelled session before the end of the given period. */
+    public Optional<LocalDateTime> firstNotCancelledBefore(LocalDateTime end) {
+        return queryForTenant("status <> :cancelled and startDate < :end", Sort.by("startDate"),
+                Map.of("cancelled", SessionStatus.CANCELLED, "end", end))
+                .firstResultOptional().map(s -> s.startDate);
+    }
+
     /** Sessions with the given status starting in {@code [from, to)}, by start time. */
     public List<TrainingSessionModel> listByStatusStartingBetween(SessionStatus status, LocalDateTime from,
             LocalDateTime to) {

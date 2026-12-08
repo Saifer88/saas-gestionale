@@ -80,7 +80,17 @@ function expense(
   personal: boolean,
   taxPayment = false,
 ) {
-  return { id, name: id, date, amountCents, kind, personal, taxPayment, sourceKey: '', endDate: null }
+  return {
+    id,
+    name: id,
+    date,
+    amountCents,
+    kind,
+    personal,
+    taxPayment,
+    sourceKey: '',
+    endDate: null,
+  }
 }
 
 describe('buildOverview (hand-computed scenario)', () => {
@@ -207,6 +217,31 @@ describe('buildOverview (hand-computed scenario)', () => {
   it('net hourly: a package lesson is worth price / capacity', () => {
     // (5000 + 4000 + 3000) cents over 150 minutes = 4800 cents/hour
     expect(overview.netHourlyCents).toBe(4800)
+  })
+
+  it('projects annual net over inclusive calendar days since the first non-cancelled session', () => {
+    const db = scenario()
+    db.sessions = [
+      session('cancelled', '2024-01-01T10:00:00', 60, 'CANCELLED'),
+      session('first', '2024-02-28T10:00:00', 60, 'COMPLETED'),
+      session('next-year', '2025-01-03T10:00:00', 60, 'COMPLETED'),
+    ] as MockDb['sessions']
+    db.participants = [
+      participant('first-p', 'first', A, 30000, { black: true }),
+      participant('next-p', 'next-year', A, 6000, { black: true }),
+    ] as MockDb['participants']
+    db.packages = []
+    db.expenses = []
+
+    expect(buildOverview(db, new Date(2024, 2, 1)).netMonthlyAverageCents).toBe(304400)
+    expect(
+      buildOverview(db, new Date(2025, 0, 3), new Date(2024, 11, 1)).netMonthlyAverageCents,
+    ).toBe(2965)
+    expect(buildOverview(db, new Date(2025, 0, 3)).netMonthlyAverageCents).toBe(60880)
+    expect(buildOverview(db, new Date(2024, 1, 27)).netMonthlyAverageCents).toBeNull()
+    expect(
+      buildOverview(db, new Date(2024, 2, 1), new Date(2025, 0, 1)).netMonthlyAverageCents,
+    ).toBeNull()
   })
 
   it('assigns no per-lesson value to a time package even with a stored capacity', () => {

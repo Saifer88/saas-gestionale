@@ -52,51 +52,61 @@ export function PeriodComparison({
         />
       </figcaption>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="relative min-h-11 rounded-lg hover:bg-muted">
-            <button
-              type="button"
-              onClick={() => select('net')}
-              aria-pressed={selected === 'net'}
-              className="block text-sm font-medium after:absolute after:inset-0"
-            >
-              {t('net.net')}
-              {!hidden && loss && ` · ${t('net.loss')}`}
-            </button>
-            <MoneyText
-              cents={breakdown.netCents}
-              animate
-              tone="auto"
-              className={cn('text-4xl font-semibold tracking-tight', hidden && 'relative')}
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <div className="relative min-h-11 rounded-lg hover:bg-muted">
+              <button
+                type="button"
+                onClick={() => select('net')}
+                aria-pressed={selected === 'net'}
+                className="block text-sm font-medium after:absolute after:inset-0"
+              >
+                {t('net.net')}
+                {!hidden && loss && ` · ${t('net.loss')}`}
+              </button>
+              <MoneyText
+                cents={breakdown.netCents}
+                animate
+                tone="auto"
+                className={cn('text-4xl font-semibold tracking-tight', hidden && 'relative')}
+              />
+            </div>
+            <InfoTip
+              testId={`overview-net-${period}-info`}
+              label={t('tip.triggerLabel', { name: netTitle })}
+              title={t('tip.title', { name: netTitle })}
+              className="size-7 shrink-0"
+              rows={[
+                { label: t('tip.net.black'), value: calculationAmount(breakdown.blackCents) },
+                {
+                  op: '+',
+                  label: t('tip.net.white'),
+                  value: calculationAmount(breakdown.whiteCents),
+                },
+                {
+                  op: '−',
+                  label: t('tip.net.rivalsa'),
+                  value: calculationAmount(breakdown.rivalsaCents),
+                },
+                {
+                  op: '−',
+                  label: t('tip.net.inps'),
+                  value: calculationAmount(breakdown.inpsCents),
+                },
+                { op: '−', label: t('tip.net.tax'), value: calculationAmount(breakdown.taxCents) },
+                {
+                  op: '−',
+                  label: t('tip.net.expenses'),
+                  value: calculationAmount(breakdown.expensesCents),
+                },
+                {
+                  op: '=',
+                  label: t('tip.net.result'),
+                  value: calculationAmount(breakdown.netCents),
+                },
+              ]}
             />
           </div>
-          <InfoTip
-            testId={`overview-net-${period}-info`}
-            label={t('tip.triggerLabel', { name: netTitle })}
-            title={t('tip.title', { name: netTitle })}
-            className="size-7 shrink-0"
-            rows={[
-              { label: t('tip.net.black'), value: calculationAmount(breakdown.blackCents) },
-              {
-                op: '+',
-                label: t('tip.net.white'),
-                value: calculationAmount(breakdown.whiteCents),
-              },
-              {
-                op: '−',
-                label: t('tip.net.rivalsa'),
-                value: calculationAmount(breakdown.rivalsaCents),
-              },
-              { op: '−', label: t('tip.net.inps'), value: calculationAmount(breakdown.inpsCents) },
-              { op: '−', label: t('tip.net.tax'), value: calculationAmount(breakdown.taxCents) },
-              {
-                op: '−',
-                label: t('tip.net.expenses'),
-                value: calculationAmount(breakdown.expensesCents),
-              },
-              { op: '=', label: t('tip.net.result'), value: calculationAmount(breakdown.netCents) },
-            ]}
-          />
         </div>
         <button
           type="button"

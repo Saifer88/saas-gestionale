@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -132,6 +133,20 @@ public class OverviewFinanceService {
                         cashFlow(paid, unpaid, allExpenses, monthStart, monthEnd, expenseCounters.monthCents()),
                         cashFlow(paid, unpaid, allExpenses, yearStart, monthEnd, expenseCounters.yearCents())),
                 bestClients(monthStart, monthEnd, yearStart, yearEnd));
+    }
+
+    /** Monthly projection of the displayed annual net over inclusive calendar days. */
+    public Long netMonthlyAverageCents(LocalDate reference, LocalDate yearStart, long annualNetCents) {
+        if (yearStart.isAfter(reference)) return null;
+        LocalDate yearEnd = yearStart.plusYears(1).minusDays(1);
+        LocalDate end = reference.isBefore(yearEnd) ? reference : yearEnd;
+        return sessions.firstNotCancelledBefore(end.plusDays(1).atStartOfDay())
+                .map(first -> {
+                    LocalDate start = first.toLocalDate().isAfter(yearStart) ? first.toLocalDate() : yearStart;
+                    long days = ChronoUnit.DAYS.between(start, end) + 1;
+                    return BigDecimal.valueOf(annualNetCents).multiply(new BigDecimal("30.44"))
+                            .divide(BigDecimal.valueOf(days), 0, RoundingMode.HALF_UP).longValueExact();
+                }).orElse(null);
     }
 
     /** Single lessons can be paid before they are earned; package sales are earned at purchase. */

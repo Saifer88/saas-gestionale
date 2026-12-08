@@ -354,6 +354,7 @@ export interface Overview {
   bestClients: { month: ClientRanking[]; year: ClientRanking[] }
   unpaidByClient: UnpaidByClient[]
   netHourlyCents: number | null
+  netMonthlyAverageCents: number | null
   conversions: { params: ConversionParams; rows: ConversionRow[] }
 }
 // ---- Payments ----

@@ -75,6 +75,7 @@ function payload(overrides: Partial<Overview> = {}): Overview {
       },
     ],
     netHourlyCents: 4800,
+    netMonthlyAverageCents: -15051,
     conversions: {
       params: {
         rivalsaBps: 400,
@@ -175,6 +176,14 @@ describe('OverviewPage', () => {
     expect(month.nextElementSibling).toBe(year)
     expect(year).toHaveTextContent('1.234,00')
     expect(year).toHaveTextContent('Perdita')
+    const average = screen.getByTestId('overview-monthly-average')
+    expect(average).toHaveTextContent('Guadagno medio mensile netto')
+    expect(average).toHaveTextContent('-151')
+    expect(average).not.toHaveTextContent('150,51')
+    expect(within(average).getByText('2026')).toBeVisible()
+    expect(average).not.toHaveTextContent('Stima')
+    expect(average).toAppearBefore(month)
+    expect(screen.queryByText(/Nel riepilogo.*gli incassi coprono/)).not.toBeInTheDocument()
     expect(screen.getByTestId('overview-unpaid')).not.toHaveTextContent('7.777,00')
     expect(screen.queryByText('Utile netto reale')).not.toBeInTheDocument()
     expect(screen.getByTestId('overview-personal-month')).toHaveTextContent('888,00')
@@ -207,6 +216,22 @@ describe('OverviewPage', () => {
     renderOverview()
     const stat = await screen.findByTestId('overview-hourly')
     expect(within(stat).getByText('Non disponibile')).toBeInTheDocument()
+  })
+
+  it('explains the monthly average and shows when it is unavailable', async () => {
+    const user = userEvent.setup()
+    serve(payload({ netMonthlyAverageCents: null }))
+    renderOverview()
+    const average = await screen.findByTestId('overview-monthly-average')
+    expect(average).toHaveTextContent('Non disponibile')
+    await user.click(
+      within(average).getByRole('button', { name: 'Informazioni: Guadagno medio mensile netto' }),
+    )
+    const tip = await screen.findByRole('dialog', {
+      name: 'Quanto vedrei in busta paga se fossi un dipendente?',
+    })
+    expect(tip).toHaveTextContent('Netto annuo ÷ giorni di calendario')
+    expect(tip).toHaveTextContent('Gli incassi coprono l’anno, le spese arrivano a fine')
   })
 
   it('conversions: collapsed on a phone, the input row converts a free amount', async () => {
@@ -455,6 +480,9 @@ describe('OverviewPage', () => {
     expect(container.innerHTML).not.toMatch(/\d,\d{2}/)
     const net = screen.getByRole('figure', { name: 'L’anno in cifre' })
     expect(within(net).getAllByTestId('amount-mask')).toHaveLength(4)
+    expect(
+      within(screen.getByTestId('overview-monthly-average')).getByTestId('amount-mask'),
+    ).toBeVisible()
     // The sign of the profit/balance (icon and word) does not leak while hidden.
     expect(net).not.toHaveTextContent('Perdita')
     expect(

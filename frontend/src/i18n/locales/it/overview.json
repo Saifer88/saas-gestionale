@@ -113,7 +113,6 @@
     "month": "Mese · {{month}}",
     "year": "Anno solare {{year}}",
     "yearToMonth": "Da gennaio a fine {{month}}",
-    "summary": "Mese: {{month}}. Nel riepilogo {{year}}, gli incassi coprono l’anno solare; le spese arrivano alla fine del mese indicato.",
     "label": "Periodo",
     "previous": "Mese precedente",
     "next": "Mese successivo",
@@ -142,7 +141,10 @@
   },
   "net": {
     "net": "Netto",
-    "loss": "Perdita"
+    "loss": "Perdita",
+    "monthlyAverage": "Guadagno medio mensile netto",
+    "monthlyAverageHelpTitle": "Quanto vedrei in busta paga se fossi un dipendente?",
+    "monthlyAverageHelp": "Netto annuo ÷ giorni di calendario dal 1° gennaio o dalla prima sessione non annullata, se successiva, fino a oggi (o al 31 dicembre per gli anni passati) × 30,44. Gli incassi coprono l’anno, le spese arrivano a fine {{month}}: è una stima, non una busta paga."
   },
   "personal": {
     "title": "Flusso di cassa",

@@ -59,6 +59,8 @@ public class OverviewService {
                 figures.bestClients(),
                 includeUnpaid ? unpaidByClient() : null,
                 finance.netHourlyCents(),
+                finance.netMonthlyAverageCents(reference, figures.period().yearStart(),
+                        figures.netProfit().year().netCents()),
                 finance.conversions());
     }
 

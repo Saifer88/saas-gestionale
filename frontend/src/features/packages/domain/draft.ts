@@ -26,7 +26,7 @@ import { editableMoney, MONEY_PARSE_ERROR, tryParseMoney } from '@/lib/money'
 export const MIN_CAPACITY = 1
 export const MAX_CAPACITY = 1000
 export const DEFAULT_CAPACITY = 10
-export const CAPACITY_SHORTCUTS = [5, 10] as const
+export const CAPACITY_SHORTCUTS = [5, 10, 20] as const
 export const TIME_DURATIONS = [1, 3, 6] as const
 export type TimeDuration = (typeof TIME_DURATIONS)[number]
 

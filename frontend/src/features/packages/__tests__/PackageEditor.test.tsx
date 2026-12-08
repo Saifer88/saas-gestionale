@@ -82,6 +82,8 @@ describe('PackageEditor', () => {
     expect(within(dialog).getByLabelText('Lezioni incluse')).toHaveValue('10')
     await user.click(within(dialog).getByRole('button', { name: '5 lezioni' }))
     expect(within(dialog).getByLabelText('Lezioni incluse')).toHaveValue('5')
+    await user.click(within(dialog).getByRole('button', { name: '20 lezioni' }))
+    expect(within(dialog).getByLabelText('Lezioni incluse')).toHaveValue('20')
     await user.click(within(dialog).getByRole('button', { name: '10 lezioni' }))
     await user.click(within(dialog).getByRole('switch', { name: 'Prevede una scadenza' }))
     expect(within(dialog).getByLabelText('Ultimo giorno utilizzabile')).toHaveValue(

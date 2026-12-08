@@ -6,12 +6,19 @@ import type { OverviewFigures } from '@/api/overview'
 import type { Uuid } from '@/api/types'
 import { EmptyState } from '@/components/app/EmptyState'
 import { PageHeader } from '@/components/app/PageHeader'
+import { MoneyText } from '@/components/app/MoneyText'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { fullName } from '@/features/clients/domain/search'
 import { useAllClients } from '@/features/clients/useClients'
 import { useLocale } from '@/i18n'
-import { addMonthsLocal, formatLongDay, formatMonth, startOfDayLocal, toLocalDate } from '@/lib/dates'
+import {
+  addMonthsLocal,
+  formatLongDay,
+  formatMonth,
+  startOfDayLocal,
+  toLocalDate,
+} from '@/lib/dates'
 import { BestClientsCard } from './BestClientsCard'
 import { ConversionsCard } from './ConversionsCard'
 import { ExpensesCard, IncomeCard, PeriodComparison, PersonalCard } from './FinanceCards'
@@ -20,6 +27,7 @@ import { PeriodSwitcher } from './PeriodSwitcher'
 import { ActivePackagesCard } from './ActivePackagesCard'
 import { UnpaidCard } from './UnpaidCard'
 import { useNow, useOverview, useOverviewUnpaid } from './useOverview'
+import { OverviewHelp } from './parts'
 
 /** Months the period stepper can go back or forward (keeps the URL parameter sane). */
 const MAX_OFFSET = 240
@@ -149,12 +157,39 @@ function OverviewBody({
       className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start"
     >
       <div className="min-w-0 space-y-5 lg:col-span-8">
+        <section
+          {...updating}
+          aria-labelledby="overview-monthly-average-title"
+          data-testid="overview-monthly-average"
+          className={`rounded-2xl border bg-card p-4 shadow-card sm:p-6 ${transition}`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2
+                id="overview-monthly-average-title"
+                className="text-sm font-medium text-muted-foreground"
+              >
+                {t('net.monthlyAverage')}
+              </h2>
+              <OverviewHelp
+                section={t('net.monthlyAverage')}
+                title={t('net.monthlyAverageHelpTitle')}
+                description={t('net.monthlyAverageHelp', { month: monthLabel })}
+              />
+            </div>
+            <span className="shrink-0 text-sm font-medium text-muted-foreground">{yearLabel}</span>
+          </div>
+          <p className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">
+            {data.netMonthlyAverageCents != null ? (
+              <MoneyText cents={data.netMonthlyAverageCents} animate tone="auto" wholeEuros />
+            ) : (
+              <span className="text-xl text-muted-foreground">{t('hourly.unavailable')}</span>
+            )}
+          </p>
+        </section>
         <div className="rounded-2xl border bg-card p-4 shadow-card sm:p-6">
           <PeriodSwitcher offset={offset} month={month} onChange={onOffsetChange} />
           <div {...updating} className={transition}>
-            <p className="mt-4 text-sm text-muted-foreground">
-              {t('period.summary', { month: monthLabel, year: yearLabel })}
-            </p>
             <PeriodComparison
               period="month"
               anchor={anchor}

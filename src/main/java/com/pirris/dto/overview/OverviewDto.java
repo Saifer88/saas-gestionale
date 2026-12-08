@@ -28,6 +28,7 @@ public record OverviewDto(
         BestClients bestClients,
         @JsonInclude(JsonInclude.Include.NON_NULL) List<UnpaidByClient> unpaidByClient,
         Long netHourlyCents,
+        Long netMonthlyAverageCents,
         Conversions conversions) {
 
     /** Period the selected-month figures refer to. */

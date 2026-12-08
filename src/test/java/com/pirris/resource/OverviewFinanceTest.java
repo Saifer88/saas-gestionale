@@ -78,6 +78,22 @@ class OverviewFinanceTest {
         return req.when().get("/api/overview").then().statusCode(200);
     }
 
+    @Test
+    void monthlyNetAverageUsesInclusiveCalendarDaysFromFirstNonCancelledSession() {
+        Api api = Api.newStudio();
+        String client = api.client("Ada", "Media");
+        String service = api.service("Lezione");
+        session(api, service, "2024-01-01T10:00:00", "CANCELLED", 60, row(client, 0, false, true, null));
+        session(api, service, "2024-02-28T10:00:00", "COMPLETED", 60, row(client, 30000, false, true, null));
+        session(api, service, "2025-01-03T10:00:00", "COMPLETED", 60, row(client, 6000, false, true, null));
+
+        overview(api, "2024-03-01", null).body("netMonthlyAverageCents", is(304400));
+        overview(api, "2025-01-03", "2024-12-01").body("netMonthlyAverageCents", is(2965));
+        overview(api, "2025-01-03", null).body("netMonthlyAverageCents", is(60880));
+        overview(api, "2024-02-27", null).body("netMonthlyAverageCents", nullValue());
+        overview(api, "2024-03-01", "2025-01-01").body("netMonthlyAverageCents", nullValue());
+    }
+
     /** The shared dataset described in the comments below; returns {Alfa, Beta, Gamma, Delta}. */
     private static String[] dataset(Api api) {
         String service = api.service("Overview");
