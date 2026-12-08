@@ -14,14 +14,14 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/cn'
-import { formatDateTime, formatTime, parseLocalDateTime, toLocalDate } from '@/lib/dates'
+import { formatDateTime, formatDay, formatTime, parseLocalDateTime, toLocalDate } from '@/lib/dates'
 import { useLocale } from '@/i18n'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useAgendaPreferences } from './useAgendaPreferences'
 import { AgendaFilters, PeriodNavigator, PeriodSwitch } from './AgendaToolbar'
 import { BatchPlanner } from './BatchPlanner'
 import { DayView, WeekList } from './DayView'
-import { BATCH_LIMIT, batchSlotBusy, batchStart, type BatchRow } from './domain/batch'
+import { BATCH_LIMIT, batchDays, batchSlotBusy, batchStart, shiftBatchDays, type BatchRow } from './domain/batch'
 import { conflictIds } from './domain/conflicts'
 import { matchesSlot } from './domain/filter'
 import { daysOf, periodRange, shiftPeriod, visibleWeekDays } from './domain/period'
@@ -46,6 +46,7 @@ import {
   useAgendaLookups,
   useAgendaParams,
   useCalendar,
+  useBusySlots,
   useOpenAgendaSheet,
 } from './useAgenda'
 
@@ -93,6 +94,15 @@ export function AgendaPage() {
   const period = batch ? (isDesktop ? 'settimana' : 'giorno') : params.period
   const calendar = useCalendar(period, date)
   const preferences = useAgendaPreferences()
+  const mobileBatch = !!batch && !isDesktop
+  const mobileBatchDays = mobileBatch && preferences.data
+    ? batchDays(date, preferences.data.showWeekends, 7)
+    : []
+  const firstBatchDay = mobileBatchDays[0]
+  const lastBatchDay = mobileBatchDays[mobileBatchDays.length - 1]
+  const mobileBusy = useBusySlots(mobileBatchDays, mobileBatch)
+  const mobileBusyError = mobileBusy.queries.some((query) => query.isError)
+  const mobileBusyPending = mobileBusy.isPending || mobileBusy.queries.some((query) => query.isFetching)
   const lookups = useAgendaLookups()
   const summaryReady = calendar.isSuccess && !calendar.isPlaceholderData
   const openSheet = useOpenAgendaSheet()
@@ -159,11 +169,13 @@ export function AgendaPage() {
     setBatch((current) => current && { ...current, rows })
     setSelectionMessage(null)
   }
+  const busySlots = mobileBatch ? mobileBusy.slots : calendar.data ?? []
   const batchSlots = batch ? {
     rows: batch.rows,
     duration: batch.draft.durationMinutes,
     unavailable: (start: string) =>
-      calendar.isPlaceholderData || batchSlotBusy(start, batch.draft.durationMinutes, calendar.data ?? []),
+      (mobileBatch ? mobileBusyPending || mobileBusyError : calendar.isPlaceholderData) ||
+      batchSlotBusy(start, batch.draft.durationMinutes, busySlots),
   } : undefined
   const onCreateAt = (start: string) => {
     if (batch && batchSlots) {
@@ -255,7 +267,43 @@ export function AgendaPage() {
   }
 
   let body
-  if (calendar.isPending) {
+  if (mobileBatch && (preferences.isPending || mobileBusyPending)) {
+    body = <CalendarSkeleton />
+  } else if (mobileBatch && (preferences.isError || mobileBusyError)) {
+    body = (
+      <EmptyState
+        icon={AlertTriangle}
+        title={t('loadError')}
+        description={t('common:errors.generic')}
+        action={
+          <Button variant="outline" onClick={() => {
+            if (preferences.isError) void preferences.refetch()
+            for (const query of mobileBusy.queries) if (query.isError) void query.refetch()
+          }}>
+            {t('common:actions.retry')}
+          </Button>
+        }
+      />
+    )
+  } else if (mobileBatch && batchSlots) {
+    const sessions = busySlots.filter((slot) => slot.type === 'SESSION')
+    body = (
+      <WeekGrid
+        days={mobileBatchDays}
+        sessions={sessions}
+        blocks={busySlots.filter((slot) => slot.type === 'UNAVAILABILITY')}
+        busy={busySlots}
+        lookups={lookups}
+        conflicts={conflictIds(sessions)}
+        onOpenSession={onOpenSession}
+        onOpenBlock={onOpenBlock}
+        onCreateAt={onCreateAt}
+        batch={batchSlots}
+        onMove={onOpenSession}
+        compactBatch
+      />
+    )
+  } else if (calendar.isPending) {
     body = <CalendarSkeleton />
   } else if (calendar.isError) {
     body = (
@@ -433,7 +481,15 @@ export function AgendaPage() {
           </div>
         ) : (
           <div className="space-y-2">
-            {period !== 'giorno' ? (
+            {mobileBatch && preferences.data && firstBatchDay && lastBatchDay ? (
+              <PeriodNavigator
+                title={`${formatDay(firstBatchDay, locale)} – ${formatDay(lastBatchDay, locale)}`}
+                className="-mx-2 justify-between"
+                onShift={(direction) => {
+                  params.setDate(shiftBatchDays(firstBatchDay, preferences.data.showWeekends, direction, 4))
+                }}
+              />
+            ) : period !== 'giorno' ? (
               <PeriodNavigator
                 title={title}
                 className="-mx-2 justify-between"
@@ -466,7 +522,7 @@ export function AgendaPage() {
                   <WeekStrip
                     date={date}
                     busyDays={view.busyDays}
-                    showWeekends={!!batch || preferences.data.showWeekends}
+                    showWeekends={preferences.data.showWeekends}
                     onSelect={params.setDate}
                     onShiftWeek={(direction) => {
                       params.setDate(shiftPeriod('settimana', date, direction))
@@ -485,7 +541,7 @@ export function AgendaPage() {
       </PageHeader>
       <div
         ref={calendarBody}
-        aria-busy={calendar.isFetching || undefined}
+        aria-busy={(mobileBatch ? mobileBusyPending : calendar.isFetching) || undefined}
         className={cn(
           'mx-auto px-4 transition-opacity duration-150',
           isDesktop && period === 'settimana' ? 'lg:px-3' : 'max-w-[1200px] lg:px-8',
@@ -499,10 +555,12 @@ export function AgendaPage() {
             onRowsChange={setBatchRows}
             selectionMessage={selectionMessage}
             onClose={params.closeBatch}
-          />
+          >
+            {body}
+          </BatchPlanner>
         )}
         {!batch && params.sessionId !== destination?.id && destinationNotice}
-        {body}
+        {!batch && body}
         {!batch && !isDesktop && period === 'giorno' && <div className="mt-4">{totals}</div>}
       </div>
       <SessionDetailSheet notice={params.sessionId === destination?.id ? destinationNotice : null} />

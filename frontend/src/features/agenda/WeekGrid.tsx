@@ -33,7 +33,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
-import { formatTime, toLocalDate } from '@/lib/dates'
+import { addDays, formatTime, toLocalDate } from '@/lib/dates'
 import { batchIntervals, batchStart, type BatchSlots } from './domain/batch'
 import { canReschedule, sessionStatusLabel } from './domain/status'
 import { completionEffects } from './domain/completion'
@@ -58,7 +58,7 @@ export const HOUR_HEIGHT = 120
 const GUTTER = 48
 const MIN_HEIGHT = 24
 
-const px = (minutes: number) => (minutes / 60) * HOUR_HEIGHT
+const px = (minutes: number, hourHeight = HOUR_HEIGHT) => (minutes / 60) * hourHeight
 
 /** Re-renders every minute (current-time line). */
 function useNow(): Date {
@@ -87,6 +87,8 @@ interface WeekGridProps {
   onCreateAt: (start: string) => void
   batch?: BatchSlots
   onMove: (id: Uuid) => void
+  /** Compact, horizontally scrollable columns for mobile batch planning. */
+  compactBatch?: boolean
 }
 
 /**
@@ -107,25 +109,29 @@ export function WeekGrid({
   onCreateAt,
   batch,
   onMove,
+  compactBatch = false,
 }: WeekGridProps) {
   const { t } = useTranslation(['agenda', 'common'])
   const now = useNow()
   const timedBlocks = blocks.filter((b) => !b.allDay)
   const allDayBlocks = blocks.filter((b) => b.allDay)
+  const hourHeight = batch ? HOUR_HEIGHT / 2 : HOUR_HEIGHT
   const bounds = hourBounds(days, [...sessions, ...timedBlocks, ...batchIntervals(batch)])
-  const height = (bounds.last + 1 - bounds.first) * HOUR_HEIGHT
+  const height = (bounds.last + 1 - bounds.first) * hourHeight
   const hours = Array.from({ length: bounds.last + 1 - bounds.first }, (_, i) => bounds.first + i)
   const dayLayouts = days.map((day) => ({
     day,
     placed: layoutColumn(
       day,
-      [...timedBlocks, ...sessions.filter((s) => s.start.startsWith(toLocalDate(day)))],
+      [...timedBlocks, ...sessions.filter((s) =>
+        compactBatch ? touchesDay(s, day) : s.start.startsWith(toLocalDate(day)),
+      )],
       bounds,
-      ((MIN_HEIGHT + 2) / HOUR_HEIGHT) * 60,
+      ((MIN_HEIGHT + 2) / hourHeight) * 60,
     ),
   }))
   const columns: CSSProperties = {
-    gridTemplateColumns: [
+    gridTemplateColumns: compactBatch ? `40px repeat(${days.length}, minmax(calc((100% - 40px) / 4), 1fr))` : [
       `${GUTTER}px`,
       ...dayLayouts.map(
         ({ placed }) => `minmax(${Math.max(9, ...placed.map(({ lanes }) => lanes * 8))}rem, 1fr)`,
@@ -135,7 +141,13 @@ export function WeekGrid({
   const hasAllDay = days.some((day) => allDayBlocks.some((b) => touchesDay(b, day)))
   const weekday = (day: Date) =>
     t(`common:weekdaysShort.${String(((day.getDay() + 6) % 7) + 1) as '1'}`)
-  const dragging = useDragReschedule({ bounds, hourHeight: HOUR_HEIGHT, busy })
+  const weekendGap = (index: number) => {
+    const previous = days[index - 1]
+    const current = days[index]
+    return compactBatch && !!previous && !!current &&
+      toLocalDate(addDays(previous, 1)) !== toLocalDate(current)
+  }
+  const dragging = useDragReschedule({ bounds, hourHeight, busy })
   const target = dragging.drag?.target
 
   return (
@@ -145,7 +157,8 @@ export function WeekGrid({
       data-testid="week-grid"
       data-dragging={dragging.drag ? 'true' : undefined}
       className={cn(
-        'relative max-h-[max(28rem,calc(100dvh-15.5rem))] overflow-auto overscroll-contain rounded-2xl border bg-card shadow-card',
+        'relative overflow-x-auto rounded-2xl border bg-card shadow-card',
+        !compactBatch && 'max-h-[max(28rem,calc(100dvh-15.5rem))] overflow-y-auto overscroll-contain',
         dragging.drag?.target && 'cursor-grabbing select-none',
       )}
     >
@@ -170,16 +183,22 @@ export function WeekGrid({
       </p>
       <div className="grid" style={columns}>
         {/* Day headers */}
-        <div className="sticky top-0 z-30 border-b bg-card" aria-hidden="true" />
-        {days.map((day) => {
+        <div className={cn('sticky top-0 border-b bg-card', compactBatch ? 'z-20' : 'z-30')} aria-hidden="true" />
+        {days.map((day, index) => {
           const isToday = sameDay(day, now)
           return (
             <div
               key={toLocalDate(day)}
               data-testid="grid-day-header"
               data-date={toLocalDate(day)}
-              className="sticky top-0 z-30 flex items-baseline gap-1.5 border-b border-l bg-card px-3 py-2.5"
+              className={cn(
+                'sticky top-0 flex items-baseline gap-1.5 border-b border-l bg-card px-3 py-2.5',
+                compactBatch ? 'z-20' : 'z-30',
+                compactBatch && 'justify-center gap-0.5 px-0.5',
+                weekendGap(index) && 'border-l-2 border-l-destructive',
+              )}
             >
+              {weekendGap(index) && <span className="sr-only">{t('batch.skippedWeekend')}</span>}
               <span
                 className={cn(
                   'text-sm font-medium',
@@ -208,12 +227,15 @@ export function WeekGrid({
             <div className="border-b px-1 py-2 text-right text-[0.6875rem] leading-tight text-muted-foreground">
               {t('day.allDay')}
             </div>
-            {days.map((day) => (
-              <div key={toLocalDate(day)} className="space-y-1 border-b border-l p-1">
+            {days.map((day, index) => (
+              <div key={toLocalDate(day)} className={cn(
+                'space-y-1 border-b border-l p-1',
+                weekendGap(index) && 'border-l-2 border-l-destructive',
+              )}>
                 {allDayBlocks
                   .filter((b) => touchesDay(b, day))
                   .map((block) => (
-                    <BlockButton
+                    batch ? <span key={block.id} className="block truncate text-xs text-muted-foreground">{t('block.unavailable')}</span> : <BlockButton
                       key={block.id}
                       slot={block}
                       onOpen={() => {
@@ -233,7 +255,7 @@ export function WeekGrid({
             <span
               key={hour}
               className="tabular absolute right-2 text-[0.6875rem] font-medium text-muted-foreground"
-              style={{ top: px((hour - bounds.first) * 60) + 2 }}
+              style={{ top: px((hour - bounds.first) * 60, hourHeight) + 2 }}
             >
               {clockLabel(hour * 60)}
             </span>
@@ -241,13 +263,14 @@ export function WeekGrid({
         </div>
 
         {/* Day columns */}
-        {dayLayouts.map(({ day, placed }) => (
+        {dayLayouts.map(({ day, placed }, index) => (
           <DayColumn
             key={toLocalDate(day)}
             day={day}
             now={now}
             bounds={bounds}
             height={height}
+            hourHeight={hourHeight}
             placed={placed}
             lookups={lookups}
             conflicts={conflicts}
@@ -255,6 +278,8 @@ export function WeekGrid({
             onOpenBlock={onOpenBlock}
             onCreateAt={onCreateAt}
             batch={batch}
+            compactBatch={compactBatch}
+            weekendGap={weekendGap(index)}
             onMove={onMove}
             drag={dragging.drag}
             pendingId={dragging.pendingId}
@@ -273,10 +298,12 @@ interface DayColumnProps extends Omit<WeekGridProps, 'days' | 'busy' | 'sessions
   now: Date
   bounds: HourBounds
   height: number
+  hourHeight: number
   drag: DragState | null
   pendingId: Uuid | null
   onDragStart: (event: PointerEvent<HTMLElement>, slot: CalendarSlot) => void
   didDrag: (event: MouseEvent, id: Uuid) => boolean
+  weekendGap: boolean
 }
 
 const DROP_TONE = {
@@ -319,6 +346,7 @@ function DayColumn({
   now,
   bounds,
   height,
+  hourHeight,
   placed,
   lookups,
   conflicts,
@@ -326,6 +354,8 @@ function DayColumn({
   onOpenBlock,
   onCreateAt,
   batch,
+  compactBatch,
+  weekendGap,
   onMove,
   drag,
   pendingId,
@@ -342,6 +372,7 @@ function DayColumn({
       className={cn(
         'relative border-l',
         isToday && 'bg-[color-mix(in_srgb,var(--success)_3%,var(--card))]',
+        weekendGap && 'border-l-2 border-l-destructive',
       )}
       style={{ height }}
       data-testid="grid-day"
@@ -370,18 +401,39 @@ function DayColumn({
               minute % 60 === 0 ? 'border-border' : 'border-dashed border-border/60',
               batch && 'focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:hover:bg-transparent',
             )}
-            style={{ top: px(minute - bounds.first * 60), height: px(30) }}
-          />
+            style={{ top: px(minute - bounds.first * 60, hourHeight), height: px(30, hourHeight) }}
+          >
+            {batch && <span className="block text-center text-[0.625rem] text-muted-foreground">{label}</span>}
+          </button>
         )
       })}
-      <div inert={!!batch} className="contents">
+      <div className="contents">
       {placed.map(({ item, top, height: span, lane, lanes }) => {
-        const blockHeight = Math.max(MIN_HEIGHT, px(span) - 2)
+        const blockHeight = Math.max(MIN_HEIGHT, px(span, hourHeight) - 2)
         const style: CSSProperties = {
-          top: px(top) + 1,
+          top: px(top, hourHeight) + 1,
           height: blockHeight,
           left: `calc(${String((lane / lanes) * 100)}% + 2px)`,
           width: `calc(${String(100 / lanes)}% - 4px)`,
+        }
+        if (batch) {
+          const names = item.type === 'SESSION' ? slotPeople(item, lookups).map((person) =>
+            lookups.client(person.clientId)?.lastName ?? t('card.unknownClient'),
+          ) : []
+          const label = item.type === 'UNAVAILABILITY'
+            ? t('block.unavailable')
+            : names.length ? names.join(', ') : t('card.noClient')
+          return (
+            <div
+              key={item.id}
+              data-testid="batch-busy"
+              title={label}
+              style={style}
+              className="pointer-events-none absolute z-10 overflow-hidden rounded border bg-muted px-1 py-0.5 text-xs font-medium"
+            >
+              {label}
+            </div>
+          )
         }
         return item.type === 'UNAVAILABILITY' ? (
           <BlockButton
@@ -419,12 +471,12 @@ function DayColumn({
       {batch?.rows.filter((row) => row.start.startsWith(`${date}T`)).map((row) => {
         const time = formatTime(row.start)
         const minutes = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
-        const top = px(minutes - bounds.first * 60)
+        const top = px(minutes - bounds.first * 60, hourHeight)
         return (
           <div
             key={row.id}
             className="pointer-events-none absolute inset-x-0.5 z-20 rounded-lg border-2 border-dashed border-primary bg-primary/10 text-primary"
-            style={{ top, height: Math.min(height - top, Math.max(MIN_HEIGHT, px(batch.duration))) }}
+            style={{ top, height: Math.min(height - top, Math.max(MIN_HEIGHT, px(batch.duration, hourHeight))) }}
           >
             <button
               type="button"
@@ -434,7 +486,7 @@ function DayColumn({
               onClick={() => onCreateAt(row.start)}
             >
               <Check className="size-3 shrink-0" aria-hidden="true" />
-              {time} · {t('batch.draft')}
+              {time}{!compactBatch && ` · ${t('batch.draft')}`}
             </button>
           </div>
         )
@@ -446,7 +498,7 @@ function DayColumn({
           aria-label={t('grid.now')}
           data-testid="now-line"
           className="pointer-events-none absolute inset-x-0 z-[1] h-0.5 bg-destructive"
-          style={{ top: px(nowMinutes - bounds.first * 60) }}
+          style={{ top: px(nowMinutes - bounds.first * 60, hourHeight) }}
         >
           <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-destructive" />
         </div>

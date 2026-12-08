@@ -1,8 +1,28 @@
 import type { CalendarSlot, LocalDateTime } from '@/api/types'
+import { addDays, startOfDayLocal } from '@/lib/dates'
 import { plusMinutesLocal } from './suggestions'
 
 export const BATCH_LIMIT = 30
 export const batchStart = (start: string): LocalDateTime => `${start.slice(0, 16)}:00`
+
+const isWeekend = (day: Date) => day.getDay() === 0 || day.getDay() === 6
+
+export function batchDays(start: Date, showWeekends: boolean, count: number): Date[] {
+  const result: Date[] = []
+  for (let day = startOfDayLocal(start); result.length < count; day = addDays(day, 1)) {
+    if (showWeekends || !isWeekend(day)) result.push(day)
+  }
+  return result
+}
+
+export function shiftBatchDays(start: Date, showWeekends: boolean, direction: -1 | 1, count: number): Date {
+  let day = startOfDayLocal(start)
+  for (let moved = 0; moved < count;) {
+    day = addDays(day, direction)
+    if (showWeekends || !isWeekend(day)) moved++
+  }
+  return day
+}
 
 export interface BatchRow {
   id: string

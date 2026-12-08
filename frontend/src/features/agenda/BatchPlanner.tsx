@@ -1,5 +1,5 @@
 import { CalendarCheck, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { isApiRequestError } from '@/api/http'
@@ -20,9 +20,10 @@ interface BatchPlannerProps {
   onRowsChange: (rows: BatchRow[]) => void
   onClose: () => void
   selectionMessage: string | null
+  children: ReactNode
 }
 
-export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMessage }: BatchPlannerProps) {
+export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMessage, children }: BatchPlannerProps) {
   const { t } = useTranslation('agenda')
   const locale = useLocale()
   const [review, setReview] = useState(false)
@@ -30,12 +31,12 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMess
   const [error, setError] = useState<{ message: string; row?: BatchRow } | null>(null)
   const save = useSaveSessionBatch()
   const errorMessage = useAgendaErrorMessage()
-  const heading = useRef<HTMLHeadingElement>(null)
+  const heading = useRef<HTMLParagraphElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
   const id = useId()
 
   useEffect(() => {
-    heading.current?.focus()
+    heading.current?.focus({ preventScroll: true })
   }, [])
   useEffect(() => {
     if (error) errorRef.current?.focus()
@@ -67,34 +68,51 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMess
 
   return (
     <>
-      <div className="sticky top-[calc(var(--app-banner-height,0px)+env(safe-area-inset-top)+3.5rem)] z-30 mb-2 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-card">
-        <div className="mr-auto min-w-0">
-          <h2 ref={heading} tabIndex={-1} className="font-semibold outline-none">{t('batch.start')}</h2>
-          <p className="hidden text-sm text-muted-foreground lg:block">{t('batch.pick', { minutes: draft.durationMinutes })}</p>
-          <p role="status" className="text-sm font-medium">{t('batch.selected', { count: rows.length })}</p>
-          {selectionMessage && <p role="alert" className="text-sm text-destructive">{selectionMessage}</p>}
-        </div>
-        <Button variant="ghost" onClick={() => setDiscard(true)}>{t('batch.discard')}</Button>
-        <Button disabled={rows.length === 0} onClick={() => setReview(true)}>{t('batch.review')}</Button>
-        {rows.length > 0 && (
+      {rows.length > 0 && (
+        <div data-testid="batch-planner" className="sticky top-[calc(var(--app-banner-height,0px)+env(safe-area-inset-top)+3.5rem)] z-40 mb-2 rounded-xl border bg-card p-2 shadow-card">
           <ul
             aria-label={t('batch.selectedList')}
-            className="max-h-32 w-full divide-y overflow-y-auto overscroll-contain border-t text-sm lg:hidden"
+            className="grid grid-cols-2 gap-x-1 text-xs"
           >
-            {sorted.map(({ id: rowId, start }) => (
-              <li key={rowId} className="px-1 py-2">
-                {parseLocalDateTime(start) ? (
-                  <time dateTime={start} className="flex justify-between gap-3">
-                    <span>{formatLongDay(start, locale)}</span>
-                    <span className="tabular shrink-0 font-medium">{formatTime(start)}</span>
-                  </time>
-                ) : (
-                  <span className="text-muted-foreground">{t('batch.unspecifiedStart')}</span>
-                )}
-              </li>
-            ))}
+            {sorted.map(({ id: rowId, start }) => {
+              const date = parseLocalDateTime(start)
+              return (
+                <li key={rowId} className="flex min-w-0 items-center gap-1 pl-1">
+                  {date ? (
+                    <time dateTime={start} className="grid min-w-0 flex-1 grid-cols-2 gap-1">
+                      <span>{new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric' }).format(date)}</span>
+                      <span className="tabular font-semibold">{formatTime(start)}</span>
+                    </time>
+                  ) : (
+                    <span className="flex-1 text-muted-foreground">{t('batch.unspecifiedStart')}</span>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-9 shrink-0"
+                    aria-label={t('batch.removeSelected', { day: formatLongDay(start, locale), time: formatTime(start) })}
+                    onClick={() => onRowsChange(rows.filter((row) => row.id !== rowId))}
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </li>
+              )
+            })}
           </ul>
-        )}
+        </div>
+      )}
+      {children}
+      <div
+        data-testid="batch-actions"
+        className="sticky bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom))] z-40 mt-2 rounded-xl border bg-card p-2 shadow-card lg:bottom-0"
+      >
+        <div className="flex items-center gap-1">
+          <p ref={heading} tabIndex={-1} role="status" className="mr-auto min-w-0 text-sm font-semibold outline-none">{t('batch.selected', { count: rows.length })}</p>
+          <Button size="sm" variant="ghost" onClick={() => setDiscard(true)}>{t('batch.discardShort')}</Button>
+          <Button size="sm" disabled={rows.length === 0} onClick={() => setReview(true)}>{t('batch.review')}</Button>
+        </div>
+        {selectionMessage && <p role="alert" className="text-sm text-destructive">{selectionMessage}</p>}
       </div>
 
       <ResponsiveSheet
@@ -104,14 +122,20 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMess
         }}
         title={t('batch.reviewTitle')}
         description={t('batch.reviewHint')}
-        cancelLabel={t('batch.back')}
+        cancelLabel={t('batch.discardShort')}
+        onCancel={() => {
+          if (!save.isPending) {
+            setReview(false)
+            setDiscard(true)
+          }
+        }}
         footer={
           <Button
             disabled={save.isPending || !rows.length || invalid || overlapping}
             onClick={() => void submit()}
           >
             <CalendarCheck aria-hidden="true" />
-            {save.isPending ? t('editor.saving') : t('batch.schedule', { count: rows.length })}
+            {save.isPending ? t('editor.saving') : t('batch.review')}
           </Button>
         }
       >

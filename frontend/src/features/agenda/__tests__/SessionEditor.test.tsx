@@ -59,7 +59,7 @@ describe('SessionEditor', () => {
     const nextSlot = await screen.findByRole('button', { name: `Orario ${second}` })
     await waitFor(() => expect(nextSlot).toBeEnabled())
     await user.click(nextSlot)
-    expect(screen.getByText('2 lezioni selezionate')).toBeVisible()
+    expect(screen.getByText('2 lezioni pianificate')).toBeVisible()
     mutateDb((db) => {
       db.sessions.push({
         id: 'late-conflict',
@@ -74,11 +74,11 @@ describe('SessionEditor', () => {
     })
     await user.click(screen.getByRole('button', { name: 'Conferma' }))
     const review = await screen.findByRole('dialog', { name: 'Rivedi le lezioni' })
-    await user.click(within(review).getByRole('button', { name: 'Programma 2 lezioni' }))
+    await user.click(within(review).getByRole('button', { name: 'Conferma' }))
     await waitFor(() => expect(within(review).getByLabelText('Lezione 2')).toHaveAttribute('aria-invalid', 'true'))
     expect(getDb().sessions.some(({ startDate }) => startDate.startsWith(first))).toBe(false)
     fireEvent.change(within(review).getByLabelText('Lezione 2'), { target: { value: corrected } })
-    await user.click(within(review).getByRole('button', { name: 'Programma 2 lezioni' }))
+    await user.click(within(review).getByRole('button', { name: 'Conferma' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rivedi le lezioni' })).not.toBeInTheDocument())
     const batches = requests.filter((r) => r.method === 'POST' && r.path === '/api/agenda/sessions/batch')
     expect(batches).toHaveLength(2)

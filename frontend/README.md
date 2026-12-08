@@ -302,12 +302,18 @@ utilizzabile resta la normale proposta del servizio.
 Su mobile, il nuovo appuntamento affianca tariffa e prezzo concordato, poi modalità
 di pagamento e contabilità quando entrambi sono disponibili per il primo partecipante.
 Nell'Agenda, **Pianifica più sessioni** si trova subito dopo **Aggiungi partecipante**.
-Riusa i dati del modulo e porta alla selezione degli orari nella griglia Settimana su
-desktop e nella vista Giorno su mobile, dove è visibile l'elenco degli orari selezionati
-in ordine cronologico, con giorno e ora.
+Riusa i dati del modulo e porta alla selezione degli orari in una griglia. Su mobile
+mostra almeno quattro giorni affiancati, con scorrimento orizzontale e navigazione
+per quattro giorni; una linea rossa segnala i fine settimana nascosti secondo la
+preferenza dell'agenda. Gli appuntamenti occupati mostrano solo i cognomi dei
+partecipanti; le celle compatte riportano l'ora. Il riepilogo rimane in alto durante
+lo scorrimento e mostra giorno e ora delle sessioni in ordine cronologico su due
+colonne, rimovibili direttamente dalla lista, che si espande con le selezioni. Su mobile
+la barra con il numero di sessioni e le azioni resta in basso, sopra la navigazione;
+la pagina scorre fino agli orari serali senza che le barre li coprano.
 La prima lezione è già selezionata. **Conferma** apre il riepilogo, dove si possono
 modificare o rimuovere gli orari prima di programmare le lezioni (al massimo 30).
-**Scarta pianificazione** annulla la selezione. Un conflitto o un pacchetto
+**Scarta** chiede conferma prima di annullare la selezione. Un conflitto o un pacchetto
 non valido per una data blocca l'intero salvataggio e indica la lezione da correggere.
 Dopo il salvataggio ogni appuntamento si gestisce separatamente.
 Un pacchetto importato già usato per il cliente viene riproposto insieme al suo servizio

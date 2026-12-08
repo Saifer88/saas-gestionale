@@ -32,6 +32,8 @@ interface ResponsiveSheetProps {
   action?: ReactNode
   /** Label of the dismiss button (default "Annulla"; "Chiudi" for read-only sheets). */
   cancelLabel?: string
+  /** Override the dismiss button without changing escape or swipe dismissal. */
+  onCancel?: () => void
   /**
    * Bottom action bar (Swift `safeAreaInset(edge: .bottom)` save bar): pinned under the content
    * on phones, in the dialog footer after the dismiss button on desktop.
@@ -53,6 +55,7 @@ export function ResponsiveSheet({
   dirty = false,
   action,
   cancelLabel,
+  onCancel,
   footer,
   children,
   className,
@@ -121,7 +124,7 @@ export function ResponsiveSheet({
               {children}
             </div>
             <DialogFooter className="border-t px-6 py-4">
-              <Button type="button" variant="ghost" onClick={requestClose}>
+              <Button type="button" variant="ghost" onClick={onCancel ?? requestClose}>
                 {cancelLabel ?? t('actions.cancel')}
               </Button>
               {action}
@@ -150,7 +153,7 @@ export function ResponsiveSheet({
               type="button"
               variant="ghost"
               className="justify-self-start px-3 text-link"
-              onClick={requestClose}
+              onClick={onCancel ?? requestClose}
             >
               {cancelLabel ?? t('actions.cancel')}
             </Button>
