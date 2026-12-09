@@ -483,6 +483,15 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
 - Il «+» di Clienti offre «Nuovo cliente» o «Importa da WhatsApp»: contatto dalla rubrica
   (Contact Picker) o numero dagli appunti, poi la scheda nuovo cliente già compilata
   (`?editor=new` con `state.prefill`).
+- Promemoria: con «Promemoria su WhatsApp» attivo in Impostazioni → Agenda (preferenza
+  dell'account, `whatsappReminders` in `/api/agenda/preferences`, attiva di default, vale per
+  tutti i clienti), dopo aver fissato (anche più lezioni insieme: un messaggio con tutte le date)
+  o spostato un appuntamento compare un piccolo avviso «Promemoria su WhatsApp» con un pulsante
+  WhatsApp per cliente (nei gruppi, uno per partecipante) e «Non inviare»; toccando lo sfondo si
+  chiude. Il pulsante apre `wa.me/<numero>?text=<messaggio>` e l'utente preme Invia. Dal
+  dettaglio appuntamento «Promemoria» è sempre disponibile per gli appuntamenti futuri. Senza
+  numero si apre prima la stessa schermata del numero della scheda cliente. Testi fissi in
+  `agenda:reminder`.
 
 ## Container
 

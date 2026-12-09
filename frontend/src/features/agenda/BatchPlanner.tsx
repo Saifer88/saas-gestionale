@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { isApiRequestError } from '@/api/http'
-import type { SessionDraft } from '@/api/types'
+import type { SessionDetail, SessionDraft } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
 import { Button } from '@/components/ui/button'
@@ -19,11 +19,13 @@ interface BatchPlannerProps {
   rows: BatchRow[]
   onRowsChange: (rows: BatchRow[]) => void
   onClose: () => void
+  /** The appointments just created (e.g. to offer WhatsApp reminders). */
+  onSaved?: (sessions: SessionDetail[]) => void
   selectionMessage: string | null
   children: ReactNode
 }
 
-export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMessage, children }: BatchPlannerProps) {
+export function BatchPlanner({ draft, rows, onRowsChange, onClose, onSaved, selectionMessage, children }: BatchPlannerProps) {
   const { t } = useTranslation('agenda')
   const locale = useLocale()
   const [review, setReview] = useState(false)
@@ -76,6 +78,7 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, selectionMess
       const saved = await save.mutateAsync(sorted.map((row) => ({ ...draft, startDate: row.start })))
       onClose()
       toast.success(t('batch.saved', { count: saved.length }))
+      onSaved?.(saved)
     } catch (failure) {
       const index = isApiRequestError(failure) && failure.code === 'SESSION_BATCH_ROW'
         ? Number(failure.details[0])

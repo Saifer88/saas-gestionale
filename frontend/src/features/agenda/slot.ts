@@ -16,17 +16,19 @@ export function useBlockLabel() {
 
 /** Status tint of a session (Swift `backgroundColorForStatus` + Assenza muted). */
 export function statusTone(slot: CalendarSlot): string {
+  // Light tint + strong status-coloured outline and left bar: the card edges reach 3:1 against
+  // the (near-white) agenda background, while secondary text inside stays AA.
   switch (slot.status) {
     case 'COMPLETED':
-      return 'border-success/35 bg-[color-mix(in_srgb,var(--success)_9%,var(--card))]'
+      return 'border-success/80 border-l-4 border-l-success bg-[color-mix(in_srgb,var(--success)_11%,var(--card))]'
     case 'PROVISIONAL':
-      return 'border-warning/40 bg-[color-mix(in_srgb,var(--warning)_9%,var(--card))]'
+      return 'border-dashed border-warning/80 border-l-4 border-l-warning bg-[color-mix(in_srgb,var(--warning)_11%,var(--card))]'
     case 'NO_SHOW':
-      return 'border-dashed border-border bg-muted'
+      return 'border-dashed border-muted-foreground/70 border-l-4 border-l-muted-foreground bg-muted'
     default:
       return slot.courseId
-        ? 'border-info-soft/35 bg-[color-mix(in_srgb,var(--info-soft)_7%,var(--card))]'
-        : 'border-border bg-card'
+        ? 'border-info-soft/80 border-l-4 border-l-info-soft bg-[color-mix(in_srgb,var(--info-soft)_9%,var(--card))]'
+        : 'border-primary/80 border-l-4 border-l-primary bg-[color-mix(in_srgb,var(--primary)_11%,var(--card))]'
   }
 }
 

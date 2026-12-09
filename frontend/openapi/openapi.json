@@ -153,6 +153,9 @@
         "properties" : {
           "showWeekends" : {
             "type" : "boolean"
+          },
+          "whatsappReminders" : {
+            "type" : "boolean"
           }
         }
       },

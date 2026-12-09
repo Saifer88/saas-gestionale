@@ -27,4 +27,18 @@ class AgendaPreferencesTest {
         given().header("Authorization", first.bearer()).contentType(ContentType.JSON)
                 .body("{}").when().put("/api/agenda/preferences").then().statusCode(400);
     }
+
+    @Test
+    void whatsappRemindersAreOnByDefaultAndKeptWhenOmitted() {
+        var account = TestTokens.newStudioAccount();
+        given().header("Authorization", account.bearer())
+                .when().get("/api/agenda/preferences").then().statusCode(200)
+                .body("whatsappReminders", is(true));
+        given().header("Authorization", account.bearer()).contentType(ContentType.JSON)
+                .body("{\"showWeekends\":false,\"whatsappReminders\":false}").when().put("/api/agenda/preferences")
+                .then().statusCode(200).body("whatsappReminders", is(false));
+        given().header("Authorization", account.bearer()).contentType(ContentType.JSON)
+                .body("{\"showWeekends\":true}").when().put("/api/agenda/preferences")
+                .then().statusCode(200).body("showWeekends", is(true)).body("whatsappReminders", is(false));
+    }
 }

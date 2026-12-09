@@ -20,7 +20,9 @@
     "showWeekends": "Mostra sabato e domenica",
     "weekendsHint": "Mostra il weekend nel selettore dei giorni. Vale su tutti i tuoi dispositivi.",
     "loadError": "Impossibile caricare le impostazioni dell'agenda.",
-    "saveError": "Impossibile salvare le impostazioni dell'agenda."
+    "saveError": "Impossibile salvare le impostazioni dell'agenda.",
+    "whatsappReminders": "Promemoria su WhatsApp",
+    "whatsappRemindersHint": "Dopo aver fissato o spostato un appuntamento propone di inviare il promemoria ai clienti su WhatsApp. Vale per tutti i clienti e su tutti i tuoi dispositivi."
   },
   "account": {
     "title": "Account",

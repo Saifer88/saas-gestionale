@@ -56,6 +56,7 @@ function AgendaSettings() {
   const preferences = useAgendaPreferences()
   const update = useUpdateAgendaPreferences()
   const id = useId()
+  const remindersId = useId()
   if (preferences.isPending) return <p role="status">{t('common:status.loading')}</p>
   if (preferences.isError) {
     return (
@@ -65,19 +66,37 @@ function AgendaSettings() {
       </div>
     )
   }
+  const onError = () => toast.error(t('agenda.saveError'))
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div>
-        <label htmlFor={id} className="text-[0.9375rem] font-medium">{t('agenda.showWeekends')}</label>
-        <p className="mt-1 text-sm text-muted-foreground">{t('agenda.weekendsHint')}</p>
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <label htmlFor={id} className="text-[0.9375rem] font-medium">{t('agenda.showWeekends')}</label>
+          <p className="mt-1 text-sm text-muted-foreground">{t('agenda.weekendsHint')}</p>
+        </div>
+        <Switch
+          id={id}
+          size="lg"
+          checked={preferences.data.showWeekends}
+          disabled={update.isPending}
+          onCheckedChange={(checked) => update.mutate({ showWeekends: checked }, { onError })}
+        />
       </div>
-      <Switch
-        id={id}
-        size="lg"
-        checked={preferences.data.showWeekends}
-        disabled={update.isPending}
-        onCheckedChange={(checked) => update.mutate(checked, { onError: () => toast.error(t('agenda.saveError')) })}
-      />
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <label htmlFor={remindersId} className="text-[0.9375rem] font-medium">
+            {t('agenda.whatsappReminders')}
+          </label>
+          <p className="mt-1 text-sm text-muted-foreground">{t('agenda.whatsappRemindersHint')}</p>
+        </div>
+        <Switch
+          id={remindersId}
+          size="lg"
+          checked={preferences.data.whatsappReminders}
+          disabled={update.isPending}
+          onCheckedChange={(checked) => update.mutate({ whatsappReminders: checked }, { onError })}
+        />
+      </div>
     </div>
   )
 }

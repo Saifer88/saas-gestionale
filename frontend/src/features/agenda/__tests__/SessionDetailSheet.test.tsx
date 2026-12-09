@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { getDb } from '@/mocks/db'
+import { getDb, mutateDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { seedIds } from '@/mocks/seed'
 import { captureRequests, renderAgenda } from './helpers'
@@ -119,6 +119,24 @@ describe('SessionDetailSheet', () => {
     })
   })
 
+  it('confirming a future provisional appointment offers the WhatsApp reminder', async () => {
+    mutateDb((db) => {
+      const session = db.sessions.find((s) => s.id === ids.lorenzoProvisional)
+      if (!session) throw new Error('seed')
+      session.startDate = '2030-01-08T11:00:00'
+    })
+    const user = userEvent.setup()
+    const { dialog } = await openDetail(ids.lorenzoProvisional, 'Personal training')
+    // Not reminded while provisional.
+    expect(within(dialog).queryByRole('link', { name: 'Promemoria' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Conferma appuntamento' }))
+    const prompt = await screen.findByRole('dialog', { name: 'Promemoria su WhatsApp' })
+    const send = within(prompt).getByRole('link', { name: 'Invia promemoria' })
+    expect(new URL(send.getAttribute('href') ?? '').searchParams.get('text')).toBe(
+      "Ciao Lorenzo, ti ricordo l'appuntamento di Personal training martedì 8 gennaio alle 11:00. A presto!",
+    )
+  })
+
   it('cancels after "Annullare l\'appuntamento?" keeping the participants', async () => {
     const user = userEvent.setup()
     const { dialog } = await openDetail(ids.chiaraPlanned, 'Personal training')
@@ -159,5 +177,20 @@ describe('SessionDetailSheet', () => {
   it('a deleted or unknown session reads "non esiste più"', async () => {
     renderAgenda('/agenda?sessione=5e550000-0000-4000-8000-0000000000ff', { desktop: true })
     expect(await screen.findByText('Questo appuntamento non esiste più.')).toBeInTheDocument()
+  })
+
+  it('"Promemoria" without a number asks for it on the same WhatsApp screen, then opens the reminder', async () => {
+    const user = userEvent.setup()
+    const { dialog } = await openDetail(ids.chiaraPlanned, 'Personal training')
+    await user.click(within(dialog).getByRole('button', { name: 'Promemoria' }))
+    const numberSheet = await screen.findByRole('dialog', { name: 'Numero WhatsApp' })
+    await user.type(within(numberSheet).getByLabelText('Numero di telefono'), '347 000 1122')
+    await user.click(within(numberSheet).getByRole('button', { name: 'Salva numero' }))
+    const send = await within(numberSheet).findByRole('link', { name: 'Invia promemoria' })
+    const url = new URL(send.getAttribute('href') ?? '')
+    expect(url.pathname).toBe('/393470001122')
+    expect(url.searchParams.get('text')).toMatch(
+      /^Ciao Chiara, ti ricordo l'appuntamento di Personal training /,
+    )
   })
 })

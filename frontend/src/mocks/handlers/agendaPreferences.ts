@@ -10,21 +10,31 @@ export const agendaPreferencesHandlers = [
     if (unauthorized) return unauthorized
     const account = getDb().accounts.find((item) => item.id === tokenClaims(request)?.sub)
     if (!account) return apiError(404, 'Not Found', 'Account non trovato.')
-    return HttpResponse.json({ showWeekends: account.agendaShowWeekends ?? false })
+    return HttpResponse.json({
+      showWeekends: account.agendaShowWeekends ?? false,
+      whatsappReminders: account.whatsappReminders ?? true,
+    })
   }),
   http.put(`${API}/agenda/preferences`, async ({ request }) => {
     await latency()
     const unauthorized = requireAuth(request)
     if (unauthorized) return unauthorized
-    const body = await jsonBody<AgendaPreferences>(request)
+    const body = await jsonBody<Partial<AgendaPreferences>>(request)
     if (typeof body.showWeekends !== 'boolean') {
       return apiError(400, 'Validation Failed', 'showWeekends is required')
     }
     const account = getDb().accounts.find((item) => item.id === tokenClaims(request)?.sub)
     if (!account) return apiError(404, 'Not Found', 'Account non trovato.')
+    const showWeekends = body.showWeekends
     mutateDb(() => {
-      account.agendaShowWeekends = body.showWeekends
+      account.agendaShowWeekends = showWeekends
+      if (typeof body.whatsappReminders === 'boolean') {
+        account.whatsappReminders = body.whatsappReminders
+      }
     })
-    return HttpResponse.json({ showWeekends: account.agendaShowWeekends })
+    return HttpResponse.json({
+      showWeekends: account.agendaShowWeekends,
+      whatsappReminders: account.whatsappReminders ?? true,
+    })
   }),
 ]

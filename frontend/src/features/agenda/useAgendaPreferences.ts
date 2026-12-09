@@ -14,11 +14,14 @@ export function useAgendaPreferences() {
 export function useUpdateAgendaPreferences() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (showWeekends: boolean) =>
-      apiFetch<AgendaPreferences>('/agenda/preferences', {
+    // PUT replaces the preferences: unchanged fields are sent with their current value.
+    mutationFn: (change: Partial<AgendaPreferences>) => {
+      const current = queryClient.getQueryData<Partial<AgendaPreferences>>(key)
+      return apiFetch<AgendaPreferences>('/agenda/preferences', {
         method: 'PUT',
-        body: { showWeekends } satisfies AgendaPreferences,
-      }),
+        body: { showWeekends: false, ...current, ...change },
+      })
+    },
     onSuccess: (preferences) => queryClient.setQueryData(key, preferences),
   })
 }

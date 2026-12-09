@@ -3414,6 +3414,7 @@ export interface components {
         };
         AgendaPreferencesDto: {
             showWeekends: boolean;
+            whatsappReminders?: boolean;
         };
         AnamnesisDraftDto: {
             /** Format: int64 */

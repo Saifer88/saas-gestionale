@@ -20,6 +20,12 @@ export function whatsappUrl(phone: string): string | null {
   return digits.length >= 8 ? `https://wa.me/${digits}` : null
 }
 
+/** Chat link with a prefilled message (the user still presses Send in WhatsApp). */
+export function whatsappMessageUrl(phone: string, text: string): string | null {
+  const url = whatsappUrl(phone)
+  return url && `${url}?text=${encodeURIComponent(text)}`
+}
+
 interface PickedContact {
   name?: string[]
   tel?: string[]

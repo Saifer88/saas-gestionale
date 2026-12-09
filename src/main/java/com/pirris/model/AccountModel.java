@@ -61,4 +61,7 @@ public class AccountModel extends AuditedModel {
     public int tokenVersion = 0;
     @Column(name = "agenda_show_weekends", nullable = false)
     public boolean agendaShowWeekends = false;
+    /** Offer a WhatsApp reminder after booking or moving an appointment (the user sends it). */
+    @Column(name = "whatsapp_reminders", nullable = false)
+    public boolean whatsappReminders = true;
 }

@@ -21,7 +21,12 @@ import jakarta.ws.rs.core.MediaType;
 @Consumes(MediaType.APPLICATION_JSON)
 @RolesAllowed({ "admin", "user" })
 public class AgendaPreferencesResource {
-    public record AgendaPreferencesDto(@NotNull Boolean showWeekends) {}
+    /** {@code whatsappReminders}: {@code null} on PUT keeps the current value (older clients). */
+    public record AgendaPreferencesDto(@NotNull Boolean showWeekends, Boolean whatsappReminders) {
+        static AgendaPreferencesDto of(AccountModel account) {
+            return new AgendaPreferencesDto(account.agendaShowWeekends, account.whatsappReminders);
+        }
+    }
 
     @Inject EntityManager entityManager;
     @Inject TenantContext tenant;
@@ -36,7 +41,7 @@ public class AgendaPreferencesResource {
 
     @GET
     public AgendaPreferencesDto get() {
-        return new AgendaPreferencesDto(account().agendaShowWeekends);
+        return AgendaPreferencesDto.of(account());
     }
 
     @PUT
@@ -44,6 +49,9 @@ public class AgendaPreferencesResource {
     public AgendaPreferencesDto update(@Valid @NotNull AgendaPreferencesDto preferences) {
         AccountModel account = account();
         account.agendaShowWeekends = preferences.showWeekends();
-        return new AgendaPreferencesDto(account.agendaShowWeekends);
+        if (preferences.whatsappReminders() != null) {
+            account.whatsappReminders = preferences.whatsappReminders();
+        }
+        return AgendaPreferencesDto.of(account);
     }
 }

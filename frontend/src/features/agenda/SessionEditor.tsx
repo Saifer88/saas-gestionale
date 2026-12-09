@@ -118,7 +118,8 @@ interface SessionEditorProps {
    */
   clientId?: Uuid
   /** After a successful save (the sheet is already closing). */
-  onSaved?: (session: SessionDetail, previousStart?: string) => void
+  /** `previousStart`/`previousStatus`: values before an edit (undefined for a new booking). */
+  onSaved?: (session: SessionDetail, previousStart?: string, previousStatus?: SessionStatus) => void
   onPlanMultiple?: (draft: SessionDraft) => void
 }
 
@@ -189,7 +190,7 @@ export function SessionEditor({ clientId: fixedClientId, onSaved, onPlanMultiple
       })
       setDirty(false)
       close()
-      onSaved?.(saved, stored?.startDate)
+      onSaved?.(saved, stored?.startDate, stored?.status)
     } catch (error) {
       if (status === 'PLANNED' && isApiRequestError(error) && error.status === 409) {
         setOverlap({ message: errorMessage(error), values })

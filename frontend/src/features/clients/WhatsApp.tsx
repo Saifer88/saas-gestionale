@@ -119,14 +119,26 @@ export function WhatsAppButton({
 
 const FORM_ID = 'whatsapp-phone-form'
 
-function WhatsAppPhoneSheet({
+/**
+ * The number screen (paste, device contacts, Android/iPhone guides, typing): saves the number
+ * on the client, then opens the chat, with `message` prefilled when given (reminders).
+ */
+export function WhatsAppPhoneSheet({
   clientId,
   name,
+  message,
+  openLabel,
   onClose,
+  onOpened,
 }: {
   clientId: Uuid
   name: string
+  message?: string
+  /** Label of the final button (default "Apri WhatsApp"). */
+  openLabel?: string
   onClose: () => void
+  /** The chat was opened from the final button. */
+  onOpened?: () => void
 }) {
   const { t } = useTranslation(['clients', 'common'])
   const client = useClient(clientId)
@@ -159,9 +171,17 @@ function WhatsAppPhoneSheet({
             {t('detail.whatsapp.saved', { name })}
           </p>
           <Button asChild className="w-full sm:w-auto">
-            <a href={savedUrl} target="_blank" rel="noopener noreferrer" onClick={onClose}>
+            <a
+              href={savedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                onOpened?.()
+                onClose()
+              }}
+            >
               <WhatsAppIcon className="size-5 text-current" />
-              {t('detail.whatsapp.open')}
+              {openLabel ?? t('detail.whatsapp.open')}
             </a>
           </Button>
         </div>
@@ -185,7 +205,9 @@ function WhatsAppPhoneSheet({
               draft: toDraftDto(normalizeDraft({ ...detailToDraft(client.data), phone })),
             })
           }}
-          onSaved={setSavedUrl}
+          onSaved={(url) => {
+            setSavedUrl(message ? `${url}?text=${encodeURIComponent(message)}` : url)
+          }}
         />
       )}
     </ResponsiveSheet>

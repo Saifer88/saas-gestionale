@@ -445,7 +445,8 @@ function freshSession(queryClient: QueryClient, id: Uuid) {
 export function useSessionActions(options: { onError?: (message: string) => void } = {}) {
   const { t } = useTranslation('agenda')
   const [success, setSuccess] = useBriefFeedback<{ action: SessionAction; before?: number }>()
-  const keepCompleted = useContext(AgendaFeedback)?.keepCompleted
+  const agendaFeedback = useContext(AgendaFeedback)
+  const keepCompleted = agendaFeedback?.keepCompleted
   const queryClient = useQueryClient()
   const lookups = useAgendaLookups()
   const message = useAgendaErrorMessage()
@@ -469,7 +470,10 @@ export function useSessionActions(options: { onError?: (message: string) => void
         }
         case 'status': {
           const detail = await freshSession(queryClient, action.id)
-          await updateSession(action.id, sessionDraftOf(detail, action.status))
+          const updated = await updateSession(action.id, sessionDraftOf(detail, action.status))
+          if (detail.status === 'PROVISIONAL' && updated.status === 'PLANNED') {
+            agendaFeedback?.onConfirmed?.(updated)
+          }
           return
         }
         case 'paid':

@@ -29,6 +29,7 @@ import { accountingTotals, scheduledMinutes, totalsAreComplete } from './domain/
 import { periodTitle } from './format'
 import { MonthView } from './MonthView'
 import { PeriodTotals } from './PeriodTotals'
+import { ReminderPrompt, type ReminderRequest } from './Reminder'
 import { RescheduleSheet } from './RescheduleSheet'
 import { SessionDetailSheet } from './SessionDetailSheet'
 import { SessionEditor } from './SessionEditor'
@@ -77,6 +78,7 @@ export function AgendaPage() {
   const { t } = useTranslation(['agenda', 'common'])
   const locale = useLocale()
   const [moved, setMoved] = useBriefFeedback<SessionDetail>()
+  const [reminder, setReminder] = useState<ReminderRequest | null>(null)
   const [destination, setDestination] = useState<SessionDetail | null>(null)
   const focusOnArrival = useRef<SessionDetail | null>(null)
   const calendarBody = useRef<HTMLDivElement>(null)
@@ -214,7 +216,12 @@ export function AgendaPage() {
   const newUnavailability = () => {
     openSheet(UNAVAILABILITY_PARAM, 'new')
   }
+  // Provisional appointments are reminded only once confirmed (see `remindable`).
+  const onConfirmed = (session: SessionDetail) => {
+    setReminder({ kind: 'new', sessions: [session] })
+  }
   const onMoved = (saved: SessionDetail, previousStart: string) => {
+    setReminder({ kind: 'moved', sessions: [saved] })
     setMoved(saved)
     const changedDay = previousStart.slice(0, 10) !== saved.startDate.slice(0, 10)
     setDestination(changedDay ? saved : null)
@@ -249,11 +256,13 @@ export function AgendaPage() {
     </div>
   )
   /** New bookings outside the visible period can be opened without navigating automatically. */
-  const onSaved = (saved: SessionDetail, previousStart?: string) => {
-    if (previousStart && previousStart.slice(0, 16) !== saved.startDate.slice(0, 16)) {
+  const onSaved = (saved: SessionDetail, previousStart?: string, previousStatus?: SessionStatus) => {
+    if (previousStatus === 'PROVISIONAL' && saved.status === 'PLANNED') onConfirmed(saved)
+    else if (previousStart && previousStart.slice(0, 16) !== saved.startDate.slice(0, 16)) {
       onMoved(saved, previousStart)
       return
     }
+    if (!previousStatus) setReminder({ kind: 'new', sessions: [saved] })
     const start = parseLocalDateTime(saved.startDate)
     if (!start) return
     if (start >= view.range.start && start < view.range.end) return
@@ -419,6 +428,7 @@ export function AgendaPage() {
     <AgendaFeedback.Provider value={{
       moved,
       onMoved,
+      onConfirmed,
       keepCompleted: (id) => {
         if (status === 'PLANNED' || status === 'PROVISIONAL') setJustCompleted({ id, filter: status })
       },
@@ -571,6 +581,7 @@ export function AgendaPage() {
             onRowsChange={setBatchRows}
             selectionMessage={selectionMessage}
             onClose={params.closeBatch}
+            onSaved={(sessions) => setReminder({ kind: 'new', sessions })}
           >
             {body}
           </BatchPlanner>
@@ -583,6 +594,7 @@ export function AgendaPage() {
       {!batch && <SessionEditor onSaved={onSaved} onPlanMultiple={startBatch} />}
       <RescheduleSheet />
       <UnavailabilityEditor />
+      <ReminderPrompt request={reminder} onClose={() => setReminder(null)} />
     </AgendaFeedback.Provider>
   )
 }

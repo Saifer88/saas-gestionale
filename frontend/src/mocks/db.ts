@@ -80,6 +80,8 @@ export type MockStudio = Pick<AdminStudio, 'id' | 'name' | 'timeZone' | 'active'
 export type MockAccount = Omit<AdminAccount, 'studioName' | 'studioActive'> & {
   password: string | null
   agendaShowWeekends?: boolean
+  /** Default on (backend column default). */
+  whatsappReminders?: boolean
 }
 
 export interface MockDb {

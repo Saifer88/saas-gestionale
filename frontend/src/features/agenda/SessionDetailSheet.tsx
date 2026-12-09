@@ -14,6 +14,8 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { WhatsAppButton } from '@/features/clients/WhatsApp'
+import { clientReminder, remindable } from './domain/reminder'
+import { ReminderButton } from './Reminder'
 import { toast } from 'sonner'
 import { isApiRequestError } from '@/api/http'
 import type { SessionDetail, SessionStatus } from '@/api/types'
@@ -207,6 +209,7 @@ function SessionDetailBody({
   const busy = actions.isPending
   const serviceName = lookups.serviceName(session.serviceId)
   const courseName = lookups.courseName(session.courseId)
+  const canRemind = remindable(session, new Date())
   const completionEffect = completionEffects(session.participants, lookups.packages)
 
   const slots = week.data ?? []
@@ -381,6 +384,14 @@ function SessionDetailBody({
                         clientId={participant.clientId}
                         name={name}
                         phone={client.phone}
+                      />
+                    )}
+                    {client && canRemind && (
+                      <ReminderButton
+                        size="sm"
+                        label={t('reminderPrompt.detail')}
+                        reminder={clientReminder('new', participant.clientId, [session], lookups)}
+                        className="ml-1"
                       />
                     )}
                   </div>

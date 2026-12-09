@@ -11,4 +11,5 @@
     <!-- Append explicit includes here, in order: migrations/0001-description.xml, ... -->
     <include file="migrations/0001-client-payment-method.xml" relativeToChangelogFile="true"/>
     <include file="migrations/0002-auth-sessions.xml" relativeToChangelogFile="true"/>
+    <include file="migrations/0003-account-whatsapp-reminders.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

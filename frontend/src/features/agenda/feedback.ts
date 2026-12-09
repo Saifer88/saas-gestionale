@@ -18,6 +18,8 @@ export const AgendaFeedback = createContext<{
   moved: Pick<SessionDetail, 'id' | 'startDate'> | null
   onMoved: (saved: SessionDetail, previousStart: string) => void
   keepCompleted: (id: string) => void
+  /** A provisional appointment became planned (offers the WhatsApp reminder). */
+  onConfirmed?: (session: SessionDetail) => void
 } | null>(null)
 
 export function useMovedMessage(id: string, start: string) {

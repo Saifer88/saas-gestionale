@@ -13,13 +13,14 @@ import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { isApiRequestError, NetworkError } from '@/api/http'
-import type { ClientDetail, LessonPackage, SessionDetail } from '@/api/types'
+import type { ClientDetail, LessonPackage, SessionDetail, SessionStatus } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { EmptyState } from '@/components/app/EmptyState'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SessionEditor } from '@/features/agenda/SessionEditor'
+import { ReminderPrompt, type ReminderRequest } from '@/features/agenda/Reminder'
 import { APPOINTMENT_PARAM } from '@/features/agenda/useAgenda'
 import { PackageEditor } from '@/features/packages/PackageEditor'
 import { PACKAGE_PARAM } from '@/features/packages/usePackages'
@@ -146,6 +147,7 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
   const setArchived = useSetArchived()
   const saveAnamnesis = useSaveAnamnesis()
   const [confirmArchive, setConfirmArchive] = useState(false)
+  const [reminder, setReminder] = useState<ReminderRequest | null>(null)
   const [deleting, setDeleting] = useState<{
     client: ClientDetail
     version: AnamnesisVersion
@@ -194,7 +196,16 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
     )
   }
 
-  const sessionSaved = (session: SessionDetail) => {
+  const sessionSaved = (
+    session: SessionDetail,
+    previousStart?: string,
+    previousStatus?: SessionStatus,
+  ) => {
+    if (!previousStatus || (previousStatus === 'PROVISIONAL' && session.status === 'PLANNED')) {
+      setReminder({ kind: 'new', sessions: [session] })
+    } else if (previousStart?.slice(0, 16) !== session.startDate.slice(0, 16)) {
+      setReminder({ kind: 'moved', sessions: [session] })
+    }
     const to = `/agenda?${new URLSearchParams({
       vista: 'giorno',
       data: session.startDate.slice(0, 10),
@@ -357,6 +368,12 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
       {!client.archived && (
         <>
           <SessionEditor clientId={client.id} onSaved={sessionSaved} />
+          <ReminderPrompt
+            request={reminder}
+            onClose={() => {
+              setReminder(null)
+            }}
+          />
           <PackageEditor clientId={client.id} onSaved={packageSaved} />
         </>
       )}

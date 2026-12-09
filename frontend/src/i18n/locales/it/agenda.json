@@ -376,5 +376,27 @@
       "message": "Il periodo tornerà disponibile per gli appuntamenti. L'azione non è reversibile.",
       "done": "Indisponibilità eliminata"
     }
+  },
+  "reminder": {
+    "greeting": "Ciao {{name}},",
+    "greetingNoName": "Ciao,",
+    "of": " di {{title}}",
+    "new": "ti ricordo l'appuntamento{{what}} {{day}} alle {{time}}. A presto!",
+    "moved": "il tuo appuntamento{{what}} è stato spostato a {{day}} alle {{time}}. A presto!",
+    "many": "ti ricordo i prossimi appuntamenti{{what}}:",
+    "line": "• {{day}} alle {{time}}{{title}}",
+    "bye": "A presto!"
+  },
+  "reminderPrompt": {
+    "title": "Promemoria su WhatsApp",
+    "description": {
+      "new": "Appuntamento salvato. Tocca per aprire WhatsApp con il messaggio pronto, poi premi Invia.",
+      "moved": "Appuntamento spostato. Tocca per avvisare su WhatsApp con il messaggio pronto, poi premi Invia."
+    },
+    "sendTo": "Invia promemoria a {{name}}",
+    "send": "Invia promemoria",
+    "detail": "Promemoria",
+    "skip": "Non inviare",
+    "sendNumber": "Invia promemoria"
   }
 }
