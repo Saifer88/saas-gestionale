@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { InfoTip } from '@/components/app/InfoTip'
 import { MoneyText } from '@/components/app/MoneyText'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale } from '@/i18n'
@@ -26,15 +27,22 @@ export function ExpenseTotals({
   yearThrough,
   className,
 }: ExpenseTotalsProps) {
-  const { t } = useTranslation('expenses')
+  const { t } = useTranslation(['expenses', 'common'])
   const locale = useLocale()
   return (
     <section aria-labelledby="expense-totals-title" className={cn('space-y-2', className)}>
       <div className="rounded-2xl border bg-card p-3 shadow-card">
         <div className="flex items-baseline justify-between gap-3 px-1 pt-0.5 pb-2.5">
-          <h2 id="expense-totals-title" className="text-[0.9375rem] font-semibold">
-            {t('totals.label')}
-          </h2>
+          <div className="flex items-center gap-1.5">
+            <h2 id="expense-totals-title" className="text-[0.9375rem] font-semibold">
+              {t('totals.label')}
+            </h2>
+            <InfoTip
+              label={t('common:about', { section: t('totals.label') })}
+              title={t('totals.label')}
+              description={t('totals.footer')}
+            />
+          </div>
           <p className="text-sm text-muted-foreground first-letter:uppercase">
             {formatMonth(now, locale)}
           </p>
@@ -69,7 +77,6 @@ export function ExpenseTotals({
           />
         </div>
       </div>
-      <p className="px-1 text-sm leading-snug text-muted-foreground">{t('totals.footer')}</p>
     </section>
   )
 }

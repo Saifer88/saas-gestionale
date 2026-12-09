@@ -55,7 +55,7 @@ it('links directly to provisional and blocked sessions, including earlier ones t
   expect(provisional.getAttribute('href')).toContain(
     `sessione=${seedIds.sessions.lorenzoProvisional}`,
   )
-  expect(screen.getByText('Non ci sono altre sedute in programma oggi.')).toBeVisible()
+  expect(screen.queryByRole('region', { name: 'Prossima seduta' })).toBeNull()
 })
 
 it.each([

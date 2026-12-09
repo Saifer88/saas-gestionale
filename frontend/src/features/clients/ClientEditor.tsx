@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { ApiRequestError, NetworkError } from '@/api/http'
 import type { ClientDetail, ClientSummary, TrainingService } from '@/api/types'
@@ -55,6 +55,11 @@ function useSaveErrorMessage() {
   }
 }
 
+/** `navigate('/clienti?editor=new', { state })`: fields of the new client known in advance. */
+export interface NewClientState {
+  prefill?: Partial<Pick<ClientFormValues, 'firstName' | 'lastName' | 'phone'>>
+}
+
 /**
  * Client editor sheet (`?editor=new` | `?editor=edit` on `/clienti/:id`): Swift `ClientEditor`.
  * Normalises and validates like `ClientDraft.validated()`, warns about possible duplicates,
@@ -64,6 +69,7 @@ export function ClientEditor() {
   const { t } = useTranslation(['clients', 'common'])
   const isDesktop = useIsDesktop()
   const sheet = useSearchParamSheet('editor')
+  const location = useLocation()
   const { clientId } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -158,7 +164,11 @@ export function ClientEditor() {
     content = (
       <ClientEditorForm
         key={`${mode}-${sheet.session}`}
-        initial={initialClient ? detailToDraft(initialClient) : emptyDraft()}
+        initial={
+          initialClient
+            ? detailToDraft(initialClient)
+            : { ...emptyDraft(), ...(location.state as NewClientState | null)?.prefill }
+        }
         services={services.data}
         servicesError={services.isError}
         submitError={submitError}

@@ -168,6 +168,7 @@ export function ServicesPage() {
     <>
       <PageHeader
         title={t('title')}
+        info={t('list.footer')}
         className="bg-background/95 data-[compact]:border-transparent"
         actions={
           <Button
@@ -235,7 +236,6 @@ export function ServicesPage() {
               onCheckedChange={setShowArchived}
             />
           </div>
-          <p className="px-1 text-sm leading-snug text-muted-foreground">{t('list.footer')}</p>
         </section>
         {body}
         {services.isSuccess && visible.length > 0 && (

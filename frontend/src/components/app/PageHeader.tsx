@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { useTranslation } from 'react-i18next'
 import { PrivacyToggle } from '@/privacy/PrivacyToggle'
+import { InfoTip } from './InfoTip'
 import { MoreNavButton } from './MoreNavButton'
 
 interface PageHeaderProps {
@@ -8,6 +10,8 @@ interface PageHeaderProps {
   /** Under the large title. */
   subtitle?: ReactNode
   titleAside?: ReactNode
+  /** Explanation of the screen, behind an "i" button next to the large title. */
+  info?: ReactNode
   /** Leading slot of the compact bar (back button on mobile detail pages). */
   leading?: ReactNode
   /** Trailing actions (icon buttons). */
@@ -31,6 +35,7 @@ export function PageHeader({
   title,
   subtitle,
   titleAside,
+  info,
   leading,
   actions,
   children,
@@ -39,6 +44,7 @@ export function PageHeader({
   hideMoreButton = false,
   className,
 }: PageHeaderProps) {
+  const { t } = useTranslation()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(false)
@@ -95,13 +101,23 @@ export function PageHeader({
           {media}
           <div className="min-w-0">
             <div className={cn(titleAside && 'flex items-center justify-between gap-3')}>
-              <h1
-                ref={titleRef}
-                id={titleId}
-                className="font-display text-[2.125rem] leading-[1.1] font-semibold tracking-tight text-balance text-foreground lg:text-[2.5rem]"
-              >
-                {title}
-              </h1>
+              <div className={cn(info && 'flex items-center gap-2')}>
+                <h1
+                  ref={titleRef}
+                  id={titleId}
+                  className="font-display text-[2.125rem] leading-[1.1] font-semibold tracking-tight text-balance text-foreground lg:text-[2.5rem]"
+                >
+                  {title}
+                </h1>
+                {info && (
+                  <InfoTip
+                    label={t('about', { section: title })}
+                    title={title}
+                    description={info}
+                    className="size-7 shrink-0"
+                  />
+                )}
+              </div>
               {titleAside}
             </div>
             {subtitle && (

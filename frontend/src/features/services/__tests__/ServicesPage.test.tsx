@@ -60,11 +60,7 @@ describe('ServicesPage', () => {
     expect(within(pilates).queryByText('Promo lancio')).not.toBeInTheDocument()
     // A rate shorter than the service shows its own duration.
     expect(within(cardOf('Personal training')).getByText(/· 45 min/)).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        /Ogni servizio può avere più tariffe per persona\. La prima è quella predefinita/,
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Informazioni: Servizi e tariffe' })).toBeInTheDocument()
     expect(screen.getByText('Servizi visualizzati: 2')).toBeInTheDocument()
   })
 

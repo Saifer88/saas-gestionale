@@ -161,6 +161,7 @@ schermata (es. Agenda) usano i tre puntini verticali (`EllipsisVertical`).
 | `/pacchetti`, `/pacchetti/:id`        | Elenco e dettaglio pacchetto      | `cliente`, `disponibili=1`; sheet `pacchetto=new` (+ `tipo=lezioni\|tempo`) o `pacchetto=edit`                                                                                                         |
 | `/corsi`, `/corsi/:id`                | Elenco e dettaglio corso          | `inattivi=1`; sheet `corso=new\|edit`, `iscrizione=new`, `genera=1`                                                                                                                                    |
 | `/spese`, `/servizi`, `/impostazioni` | Fase 1                            | sheet `spesa`, `servizio`                                                                                                                                                                              |
+| `/condividi`                          | Contatto condiviso (Android)      | `nome`, `cognome`, `telefono` (ripetibile), `errore=1`; vedi «WhatsApp e numeri dei clienti»                                                                                                          |
 
 Clienti, Pacchetti e Corsi sopra `lg` sono master–detail (elenco 360px a sinistra).
 Le pagine delle sezioni sono caricate su richiesta dal router; il service worker
@@ -463,6 +464,21 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
   "Inizio lezione", `/agenda?vista=giorno&data=<oggi>` per il riepilogo. Al tocco il service
   worker apre o mette a fuoco la finestra e ci naviga (solo percorsi dello stesso sito).
 - Le push richiedono HTTPS (o `localhost`).
+
+### WhatsApp e numeri dei clienti
+
+- «WhatsApp» (scheda cliente, dettaglio appuntamento) apre `https://wa.me/<numero>`; i numeri
+  senza prefisso sono considerati italiani (`+39`). Senza numero valido si apre una schermata
+  per inserirlo: «Incolla numero» (appunti), «Scegli dai contatti» (Contact Picker API:
+  Chrome Android; su iOS solo attivando il flag sperimentale di Safari, spiegato nella
+  schermata) o campo manuale. Il numero viene salvato nella scheda cliente.
+- Android, app installata: il manifest dichiara un `share_target` (`POST /condividi`,
+  multipart, vCard o testo). Il service worker legge il contatto e reindirizza a
+  `GET /condividi?nome=…&cognome=…&telefono=…`, dove si sceglie il cliente (nomi simili per
+  primi) o si crea un nuovo cliente già compilato. Senza service worker attivo, nginx risponde
+  alla POST con `303 /condividi?errore=1` e la pagina spiega come ripetere la condivisione.
+  WhatsApp non condivide direttamente il contatto: dalla chat si passa a «Visualizza in
+  rubrica» e da lì a «Condividi».
 
 ## Container
 

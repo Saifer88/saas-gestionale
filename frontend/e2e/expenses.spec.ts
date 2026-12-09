@@ -190,9 +190,8 @@ test.describe('spese', () => {
   test('delete with undo', async ({ page }) => {
     await login(page, '/spese')
     await expect(rows(page)).toHaveCount(17)
-    await row(page, 'Detersivi e igienizzanti')
-      .getByRole('button', { name: 'Elimina spesa' })
-      .click()
+    await row(page, 'Detersivi e igienizzanti').getByRole('button').first().click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Elimina spesa' }).click()
     await expect(page.getByText('Spesa eliminata')).toBeVisible()
     await expect(row(page, 'Detersivi e igienizzanti')).toHaveCount(0)
     await expect(rows(page)).toHaveCount(16)

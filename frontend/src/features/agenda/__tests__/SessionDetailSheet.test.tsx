@@ -23,10 +23,13 @@ describe('SessionDetailSheet', () => {
     const { dialog, router } = await openDetail(ids.martinaToday, 'Personal training')
     expect(within(dialog).getByTestId('session-status')).toHaveTextContent('Programmata')
     expect(dialog).toHaveTextContent('60 minuti')
-    expect(within(dialog).getByRole('link', { name: /Martina Rossi/ })).toHaveAttribute(
+    expect(within(dialog).getByRole('link', { name: /^Martina Rossi/ })).toHaveAttribute(
       'href',
       `/clienti/${clients.martina}`,
     )
+    expect(
+      within(dialog).getByRole('link', { name: 'Scrivi su WhatsApp a Martina Rossi' }),
+    ).toHaveAttribute('href', 'https://wa.me/393331234567')
     expect(
       within(dialog).getByRole('link', {
         name: 'Pacchetto da 10 lezioni · Personal training · 6 lezioni rimaste su 10 · Pacchetto pagato',

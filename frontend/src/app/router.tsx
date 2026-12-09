@@ -151,6 +151,12 @@ export const routes: RouteObject[] = [
           Component: (await import('@/features/settings/SettingsPage')).SettingsPage,
         }),
       },
+      {
+        path: 'condividi',
+        lazy: async () => ({
+          Component: (await import('@/features/clients/ShareContactPage')).ShareContactPage,
+        }),
+      },
       { path: 'altro', element: <MorePage /> },
       { path: '*', element: <NotFound /> },
     ],

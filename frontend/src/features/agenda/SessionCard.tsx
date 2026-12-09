@@ -15,6 +15,7 @@ import { useState, type PointerEvent } from 'react'
 import type { CalendarSlot, SessionParticipant } from '@/api/types'
 import { MoneyText } from '@/components/app/MoneyText'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
+import { Hint } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { canReschedule, sessionStatusLabel } from './domain/status'
 import { completionEffects } from './domain/completion'
@@ -103,73 +104,79 @@ export function SessionCard({
                 <span className="sr-only">{t('card.completing')}</span>
               </span>
             ) : (
+              <Hint label={[t('card.complete'), effect].filter(Boolean).join(' · ')}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-describedby={slot.participants?.some((p) => p.packageId) ? `effect-${slot.id}` : undefined}
+                  aria-label={t('card.complete')}
+                  onClick={() => {
+                    void actions.run({
+                      type: 'complete',
+                      id: slot.id,
+                      start: slot.start,
+                      participants: slot.participants,
+                    })
+                  }}
+                  className={cn(ACTION, 'text-success')}
+                >
+                  <CheckCircle2 className="size-6" aria-hidden="true" />
+                </button>
+              </Hint>
+            ))}
+          {status === 'PROVISIONAL' && (
+            <Hint label={t('card.confirmProvisionalHelp')}>
               <button
                 type="button"
                 disabled={busy}
-                title={[t('card.complete'), effect].filter(Boolean).join(' · ')}
-                aria-describedby={slot.participants?.some((p) => p.packageId) ? `effect-${slot.id}` : undefined}
-                aria-label={t('card.complete')}
-                onClick={() => {
-                  void actions.run({
-                    type: 'complete',
-                    id: slot.id,
-                    start: slot.start,
-                    participants: slot.participants,
-                  })
-                }}
-                className={cn(ACTION, 'text-success')}
+                aria-label={t('card.confirmProvisional')}
+                onClick={() => void actions.run({ type: 'status', id: slot.id, status: 'PLANNED' })}
+                className={cn(ACTION, 'text-warning')}
               >
-                <CheckCircle2 className="size-6" aria-hidden="true" />
+                <CalendarCheck className="size-6" aria-hidden="true" />
               </button>
-            ))}
-          {status === 'PROVISIONAL' && (
-            <button
-              type="button"
-              disabled={busy}
-              title={t('card.confirmProvisionalHelp')}
-              aria-label={t('card.confirmProvisional')}
-              onClick={() => void actions.run({ type: 'status', id: slot.id, status: 'PLANNED' })}
-              className={cn(ACTION, 'text-warning')}
-            >
-              <CalendarCheck className="size-6" aria-hidden="true" />
-            </button>
+            </Hint>
           )}
           {status === 'COMPLETED' && (
-            <span className="grid size-11 place-items-center">
-              <CheckCircle2
-                className="size-6 fill-success text-card"
-                role="img"
-                aria-label={t('card.completed')}
-              />
-            </span>
+            <Hint label={t('card.completed')}>
+              <span className="relative z-10 grid size-11 place-items-center">
+                <CheckCircle2
+                  className="size-6 fill-success text-card"
+                  role="img"
+                  aria-label={t('card.completed')}
+                />
+              </span>
+            </Hint>
           )}
           {canReschedule(status) && (
-            <button
-              type="button"
-              aria-label={t('detail.actions.cancel')}
-              title={t('detail.actions.cancel')}
-              disabled={busy}
-              onClick={() => setConfirmCancel(true)}
-              className={cn(ACTION, 'text-destructive')}
-            >
-              <XCircle className="size-6" aria-hidden="true" />
-            </button>
+            <Hint label={t('detail.actions.cancel')}>
+              <button
+                type="button"
+                aria-label={t('detail.actions.cancel')}
+                disabled={busy}
+                onClick={() => setConfirmCancel(true)}
+                className={cn(ACTION, 'text-destructive')}
+              >
+                <XCircle className="size-6" aria-hidden="true" />
+              </button>
+            </Hint>
           )}
           {onDragStart && onMove && canReschedule(status) && (
-            <button
-              type="button"
-              data-testid="mobile-drag-handle"
-              aria-label={t('drag.handle')}
-              title={t('drag.handle')}
-              disabled={busy || dragPending}
-              onPointerDown={(event) => onDragStart(event, slot)}
-              onClick={(event) => {
-                if (event.detail === 0 || !didDrag?.()) onMove()
-              }}
-              className="relative z-10 ml-1 grid size-11 shrink-0 touch-none place-items-center rounded-lg text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              <GripVertical className="size-5" aria-hidden="true" />
-            </button>
+            <Hint label={t('drag.handle')}>
+              <button
+                type="button"
+                data-testid="mobile-drag-handle"
+                aria-label={t('drag.handle')}
+                disabled={busy || dragPending}
+                onPointerDown={(event) => onDragStart(event, slot)}
+                onClick={(event) => {
+                  if (event.detail === 0 || !didDrag?.()) onMove()
+                }}
+                className="relative z-10 ml-1 grid size-11 shrink-0 touch-none place-items-center rounded-lg text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              >
+                <GripVertical className="size-5" aria-hidden="true" />
+              </button>
+            </Hint>
           )}
         </div>
       </div>
@@ -198,7 +205,7 @@ export function SessionCard({
                       cents={participant.priceCents}
                       className="text-sm [&:is(button)]:z-10"
                     />
-                    <AccountingLabel black={participant.black} size="sm" />
+                    <AccountingLabel black={participant.black} size="sm" className="relative z-10" />
                     <PaidToggle
                       participant={participant}
                       name={person.name}
@@ -284,31 +291,32 @@ export function PaidToggle({
   const { t } = useTranslation('agenda')
   const paid = participant.paid
   return (
-    <button
-      type="button"
-      aria-pressed={paid}
-      aria-label={t('card.paid', { name })}
-      title={paid ? t('card.paidHelpOn', { name }) : t('card.paidHelpOff', { name })}
-      disabled={disabled}
-      onClick={onToggle}
-      className={cn(HIT, 'size-7')}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'grid size-7 place-items-center rounded-full transition-colors duration-150 ease-out motion-reduce:transition-none',
-          paid
-            ? 'bg-success text-success-foreground'
-            : 'border-2 border-warning bg-card text-warning',
-        )}
+    <Hint label={paid ? t('card.paidHelpOn', { name }) : t('card.paidHelpOff', { name })}>
+      <button
+        type="button"
+        aria-pressed={paid}
+        aria-label={t('card.paid', { name })}
+        disabled={disabled}
+        onClick={onToggle}
+        className={cn(HIT, 'size-7')}
       >
-        {paid ? (
-          <Check className="size-4" strokeWidth={3} />
-        ) : (
-          <Euro className="size-4" strokeWidth={2.25} />
-        )}
-      </span>
-    </button>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'grid size-7 place-items-center rounded-full transition-colors duration-150 ease-out motion-reduce:transition-none',
+            paid
+              ? 'bg-success text-success-foreground'
+              : 'border-2 border-warning bg-card text-warning',
+          )}
+        >
+          {paid ? (
+            <Check className="size-4" strokeWidth={3} />
+          ) : (
+            <Euro className="size-4" strokeWidth={2.25} />
+          )}
+        </span>
+      </button>
+    </Hint>
   )
 }
 export function PackageBadge({ label }: { label: string }) {
@@ -327,8 +335,8 @@ export function CompactPackageBadge({
 }: { text: string; payment: string; compact: string; dense?: boolean }) {
   const label = [text, payment].filter(Boolean).join(' · ')
   return (
+    <Hint label={dense ? label : undefined}>
     <span
-      title={label}
       data-testid="session-package"
       className={cn(
         'tabular inline-flex min-w-0 max-w-full items-baseline gap-x-1 text-xs font-medium',
@@ -348,6 +356,7 @@ export function CompactPackageBadge({
         </>
       )}
     </span>
+    </Hint>
   )
 }
 /**
@@ -368,12 +377,12 @@ export function AccountingLabel({
 }) {
   const { t } = useTranslation('agenda')
   return (
+    <Hint label={showLabel ? undefined : black ? t('card.accountingBlack') : t('card.accountingWhite')}>
     <span
       role="img"
       data-testid="accounting-dot"
       data-black={black}
       aria-label={black ? t('card.accountingBlack') : t('card.accountingWhite')}
-      title={black ? t('card.blackLabel') : t('card.whiteLabel')}
       className={cn('inline-flex shrink-0 items-center gap-1.5', className)}
     >
       <span
@@ -396,5 +405,6 @@ export function AccountingLabel({
         </span>
       )}
     </span>
+    </Hint>
   )
 }

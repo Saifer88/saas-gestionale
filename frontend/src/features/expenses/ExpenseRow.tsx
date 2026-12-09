@@ -36,7 +36,7 @@ function useDateLine(expense: Expense) {
 
 /**
  * One expense (Swift `ExpensesView.manualRow` / `automaticFeeRow`). Manual rows open the
- * editor on tap, have a trash button and a context menu (right click / long press) with
+ * editor on tap (deletion lives there) and have a context menu (right click / long press) with
  * Modifica/Elimina. Automatic fees are read-only.
  */
 export function ExpenseRow({ expense, count, onEdit, onDelete }: ExpenseRowProps) {
@@ -90,7 +90,7 @@ function ManualRow({ expense, count, onEdit, onDelete }: ExpenseRowProps) {
                 onEdit(expense)
               }}
               className={cn(
-                'flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-left outline-none select-none',
+                'flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 pl-4 text-left outline-none select-none',
                 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:min-h-14 lg:py-2',
                 ROW_GRID,
               )}
@@ -108,17 +108,6 @@ function ManualRow({ expense, count, onEdit, onDelete }: ExpenseRowProps) {
                 peek={false}
                 className="shrink-0 text-right text-[0.9375rem] font-medium"
               />
-            </button>
-            <button
-              type="button"
-              aria-label={t('list.delete')}
-              title={t('list.delete')}
-              onClick={() => {
-                onDelete(expense)
-              }}
-              className="pressable mr-1 grid size-11 shrink-0 place-items-center rounded-full text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring lg:mr-2"
-            >
-              <Trash2 className="size-[1.125rem]" aria-hidden="true" />
             </button>
           </div>
         </ContextMenuTrigger>
@@ -154,7 +143,7 @@ function FeeRow({ expense }: { expense: Expense }) {
       data-testid="expense-row"
       data-expense-id={expense.id}
       data-fee=""
-      className="py-2.5 pr-12 pl-4 lg:py-2 lg:pr-[3.25rem]"
+      className="py-2.5 pr-4 pl-4 lg:py-2"
     >
       <div className={cn('flex min-h-11 items-center gap-3', ROW_GRID)}>
         <span className="min-w-0 flex-1 lg:contents">

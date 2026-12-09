@@ -40,7 +40,7 @@ describe('ExpensesPage', () => {
     expect(within(totals).getByText('Spese attività')).toBeInTheDocument()
     expect(within(totals).getByText('Spese personali')).toBeInTheDocument()
     expect(
-      within(totals).getByText(/Le spese ricorrenti mensili sono considerate il primo giorno/),
+      within(totals).getByRole('button', { name: 'Informazioni: Riepilogo spese' }),
     ).toBeInTheDocument()
   })
 
@@ -159,7 +159,7 @@ describe('ExpensesPage', () => {
     }
   })
 
-  it('automatic fee rows have no edit or delete controls', async () => {
+  it('rows have no inline delete; automatic fee rows have no controls at all', async () => {
     renderExpenses()
     await screen.findByRole('region', { name: 'Una tantum' })
     const fee = rowOf('Commissione Carta · pacchetto')
@@ -170,7 +170,7 @@ describe('ExpensesPage', () => {
       ),
     ).toBeInTheDocument()
     const manual = rowOf('Tappetini pilates')
-    expect(within(manual).getByRole('button', { name: 'Elimina spesa' })).toBeInTheDocument()
+    expect(within(manual).queryByRole('button', { name: 'Elimina spesa' })).toBeNull()
   })
 
   it('tapping a manual row opens its editor', async () => {
@@ -189,9 +189,9 @@ describe('ExpensesPage', () => {
     renderExpenses()
     await screen.findByRole('region', { name: 'Una tantum' })
     const original = mockExpense('Tappetini pilates')
-    await user.click(
-      within(rowOf('Tappetini pilates')).getByRole('button', { name: 'Elimina spesa' }),
-    )
+    await user.click(within(rowOf('Tappetini pilates')).getAllByRole('button')[0]!)
+    const dialog = await screen.findByRole('dialog', { name: 'Spesa' })
+    await user.click(within(dialog).getByRole('button', { name: 'Elimina spesa' }))
     expect(await screen.findByText('Spesa eliminata')).toBeInTheDocument()
     expect(rowNames()).not.toContain('Tappetini pilates')
     expect(getDb().expenses.some((expense) => expense.id === original.id)).toBe(false)
@@ -204,6 +204,10 @@ describe('ExpensesPage', () => {
     expect(mockExpense('Tappetini pilates')).toMatchObject(draft)
     await waitFor(() => {
       expect(rowNames()).toContain('Tappetini pilates')
+    })
+    // Let sonner finish unmounting the toast before the environment is torn down.
+    await waitFor(() => {
+      expect(screen.queryByText('Spesa eliminata')).not.toBeInTheDocument()
     })
   })
 

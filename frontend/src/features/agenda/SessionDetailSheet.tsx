@@ -13,6 +13,7 @@ import {
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { WhatsAppButton } from '@/features/clients/WhatsApp'
 import { toast } from 'sonner'
 import { isApiRequestError } from '@/api/http'
 import type { SessionDetail, SessionStatus } from '@/api/types'
@@ -363,13 +364,26 @@ function SessionDetailBody({
                   key={participant.id}
                   className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5 lg:px-4 lg:py-3"
                 >
-                  <Link
-                    to={`/clienti/${encodeURIComponent(participant.clientId)}`}
-                    className="flex min-h-11 items-center gap-1 break-words text-[0.9375rem] font-semibold outline-none hover:underline focus-visible:underline"
-                  >
-                    {client?.archived ? t('detail.archivedClient', { name }) : name}
-                    <ChevronRight className="size-4 text-muted-foreground/70" aria-hidden="true" />
-                  </Link>
+                  <div className="flex min-w-0 items-center gap-1">
+                    <Link
+                      to={`/clienti/${encodeURIComponent(participant.clientId)}`}
+                      className="flex min-h-11 items-center gap-1 break-words text-[0.9375rem] font-semibold outline-none hover:underline focus-visible:underline"
+                    >
+                      {client?.archived ? t('detail.archivedClient', { name }) : name}
+                      <ChevronRight
+                        className="size-4 text-muted-foreground/70"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                    {client && (
+                      <WhatsAppButton
+                        appearance="icon"
+                        clientId={participant.clientId}
+                        name={name}
+                        phone={client.phone}
+                      />
+                    )}
+                  </div>
                   {participant.packageId ? (
                     <Link
                       to={`/pacchetti/${encodeURIComponent(participant.packageId)}`}

@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { onTestFinished } from 'vitest'
 import { addDays, toLocalDate } from '@/lib/dates'
 import { getDb } from '@/mocks/db'
 import { seedIds } from '@/mocks/seed'
@@ -55,8 +56,9 @@ describe('ClientDetailPage', () => {
     expect(within(snapshot).getByText('2 lezioni non pagate')).toBeVisible()
     const balance = screen.getByTestId('client-section-balance')
     expect(balance).toHaveTextContent('Pacchetto 10 lezioni')
-    expect(balance).toHaveTextContent(/-400,00\s€/)
-    expect(balance).toHaveTextContent(/\+50,00\s€/)
+    expect(balance).toHaveTextContent(/400,00\s€Incasso/)
+    expect(balance).toHaveTextContent(/50,00\s€Addebito/)
+    expect(balance).not.toHaveTextContent(/[+-]\d/)
   })
 
   it.each([
@@ -67,10 +69,14 @@ describe('ClientDetailPage', () => {
     expect(await screen.findByTestId('client-balance')).toHaveTextContent(expected)
   })
 
-  it('shows dashes and the "last choices" text when data is missing', async () => {
-    renderClients(`/clienti/${clients.chiara}`)
+  it('hides missing personal data behind "Completa profilo" and shows the "last choices" text', async () => {
+    const user = userEvent.setup()
+    const { router } = renderClients(`/clienti/${clients.chiara}`)
     const personal = await screen.findByTestId('client-section-personal')
-    expect(within(personal).getAllByText('—').length).toBeGreaterThanOrEqual(4)
+    expect(within(personal).queryByText('—')).not.toBeInTheDocument()
+    expect(within(personal).queryByText('Telefono')).not.toBeInTheDocument()
+    const complete = within(personal).getByRole('button', { name: /Completa profilo/ })
+    expect(complete).toHaveTextContent(/Mancano: .*telefono/)
     expect(screen.getByTestId('client-section-info')).toHaveTextContent(
       'PreferenzeUltime scelte disponibili',
     )
@@ -80,6 +86,10 @@ describe('ClientDetailPage', () => {
     expect(await snapshot.findByText('Nessun pacchetto acquistato')).toBeVisible()
     const appointment = await snapshot.findByRole('link', { name: /Programmata/ })
     expect(appointment.getAttribute('href')).toContain(`sessione=${seedIds.sessions.chiaraPlanned}`)
+    await user.click(complete)
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?editor=edit')
+    })
   })
 
   it('does not present a cancelled appointment as upcoming', async () => {
@@ -223,6 +233,65 @@ describe('ClientDetailPage', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/pacchetti/${created?.id ?? ''}`)
     })
+  })
+
+  it('"WhatsApp" opens the chat when the client has a phone number', async () => {
+    renderClients(`/clienti/${clients.martina}`)
+    const link = await screen.findByRole('link', { name: 'Scrivi su WhatsApp a Martina Rossi' })
+    expect(link).toHaveAttribute('href', 'https://wa.me/393331234567')
+    expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it('"WhatsApp" without a phone asks for the number, saves it and then offers the chat', async () => {
+    const user = userEvent.setup()
+    renderClients(`/clienti/${clients.chiara}`)
+    await user.click(
+      await screen.findByRole('button', { name: 'Scrivi su WhatsApp a Chiara Marino' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Numero WhatsApp' })
+    // jsdom has no Contact Picker API: paste and typing are offered.
+    expect(within(dialog).queryByRole('button', { name: 'Scegli dai contatti' })).toBeNull()
+    const field = within(dialog).getByLabelText('Numero di telefono')
+    await user.type(field, '12')
+    await user.click(within(dialog).getByRole('button', { name: 'Salva numero' }))
+    expect(within(dialog).getByText('Inserisci un numero di telefono valido.')).toBeVisible()
+
+    await navigator.clipboard.writeText('Ciao!')
+    await user.click(within(dialog).getByRole('button', { name: 'Incolla numero' }))
+    expect(
+      await within(dialog).findByText("Negli appunti non c'è un numero di telefono valido."),
+    ).toBeVisible()
+    await navigator.clipboard.writeText(' 347 000 1122 ')
+    await user.click(within(dialog).getByRole('button', { name: 'Incolla numero' }))
+    await waitFor(() => {
+      expect(field).toHaveValue('347 000 1122')
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Salva numero' }))
+    const open = await within(dialog).findByRole('link', { name: 'Apri WhatsApp' })
+    expect(open).toHaveAttribute('href', 'https://wa.me/393470001122')
+    expect(mockClient(clients.chiara).phone).toBe('347 000 1122')
+  })
+
+  it('on iPhone without the contact picker explains how to enable it in Safari', async () => {
+    const userAgent = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15',
+      )
+    onTestFinished(() => {
+      userAgent.mockRestore()
+    })
+    const user = userEvent.setup()
+    renderClients(`/clienti/${clients.chiara}`)
+    await user.click(
+      await screen.findByRole('button', { name: 'Scrivi su WhatsApp a Chiara Marino' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Numero WhatsApp' })
+    const help = within(dialog).getByTestId('ios-contacts-help')
+    expect(help).not.toHaveAttribute('open')
+    await user.click(within(help).getByText("Vuoi scegliere il numero dalla rubrica dell'iPhone?"))
+    expect(help).toHaveAttribute('open')
+    expect(within(help).getByText('Attiva «Contact Picker API».')).toBeVisible()
   })
 
   it('links the balance to the packages list and the appointment history', async () => {

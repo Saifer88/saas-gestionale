@@ -4,7 +4,9 @@
  * mocks run in-page, so nothing here knows about them.
  * - precache the app shell (JS, CSS, HTML, fonts, icons) and serve `index.html` for navigations;
  * - the API is online-only: `/api` and `/q` are never cached nor routed;
- * - Web Push: payload contract `{type,title,body,url,tag}`; lesson titles include client surnames.
+ * - Web Push: payload contract `{type,title,body,url,tag}`; lesson titles include client surnames;
+ * - Web Share Target: a contact shared from WhatsApp/Contacts (`POST /condividi`, vCard or text)
+ *   is read here and handed to the page as `GET /condividi?nome=…&telefono=…`.
  */
 import {
   cleanupOutdatedCaches,
@@ -12,6 +14,13 @@ import {
   precacheAndRoute,
 } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+import {
+  contactFromShared,
+  MAX_SHARED_TEXT,
+  SHARE_FILES_FIELD,
+  SHARE_PATH,
+  sharedContactSearch,
+} from './features/clients/domain/sharedContact'
 
 declare let self: ServiceWorkerGlobalScope
 
@@ -38,6 +47,37 @@ registerRoute(
     denylist: [/^\/api\//, /^\/q\//],
   }),
 )
+
+async function readShare(request: Request): Promise<string> {
+  const form = await request.formData()
+  const texts: string[] = []
+  for (const value of form.getAll(SHARE_FILES_FIELD)) {
+    if (value instanceof File && value.size <= MAX_SHARED_TEXT) texts.push(await value.text())
+  }
+  for (const field of ['title', 'text', 'url']) {
+    const value = form.get(field)
+    if (typeof value === 'string') texts.push(value)
+  }
+  return sharedContactSearch(contactFromShared(texts))
+}
+
+// Workbox routes only GET: the share POST is answered here with a 303 to the page.
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url)
+  if (
+    event.request.method !== 'POST' ||
+    url.origin !== self.location.origin ||
+    url.pathname !== SHARE_PATH
+  ) {
+    return
+  }
+  event.respondWith(
+    readShare(event.request).then(
+      (search) => Response.redirect(new URL(`${SHARE_PATH}?${search}`, url.origin).href, 303),
+      () => Response.redirect(new URL(`${SHARE_PATH}?errore=1`, url.origin).href, 303),
+    ),
+  )
+})
 
 self.addEventListener('message', (event) => {
   const data = event.data as { type?: string } | null

@@ -191,7 +191,6 @@ export function ExpensesPage() {
             size="icon"
             className="text-link"
             aria-label={t('newExpense')}
-            title={t('newExpense')}
             onClick={() => {
               editor.open('new')
             }}
@@ -226,7 +225,7 @@ export function ExpensesPage() {
           {body}
         </div>
       </div>
-      <ExpenseEditor />
+      <ExpenseEditor onDelete={deleteExpense} />
     </>
   )
 }

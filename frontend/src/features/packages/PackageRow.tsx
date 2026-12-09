@@ -6,7 +6,13 @@ import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDay } from '@/lib/dates'
 import { useAmountFormatter } from '@/privacy/usePrivacy'
-import { availableLessons, isExhausted, isExpiredAt, packagePayment, remaining } from './domain/status'
+import {
+  availableLessons,
+  isExhausted,
+  isExpiredAt,
+  packagePayment,
+  remaining,
+} from './domain/status'
 
 /** Marks detail entries opened from the list, so "back" can pop instead of pushing. */
 const LIST_STATE = { fromList: true }
@@ -28,7 +34,7 @@ export function PackageBadges({ pkg, now }: { pkg: LessonPackage; now: Date }) {
   const exhausted = isExhausted(pkg)
   if (!expired && !exhausted) return null
   return (
-    <span className="flex flex-wrap gap-1.5">
+    <span className="flex shrink-0 flex-wrap gap-1.5">
       {expired && (
         <span className="rounded-full px-2 py-0.5 text-xs font-semibold text-warning ring-1 ring-warning/50 ring-inset">
           {t('row.expired')}
@@ -76,7 +82,10 @@ export function PackageResidue({
   )
 }
 
-/** One row of the Pacchetti list: Swift `PackageSummaryRow` + service and status badges. */
+/**
+ * One row of the Pacchetti list: Swift `PackageSummaryRow` + service and status badges. Status
+ * badges sit next to the name; payment is shown only when the package is still to be paid.
+ */
 export function PackageRow({
   pkg,
   clientName,
@@ -106,14 +115,15 @@ export function PackageRow({
       >
         <div className="flex min-w-0 flex-1 items-center gap-3 border-b py-3 pr-4 group-last:border-b-0 lg:border-b-0 lg:pr-3">
           <div className="min-w-0 flex-1 space-y-0.5">
-            <p className="truncate text-[1.0625rem] leading-snug font-medium lg:text-[0.9375rem]">
-              {clientName}
-            </p>
+            <div className="flex min-w-0 items-center gap-2">
+              <p className="truncate text-[1.0625rem] leading-snug font-medium lg:text-[0.9375rem]">
+                {clientName}
+              </p>
+              <PackageBadges pkg={pkg} now={now} />
+            </div>
             <p className="truncate text-sm text-muted-foreground">{serviceName}</p>
             <PackageResidue pkg={pkg} onAccent={selected} />
-            <p className={cn('text-sm font-medium', pkg.paid ? 'text-muted-foreground' : 'text-warning')}>
-              {packagePayment(pkg)}
-            </p>
+            {!pkg.paid && <p className="text-sm font-medium text-warning">{packagePayment(pkg)}</p>}
             <p className="tabular truncate text-[0.8125rem] text-muted-foreground">
               {t('row.purchase', {
                 date: formatDay(pkg.purchasedOn, locale),
@@ -130,7 +140,6 @@ export function PackageRow({
                 ? t('row.expiry', { date: formatDay(pkg.expiresOn, locale) })
                 : t('row.noExpiry')}
             </p>
-            <PackageBadges pkg={pkg} now={now} />
           </div>
           <ChevronRight
             className="size-4 shrink-0 text-muted-foreground/70 lg:hidden"

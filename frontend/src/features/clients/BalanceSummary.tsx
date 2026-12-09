@@ -73,12 +73,17 @@ export function BalanceHistory({ history }: { history: HistoryEntry[] }) {
                   {formatDateTime(entry.date, locale)}
                 </p>
               </div>
-              <MoneyText
-                cents={entry.amountCents}
-                signed
-                tone={entry.amountCents < 0 ? 'positive' : 'default'}
-                className="text-[0.9375rem] font-medium"
-              />
+              <div className="shrink-0 text-right">
+                <MoneyText
+                  cents={entry.amountCents}
+                  absolute
+                  tone={entry.amountCents < 0 ? 'positive' : 'default'}
+                  className="text-[0.9375rem] font-medium"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t(entry.amountCents < 0 ? 'detail.balance.income' : 'detail.balance.charge')}
+                </p>
+              </div>
             </li>
           ))}
         </ul>

@@ -81,11 +81,23 @@ function TextBlock({ label, text }: { label: string; text: string }) {
   )
 }
 
-/** Top-left: Anagrafica. */
-export function PersonalSection({ client }: { client: ClientDetail }) {
+/** Top-left: Anagrafica. Empty fields are hidden and listed under "Completa profilo". */
+export function PersonalSection({
+  client,
+  onComplete,
+}: {
+  client: ClientDetail
+  onComplete?: () => void
+}) {
   const { t } = useTranslation('clients')
   const locale = useLocale()
-  const empty = t('detail.empty')
+  const missing = [
+    !client.birthDate && t('detail.rows.birthDate'),
+    !client.phone && t('detail.rows.phone'),
+    !client.email && t('detail.rows.email'),
+    !client.taxCode && t('detail.rows.taxCode'),
+    !client.billingAddress && t('detail.rows.address'),
+  ].filter((label): label is string => !!label)
   return (
     <SectionCard
       title={t('detail.sections.personal')}
@@ -96,11 +108,13 @@ export function PersonalSection({ client }: { client: ClientDetail }) {
       <dl className="divide-y">
         <InfoRow label={t('detail.rows.firstName')}>{client.firstName}</InfoRow>
         <InfoRow label={t('detail.rows.lastName')}>{client.lastName}</InfoRow>
-        <InfoRow label={t('detail.rows.birthDate')}>
-          {client.birthDate ? formatDay(client.birthDate, locale) : empty}
-        </InfoRow>
-        <InfoRow label={t('detail.rows.phone')}>
-          {client.phone ? (
+        {client.birthDate && (
+          <InfoRow label={t('detail.rows.birthDate')}>
+            {formatDay(client.birthDate, locale)}
+          </InfoRow>
+        )}
+        {client.phone && (
+          <InfoRow label={t('detail.rows.phone')}>
             <a
               href={`tel:${client.phone.replace(/[^\d+]/g, '')}`}
               aria-label={t('detail.callPhone', { phone: client.phone })}
@@ -108,12 +122,10 @@ export function PersonalSection({ client }: { client: ClientDetail }) {
             >
               {client.phone}
             </a>
-          ) : (
-            empty
-          )}
-        </InfoRow>
-        <InfoRow label={t('detail.rows.email')}>
-          {client.email ? (
+          </InfoRow>
+        )}
+        {client.email && (
+          <InfoRow label={t('detail.rows.email')}>
             <a
               href={`mailto:${client.email}`}
               aria-label={t('detail.writeEmail', { email: client.email })}
@@ -121,15 +133,34 @@ export function PersonalSection({ client }: { client: ClientDetail }) {
             >
               {client.email}
             </a>
-          ) : (
-            empty
-          )}
-        </InfoRow>
-        <InfoRow label={t('detail.rows.taxCode')}>
-          <span className="tabular">{client.taxCode || empty}</span>
-        </InfoRow>
-        <InfoRow label={t('detail.rows.address')}>{client.billingAddress || empty}</InfoRow>
+          </InfoRow>
+        )}
+        {client.taxCode && (
+          <InfoRow label={t('detail.rows.taxCode')}>
+            <span className="tabular">{client.taxCode}</span>
+          </InfoRow>
+        )}
+        {client.billingAddress && (
+          <InfoRow label={t('detail.rows.address')}>{client.billingAddress}</InfoRow>
+        )}
       </dl>
+      {missing.length > 0 && onComplete && (
+        <div className="mt-2 border-t pt-3">
+          <Button
+            variant="ghost"
+            className="-ml-3 h-auto min-h-11 justify-start gap-2 px-3 py-2 text-left whitespace-normal text-link"
+            onClick={onComplete}
+          >
+            <PlusCircle className="size-4" aria-hidden="true" />
+            <span>
+              <span className="block font-medium">{t('detail.completeProfile.action')}</span>
+              <span className="block text-sm font-normal text-muted-foreground">
+                {t('detail.completeProfile.missing', { fields: missing.join(', ').toLowerCase() })}
+              </span>
+            </span>
+          </Button>
+        </div>
+      )}
     </SectionCard>
   )
 }

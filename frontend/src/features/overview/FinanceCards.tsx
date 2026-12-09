@@ -7,6 +7,7 @@ import type { ExpenseSummary } from '@/features/expenses/domain/totals'
 import type { Overview, TaxBreakdown } from '@/api/types'
 import { InfoTip } from '@/components/app/InfoTip'
 import { MoneyText } from '@/components/app/MoneyText'
+import { Hint } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useAmountsHidden } from '@/privacy/usePrivacy'
 import { CARD, FigureTiles, OverviewHelp, SectionTitle } from './parts'
@@ -28,6 +29,12 @@ export function PeriodComparison({
 }) {
   const { t } = useTranslation('overview')
   const hidden = useAmountsHidden()
+  const share = (cents: number) =>
+    hidden || income <= 0
+      ? null
+      : t('composition.share', {
+          percent: Math.max(-999, Math.min(999, Math.round((100 * cents) / income))),
+        })
   const title = t(`composition.${period}.title`)
   const netTitle = t(`composition.${period}.netTitle`)
   const taxes = breakdown.rivalsaCents + breakdown.inpsCents + breakdown.taxCents
@@ -72,6 +79,14 @@ export function PeriodComparison({
                 tone="auto"
                 className={cn('text-4xl font-semibold tracking-tight', hidden && 'relative')}
               />
+              {share(breakdown.netCents) && (
+                <span
+                  data-testid={`${period}-net-share`}
+                  className="block text-xs text-muted-foreground"
+                >
+                  {share(breakdown.netCents)}
+                </span>
+              )}
             </div>
             <InfoTip
               testId={`overview-net-${period}-info`}
@@ -129,19 +144,20 @@ export function PeriodComparison({
             {segments
               .filter((item) => item.cents > 0)
               .map(({ key, cents, label, color }) => (
-                <button
-                  type="button"
-                  key={key}
-                  aria-label={label}
-                  aria-pressed={selected === key}
-                  onClick={() => select(key)}
-                  className={cn(
-                    color,
-                    'data-bar-segment min-w-0 cursor-pointer border-r border-card focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-4',
-                    selected !== key && selected !== 'income' && 'opacity-65',
-                  )}
-                  style={{ width: `${(100 * cents) / scale}%` }}
-                />
+                <Hint key={key} label={[label, share(cents)].filter(Boolean).join(' · ')}>
+                  <button
+                    type="button"
+                    aria-label={label}
+                    aria-pressed={selected === key}
+                    onClick={() => select(key)}
+                    className={cn(
+                      color,
+                      'data-bar-segment min-w-0 cursor-pointer border-r border-card focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-4',
+                      selected !== key && selected !== 'income' && 'opacity-65',
+                    )}
+                    style={{ width: `${(100 * cents) / scale}%` }}
+                  />
+                </Hint>
               ))}
             {loss && (
               <span
@@ -173,6 +189,14 @@ export function PeriodComparison({
                 {label}
               </span>
               <MoneyText cents={cents} animate peek={false} className="text-sm font-semibold" />
+              {share(cents) && (
+                <span
+                  data-testid={`${period}-${key}-share`}
+                  className="block text-xs text-muted-foreground"
+                >
+                  {share(cents)}
+                </span>
+              )}
             </button>
           ))}
       </div>

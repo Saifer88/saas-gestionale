@@ -15,7 +15,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type MouseEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CalendarSlot, SessionParticipant, Uuid } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
@@ -32,6 +32,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Hint } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { addDays, formatDay, formatTime, toLocalDate } from '@/lib/dates'
 import { useLocale } from '@/i18n'
@@ -743,32 +744,33 @@ function GridBilling({
     <span className="inline-flex items-center gap-1">
       <MoneyText cents={participant.priceCents} peek={false} className="font-medium" />
       {onToggle && (
-        <button
-          type="button"
-          aria-label={t('card.paid', { name })}
-          aria-pressed={participant.paid}
-          title={t(participant.paid ? 'card.paidHelpOn' : 'card.paidHelpOff', { name })}
-          disabled={disabled}
-          onClick={onToggle}
-          className={cn(
-            'relative z-20 hidden size-4 place-items-center rounded-full outline-none before:absolute before:-inset-0.5 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 @min-[10rem]:grid',
-            roomy && 'grid',
-            participant.paid
-              ? 'bg-success text-success-foreground'
-              : 'border-[1.5px] border-warning text-warning',
-          )}
-        >
-          {participant.paid ? (
-            <Check className="size-2.5" aria-hidden="true" />
-          ) : (
-            <Euro className="size-2.5" aria-hidden="true" />
-          )}
-        </button>
+        <Hint label={t(participant.paid ? 'card.paidHelpOn' : 'card.paidHelpOff', { name })}>
+          <button
+            type="button"
+            aria-label={t('card.paid', { name })}
+            aria-pressed={participant.paid}
+            disabled={disabled}
+            onClick={onToggle}
+            className={cn(
+              'relative z-20 hidden size-4 place-items-center rounded-full outline-none before:absolute before:-inset-0.5 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 @min-[10rem]:grid',
+              roomy && 'grid',
+              participant.paid
+                ? 'bg-success text-success-foreground'
+                : 'border-[1.5px] border-warning text-warning',
+            )}
+          >
+            {participant.paid ? (
+              <Check className="size-2.5" aria-hidden="true" />
+            ) : (
+              <Euro className="size-2.5" aria-hidden="true" />
+            )}
+          </button>
+        </Hint>
       )}
       <AccountingLabel
         black={participant.black}
         size="sm"
-        className={roomy ? undefined : 'hidden @min-[10rem]:inline-flex'}
+        className={cn('relative z-20', !roomy && 'hidden @min-[10rem]:inline-flex')}
       />
     </span>
   )
@@ -847,7 +849,6 @@ function SessionBlock({
             data-status={status}
             data-start={slot.start.slice(0, 16)}
             aria-busy={busy || undefined}
-            title={label}
             className={cn(
               'relative flex h-full w-full flex-col overflow-hidden rounded-lg border px-1.5 py-0.5 text-left text-xs leading-tight shadow-xs transition-shadow duration-150 hover:shadow-card',
               statusTone(slot),
@@ -859,6 +860,7 @@ function SessionBlock({
             <button
               type="button"
               aria-label={label}
+              title={label}
               onClick={onOpen}
               onPointerDown={movable ? onDragStart : undefined}
               className={cn(
@@ -869,27 +871,29 @@ function SessionBlock({
             {canReschedule(status) && (
               <span className="absolute top-px right-[25px] z-20 flex">
                 {status === 'PLANNED' && (
+                  <Hint label={[t('card.complete'), completionEffects(participants, lookups.packages)].filter(Boolean).join(' · ')}>
+                    <button
+                      type="button"
+                      aria-label={t('card.complete')}
+                      disabled={busy}
+                      onClick={complete}
+                      className="grid size-6 place-items-center rounded-md text-success outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="size-4" aria-hidden="true" />
+                    </button>
+                  </Hint>
+                )}
+                <Hint label={t('detail.actions.cancel')}>
                   <button
                     type="button"
-                    aria-label={t('card.complete')}
-                    title={[t('card.complete'), completionEffects(participants, lookups.packages)].filter(Boolean).join(' · ')}
+                    aria-label={t('detail.actions.cancel')}
                     disabled={busy}
-                    onClick={complete}
-                    className="grid size-6 place-items-center rounded-md text-success outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    onClick={() => setConfirmCancel(true)}
+                    className="grid size-6 place-items-center rounded-md text-destructive outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                   >
-                    <CheckCircle2 className="size-4" aria-hidden="true" />
+                    <XCircle className="size-4" aria-hidden="true" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  aria-label={t('detail.actions.cancel')}
-                  title={t('detail.actions.cancel')}
-                  disabled={busy}
-                  onClick={() => setConfirmCancel(true)}
-                  className="grid size-6 place-items-center rounded-md text-destructive outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                >
-                  <XCircle className="size-4" aria-hidden="true" />
-                </button>
+                </Hint>
               </span>
             )}
             <span className={cn(
@@ -918,13 +922,25 @@ function SessionBlock({
               )}
               <span className="ml-auto flex items-center gap-0.5">
                 {busy && <Loader2 className="size-3 motion-safe:animate-spin" aria-hidden="true" />}
-                {conflict && <AlertTriangle className="size-3 text-warning" aria-hidden="true" />}
-                {slot.courseId && <Dumbbell className="size-3 text-info-soft" aria-hidden="true" />}
+                {conflict && (
+                  <StatusHint label={t('card.conflict')}>
+                    <AlertTriangle className="size-3 text-warning" aria-hidden="true" />
+                  </StatusHint>
+                )}
+                {slot.courseId && (
+                  <StatusHint label={t('grid.course')}>
+                    <Dumbbell className="size-3 text-info-soft" aria-hidden="true" />
+                  </StatusHint>
+                )}
                 {status === 'COMPLETED' && (
-                  <CheckCircle2 className="size-3.5 fill-success text-card" aria-hidden="true" />
+                  <StatusHint label={t('card.completed')}>
+                    <CheckCircle2 className="size-3.5 fill-success text-card" aria-hidden="true" />
+                  </StatusHint>
                 )}
                 {status === 'PROVISIONAL' && (
-                  <Clock className="size-3 text-warning" aria-hidden="true" />
+                  <StatusHint label={sessionStatusLabel(status)}>
+                    <Clock className="size-3 text-warning" aria-hidden="true" />
+                  </StatusHint>
                 )}
               </span>
             </span>
@@ -999,16 +1015,17 @@ function SessionBlock({
         <ContextMenuContent className="min-w-48">{menuItems(ContextMenuItem)}</ContextMenuContent>
       </ContextMenu>
       <DropdownMenu>
+        <Hint label={t('grid.more')}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label={t('grid.actions', { time, name: names || title })}
-            title={t('grid.actions', { time, name: names || title })}
             className="absolute top-px right-px z-20 grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MoreHorizontal aria-hidden="true" className="size-4" />
           </button>
         </DropdownMenuTrigger>
+        </Hint>
         <DropdownMenuContent align="end" className="min-w-48">
           {menuItems(DropdownMenuItem)}
         </DropdownMenuContent>
@@ -1112,4 +1129,13 @@ function SessionBlock({
       </>
     )
   }
+}
+
+/** Small status glyph of a grid block, raised above the open overlay so it can be hovered. */
+function StatusHint({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Hint label={label}>
+      <span className="relative z-20 inline-flex">{children}</span>
+    </Hint>
+  )
 }

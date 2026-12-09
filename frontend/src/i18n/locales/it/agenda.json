@@ -81,6 +81,8 @@
   },
   "grid": {
     "actions": "Azioni appuntamento {{time}} · {{name}}",
+    "more": "Altre azioni",
+    "course": "Lezione di un corso",
     "label": "Calendario",
     "now": "Ora attuale",
     "slot": "Nuovo appuntamento alle {{time}}"

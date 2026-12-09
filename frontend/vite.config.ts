@@ -74,6 +74,23 @@ export default defineConfig(({ mode }) => {
               purpose: 'maskable',
             },
           ],
+          // Android: "Condividi" a contact from WhatsApp/Contacts → the service worker (src/sw.ts).
+          share_target: {
+            action: '/condividi',
+            method: 'POST',
+            enctype: 'multipart/form-data',
+            params: {
+              title: 'title',
+              text: 'text',
+              url: 'url',
+              files: [
+                {
+                  name: 'contact',
+                  accept: ['text/vcard', 'text/x-vcard', 'text/directory', '.vcf', '.vcard'],
+                },
+              ],
+            },
+          },
           shortcuts: [
             {
               name: 'Agenda',

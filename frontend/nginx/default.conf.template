@@ -91,6 +91,17 @@ server {
         add_header Cache-Control "no-cache" always;
     }
 
+    # Android share target: the service worker answers the POST. Without it (not installed yet,
+    # or a hard refresh) send the user to the page, which explains how to share again.
+    location = /condividi {
+        if ($request_method = POST) {
+            return 303 /condividi?errore=1;
+        }
+        try_files /index.html =404;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+    }
+
     # index.html, theme-init.js, icons and every SPA route (fallback to index.html).
     location / {
         try_files $uri /index.html;

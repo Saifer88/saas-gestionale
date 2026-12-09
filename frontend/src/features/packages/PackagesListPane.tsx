@@ -157,6 +157,7 @@ export function PackagesListPane({ selectedId, className }: PackagesListPaneProp
       <PageHeader
         title={t('title')}
         titleId="packages-title"
+        info={t('list.footer')}
         className="bg-background/95 data-[compact]:border-transparent"
         actions={<NewPackageMenu />}
       />
@@ -186,7 +187,6 @@ export function PackagesListPane({ selectedId, className }: PackagesListPaneProp
                   size="icon"
                   className="shrink-0 text-muted-foreground"
                   aria-label={t('list.showAllClients')}
-                  title={t('list.showAllClients')}
                   onClick={() => {
                     setClientId(null)
                   }}
@@ -202,7 +202,6 @@ export function PackagesListPane({ selectedId, className }: PackagesListPaneProp
             onCheckedChange={setOnlyAvailable}
           />
         </div>
-        <p className="px-1 text-sm leading-snug text-muted-foreground">{t('list.footer')}</p>
       </div>
       <div className="border-t lg:border-t-0">{body}</div>
       {packages.isSuccess && (

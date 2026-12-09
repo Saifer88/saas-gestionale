@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NetworkError } from '@/api/http'
@@ -68,7 +68,7 @@ function timeOf(expense: Expense | undefined): string {
  * Expense editor sheet (`?spesa=new` | `?spesa=<id>`): Swift `ExpenseEditor`. Name, amount
  * (Swift `Money.parse`), kind, date and the personal flag; PUT re-sends the `sourceKey`.
  */
-export function ExpenseEditor() {
+export function ExpenseEditor({ onDelete }: { onDelete?: (expense: Expense) => void }) {
   const { t } = useTranslation(['expenses', 'common'])
   const isDesktop = useIsDesktop()
   const sheet = useSearchParamSheet(EXPENSE_PARAM)
@@ -124,13 +124,30 @@ export function ExpenseEditor() {
     )
   } else {
     content = (
-      <ExpenseEditorForm
-        key={`${target}-${sheet.session}`}
-        expense={existing}
-        submitError={submitError}
-        onDirtyChange={setDirty}
-        onSubmit={(draft) => void submit(draft)}
-      />
+      <>
+        <ExpenseEditorForm
+          key={`${target}-${sheet.session}`}
+          expense={existing}
+          submitError={submitError}
+          onDirtyChange={setDirty}
+          onSubmit={(draft) => void submit(draft)}
+        />
+        {existing && onDelete && (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-6 w-full border-destructive/40 text-destructive hover:bg-destructive/5 hover:text-destructive sm:w-auto"
+            disabled={save.isPending}
+            onClick={() => {
+              sheet.close()
+              onDelete(existing)
+            }}
+          >
+            <Trash2 aria-hidden="true" />
+            {t('list.delete')}
+          </Button>
+        )}
+      </>
     )
   }
 

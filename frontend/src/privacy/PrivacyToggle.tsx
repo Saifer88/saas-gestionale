@@ -1,7 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { usePrivacy } from './usePrivacy'
 /**
@@ -39,25 +38,20 @@ export function PrivacyToggle({
     )
   }
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={label}
-          aria-pressed={hidden}
-          data-testid="privacy-toggle"
-          onClick={toggle}
-          className={cn(
-            'text-muted-foreground hover:text-foreground aria-pressed:text-foreground',
-            className,
-          )}
-        >
-          <Icon className="size-6" strokeWidth={1.9} aria-hidden="true" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      aria-pressed={hidden}
+      data-testid="privacy-toggle"
+      onClick={toggle}
+      className={cn(
+        'text-muted-foreground hover:text-foreground aria-pressed:text-foreground',
+        className,
+      )}
+    >
+      <Icon className="size-6" strokeWidth={1.9} aria-hidden="true" />
+    </Button>
   )
 }

@@ -50,3 +50,31 @@ function TooltipContent({
 }
 
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+
+/**
+ * Hover/keyboard-focus label for a single control (never opens on touch). Self-contained, so it
+ * also works outside the app-wide provider.
+ */
+function Hint({
+  label,
+  side,
+  children,
+}: {
+  label: React.ReactNode
+  side?: React.ComponentProps<typeof TooltipPrimitive.Content>['side']
+  children: React.ReactElement
+}) {
+  if (label === null || label === undefined || label === '' || label === false) return children
+  return (
+    <TooltipProvider delayDuration={300} skipDelayDuration={200}>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent side={side} sideOffset={4} className="max-w-72">
+          {label}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}
+
+export { Hint }

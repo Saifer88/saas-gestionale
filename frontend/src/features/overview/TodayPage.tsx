@@ -134,25 +134,25 @@ export function TodayPage() {
         <ListSkeleton />
       ) : (
         <div className="mx-auto grid max-w-[1200px] gap-4 px-4 lg:grid-cols-2 lg:px-8">
-          <div className="min-w-0 space-y-3">
-            <section
-              aria-labelledby="today-next"
-              className="flex items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2"
-            >
-              <div className="min-w-0">
-                <h2 id="today-next" className="text-xs font-medium text-muted-foreground">
-                  {t('today.next')}
-                </h2>
-                <p className="text-sm font-semibold">{next ? label(next) : t('today.noNext')}</p>
-              </div>
-              {next && (
+          <div className="min-w-0 space-y-3 empty:hidden">
+            {next && (
+              <section
+                aria-labelledby="today-next"
+                className="flex items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <h2 id="today-next" className="text-xs font-medium text-muted-foreground">
+                    {t('today.next')}
+                  </h2>
+                  <p className="text-sm font-semibold">{label(next)}</p>
+                </div>
                 <Button asChild variant="ghost" size="icon" className="text-link">
                   <Link to={detail(next)} aria-label={t('today.open')} title={t('today.open')}>
                     <ChevronRight aria-hidden="true" />
                   </Link>
                 </Button>
-              )}
-            </section>
+              </section>
+            )}
             <NextBooking now={now} lookups={lookups} />
           </div>
           <section

@@ -154,5 +154,6 @@
     "loading": "Caricamento clienti…",
     "results_one": "{{count}} cliente",
     "results_other": "{{count}} clienti"
-  }
+  },
+  "about": "Informazioni: {{section}}"
 }

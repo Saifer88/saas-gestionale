@@ -6,7 +6,6 @@ import { useAuth } from '@/auth/useAuth'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { Logo, Wordmark } from '@/components/app/Logo'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { PrivacyToggle } from '@/privacy/PrivacyToggle'
 import type { Theme } from '@/theme/theme'
@@ -161,36 +160,26 @@ export function Sidebar({ issueCount }: { issueCount?: number }) {
               {t(`settings:account.role.${session?.role ?? 'user'}`)}
             </span>
           </span>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={themeLabel}
-                onClick={() => {
-                  setTheme(nextTheme[theme])
-                }}
-              >
-                <ThemeIcon aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{themeLabel}</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('actions.logout')}
-                onClick={() => {
-                  setConfirmLogout(true)
-                }}
-              >
-                <LogOut aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{t('actions.logout')}</TooltipContent>
-          </Tooltip>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={themeLabel}
+            onClick={() => {
+              setTheme(nextTheme[theme])
+            }}
+          >
+            <ThemeIcon aria-hidden="true" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('actions.logout')}
+            onClick={() => {
+              setConfirmLogout(true)
+            }}
+          >
+            <LogOut aria-hidden="true" />
+          </Button>
         </div>
       </div>
 

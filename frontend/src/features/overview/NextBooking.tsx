@@ -55,6 +55,7 @@ export function NextBooking({ now, lookups }: { now: Date; lookups: AgendaLookup
         people.set(id, { id, name: lookups.clientName(id), service: slot.serviceId })
     }
   }
+  if (!agenda.isError && (agenda.isPending || !people.size)) return null
   return (
     <section aria-labelledby="next-booking" className="rounded-2xl border bg-card p-4 sm:p-6">
       <h2 id="next-booking" className="font-semibold">
@@ -64,9 +65,7 @@ export function NextBooking({ now, lookups }: { now: Date; lookups: AgendaLookup
         <Button variant="link" onClick={() => void agenda.refetch()}>
           {t('today.booking.retry')}
         </Button>
-      ) : agenda.isPending ? (
-        <p role="status">{t('common:status.loading')}</p>
-      ) : people.size ? (
+      ) : (
         <div className="mt-3 flex flex-wrap gap-2">
           {[...people.values()].map((item) => (
             <Button key={item.id} variant="outline" onClick={() => setPerson(item)}>
@@ -75,8 +74,6 @@ export function NextBooking({ now, lookups }: { now: Date; lookups: AgendaLookup
             </Button>
           ))}
         </div>
-      ) : (
-        <p className="mt-1 text-sm text-muted-foreground">{t('today.booking.empty')}</p>
       )}
       {person && people.has(person.id) && (
         <BookingSteps person={person} now={now} onClose={() => setPerson(null)} />

@@ -95,7 +95,6 @@
     "statusArchived": "Cliente archiviato",
     "loadError": "Impossibile caricare la scheda del cliente.",
     "notFoundBody": "Il cliente potrebbe essere stato rimosso o il collegamento non è corretto.",
-    "empty": "—",
     "sections": {
       "personal": "Anagrafica",
       "info": "Informazioni",
@@ -138,7 +137,9 @@
         "lesson": "Lezione",
         "payment": "Pagamento",
         "package": "Pacchetto"
-      }
+      },
+      "charge": "Addebito",
+      "income": "Incasso"
     },
     "archive": {
       "archive": "Archivia cliente",
@@ -166,6 +167,45 @@
       "label": "Conto del cliente",
       "packages": "Pacchetti e utilizzi",
       "sessions": "Storico appuntamenti"
+    },
+    "whatsapp": {
+      "action": "WhatsApp",
+      "label": "Scrivi su WhatsApp a {{name}}",
+      "sheetTitle": "Numero WhatsApp",
+      "sheetDescription": "{{name}} non ha un numero di telefono valido. Il modo più veloce: su WhatsApp apri le info del contatto, tieni premuto il numero per copiarlo, poi tocca «Incolla numero». Verrà salvato nella scheda cliente.",
+      "pickContact": "Scegli dai contatti",
+      "choose": "Il contatto ha più numeri: scegline uno",
+      "noNumbers": "Il contatto scelto non ha numeri di telefono.",
+      "phone": "Numero di telefono",
+      "hint": "Senza prefisso internazionale viene considerato un numero italiano.",
+      "invalid": "Inserisci un numero di telefono valido.",
+      "save": "Salva numero",
+      "saved": "Numero salvato nella scheda di {{name}}.",
+      "open": "Apri WhatsApp",
+      "paste": "Incolla numero",
+      "pasteInvalid": "Negli appunti non c'è un numero di telefono valido.",
+      "pasteDenied": "Non è stato possibile leggere gli appunti: incolla il numero nel campo.",
+      "ios": {
+        "title": "Vuoi scegliere il numero dalla rubrica dell'iPhone?",
+        "step1": "Apri Impostazioni, poi App (sulle versioni meno recenti di iOS salta questo passaggio) e Safari.",
+        "step2": "Scorri in fondo e tocca Avanzate, poi Feature Flags.",
+        "step3": "Attiva «Contact Picker API».",
+        "step4": "Chiudi e riapri il gestionale: qui comparirà «Scegli dai contatti».",
+        "note": "È un'opzione sperimentale di Apple. Nel frattempo puoi copiare il numero da WhatsApp e usare «Incolla numero»."
+      },
+      "android": {
+        "title": "Prendi il numero dalla chat di WhatsApp",
+        "install": "Installa il gestionale: menu ⋮ di Chrome → «Installa app» (serve una volta sola).",
+        "step1": "Su WhatsApp apri la chat con il contatto e tocca il suo nome in alto.",
+        "step2": "Tocca ⋮ → «Visualizza in rubrica».",
+        "step3": "Nella rubrica tocca ⋮ → «Condividi» e scegli «Gestionale».",
+        "step4": "Si apre il gestionale: scegli il cliente e salva il numero.",
+        "note": "Il nome delle voci può cambiare un po' in base al telefono."
+      }
+    },
+    "completeProfile": {
+      "action": "Completa profilo",
+      "missing": "Mancano: {{fields}}"
     }
   },
   "staleClient": "La scheda cliente è stata modificata. Copia le modifiche che vuoi conservare, poi chiudi e riapri la scheda prima di salvare.",
@@ -255,5 +295,27 @@
     "duration": "{{minutes}} min",
     "conflict": "Sovrapposizione da verificare",
     "noService": "Appuntamento"
+  },
+  "share": {
+    "title": "Contatto condiviso",
+    "unnamed": "Contatto senza nome",
+    "failedTitle": "Condivisione non riuscita",
+    "noPhoneTitle": "Nessun numero nel contatto condiviso",
+    "howTo": "Su WhatsApp apri la chat, tocca il nome in alto, poi ⋮ → «Visualizza in rubrica». Nella rubrica tocca ⋮ → «Condividi» e scegli Gestionale. Funziona su Android con l'app installata.",
+    "toClients": "Vai ai clienti",
+    "choosePhone": "Quale numero vuoi usare?",
+    "phone": "Numero:",
+    "alreadySaved": "Questo numero è già salvato in:",
+    "assignTitle": "Abbina a un cliente",
+    "suggestions": "Clienti con un nome simile",
+    "otherClient": "Oppure cerca un altro cliente",
+    "findClient": "Cerca il cliente",
+    "searchPlaceholder": "Nome, telefono o email",
+    "noPhone": "Nessun telefono",
+    "replaces": "Il numero attuale {{phone}} verrà sostituito.",
+    "save": "Salva il numero su {{name}}",
+    "openClient": "Apri la scheda",
+    "newClient": "Crea un nuovo cliente",
+    "newClientHint": "Apre la scheda nuovo cliente con nome e numero di {{name}} già inseriti."
   }
 }

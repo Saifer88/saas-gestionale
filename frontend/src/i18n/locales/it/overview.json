@@ -3,13 +3,11 @@
   "today": {
     "title": "Oggi",
     "next": "Prossima seduta",
-    "noNext": "Non ci sono altre sedute in programma oggi.",
     "open": "Apri seduta",
     "agenda": "Apri Agenda",
     "attention": "Da sistemare",
     "booking": {
       "title": "Prossimo appuntamento per",
-      "empty": "Nessun partecipante da riprogrammare al momento.",
       "chooseDay": "Scegli il giorno",
       "chooseTime": "Scegli un orario libero",
       "step": "Passaggio {{step}} di 2 · {{person}}",
@@ -91,7 +89,8 @@
       "taxes": "Rivalsa INPS, imposte e contributi INPS stimati sugli incassi dello stesso periodo.",
       "empty": "Nessun incasso o costo nel riepilogo annuale."
     },
-    "shortfall": "La parte tratteggiata indica i costi non coperti dagli incassi."
+    "shortfall": "La parte tratteggiata indica i costi non coperti dagli incassi.",
+    "share": "{{percent}}% degli incassi"
   },
   "taxes": "Tasse",
   "taxesDetail": "Rivalsa INPS, imposte e INPS",

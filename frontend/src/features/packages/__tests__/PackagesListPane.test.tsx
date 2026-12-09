@@ -28,7 +28,7 @@ describe('PackagesListPane', () => {
     ])
     const martina = rowOf('Martina Rossi')
     expect(martina).toHaveTextContent('6 lezioni rimaste su 10')
-    expect(martina).toHaveTextContent('Pacchetto pagato')
+    expect(martina).not.toHaveTextContent('Pacchetto pagato')
     expect(martina).toHaveTextContent('Personal training')
     expect(martina).toHaveTextContent(/Acquisto .+ · 400,00\s€/)
     expect(martina).toHaveTextContent('Senza scadenza')

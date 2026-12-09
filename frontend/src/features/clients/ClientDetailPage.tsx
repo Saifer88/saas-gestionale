@@ -30,6 +30,8 @@ import { AnamnesisEditor } from './AnamnesisEditor'
 import { ClientAvatar } from './ClientAvatar'
 import { AnamnesisSection, BalanceSection, InfoSection, PersonalSection } from './ClientSections'
 import { ClientSnapshot } from './ClientSnapshot'
+import { QuickAction } from './QuickActions'
+import { WhatsAppButton } from './WhatsApp'
 import { parseAnamnesis, removeVersion, type AnamnesisVersion } from './domain/anamnesis'
 import { fullName } from './domain/search'
 import {
@@ -261,7 +263,7 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
           <div
             role="group"
             aria-label={t('detail.quickActions.label')}
-            className="mt-4 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap"
+            className="mt-4 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:gap-3"
             data-testid="client-quick-actions"
           >
             <QuickAction
@@ -274,14 +276,21 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
             <QuickAction
               icon={Layers}
               label={t('detail.quickActions.newPackage')}
+              variant="outline"
               onClick={() => {
                 packageSheet.open('new')
               }}
             />
+            <WhatsAppButton clientId={client.id} name={name} phone={client.phone} />
           </div>
         )}
         <div className="mt-6 grid gap-4 @min-[720px]:grid-cols-2">
-          <PersonalSection client={client} />
+          <PersonalSection
+            client={client}
+            onComplete={() => {
+              editor.open('edit')
+            }}
+          />
           <InfoSection client={client} services={services} />
           <AnamnesisSection
             client={client}
@@ -352,29 +361,5 @@ function ClientDetailContent({ client, back }: { client: ClientDetail; back: Rea
         </>
       )}
     </article>
-  )
-}
-
-/**
- * Quick action button (Swift `borderedProminent`): a tile with the icon above the label on
- * phones (two fit side by side), an inline button from `sm` up.
- */
-function QuickAction({
-  icon: Icon,
-  label,
-  onClick,
-}: {
-  icon: typeof CalendarPlus
-  label: string
-  onClick: () => void
-}) {
-  return (
-    <Button
-      onClick={onClick}
-      className="h-auto min-h-16 flex-col gap-1.5 px-2 py-3 text-sm whitespace-normal sm:h-11 sm:min-h-0 sm:flex-row sm:gap-2 sm:px-4 sm:py-0 sm:text-[0.9375rem] lg:h-10"
-    >
-      <Icon className="size-5 sm:size-4" aria-hidden="true" />
-      {label}
-    </Button>
   )
 }

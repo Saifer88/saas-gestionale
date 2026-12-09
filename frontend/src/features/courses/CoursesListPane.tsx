@@ -44,7 +44,7 @@ export function EnrolledCount({
 }) {
   const { t } = useTranslation('courses')
   if (count === undefined) {
-    return <span className={cn('h-4 w-16 animate-pulse rounded-full bg-muted', className)} />
+    return <span className={cn('skeleton h-4 w-16 rounded-full', className)} />
   }
   const full = count >= capacity
   return (
@@ -70,13 +70,7 @@ interface CourseRowProps {
 }
 
 /** One row of the Corsi list (Swift `courseRow` + service, enrollments and inactive badge). */
-function CourseRow({
-  course,
-  enrolled,
-  serviceName,
-  to,
-  selected,
-}: CourseRowProps) {
+function CourseRow({ course, enrolled, serviceName, to, selected }: CourseRowProps) {
   return (
     <li className="group">
       <Link
@@ -187,6 +181,7 @@ export function CoursesListPane({ selectedId }: { selectedId?: string }) {
       <PageHeader
         title={t('title')}
         titleId="courses-title"
+        info={t('list.footer')}
         className="bg-background/95 data-[compact]:border-transparent"
         actions={
           <Button
@@ -194,7 +189,6 @@ export function CoursesListPane({ selectedId }: { selectedId?: string }) {
             size="icon"
             className="text-link"
             aria-label={t('newCourse')}
-            title={t('newCourse')}
             onClick={openNew}
           >
             <Plus className="size-6" aria-hidden="true" />
@@ -209,7 +203,6 @@ export function CoursesListPane({ selectedId }: { selectedId?: string }) {
             onCheckedChange={setIncludeInactive}
           />
         </div>
-        <p className="px-1 text-sm leading-snug text-muted-foreground">{t('list.footer')}</p>
       </div>
       <div className="border-t lg:border-t-0">{body}</div>
       {courses.isSuccess && (
