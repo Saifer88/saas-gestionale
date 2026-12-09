@@ -136,7 +136,7 @@ export function ReminderPrompt({
         if (!open) onClose()
       }}
     >
-      <DialogContent showCloseButton={false} className="max-w-xs gap-4 p-5 sm:max-w-sm">
+      <DialogContent showCloseButton={false} className="max-w-xs gap-0 p-5 sm:max-w-sm">
         <DialogTitle className="sr-only">{t('reminderPrompt.title')}</DialogTitle>
         <DialogDescription className="sr-only">
           {t(`reminderPrompt.description.${request.kind}`)}
