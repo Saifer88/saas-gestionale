@@ -53,7 +53,7 @@ function unescapeValue(value: string): string {
   )
 }
 
-function splitName(full: string): Pick<SharedContact, 'firstName' | 'lastName'> {
+export function splitName(full: string): Pick<SharedContact, 'firstName' | 'lastName'> {
   const [first = '', ...rest] = full.trim().split(/\s+/)
   return { firstName: first, lastName: rest.join(' ') }
 }

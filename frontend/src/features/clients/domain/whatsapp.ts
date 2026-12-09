@@ -1,3 +1,5 @@
+import { splitName, type SharedContact } from './sharedContact'
+
 /** Italian prefix assumed for numbers saved without an international prefix. */
 const DEFAULT_COUNTRY_CODE = '39'
 
@@ -32,10 +34,14 @@ export function contactPicker(): ContactsManager | null {
   return contacts && typeof contacts.select === 'function' ? contacts : null
 }
 
-/** Phone numbers of a contact chosen from the device address book (deduplicated). */
-export async function pickContactPhones(picker: ContactsManager): Promise<string[]> {
+/** Contact chosen from the device address book: name split in first/last, numbers deduplicated. */
+export async function pickContact(picker: ContactsManager): Promise<SharedContact | null> {
   const [contact] = await picker.select(['name', 'tel'], { multiple: false })
-  return [...new Set((contact?.tel ?? []).map((tel) => tel.trim()).filter(Boolean))]
+  if (!contact) return null
+  return {
+    ...splitName(contact.name?.[0] ?? ''),
+    phones: [...new Set((contact.tel ?? []).map((tel) => tel.trim()).filter(Boolean))],
+  }
 }
 
 /** iPhone/iPad (iPadOS reports itself as a Mac with touch). */

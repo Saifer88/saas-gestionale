@@ -48,6 +48,7 @@ test.describe('clienti', () => {
   }, testInfo) => {
     await login(page, '/clienti')
     await page.getByRole('button', { name: 'Nuovo cliente' }).click()
+    await page.getByRole('menuitem', { name: 'Nuovo cliente' }).click()
     const editor = sheet(page, 'Nuovo cliente')
     await expect(editor).toBeVisible()
     await expect(page).toHaveURL(/\?editor=new$/)

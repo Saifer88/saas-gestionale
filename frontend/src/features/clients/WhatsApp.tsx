@@ -14,7 +14,7 @@ import {
   contactPicker,
   isAndroid,
   isAppleMobile,
-  pickContactPhones,
+  pickContact,
   whatsappUrl,
 } from './domain/whatsapp'
 import { Field } from './form'
@@ -61,14 +61,19 @@ export function WhatsAppButton({
   const { t } = useTranslation('clients')
   const [asking, setAsking] = useState(false)
   const url = whatsappUrl(phone)
-  const label = t('detail.whatsapp.label', { name })
+  const label = t(url ? 'detail.whatsapp.label' : 'detail.whatsapp.addLabel', { name })
   const tile = appearance === 'tile'
   const look = tile
     ? cn(QUICK_ACTION, 'border-[#1DA851]/50 dark:border-[#25D366]/50', className)
     : cn('rounded-full', className)
   const content = (
     <>
-      <WhatsAppIcon className={tile ? 'size-6 sm:size-5' : 'size-5'} />
+      <WhatsAppIcon
+        className={cn(
+          tile ? 'size-6 sm:size-5' : 'size-5',
+          !url && !tile && 'text-muted-foreground',
+        )}
+      />
       {tile && t('detail.whatsapp.action')}
     </>
   )
@@ -227,7 +232,8 @@ function PhoneForm({
     if (!picker) return
     setError(null)
     try {
-      const phones = await pickContactPhones(picker)
+      const phones = (await pickContact(picker))?.phones
+      if (!phones) return
       if (phones.length === 0) setError(t('detail.whatsapp.noNumbers'))
       else if (phones.length === 1) setPhone(phones[0] ?? '')
       setChoices(phones.length > 1 ? phones : [])
@@ -327,7 +333,7 @@ function PhoneForm({
   )
 }
 
-function HelpBox({
+export function HelpBox({
   testId,
   title,
   steps,
@@ -364,7 +370,7 @@ function HelpBox({
  * Safari keeps the Contact Picker API behind a feature flag: explains how to turn it on, after
  * which "Scegli dai contatti" appears here.
  */
-function IosContactsHelp() {
+export function IosContactsHelp() {
   const { t } = useTranslation('clients')
   return (
     <HelpBox
@@ -382,13 +388,13 @@ function IosContactsHelp() {
 }
 
 /** Android: share the contact to the installed app (manifest `share_target`, `/condividi`). */
-function AndroidShareHelp() {
+export function AndroidShareHelp({ lastStep }: { lastStep?: string }) {
   const { t } = useTranslation('clients')
   const steps = [
     t('detail.whatsapp.android.step1'),
     t('detail.whatsapp.android.step2'),
     t('detail.whatsapp.android.step3'),
-    t('detail.whatsapp.android.step4'),
+    lastStep ?? t('detail.whatsapp.android.step4'),
   ]
   return (
     <HelpBox

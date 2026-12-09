@@ -467,7 +467,8 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
 
 ### WhatsApp e numeri dei clienti
 
-- «WhatsApp» (scheda cliente, dettaglio appuntamento) apre `https://wa.me/<numero>`; i numeri
+- «WhatsApp» (righe dell'elenco clienti, scheda cliente, dettaglio appuntamento) apre
+  direttamente `https://wa.me/<numero>`; l'icona è grigia quando manca il numero. I numeri
   senza prefisso sono considerati italiani (`+39`). Senza numero valido si apre una schermata
   per inserirlo: «Incolla numero» (appunti), «Scegli dai contatti» (Contact Picker API:
   Chrome Android; su iOS solo attivando il flag sperimentale di Safari, spiegato nella
@@ -479,6 +480,9 @@ l'interruttore del dispositivo le spegne tutte su quel dispositivo. Il payload p
   alla POST con `303 /condividi?errore=1` e la pagina spiega come ripetere la condivisione.
   WhatsApp non condivide direttamente il contatto: dalla chat si passa a «Visualizza in
   rubrica» e da lì a «Condividi».
+- Il «+» di Clienti offre «Nuovo cliente» o «Importa da WhatsApp»: contatto dalla rubrica
+  (Contact Picker) o numero dagli appunti, poi la scheda nuovo cliente già compilata
+  (`?editor=new` con `state.prefill`).
 
 ## Container
 

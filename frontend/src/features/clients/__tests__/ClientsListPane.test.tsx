@@ -145,4 +145,59 @@ describe('ClientsListPane', () => {
     })
     expect(await screen.findAllByTestId('client-row')).toHaveLength(12)
   })
+
+  it('each row has a WhatsApp shortcut that opens the chat directly', async () => {
+    renderClients('/clienti')
+    const link = await screen.findByRole('link', { name: 'Scrivi su WhatsApp a Martina Rossi' })
+    expect(link).toHaveAttribute('href', 'https://wa.me/393331234567')
+    expect(link).toHaveAttribute('target', '_blank')
+    // Not nested in the row link.
+    expect(rowOf('Martina Rossi')).not.toContainElement(link)
+  })
+
+  describe('"+" → Importa da WhatsApp', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'contacts')
+    })
+
+    it('fills the new client from the chosen address-book contact', async () => {
+      Object.defineProperty(navigator, 'contacts', {
+        configurable: true,
+        value: {
+          select: vi
+            .fn()
+            .mockResolvedValue([
+              { name: ['Ada Lovelace'], tel: ['+44 20 7946 0958', '347 000 1122'] },
+            ]),
+        },
+      })
+      const user = userEvent.setup()
+      renderClients('/clienti')
+      await user.click(await screen.findByRole('button', { name: 'Nuovo cliente' }))
+      await user.click(await screen.findByRole('menuitem', { name: 'Importa da WhatsApp' }))
+      const sheet = await screen.findByRole('dialog', { name: 'Importa da WhatsApp' })
+      await user.click(within(sheet).getByRole('button', { name: 'Scegli il contatto' }))
+      await user.click(await within(sheet).findByRole('button', { name: '347 000 1122' }))
+
+      const editor = await screen.findByRole('dialog', { name: 'Nuovo cliente' })
+      expect(within(editor).getByLabelText('Nome')).toHaveValue('Ada')
+      expect(within(editor).getByLabelText('Cognome')).toHaveValue('Lovelace')
+      expect(within(editor).getByLabelText('Telefono')).toHaveValue('347 000 1122')
+    })
+
+    it('fills the number copied from WhatsApp', async () => {
+      const user = userEvent.setup()
+      renderClients('/clienti')
+      await user.click(await screen.findByRole('button', { name: 'Nuovo cliente' }))
+      await user.click(await screen.findByRole('menuitem', { name: 'Importa da WhatsApp' }))
+      const sheet = await screen.findByRole('dialog', { name: 'Importa da WhatsApp' })
+      // jsdom: no Contact Picker, so only the clipboard is offered.
+      expect(within(sheet).queryByRole('button', { name: 'Scegli il contatto' })).toBeNull()
+      await navigator.clipboard.writeText('+39 347 000 1122')
+      await user.click(within(sheet).getByRole('button', { name: 'Incolla il numero copiato' }))
+      const editor = await screen.findByRole('dialog', { name: 'Nuovo cliente' })
+      expect(within(editor).getByLabelText('Telefono')).toHaveValue('+39 347 000 1122')
+      expect(within(editor).getByLabelText('Nome')).toHaveValue('')
+    })
+  })
 })

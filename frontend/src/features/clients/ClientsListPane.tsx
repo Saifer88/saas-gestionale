@@ -11,6 +11,7 @@ import { key } from '@/lib/text'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { ClientRow } from './ClientRow'
+import { NewClientMenu } from './ImportContact'
 import { matchesClient, type ClientFilter } from './domain/search'
 import { useAllClients, useClientFilter, useFilterSearch } from './useClients'
 
@@ -142,17 +143,7 @@ export function ClientsListPane({
         title={t('title')}
         titleId="clients-title"
         className="bg-background/95 data-[compact]:border-transparent"
-        actions={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-link"
-            aria-label={t('newClient')}
-            onClick={openNew}
-          >
-            <Plus className="size-6" aria-hidden="true" />
-          </Button>
-        }
+        actions={<NewClientMenu onNew={openNew} />}
       />
       <div className="sticky top-[calc(var(--app-banner-height,0px)+3.5rem+env(safe-area-inset-top))] z-20 -mt-2 border-b bg-background/85 px-4 pt-1 pb-3 backdrop-blur-xl backdrop-saturate-150 lg:px-4">
         <div className="relative">

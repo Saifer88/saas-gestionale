@@ -201,7 +201,8 @@
         "step3": "Nella rubrica tocca ⋮ → «Condividi» e scegli «Gestionale».",
         "step4": "Si apre il gestionale: scegli il cliente e salva il numero.",
         "note": "Il nome delle voci può cambiare un po' in base al telefono."
-      }
+      },
+      "addLabel": "Aggiungi il numero WhatsApp di {{name}}"
     },
     "completeProfile": {
       "action": "Completa profilo",
@@ -317,5 +318,15 @@
     "openClient": "Apri la scheda",
     "newClient": "Crea un nuovo cliente",
     "newClientHint": "Apre la scheda nuovo cliente con nome e numero di {{name}} già inseriti."
+  },
+  "import": {
+    "action": "Importa da WhatsApp",
+    "title": "Importa da WhatsApp",
+    "description": "WhatsApp usa i contatti della rubrica del telefono: scegli il contatto e nome, cognome e numero vengono inseriti nella scheda nuovo cliente.",
+    "pick": "Scegli il contatto",
+    "paste": "Incolla il numero copiato",
+    "choosePhone": "{{name}} ha più numeri: quale usare?",
+    "androidLastStep": "Si apre il gestionale: tocca «Crea un nuovo cliente».",
+    "desktop": "Da computer il browser non può leggere la rubrica: copia il numero da WhatsApp e incollalo, oppure importa il contatto dal telefono."
   }
 }

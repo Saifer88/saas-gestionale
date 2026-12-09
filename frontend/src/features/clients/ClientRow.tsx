@@ -1,4 +1,4 @@
-import { Archive, ChevronRight, Phone } from 'lucide-react'
+import { Archive, Phone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { ClientSummary } from '@/api/types'
@@ -6,6 +6,7 @@ import { MoneyText } from '@/components/app/MoneyText'
 import { cn } from '@/lib/cn'
 import { ClientAvatar } from './ClientAvatar'
 import { fullName } from './domain/search'
+import { WhatsAppButton } from './WhatsApp'
 
 /** Marks detail entries opened from the list, so "back" can pop instead of pushing. */
 const LIST_STATE = { fromList: true }
@@ -22,7 +23,7 @@ export function ClientRow({ client, to, selected = false }: ClientRowProps) {
   const { t } = useTranslation('clients')
   const due = client.balanceCents > 0
   return (
-    <li className="group">
+    <li className="group relative">
       <Link
         to={to}
         state={LIST_STATE}
@@ -42,7 +43,7 @@ export function ClientRow({ client, to, selected = false }: ClientRowProps) {
           lastName={client.lastName}
           archived={client.archived}
         />
-        <div className="flex min-h-[4.25rem] min-w-0 flex-1 items-center gap-3 border-b py-2.5 pr-4 group-last:border-b-0 lg:min-h-16 lg:border-b-0 lg:pr-3">
+        <div className="flex min-h-[4.25rem] min-w-0 flex-1 items-center gap-3 border-b py-2.5 pr-14 group-last:border-b-0 lg:min-h-16 lg:border-b-0 lg:pr-12">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[1.0625rem] leading-snug font-medium lg:text-[0.9375rem]">
               {fullName(client)}
@@ -73,12 +74,16 @@ export function ClientRow({ client, to, selected = false }: ClientRowProps) {
               {t('list.archived')}
             </span>
           )}
-          <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground/70 lg:hidden"
-            aria-hidden="true"
-          />
         </div>
       </Link>
+      {/* Outside the row link (no nested interactive content), over its reserved right padding. */}
+      <WhatsAppButton
+        appearance="icon"
+        clientId={client.id}
+        name={fullName(client)}
+        phone={client.phone}
+        className="absolute top-1/2 right-1.5 -translate-y-1/2 lg:right-3"
+      />
     </li>
   )
 }

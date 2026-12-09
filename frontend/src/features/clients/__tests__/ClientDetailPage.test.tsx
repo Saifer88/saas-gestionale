@@ -246,7 +246,7 @@ describe('ClientDetailPage', () => {
     const user = userEvent.setup()
     renderClients(`/clienti/${clients.chiara}`)
     await user.click(
-      await screen.findByRole('button', { name: 'Scrivi su WhatsApp a Chiara Marino' }),
+      await screen.findByRole('button', { name: 'Aggiungi il numero WhatsApp di Chiara Marino' }),
     )
     const dialog = await screen.findByRole('dialog', { name: 'Numero WhatsApp' })
     // jsdom has no Contact Picker API: paste and typing are offered.
@@ -284,7 +284,7 @@ describe('ClientDetailPage', () => {
     const user = userEvent.setup()
     renderClients(`/clienti/${clients.chiara}`)
     await user.click(
-      await screen.findByRole('button', { name: 'Scrivi su WhatsApp a Chiara Marino' }),
+      await screen.findByRole('button', { name: 'Aggiungi il numero WhatsApp di Chiara Marino' }),
     )
     const dialog = await screen.findByRole('dialog', { name: 'Numero WhatsApp' })
     const help = within(dialog).getByTestId('ios-contacts-help')
