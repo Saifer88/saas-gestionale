@@ -59,11 +59,12 @@ it('links directly to provisional and blocked sessions, including earlier ones t
 })
 
 it.each([
-  ['Completa e pagata', 'COMPLETED', false, true],
-  ['Completa e non pagata', 'COMPLETED', true, false],
-  ['Annullata', 'CANCELLED', false, false],
+  ['Pagata', 'COMPLETED', false, true],
+  ['Non pagata', 'COMPLETED', true, false],
+  ['Assente', 'NO_SHOW', false, false],
+  ['Annulla', 'CANCELLED', false, false],
 ] as const)(
-  "shows yesterday's session and applies %s directly without a confirmation dialog",
+  "shows yesterday's session after expanding and applies %s without a confirmation dialog",
   async (action, status, initialPaid, expectedPaid) => {
     const user = userEvent.setup()
     const date = toLocalDate(addDays(new Date(), -1))
@@ -76,11 +77,25 @@ it.each([
     })
     openToday()
     const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
+    expect(issues.queryByRole('link', { name: /10:30.*Lorenzo Ricci/ })).not.toBeInTheDocument()
+    await user.click(issues.getByRole('button', { name: /Mostra altro/ }))
     const link = await issues.findByRole('link', { name: /10:30.*Lorenzo Ricci/ })
     expect(link.getAttribute('href')).toContain(`data=${date}`)
     const row = link.closest('li')!
     expect(within(row).queryByRole('button', { name: /^Completa$/ })).not.toBeInTheDocument()
-    await user.click(within(row).getByRole('button', { name: action }))
+    const actionButton = within(row).getByRole('button', { name: action })
+    if (action === 'Pagata' || action === 'Non pagata') {
+      const completionGroup = within(row).getByRole('group', { name: 'Completata' })
+      expect(completionGroup).toContainElement(actionButton)
+      expect(completionGroup).toHaveClass('col-span-2')
+      expect(issues.queryByText('Le opzioni di pagamento completano la lezione.')).toBeNull()
+      expect(actionButton).toHaveClass('whitespace-nowrap')
+      if (action === 'Pagata') {
+        expect(actionButton).toHaveAttribute('data-variant', 'default')
+        expect(actionButton).toHaveClass('bg-success')
+      }
+    }
+    await user.click(actionButton)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     await waitFor(() => expect(row).not.toBeInTheDocument())
     expect(getDb().sessions.find((s) => s.id === id)?.status).toBe(status)
@@ -102,6 +117,12 @@ it('excludes issues older than yesterday from the Oggi counter and list', async 
   for (const link of screen.getAllByRole('link', { name: 'Oggi', hidden: true })) {
     expect(link.getAttribute('aria-description')).toMatch(new RegExp(`^${count} `))
   }
+  expect(issues.getByTestId('today-attention-count')).toHaveTextContent(
+    screen
+      .getAllByRole('link', { name: 'Oggi', hidden: true })[0]
+      ?.getAttribute('aria-description')
+      ?.match(/^\d+/)?.[0] ?? '',
+  )
 })
 it('offers group settlement only for direct payers and no payment choices for a package lesson', async () => {
   vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(19, 0, 0, 0)))
@@ -117,13 +138,20 @@ it('offers group settlement only for direct payers and no payment choices for a 
     (await issues.findByRole('link', { name: /09:00.*Martina Rossi/ })).closest('li')!,
   )
   expect(individual.queryByRole('button', { name: /pagata/i })).not.toBeInTheDocument()
+  const noShow = group.getByRole('button', { name: 'Assente' })
+  const cancel = group.getByRole('button', { name: 'Annulla' })
+  expect(noShow.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(cancel).toHaveAttribute('data-variant', 'outline')
   expect(group.getByRole('link', { name: 'Vai a scheda' }).getAttribute('href')).toContain(
     seedIds.sessions.groupToday,
   )
   const readGroup = () =>
     getDb().participants.filter((p) => p.sessionId === seedIds.sessions.groupToday)
   const covered = readGroup().filter((p) => p.packageId)
-  await user.click(group.getByRole('button', { name: 'Completa e pagata da tutti' }))
+  const settleGroup = group.getByRole('button', { name: 'Pagata da tutti' })
+  expect(settleGroup).toHaveAttribute('data-variant', 'default')
+  expect(settleGroup).toHaveClass('bg-success', 'col-span-3')
+  await user.click(settleGroup)
   await waitFor(() =>
     expect(getDb().sessions.find((s) => s.id === seedIds.sessions.groupToday)?.status).toBe(
       'COMPLETED',
@@ -138,11 +166,13 @@ it('keeps ongoing and upcoming sessions in the list while highlighting only the 
   openToday()
   const attention = await screen.findByRole('region', { name: 'Da sistemare' })
   const restRegion = await screen.findByRole('region', { name: 'Resto della giornata' })
-  expect(attention.compareDocumentPosition(restRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(
+    attention.compareDocumentPosition(restRegion) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
   expect(screen.queryByRole('region', { name: 'Prossima seduta' })).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Seduta in corso' })).not.toBeInTheDocument()
   const rest = within(restRegion)
-  expect(rest.getByRole('link', { name: /09:00.*Martina Rossi/ })).toBeVisible()
+  expect(rest.getByRole('link', { name: /09:00.*Martina Rossi.*In corso/ })).toBeVisible()
   const next = rest.getByRole('link', { name: /11:00.*Lorenzo Ricci.*Prossima seduta/ })
   expect(next).toBeVisible()
   expect(next).toHaveAttribute('href', expect.stringContaining(seedIds.sessions.lorenzoProvisional))
@@ -208,7 +238,12 @@ it('offers weekends when enabled and lets the user choose another day if it is f
     http.get('*/api/agenda/free-slots', () => HttpResponse.json([])),
   )
   openToday()
-  const people = within(await screen.findByRole('region', { name: 'Prossimo appuntamento per' }))
+  const nextBooking = await screen.findByRole('region', { name: 'Prossimo appuntamento per' })
+  const attention = await screen.findByRole('region', { name: 'Da sistemare' })
+  expect(
+    nextBooking.compareDocumentPosition(attention) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  const people = within(nextBooking)
   await user.click(await people.findByRole('button', { name: 'Martina Rossi' }))
   const sheet = within(await screen.findByRole('dialog', { name: 'Scegli il giorno' }))
   expect(await sheet.findByRole('button', { name: /^\d+ domenica$/ })).toBeVisible()
@@ -236,12 +271,47 @@ it.each([
       name: 'Avanzamento della giornata lavorativa',
     })
     expect(bar.children).toHaveLength(4)
+    expect(bar).toHaveClass('flex-nowrap')
+    expect(bar.querySelectorAll('[data-outcome="upcoming"]')).toHaveLength(4 - finished)
     expect(bar).toHaveAttribute('aria-valuenow', String(finished))
+    expect(bar).toHaveAttribute('aria-valuemax', '4')
     expect(screen.getByText(text)).toBeVisible()
   },
 )
 
+it('colours each workday dot by the session outcome', async () => {
+  cancelTodayCourseOccurrences()
+  mutateDb((db) => {
+    const status = (id: string, value: 'COMPLETED' | 'NO_SHOW' | 'CANCELLED') => {
+      db.sessions.find((s) => s.id === id)!.status = value
+    }
+    status(seedIds.sessions.martinaToday, 'COMPLETED')
+    status(seedIds.sessions.lorenzoProvisional, 'COMPLETED')
+    db.participants.find((p) => p.sessionId === seedIds.sessions.lorenzoProvisional)!.paid = false
+    status(seedIds.sessions.andreaExhausted, 'NO_SHOW')
+  })
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(17, 55, 0, 0)))
+  openToday()
+  const bar = await screen.findByRole('progressbar', {
+    name: 'Avanzamento della giornata lavorativa',
+  })
+  expect([...bar.children].map((dot) => dot.getAttribute('data-outcome'))).toEqual([
+    'paid',
+    'unpaid',
+    'noShow',
+    'pending',
+  ])
+  expect(bar.children[1]).toHaveClass('bg-warning')
+  expect(bar.children[2]).toHaveClass('bg-destructive')
+  expect(bar).toHaveAttribute(
+    'aria-valuetext',
+    expect.stringContaining('Completata: 1, Non pagata: 1, Da chiudere: 1, Assente: 1'),
+  )
+})
+
 it('keeps sessions with unresolved package references actionable', async () => {
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(19, 0, 0, 0)))
+  const user = userEvent.setup()
   server.use(http.get('*/api/packages', () => HttpResponse.json([])))
   openToday()
   const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
@@ -249,4 +319,13 @@ it('keeps sessions with unresolved package references actionable', async () => {
     name: /Verifica i pacchetti.*Martina Rossi/,
   })
   expect(unresolved.getAttribute('href')).toContain(seedIds.sessions.martinaToday)
+  const row = unresolved.closest('li')!
+  const noShow = within(row).getByRole('button', { name: 'Assente' })
+  expect(noShow).toBeEnabled()
+  await user.click(noShow)
+  await waitFor(() =>
+    expect(
+      getDb().sessions.find((session) => session.id === seedIds.sessions.martinaToday)?.status,
+    ).toBe('NO_SHOW'),
+  )
 })

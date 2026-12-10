@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Clock3,
   Trophy,
+  UserX,
   UsersRound,
   XCircle,
 } from 'lucide-react'
@@ -33,21 +34,23 @@ import {
   toLocalDate,
 } from '@/lib/dates'
 
-type CloseChoice = 'complete' | 'paid' | 'unpaid' | 'paidAll' | 'cancel'
+type CloseChoice = 'complete' | 'paid' | 'unpaid' | 'paidAll' | 'noShow' | 'cancel'
 
 const actionIcons = {
   complete: CheckCircle2,
   paid: BadgeEuro,
   unpaid: Clock3,
   paidAll: UsersRound,
+  noShow: UserX,
   detail: ClipboardList,
   cancel: XCircle,
 }
 
 function choices(session: SessionDetail): (CloseChoice | 'detail')[] {
   const direct = session.participants.some((p) => p.packageId === null)
-  if (session.participants.length > 1) return [direct ? 'paidAll' : 'complete', 'detail', 'cancel']
-  return direct ? ['paid', 'unpaid', 'cancel'] : ['complete', 'cancel']
+  if (session.participants.length > 1)
+    return [direct ? 'paidAll' : 'complete', 'detail', 'noShow', 'cancel']
+  return direct ? ['paid', 'unpaid', 'noShow', 'cancel'] : ['complete', 'noShow', 'cancel']
 }
 
 export function TodayPage() {
@@ -56,9 +59,9 @@ export function TodayPage() {
   const day = toLocalDate(now)
   const time = formatLocalDateTime(now)
   const lookups = useAgendaLookups()
-  const { planned, provisional, sessions, issues } = useTodayIssues(now, lookups.clientName)
+  const { planned, provisional, sessions, issues, count } = useTodayIssues(now, lookups.clientName)
   const actions = useSessionActions()
-  const [showEarlier, setShowEarlier] = useState(true)
+  const [showEarlier, setShowEarlier] = useState(false)
   const [notice, setNotice] = useState('')
   const rest = sessions.filter(
     (session) => session.startDate.startsWith(day) && sessionEnd(session) > time,
@@ -67,39 +70,45 @@ export function TodayPage() {
   const agenda = `/agenda?vista=giorno&data=${day}`
   const detail = (session: SessionDetail) =>
     `/agenda?vista=giorno&data=${session.startDate.slice(0, 10)}&sessione=${encodeURIComponent(session.id)}`
-  const label = (session: SessionDetail, context: 'schedule' | 'issue' = 'schedule') => {
+  const sessionDetails = (session: SessionDetail) => {
     const people = [...new Set(session.participants.map((p) => p.clientId))]
+    const names = people.map(lookups.clientName)
+    return {
+      title:
+        lookups.courseName(session.courseId) ||
+        lookups.agendaServiceName(session.serviceId) ||
+        t('agenda:detail.fallbackTitle'),
+      participants:
+        people.length === 1 && people[0]
+          ? lookups.clientName(people[0])
+          : t('today.participants', { count: people.length }),
+      issueParticipants: names.join(', '),
+    }
+  }
+  const label = (session: SessionDetail, context: 'schedule' | 'issue' = 'schedule') => {
+    const details = sessionDetails(session)
     const when = session.startDate.startsWith(day)
       ? formatTime(session.startDate)
       : formatDateTime(session.startDate)
-    if (context === 'issue')
-      return [when, people.map(lookups.clientName).join(', ')].filter(Boolean).join(' · ')
-    return [
-      when,
-      lookups.courseName(session.courseId) ||
-        lookups.agendaServiceName(session.serviceId) ||
-        t('agenda:detail.fallbackTitle'),
-      people.length === 1 && people[0]
-        ? lookups.clientName(people[0])
-        : t('today.participants', { count: people.length }),
-    ].join(' · ')
+    if (context === 'issue') return [when, details.issueParticipants].filter(Boolean).join(' · ')
+    return [when, details.title, details.participants].join(' · ')
   }
   const todayIssues = issues.filter(({ slot }) => slot.startDate.startsWith(day))
   const earlierIssues = issues.filter(({ slot }) => !slot.startDate.startsWith(day))
   const applyAction = async (session: SessionDetail, choice: CloseChoice) => {
     if (actions.isPending) return
-    const complete = choice !== 'cancel'
     setNotice('')
+    const status = choice === 'cancel' ? 'CANCELLED' : choice === 'noShow' ? 'NO_SHOW' : null
     const ok = await actions.run(
-      complete
-        ? {
+      status
+        ? { type: 'status', id: session.id, status }
+        : {
             type: 'complete',
             id: session.id,
             start: session.startDate,
             participants: session.participants,
             paid: choice === 'complete' ? undefined : choice !== 'unpaid',
-          }
-        : { type: 'status', id: session.id, status: 'CANCELLED' },
+          },
     )
     if (ok) setNotice(`${label(session, 'issue')} · ${t(`today.results.${choice}`)}`)
   }
@@ -136,16 +145,32 @@ export function TodayPage() {
         <ListSkeleton />
       ) : (
         <div className="mx-auto grid max-w-[1200px] gap-4 px-4 lg:grid-cols-2 lg:px-8">
+          <div className="min-w-0 space-y-3 empty:hidden">
+            <NextBooking now={now} lookups={lookups} />
+          </div>
           <section
             aria-labelledby="today-attention"
+            aria-describedby={count !== undefined ? 'today-attention-count-description' : undefined}
             className="rounded-2xl border bg-card p-4 sm:p-6 lg:col-span-2"
           >
-            <h2 id="today-attention" className="font-semibold">
+            <h2 id="today-attention" className="flex items-center gap-2 font-semibold">
               {t('today.attention')}
+              {count !== undefined && (
+                <span
+                  aria-hidden="true"
+                  data-testid="today-attention-count"
+                  className="inline-flex min-w-6 items-center justify-center rounded-full bg-primary/10 px-2 py-0.5 text-sm tabular-nums text-primary"
+                >
+                  {count}
+                </span>
+              )}
             </h2>
-            {lookups.packagesReady && !issues.length && (
-              <p className="mt-2">{t('today.clear')}</p>
+            {count !== undefined && (
+              <p id="today-attention-count-description" className="sr-only">
+                {t('today.attentionCount', { count })}
+              </p>
             )}
+            {lookups.packagesReady && !issues.length && <p className="mt-2">{t('today.clear')}</p>}
             {[
               { group: todayIssues, historical: false },
               { group: earlierIssues, historical: true },
@@ -171,65 +196,112 @@ export function TodayPage() {
                       className="divide-y"
                     >
                       {(!historical || showEarlier) &&
-                        group.map(({ slot, reason, overdue, blocked }) => (
-                          <li key={slot.id} className="py-1.5">
-                            <Link
-                              to={detail(slot)}
-                              className="block rounded text-sm leading-tight text-link"
-                            >
-                              <span className="block text-xs leading-tight text-muted-foreground">
-                                {reason}
-                              </span>
-                              <span className="font-medium">{label(slot, 'issue')}</span>
-                            </Link>
-                            {overdue && (
-                              <div className="mt-1 grid grid-flow-col auto-cols-fr gap-1">
-                                {choices(slot).map((choice) => {
-                                  const Icon = actionIcons[choice]
-                                  const compact =
-                                    'h-auto min-h-9 gap-1 py-1 text-xs leading-tight whitespace-normal has-[>svg]:px-1'
-                                  return choice === 'detail' ? (
-                                    <Button
-                                      key={choice}
-                                      asChild
-                                      variant="outline"
-                                      size="sm"
-                                      className={compact}
-                                    >
-                                      <Link to={detail(slot)}>
-                                        <Icon className="size-4" aria-hidden="true" />
-                                        {t('today.openDetail')}
-                                      </Link>
-                                    </Button>
-                                  ) : (
-                                    <Button
-                                      key={choice}
-                                      size="sm"
-                                      className={compact}
-                                      variant={choice === 'cancel' ? 'ghost' : 'outline'}
-                                      disabled={
-                                        actions.isPending || (blocked && choice !== 'cancel')
-                                      }
-                                      onClick={() => void applyAction(slot, choice)}
-                                    >
-                                      <Icon
-                                        className={
-                                          choice === 'cancel'
-                                            ? 'size-4 text-destructive'
-                                            : choice === 'unpaid'
-                                              ? 'size-4 text-warning'
-                                              : 'size-4 text-success'
-                                        }
-                                        aria-hidden="true"
-                                      />
-                                      {t(`today.choices.${choice}`)}
-                                    </Button>
-                                  )
-                                })}
-                              </div>
-                            )}
-                          </li>
-                        ))}
+                        group.map(({ slot, reason, overdue, blocked }) => {
+                          const sessionChoices = choices(slot)
+                          const hasCompletionChoices =
+                            sessionChoices.includes('paid') && sessionChoices.includes('unpaid')
+                          const hasPaymentPrimary =
+                            sessionChoices.includes('paid') || sessionChoices.includes('paidAll')
+                          return (
+                            <li key={slot.id} className="py-1.5">
+                              <Link
+                                to={detail(slot)}
+                                className="block rounded text-sm leading-tight text-link"
+                              >
+                                <span className="block text-xs leading-tight text-muted-foreground">
+                                  {reason}
+                                </span>
+                                <span className="font-medium">{label(slot, 'issue')}</span>
+                              </Link>
+                              {overdue && (
+                                <div
+                                  className={cn(
+                                    'mt-2 grid gap-2',
+                                    hasCompletionChoices
+                                      ? 'grid-cols-2 sm:grid-cols-4'
+                                      : hasPaymentPrimary
+                                        ? 'grid-cols-3 md:grid-cols-5'
+                                        : 'grid-cols-2 sm:grid-cols-4',
+                                  )}
+                                >
+                                  {sessionChoices.map((choice) => {
+                                    const renderAction = (action: CloseChoice | 'detail') => {
+                                      const Icon = actionIcons[action]
+                                      const paymentPrimary =
+                                        action === 'paid' || action === 'paidAll'
+                                      const compact =
+                                        'h-auto min-h-11 w-full min-w-0 gap-1 px-2 py-2 text-left text-xs leading-snug whitespace-nowrap has-[>svg]:px-2'
+                                      return action === 'detail' ? (
+                                        <Button
+                                          key={action}
+                                          asChild
+                                          variant="outline"
+                                          size="sm"
+                                          className={compact}
+                                        >
+                                          <Link to={detail(slot)}>
+                                            <Icon className="size-4" aria-hidden="true" />
+                                            {t('today.openDetail')}
+                                          </Link>
+                                        </Button>
+                                      ) : (
+                                        <Button
+                                          key={action}
+                                          size="sm"
+                                          className={cn(
+                                            compact,
+                                            paymentPrimary &&
+                                              (hasCompletionChoices
+                                                ? 'bg-success text-success-foreground hover:bg-success/90'
+                                                : 'col-span-3 bg-success text-success-foreground hover:bg-success/90 md:col-span-2'),
+                                          )}
+                                          variant={paymentPrimary ? 'default' : 'outline'}
+                                          disabled={
+                                            actions.isPending ||
+                                            (blocked && action !== 'cancel' && action !== 'noShow')
+                                          }
+                                          onClick={() => void applyAction(slot, action)}
+                                        >
+                                          <Icon
+                                            className={
+                                              paymentPrimary
+                                                ? 'size-4 text-success-foreground'
+                                                : action === 'cancel'
+                                                  ? 'size-4 text-destructive'
+                                                  : action === 'unpaid' || action === 'noShow'
+                                                    ? 'size-4 text-warning'
+                                                    : 'size-4 text-success'
+                                            }
+                                            aria-hidden="true"
+                                          />
+                                          {t(`today.choices.${action}`)}
+                                        </Button>
+                                      )
+                                    }
+                                    if (choice === 'unpaid' && hasCompletionChoices) return null
+                                    if (choice !== 'paid' || !hasCompletionChoices)
+                                      return renderAction(choice)
+                                    return (
+                                      <fieldset
+                                        key="completed"
+                                        className="col-span-2 grid min-w-0 grid-cols-2 gap-2 rounded-xl border border-success/25 px-2 pb-2 pt-1 sm:col-span-2"
+                                      >
+                                        <legend className="px-1 text-xs font-medium text-success">
+                                          {t('today.completed')}
+                                        </legend>
+                                        {sessionChoices
+                                          .filter(
+                                            (action) => action === 'paid' || action === 'unpaid',
+                                          )
+                                          .map(renderAction)}
+                                      </fieldset>
+                                    )
+                                  })}
+                                </div>
+                              )}
+                            </li>
+                          )
+                        })}
                     </ul>
                   </div>
                 ),
@@ -246,9 +318,6 @@ export function TodayPage() {
               !lookups.packagesReady && <p role="status">{t('common:status.loading')}</p>
             )}
           </section>
-          <div className="min-w-0 space-y-3 empty:hidden">
-            <NextBooking now={now} lookups={lookups} />
-          </div>
           <section
             aria-labelledby="today-rest"
             className="rounded-2xl border bg-card p-4 sm:p-6 lg:col-span-2"
@@ -265,22 +334,51 @@ export function TodayPage() {
               <ul className="divide-y">
                 {rest.map((slot) => {
                   const isNext = slot.id === next?.id
+                  const isOngoing = slot.startDate <= time && sessionEnd(slot) > time
+                  const details = sessionDetails(slot)
+                  const status = isNext
+                    ? t('today.next')
+                    : isOngoing
+                      ? t('today.inProgress')
+                      : undefined
                   return (
                     <li key={slot.id}>
                       <Link
                         to={detail(slot)}
                         className={cn(
-                          'flex min-h-11 items-center justify-between gap-2 rounded text-link',
-                          isNext && 'bg-primary/5 px-3 font-semibold ring-1 ring-primary/15',
+                          'grid min-h-14 grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded px-2 py-2',
+                          isNext && 'bg-primary/5 ring-1 ring-primary/15',
                         )}
                       >
-                        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                          <span>{label(slot)}</span>
-                          {isNext && (
-                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                              {t('today.next')}
-                            </span>
+                        <span
+                          className={cn(
+                            'text-sm font-semibold tabular-nums',
+                            isNext ? 'text-primary' : 'text-foreground',
                           )}
+                        >
+                          {formatTime(slot.startDate)}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm leading-snug font-medium text-link">
+                            {details.title}
+                          </span>
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm leading-snug text-muted-foreground">
+                              {details.participants}
+                            </span>
+                            {status && (
+                              <span
+                                className={cn(
+                                  'whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium',
+                                  isNext
+                                    ? 'bg-primary/10 text-primary'
+                                    : 'bg-success/10 text-success',
+                                )}
+                              >
+                                {status}
+                              </span>
+                            )}
+                          </span>
                         </span>
                         <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
                       </Link>

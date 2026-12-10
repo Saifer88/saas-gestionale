@@ -3,9 +3,12 @@
   "today": {
     "title": "Oggi",
     "next": "Prossima seduta",
+    "inProgress": "In corso",
     "open": "Apri seduta",
     "agenda": "Apri Agenda",
     "attention": "Da sistemare",
+    "attentionCount_one": "{{count}} seduta da sistemare",
+    "attentionCount_other": "{{count}} sedute da sistemare",
     "booking": {
       "title": "Prossimo appuntamento per",
       "chooseDay": "Scegli il giorno",
@@ -23,25 +26,36 @@
       "remaining_other": "{{count}} sedute rimanenti oggi",
       "summary": "{{remaining}} su {{sessionCount}}",
       "empty": "Nessun appuntamento oggi",
-      "retry": "Orari non disponibili · Riprova"
+      "retry": "Orari non disponibili · Riprova",
+      "outcomes": {
+        "paid": "Completata",
+        "unpaid": "Non pagata",
+        "pending": "Da chiudere",
+        "noShow": "Assente",
+        "cancelled": "Annullata",
+        "upcoming": "Da svolgere"
+      }
     },
     "showEarlier": "Mostra altro ({{count}})",
     "hideEarlier": "Nascondi giorni precedenti",
     "confirm": "Da confermare",
     "overdue": "Lezione terminata da chiudere",
     "openDetail": "Vai a scheda",
+    "completed": "Completata",
     "choices": {
       "complete": "Completa",
-      "paid": "Completa e pagata",
-      "unpaid": "Completa e non pagata",
-      "paidAll": "Completa e pagata da tutti",
-      "cancel": "Annullata"
+      "paid": "Pagata",
+      "unpaid": "Non pagata",
+      "paidAll": "Pagata da tutti",
+      "noShow": "Assente",
+      "cancel": "Annulla"
     },
     "results": {
       "complete": "Lezione completata",
       "paid": "Lezione completata e pagata",
       "unpaid": "Lezione completata e non pagata",
       "paidAll": "Lezione completata, pagamenti diretti registrati",
+      "noShow": "Assenza segnata",
       "cancel": "Lezione annullata"
     },
     "checkParticipants": "Verifica i pacchetti dei partecipanti",
