@@ -63,10 +63,10 @@ it.each([
   ['Completa e non pagata', 'COMPLETED', true, false],
   ['Annullata', 'CANCELLED', false, false],
 ] as const)(
-  'reveals an older session and applies %s directly without a confirmation dialog',
+  "shows yesterday's session and applies %s directly without a confirmation dialog",
   async (action, status, initialPaid, expectedPaid) => {
     const user = userEvent.setup()
-    const date = toLocalDate(addDays(new Date(), -100))
+    const date = toLocalDate(addDays(new Date(), -1))
     const id = seedIds.sessions.conflictPlanned
     mutateDb((db) => {
       const session = db.sessions.find((s) => s.id === id)!
@@ -76,8 +76,6 @@ it.each([
     })
     openToday()
     const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
-    expect(issues.queryByRole('link', { name: /10:30.*Lorenzo Ricci/ })).not.toBeInTheDocument()
-    await user.click(await issues.findByRole('button', { name: /Mostra altro/ }))
     const link = await issues.findByRole('link', { name: /10:30.*Lorenzo Ricci/ })
     expect(link.getAttribute('href')).toContain(`data=${date}`)
     const row = link.closest('li')!
@@ -89,6 +87,22 @@ it.each([
     expect(getDb().participants.find((p) => p.sessionId === id)?.paid).toBe(expectedPaid)
   },
 )
+
+it('excludes issues older than yesterday from the Oggi counter and list', async () => {
+  const id = seedIds.sessions.conflictPlanned
+  mutateDb((db) => {
+    const session = db.sessions.find((s) => s.id === id)!
+    session.startDate = `${toLocalDate(addDays(new Date(), -2))}T10:30:00`
+    session.status = 'PROVISIONAL'
+  })
+  openToday()
+  const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
+  expect(issues.queryByRole('link', { name: /10:30.*Lorenzo Ricci/ })).not.toBeInTheDocument()
+  const count = issues.getAllByRole('listitem').length
+  for (const link of screen.getAllByRole('link', { name: 'Oggi', hidden: true })) {
+    expect(link.getAttribute('aria-description')).toMatch(new RegExp(`^${count} `))
+  }
+})
 it('offers group settlement only for direct payers and no payment choices for a package lesson', async () => {
   vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(19, 0, 0, 0)))
   const user = userEvent.setup()
@@ -122,18 +136,33 @@ it('offers group settlement only for direct payers and no payment choices for a 
 it('keeps ongoing and upcoming sessions in the list while highlighting only the next start', async () => {
   vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(9, 15, 0, 0)))
   openToday()
-  const next = within(await screen.findByRole('region', { name: 'Prossima seduta' }))
-  expect(await next.findByText(/11:00.*Lorenzo Ricci/)).toBeVisible()
-  expect(next.getByRole('link', { name: 'Apri seduta' }).getAttribute('href')).toContain(
-    seedIds.sessions.lorenzoProvisional,
-  )
+  const attention = await screen.findByRole('region', { name: 'Da sistemare' })
+  const restRegion = await screen.findByRole('region', { name: 'Resto della giornata' })
+  expect(attention.compareDocumentPosition(restRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Prossima seduta' })).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Seduta in corso' })).not.toBeInTheDocument()
-  const rest = within(screen.getByRole('region', { name: 'Resto della giornata' }))
+  const rest = within(restRegion)
   expect(rest.getByRole('link', { name: /09:00.*Martina Rossi/ })).toBeVisible()
-  expect(rest.getByRole('link', { name: /11:00.*Lorenzo Ricci/ })).toBeVisible()
+  const next = rest.getByRole('link', { name: /11:00.*Lorenzo Ricci.*Prossima seduta/ })
+  expect(next).toBeVisible()
+  expect(next).toHaveAttribute('href', expect.stringContaining(seedIds.sessions.lorenzoProvisional))
   expect(
     await screen.findByRole('button', { name: /Bari: media prevista 12 °C, pioggia/ }),
   ).toBeVisible()
+})
+
+it('shows a completed-day state when no appointments remain', async () => {
+  const today = toLocalDate(new Date())
+  mutateDb((db) => {
+    for (const session of db.sessions) {
+      if (session.startDate.startsWith(today)) session.status = 'CANCELLED'
+    }
+  })
+  openToday()
+  const restRegion = await screen.findByRole('region', { name: 'Resto della giornata' })
+  const rest = within(restRegion)
+  expect(await rest.findByRole('status')).toHaveTextContent('Hai completato tutto per oggi.')
+  expect(restRegion.querySelector('svg.lucide-trophy')).toBeInTheDocument()
 })
 
 it('lists the last appointment even when it is also the next session', async () => {

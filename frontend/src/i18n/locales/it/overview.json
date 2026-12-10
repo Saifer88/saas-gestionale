@@ -48,7 +48,7 @@
     "clear": "Tutto in ordine per oggi",
     "packageError": "Impossibile verificare i pacchetti.",
     "remaining": "Resto della giornata",
-    "noRemaining": "Nessun altro appuntamento.",
+    "noRemaining": "Hai completato tutto per oggi.",
     "participants_one": "{{count}} partecipante",
     "participants_other": "{{count}} partecipanti"
   },

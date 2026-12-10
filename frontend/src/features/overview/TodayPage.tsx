@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ClipboardList,
   Clock3,
+  Trophy,
   UsersRound,
   XCircle,
 } from 'lucide-react'
@@ -19,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { sessionEnd } from '@/features/agenda/format'
 import { useAgendaLookups, useSessionActions } from '@/features/agenda/useAgenda'
 import { useNow } from '@/features/agenda/useNow'
+import { cn } from '@/lib/cn'
 import { BariWeather } from './BariWeather'
 import { WorkdayProgress } from './WorkdayProgress'
 import { NextBooking } from './NextBooking'
@@ -56,7 +58,7 @@ export function TodayPage() {
   const lookups = useAgendaLookups()
   const { planned, provisional, sessions, issues } = useTodayIssues(now, lookups.clientName)
   const actions = useSessionActions()
-  const [showEarlier, setShowEarlier] = useState(false)
+  const [showEarlier, setShowEarlier] = useState(true)
   const [notice, setNotice] = useState('')
   const rest = sessions.filter(
     (session) => session.startDate.startsWith(day) && sessionEnd(session) > time,
@@ -134,35 +136,14 @@ export function TodayPage() {
         <ListSkeleton />
       ) : (
         <div className="mx-auto grid max-w-[1200px] gap-4 px-4 lg:grid-cols-2 lg:px-8">
-          <div className="min-w-0 space-y-3 empty:hidden">
-            {next && (
-              <section
-                aria-labelledby="today-next"
-                className="flex items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2"
-              >
-                <div className="min-w-0">
-                  <h2 id="today-next" className="text-xs font-medium text-muted-foreground">
-                    {t('today.next')}
-                  </h2>
-                  <p className="text-sm font-semibold">{label(next)}</p>
-                </div>
-                <Button asChild variant="ghost" size="icon" className="text-link">
-                  <Link to={detail(next)} aria-label={t('today.open')} title={t('today.open')}>
-                    <ChevronRight aria-hidden="true" />
-                  </Link>
-                </Button>
-              </section>
-            )}
-            <NextBooking now={now} lookups={lookups} />
-          </div>
           <section
             aria-labelledby="today-attention"
-            className="rounded-2xl border bg-card p-4 sm:p-6"
+            className="rounded-2xl border bg-card p-4 sm:p-6 lg:col-span-2"
           >
             <h2 id="today-attention" className="font-semibold">
               {t('today.attention')}
             </h2>
-            {lookups.packagesReady && !todayIssues.length && (
+            {lookups.packagesReady && !issues.length && (
               <p className="mt-2">{t('today.clear')}</p>
             )}
             {[
@@ -265,6 +246,9 @@ export function TodayPage() {
               !lookups.packagesReady && <p role="status">{t('common:status.loading')}</p>
             )}
           </section>
+          <div className="min-w-0 space-y-3 empty:hidden">
+            <NextBooking now={now} lookups={lookups} />
+          </div>
           <section
             aria-labelledby="today-rest"
             className="rounded-2xl border bg-card p-4 sm:p-6 lg:col-span-2"
@@ -279,20 +263,39 @@ export function TodayPage() {
             </div>
             {rest.length ? (
               <ul className="divide-y">
-                {rest.map((slot) => (
-                  <li key={slot.id}>
-                    <Link
-                      to={detail(slot)}
-                      className="flex min-h-11 items-center justify-between gap-2 rounded text-link"
-                    >
-                      {label(slot)}
-                      <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
+                {rest.map((slot) => {
+                  const isNext = slot.id === next?.id
+                  return (
+                    <li key={slot.id}>
+                      <Link
+                        to={detail(slot)}
+                        className={cn(
+                          'flex min-h-11 items-center justify-between gap-2 rounded text-link',
+                          isNext && 'bg-primary/5 px-3 font-semibold ring-1 ring-primary/15',
+                        )}
+                      >
+                        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                          <span>{label(slot)}</span>
+                          {isNext && (
+                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                              {t('today.next')}
+                            </span>
+                          )}
+                        </span>
+                        <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  )
+                })}
               </ul>
             ) : (
-              <p className="mt-2 text-muted-foreground">{t('today.noRemaining')}</p>
+              <div
+                role="status"
+                className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground"
+              >
+                <Trophy className="size-8 text-primary" aria-hidden="true" />
+                <p className="font-medium text-foreground">{t('today.noRemaining')}</p>
+              </div>
             )}
           </section>
         </div>

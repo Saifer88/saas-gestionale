@@ -4,10 +4,10 @@ import { agendaKeys, listSessions } from '@/api/agenda'
 import { completionProblem } from '@/features/agenda/domain/completion'
 import { sessionEnd } from '@/features/agenda/format'
 import { usePackages } from '@/features/packages/usePackages'
-import { formatLocalDateTime, toLocalDate } from '@/lib/dates'
+import { addDays, formatLocalDateTime, toLocalDate } from '@/lib/dates'
 
-function useOpenSessions(to: string, status: 'PLANNED' | 'PROVISIONAL') {
-  const filter = { to, status }
+function useOpenSessions(from: string, to: string, status: 'PLANNED' | 'PROVISIONAL') {
+  const filter = { from, to, status }
   return useQuery({
     queryKey: agendaKeys.sessionList(filter),
     queryFn: ({ signal }) => listSessions(filter, signal),
@@ -17,9 +17,10 @@ function useOpenSessions(to: string, status: 'PLANNED' | 'PROVISIONAL') {
 export function useTodayIssues(now: Date, clientName: (id: string) => string = (id) => id) {
   const { t } = useTranslation('overview')
   const day = toLocalDate(now)
+  const yesterday = toLocalDate(addDays(now, -1))
   const time = formatLocalDateTime(now)
-  const planned = useOpenSessions(day, 'PLANNED')
-  const provisional = useOpenSessions(day, 'PROVISIONAL')
+  const planned = useOpenSessions(yesterday, day, 'PLANNED')
+  const provisional = useOpenSessions(yesterday, day, 'PROVISIONAL')
   const packages = usePackages()
   const sessions = [...(planned.data ?? []), ...(provisional.data ?? [])].sort((a, b) =>
     a.startDate.localeCompare(b.startDate),
