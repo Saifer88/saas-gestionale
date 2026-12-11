@@ -1,0 +1,57 @@
+/* WhatsApp reminder tab: slides in from the right edge, the dot pings; the panel rises. */
+.reminder-tab {
+  animation: reminder-tab-in 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.reminder-panel {
+  transform-origin: bottom right;
+  animation: reminder-panel-in 260ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.reminder-tab-label {
+  transition:
+    max-width 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 200ms ease;
+}
+.reminder-halo {
+  animation:
+    reminder-tab-in 420ms cubic-bezier(0.32, 0.72, 0, 1) both,
+    reminder-halo 1.6s ease-out 450ms 4;
+}
+
+@keyframes reminder-tab-in {
+  from {
+    transform: translateX(110%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes reminder-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* WhatsApp-green halo: visible on the light agenda background. */
+@keyframes reminder-halo {
+  0% {
+    box-shadow: 0 0 0 0 rgb(29 168 81 / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgb(29 168 81 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reminder-tab,
+  .reminder-panel,
+  .reminder-halo {
+    animation: none;
+  }
+  .reminder-tab-label {
+    transition: none;
+  }
+}

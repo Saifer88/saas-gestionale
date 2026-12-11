@@ -395,7 +395,10 @@
     "sendTo": "Invia promemoria a {{name}}",
     "send": "Invia promemoria",
     "detail": "Promemoria",
-    "skip": "Non inviare",
-    "sendNumber": "Invia promemoria"
+    "sendNumber": "Invia promemoria",
+    "tabFor": "Invia promemoria a {{name}}",
+    "tabCount_one": "Invia promemoria a {{count}} cliente",
+    "tabCount_other": "Invia promemoria a {{count}} clienti",
+    "collapse": "Riduci il promemoria"
   }
 }

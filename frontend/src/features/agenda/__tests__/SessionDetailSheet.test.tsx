@@ -130,11 +130,22 @@ describe('SessionDetailSheet', () => {
     // Not reminded while provisional.
     expect(within(dialog).queryByRole('link', { name: 'Promemoria' })).toBeNull()
     await user.click(within(dialog).getByRole('button', { name: 'Conferma appuntamento' }))
-    const prompt = await screen.findByRole('dialog', { name: 'Promemoria su WhatsApp' })
-    const send = within(prompt).getByRole('link', { name: 'Invia promemoria' })
-    expect(new URL(send.getAttribute('href') ?? '').searchParams.get('text')).toBe(
-      "Ciao Lorenzo, ti ricordo l'appuntamento di Personal training martedì 8 gennaio alle 11:00. A presto!",
-    )
+    const message =
+      "Ciao Lorenzo, ti ricordo l'appuntamento di Personal training martedì 8 gennaio alle 11:00. A presto!"
+    // While the detail is open, its own "Promemoria" button offers it (the page is inert).
+    const inline = await within(dialog).findByRole('link', { name: 'Promemoria' })
+    expect(new URL(inline.getAttribute('href') ?? '').searchParams.get('text')).toBe(message)
+    expect(screen.queryByRole('region', { name: 'Promemoria su WhatsApp' })).toBeNull()
+    // Once the sheet closes, the side tab keeps the reminder one tap away.
+    await user.keyboard('{Escape}')
+    const prompt = await screen.findByRole('region', { name: 'Promemoria su WhatsApp' })
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    try {
+      await user.click(within(prompt).getByRole('button', { name: /^Invia promemoria a / }))
+      expect(new URL(String(open.mock.calls[0]?.[0])).searchParams.get('text')).toBe(message)
+    } finally {
+      open.mockRestore()
+    }
   })
 
   it('cancels after "Annullare l\'appuntamento?" keeping the participants', async () => {

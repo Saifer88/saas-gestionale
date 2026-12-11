@@ -35,9 +35,13 @@ describe('RescheduleSheet', () => {
       '2030-01-08T10:30:00',
     )
     expect(router.state.location.search).not.toContain('2030-01-08')
-    const prompt = await screen.findByRole('dialog', { name: 'Promemoria su WhatsApp' })
-    await user.click(within(prompt).getByRole('button', { name: 'Non inviare' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const prompt = await screen.findByRole('region', { name: 'Promemoria su WhatsApp' })
+    // Non-blocking: a side tab with the client's first name, no dialog and no close button.
+    expect(screen.queryByRole('dialog', { name: 'Promemoria su WhatsApp' })).toBeNull()
+    expect(
+      within(prompt).getByRole('button', { name: 'Invia promemoria a Chiara' }),
+    ).toBeInTheDocument()
+    expect(within(prompt).queryByRole('button', { name: 'Non inviare' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Vai al giorno' }))
     expect(router.state.location.search).toContain('data=2030-01-08')
     expect(router.state.location.search).toContain('vista=giorno')
@@ -58,18 +62,52 @@ describe('RescheduleSheet', () => {
     fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2030-01-08' } })
     fireEvent.change(within(dialog).getByLabelText('Ora di inizio'), { target: { value: '10:30' } })
     await user.click(within(dialog).getByRole('button', { name: 'Sposta' }))
-    const prompt = await screen.findByRole('dialog', { name: 'Promemoria su WhatsApp' })
-    const send = within(prompt).getByRole('link', { name: 'Invia promemoria' })
-    expect(new URL(send.getAttribute('href') ?? '').searchParams.get('text')).toBe(
-      'Ciao Chiara, il tuo appuntamento di Personal training è stato spostato a martedì 8 gennaio alle 10:30. A presto!',
-    )
-    // Tapping the backdrop dismisses the alert.
-    await user.click(document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')!)
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('dialog', { name: 'Promemoria su WhatsApp' }),
-      ).not.toBeInTheDocument()
+    const prompt = await screen.findByRole('region', { name: 'Promemoria su WhatsApp' })
+    // Non-blocking: a side tab, no dialog over the agenda.
+    expect(screen.queryByRole('dialog', { name: 'Promemoria su WhatsApp' })).toBeNull()
+    // The tab names the client, then shrinks to the icon after 3 seconds.
+    const tab = within(prompt).getByRole('button', { name: /^Invia promemoria a Chiara/ })
+    const label = within(tab).getByTestId('reminder-tab-label')
+    expect(label).toHaveTextContent(/^Invia promemoria a Chiara/)
+    expect(label).not.toHaveClass('max-w-0')
+    await waitFor(() => expect(label).toHaveClass('max-w-0'), { timeout: 4500 })
+    // One client: the tab opens WhatsApp directly with the message, then goes away.
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    try {
+      await user.click(tab)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      const url = new URL(String(open.mock.calls[0]?.[0]))
+      expect(url.searchParams.get('text')).toBe(
+        'Ciao Chiara, il tuo appuntamento di Personal training è stato spostato a martedì 8 gennaio alle 10:30. A presto!',
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Promemoria su WhatsApp' })).toBeNull(),
+      )
+    } finally {
+      open.mockRestore()
+    }
+  }, 10_000)
+
+  it('without a number the tab opens the client number screen, which stays open', async () => {
+    mutateDb((db) => {
+      const chiara = db.clients.find((c) => c.id === seedIds.clients.chiara)
+      if (!chiara) throw new Error('seed')
+      chiara.phone = ''
     })
+    const user = userEvent.setup()
+    renderAgenda(`/agenda?sposta=${sessions.chiaraPlanned}`, { desktop: true })
+    const dialog = await screen.findByRole('dialog', { name: 'Sposta appuntamento' })
+    await within(dialog).findByTestId('current-start')
+    fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2030-01-08' } })
+    await user.click(within(dialog).getByRole('button', { name: 'Sposta' }))
+    const prompt = await screen.findByRole('region', { name: 'Promemoria su WhatsApp' })
+    await user.click(within(prompt).getByRole('button', { name: /^Invia promemoria a Chiara/ }))
+    const numberScreen = await screen.findByRole('dialog', { name: 'Numero WhatsApp' })
+    // The tab hides while the screen is open, without taking the screen away with it.
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Promemoria su WhatsApp' })).toBeNull(),
+    )
+    expect(numberScreen).toBeInTheDocument()
   })
 
   it('no reminder when "Promemoria su WhatsApp" is off in Impostazioni', async () => {
@@ -84,7 +122,7 @@ describe('RescheduleSheet', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Sposta' }))
     expect(await screen.findByText('Appuntamento spostato')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.queryByRole('dialog', { name: 'Promemoria su WhatsApp' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Promemoria su WhatsApp' })).toBeNull()
   })
 
   it('shows the 409 message of a PLANNED overlap and keeps the sheet open', async () => {

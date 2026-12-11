@@ -108,7 +108,6 @@ export function SessionCard({
                 <button
                   type="button"
                   disabled={busy}
-                  aria-describedby={slot.participants?.some((p) => p.packageId) ? `effect-${slot.id}` : undefined}
                   aria-label={t('card.complete')}
                   onClick={() => {
                     void actions.run({
@@ -220,9 +219,6 @@ export function SessionCard({
             )
           })}
         </ul>
-        {status === 'PLANNED' && slot.participants?.some((p) => p.packageId) && (
-          <p id={`effect-${slot.id}`} className="mt-1 text-xs text-muted-foreground">{effect}</p>
-        )}
         {people.length === 0 && (
           <p className="mt-1 flex items-center gap-1 text-sm font-medium text-warning">
             <AlertTriangle className="size-3.5" aria-hidden="true" />

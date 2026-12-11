@@ -191,7 +191,7 @@ describe('ClientDetailPage', () => {
     ])
 
     // Provisional: the WhatsApp reminder is offered only once it is confirmed.
-    expect(screen.queryByRole('dialog', { name: 'Promemoria su WhatsApp' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Promemoria su WhatsApp' })).toBeNull()
 
     expect(await screen.findByText('Appuntamento salvato')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Apri in agenda' }))
