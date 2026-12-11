@@ -203,15 +203,34 @@ export function TodayPage() {
                           const hasPaymentPrimary =
                             sessionChoices.includes('paid') || sessionChoices.includes('paidAll')
                           return (
-                            <li key={slot.id} className="py-1.5">
+                            <li key={slot.id} className="py-3">
                               <Link
                                 to={detail(slot)}
-                                className="block rounded text-sm leading-tight text-link"
+                                className="flex min-h-11 items-center gap-3 rounded-lg"
                               >
-                                <span className="block text-xs leading-tight text-muted-foreground">
-                                  {reason}
+                                <span className="flex w-14 shrink-0 flex-col">
+                                  <span className="text-base leading-tight font-semibold tabular-nums text-foreground">
+                                    {formatTime(slot.startDate)}
+                                  </span>
+                                  {historical && (
+                                    <span className="text-xs text-muted-foreground">
+                                      {t('today.yesterday')}
+                                    </span>
+                                  )}
                                 </span>
-                                <span className="font-medium">{label(slot, 'issue')}</span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-base leading-snug font-semibold text-foreground">
+                                    {sessionDetails(slot).issueParticipants ||
+                                      sessionDetails(slot).title}
+                                  </span>
+                                  <span className="block text-xs leading-snug text-muted-foreground">
+                                    {reason}
+                                  </span>
+                                </span>
+                                <ChevronRight
+                                  className="size-4 shrink-0 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
                               </Link>
                               {overdue && (
                                 <div

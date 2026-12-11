@@ -292,7 +292,6 @@ export function SessionEditor({ clientId: fixedClientId, onSaved, onPlanMultiple
         if (!next) close()
       }}
       title={editing ? t('editor.editTitle') : t('editor.newTitle')}
-      description={t('editor.description')}
       cancelLabel={readOnly ? t('editor.close') : undefined}
       dirty={dirty}
       footer={footer}

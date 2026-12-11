@@ -234,7 +234,6 @@
   "editor": {
     "newTitle": "Nuovo appuntamento",
     "editTitle": "Appuntamento",
-    "description": "Cliente, servizio, pacchetto o prezzo, giorno e orario dell'appuntamento.",
     "close": "Chiudi",
     "loadError": "Impossibile caricare l'appuntamento.",
     "notFound": "Questo appuntamento non esiste più.",

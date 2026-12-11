@@ -50,7 +50,7 @@ it('links directly to provisional and blocked sessions, including earlier ones t
   const link = await issues.findByRole('link', { name: /Andrea Bruno.*residue/ })
   expect(link.getAttribute('href')).toContain(`data=${toLocalDate(new Date())}`)
   const provisional = issues.getByRole('link', {
-    name: /Lezione terminata da chiudere.*11:00.*Lorenzo Ricci/,
+    name: /11:00.*Lorenzo Ricci.*Lezione terminata da chiudere/,
   })
   expect(provisional.getAttribute('href')).toContain(
     `sessione=${seedIds.sessions.lorenzoProvisional}`,
@@ -81,6 +81,8 @@ it.each([
     await user.click(issues.getByRole('button', { name: /Mostra altro/ }))
     const link = await issues.findByRole('link', { name: /10:30.*Lorenzo Ricci/ })
     expect(link.getAttribute('href')).toContain(`data=${date}`)
+    expect(within(link).getByText('Ieri')).toBeVisible()
+    expect(within(link).getByText('Lorenzo Ricci')).toHaveClass('text-base', 'font-semibold')
     const row = link.closest('li')!
     expect(within(row).queryByRole('button', { name: /^Completa$/ })).not.toBeInTheDocument()
     const actionButton = within(row).getByRole('button', { name: action })
@@ -214,6 +216,13 @@ it('does not report all clear when package checks are unavailable', async () => 
   expect(screen.queryByText('Tutto in ordine per oggi')).not.toBeInTheDocument()
 })
 
+it('hides the next-booking card when nobody needs rebooking', async () => {
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(7, 0, 0, 0)))
+  openToday()
+  await screen.findByRole('region', { name: 'Da sistemare' })
+  expect(screen.queryByRole('region', { name: 'Prossimo appuntamento per' })).toBeNull()
+})
+
 it('excludes a second booking later today but not the lesson currently underway', async () => {
   vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(11, 15, 0, 0)))
   mutateDb((db) => {
@@ -316,7 +325,7 @@ it('keeps sessions with unresolved package references actionable', async () => {
   openToday()
   const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
   const unresolved = await issues.findByRole('link', {
-    name: /Verifica i pacchetti.*Martina Rossi/,
+    name: /Martina Rossi.*Verifica i pacchetti/,
   })
   expect(unresolved.getAttribute('href')).toContain(seedIds.sessions.martinaToday)
   const row = unresolved.closest('li')!

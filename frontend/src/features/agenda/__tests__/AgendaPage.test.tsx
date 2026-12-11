@@ -350,6 +350,21 @@ describe('AgendaPage — desktop week grid', () => {
     expect(screen.queryByRole('menuitem', { name: /Imposta/ })).not.toBeInTheDocument()
   })
 
+  it('uses a compact hour scale and keeps the client visible in short sessions', async () => {
+    mutateDb((db) => {
+      db.sessions.find((s) => s.id === ids.martinaToday)!.durationMinutes = 30
+    })
+    renderAgenda('/agenda', { desktop: true })
+    const blocks = await screen.findAllByTestId('session-block')
+    const block = (id: string) => blocks.find((b) => b.dataset.sessionId === id)!
+    expect(block(ids.lorenzoProvisional).parentElement).toHaveStyle({ height: '62px' })
+    const short = block(ids.martinaToday)
+    expect(short.parentElement).toHaveStyle({ height: '30px' })
+    const [header, row] = within(short).getAllByTitle('Martina Rossi')
+    expect(header).toHaveClass('text-foreground')
+    expect(row?.closest('.sr-only')).not.toBeNull()
+  })
+
   it('a package-only block has no paid action', async () => {
     renderAgenda('/agenda', { desktop: true })
     const blocks = await screen.findAllByTestId('session-block')

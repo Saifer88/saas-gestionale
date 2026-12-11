@@ -169,4 +169,30 @@ describe('ClientCombobox', () => {
     await user.click(davide)
     expect(screen.getByTestId('client-combobox-selected')).toHaveTextContent('Davide Costa')
   })
+
+  describe('on a touch phone', () => {
+    beforeEach(() => {
+      globalThis.__mediaMatches = (query) => query.includes('pointer: coarse')
+    })
+    afterEach(() => {
+      globalThis.__mediaMatches = undefined
+    })
+
+    it('opens a full-screen list without focusing the search, then picks a client', async () => {
+      const user = userEvent.setup()
+      const picked = vi.fn()
+      renderWithProviders(<Harness onPicked={picked} />)
+      await user.click(screen.getByRole('button', { name: 'Cliente' }))
+      const dialog = within(await screen.findByRole('dialog', { name: 'Cliente' }))
+      const search = dialog.getByRole('searchbox', { name: 'Cerca per nome, email o telefono' })
+      expect(search).not.toHaveFocus()
+      expect(await dialog.findByRole('button', { name: /Martina Rossi/ })).toBeVisible()
+
+      await user.type(search, 'de luca')
+      await user.click(dialog.getByRole('button', { name: /Elena De Luca/ }))
+      expect(picked).toHaveBeenCalledWith(clients.elena)
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(screen.getByTestId('client-combobox-selected')).toHaveTextContent('Elena De Luca')
+    })
+  })
 })

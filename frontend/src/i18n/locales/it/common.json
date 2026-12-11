@@ -147,6 +147,7 @@
   "clientPicker": {
     "label": "Cliente",
     "placeholder": "Cerca per nome, email o telefono",
+    "choose": "Scegli il cliente",
     "empty": "Nessun cliente trovato",
     "change": "Cambia",
     "changeLabel": "Cambia cliente (attuale: {{name}})",

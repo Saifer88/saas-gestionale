@@ -55,8 +55,9 @@ import { AccountingLabel, CompactPackageBadge } from './SessionCard'
 import { slotPeople, useSessionActions, type AgendaLookups } from './useAgenda'
 import { useDragReschedule, type DragState } from './useDragReschedule'
 
-/** Two pixels per minute leave space for participant rows without changing the time scale. */
-export const HOUR_HEIGHT = 120
+/** Compact scale so a working day fits on a desktop screen; the batch planner keeps its own. */
+export const HOUR_HEIGHT = 64
+const BATCH_HOUR_HEIGHT = 60
 const GUTTER = 48
 const MIN_HEIGHT = 24
 
@@ -218,7 +219,7 @@ export function WeekGrid({
   const now = useNow()
   const timedBlocks = blocks.filter((b) => !b.allDay)
   const allDayBlocks = blocks.filter((b) => b.allDay)
-  const hourHeight = batch ? HOUR_HEIGHT / 2 : HOUR_HEIGHT
+  const hourHeight = batch ? BATCH_HOUR_HEIGHT : HOUR_HEIGHT
   const bounds = hourBounds(days, [...sessions, ...timedBlocks, ...batchIntervals(batch)])
   const height = (bounds.last + 1 - bounds.first) * hourHeight
   const hours = Array.from({ length: bounds.last + 1 - bounds.first }, (_, i) => bounds.first + i)
@@ -817,6 +818,8 @@ function SessionBlock({
   const rows = Math.max(0, Math.floor((blockHeight - 28) / 18))
   const showNotes = blockHeight >= 28 + Math.max(people.length, 1) * 18 + 16
   const roomy = blockHeight >= 50 + Math.max(people.length, 1) * 38 + (slot.notes ? 16 : 0)
+  // Too short for participant rows: the client is more useful than the service name.
+  const headline = rows === 0 ? names || title : title
   const label = [
     time,
     title,
@@ -909,15 +912,16 @@ function SessionBlock({
                   )}
                 >{` – ${formatTime(slot.end)}`}</span>
               </span>
-              {title && (
+              {headline && (
                 <span
                   className={cn(
-                    'truncate font-medium text-muted-foreground',
+                    'truncate font-medium',
+                    rows === 0 && names ? 'font-semibold text-foreground' : 'text-muted-foreground',
                     roomy && '@max-[14rem]:hidden',
                   )}
-                  title={title}
+                  title={headline}
                 >
-                  {title}
+                  {headline}
                 </span>
               )}
               <span className="ml-auto flex items-center gap-0.5">

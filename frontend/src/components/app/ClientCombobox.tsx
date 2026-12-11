@@ -5,12 +5,17 @@ import { useTranslation } from 'react-i18next'
 import { clientKeys, latestLessonEnds } from '@/api/clients'
 import type { ClientSummary, Uuid } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { ClientAvatar } from '@/features/clients/ClientAvatar'
 import { fullName, matchesClient } from '@/features/clients/domain/search'
 import { useAllClients } from '@/features/clients/useClients'
 import { cn } from '@/lib/cn'
 import { key } from '@/lib/text'
+import { useMediaQuery } from '@/lib/useMediaQuery'
+
+/** Phones and small tablets: a full-screen list instead of a dropdown squeezed by the keyboard. */
+const TOUCH_PICKER_QUERY = '(pointer: coarse) and (max-width: 1023px)'
 
 interface ClientComboboxProps {
   /** `id` of the input (for an external `<label htmlFor>`). */
@@ -63,6 +68,7 @@ export function ClientCombobox({
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const [editing, setEditing] = useState(false)
+  const touchPicker = useMediaQuery(TOUCH_PICKER_QUERY)
   const recent = useQuery({
     queryKey: clientKeys.latestLessonEnds,
     queryFn: ({ signal }) => latestLessonEnds(signal),
@@ -155,6 +161,139 @@ export function ClientCombobox({
     }
   }
 
+  const touchDialog = touchPicker && (
+    <Dialog
+      open={expanded}
+      onOpenChange={(next) => {
+        if (!next) closeEditing()
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        // Keep the keyboard closed: the list is browsable first, search is one tap away.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+        }}
+        className="top-0 left-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 data-[state=open]:zoom-in-100 sm:max-w-none"
+      >
+        <div className="pt-safe border-b px-4 pb-3">
+          <div className="flex min-h-12 items-center justify-between gap-2">
+            <DialogTitle className="text-[1.0625rem]">
+              {label ?? t('clientPicker.label')}
+            </DialogTitle>
+            <Button
+              type="button"
+              variant="ghost"
+              className="-mr-3 text-link"
+              onClick={closeEditing}
+            >
+              {t('actions.cancel')}
+            </Button>
+          </div>
+          <DialogDescription className="sr-only">{t('clientPicker.placeholder')}</DialogDescription>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="search"
+              aria-label={t('clientPicker.placeholder')}
+              aria-controls={listId}
+              placeholder={t('clientPicker.placeholder')}
+              value={query}
+              className="pl-10"
+              onChange={(event) => {
+                setQuery(event.target.value)
+              }}
+            />
+          </div>
+        </div>
+        <ul
+          id={listId}
+          aria-label={label ?? t('clientPicker.label')}
+          className="pb-safe min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-1"
+        >
+          {loading ? (
+            <li className="px-3 py-4 text-sm text-muted-foreground">{t('clientPicker.loading')}</li>
+          ) : options.length === 0 ? (
+            <li className="px-3 py-4 text-sm text-muted-foreground">{t('clientPicker.empty')}</li>
+          ) : (
+            options.map((client) => (
+              <li key={client.id}>
+                <button
+                  type="button"
+                  aria-current={client.id === value || undefined}
+                  className="flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none active:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-accent"
+                  onClick={() => {
+                    pick(client)
+                  }}
+                >
+                  <ClientAvatar
+                    firstName={client.firstName}
+                    lastName={client.lastName}
+                    archived={client.archived}
+                    className="size-10 rounded-xl text-sm"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-base font-medium">{fullName(client)}</span>
+                    {(client.email || client.phone) && (
+                      <span className="block truncate text-sm text-muted-foreground">
+                        {client.email || client.phone}
+                      </span>
+                    )}
+                  </span>
+                  {client.archived && (
+                    <span className="text-xs text-muted-foreground">
+                      {t('clientPicker.archived')}
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+        {!loading && (
+          <span className="sr-only" aria-live="polite">
+            {t('clientPicker.results', { count: options.length })}
+          </span>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+
+  if (touchPicker && !showChip) {
+    return (
+      <>
+        <button
+          type="button"
+          id={inputId}
+          aria-haspopup="dialog"
+          aria-expanded={expanded}
+          aria-label={id ? undefined : (label ?? t('clientPicker.label'))}
+          data-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          disabled={disabled}
+          className={cn(
+            'flex h-11 w-full items-center gap-2.5 rounded-xl border bg-card px-3.5 text-left text-base text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 data-[invalid]:border-destructive dark:bg-muted',
+            className,
+          )}
+          onClick={() => {
+            setOpen(true)
+          }}
+        >
+          <Search className="size-[1.125rem] shrink-0" aria-hidden="true" />
+          {placeholder ?? t('clientPicker.choose')}
+        </button>
+        {touchDialog}
+      </>
+    )
+  }
+
   if (showChip) {
     const name = fullName(selected)
     return (
@@ -185,9 +324,10 @@ export function ClientCombobox({
             className="text-link"
             aria-label={t('clientPicker.changeLabel', { name })}
             onClick={() => {
-              setEditing(true)
               setOpen(true)
               setActiveIndex(0)
+              if (touchPicker) return
+              setEditing(true)
               // The input mounts on the next render.
               requestAnimationFrame(() => inputRef.current?.focus())
             }}
@@ -195,6 +335,7 @@ export function ClientCombobox({
             {t('clientPicker.change')}
           </Button>
         )}
+        {touchDialog}
       </div>
     )
   }
