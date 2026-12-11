@@ -27,8 +27,12 @@ describe('UpdateBanner', () => {
     act(() => {
       setUpdateStatus({ phase: 'downloading', done: 6, total: 8 })
     })
-    expect(screen.getByRole('status')).toHaveTextContent('6 di 8 file')
+    expect(screen.getByRole('status')).not.toHaveTextContent(/file/)
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
+    // The percentage sits next to the bar.
+    const percent = screen.getByTestId('update-banner-percent')
+    expect(percent).toHaveTextContent('75%')
+    expect(percent.previousElementSibling).toBe(screen.getByRole('progressbar'))
 
     act(() => {
       setUpdateStatus({ phase: 'waiting' })

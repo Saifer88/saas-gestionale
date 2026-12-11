@@ -90,7 +90,7 @@
     "downloading": {
       "title": "Download dell'aggiornamento",
       "preparing": "Preparazione della nuova versione…",
-      "progress": "{{done}} di {{files}} file"
+      "body": "Scaricamento della nuova versione."
     },
     "waiting": {
       "title": "Aggiornamento pronto",

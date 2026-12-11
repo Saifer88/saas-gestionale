@@ -53,7 +53,7 @@ export function UpdateBanner() {
   const body =
     shown.phase === 'downloading'
       ? known
-        ? t('pwa.downloading.progress', { done: shown.done, files: shown.total })
+        ? t('pwa.downloading.body')
         : t('pwa.downloading.preparing')
       : t(`pwa.${shown.phase}.body`)
 
@@ -85,29 +85,35 @@ export function UpdateBanner() {
             <p className="text-sm leading-snug font-semibold">{title}</p>
             <p className="text-xs leading-snug text-muted-foreground">{body}</p>
           </div>
-          {percent !== null && shown.phase === 'downloading' && (
-            <span className="shrink-0 text-sm font-semibold tabular-nums text-link">
+        </div>
+        <div className="mt-2.5 flex items-center gap-2.5">
+          <div
+            role="progressbar"
+            aria-label={t('pwa.progressLabel')}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent ?? undefined}
+            className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className={cn(
+                'update-banner-fill h-full rounded-full',
+                shown.phase === 'waiting' ? 'bg-warning' : 'bg-primary',
+              )}
+              data-indeterminate={percent === null || undefined}
+              data-shimmer={shown.phase === 'applying' || undefined}
+              style={{ width: `${percent ?? 0}%` }}
+            />
+          </div>
+          {percent !== null && (
+            <span
+              aria-hidden="true"
+              data-testid="update-banner-percent"
+              className="w-9 shrink-0 text-right text-xs font-semibold tabular-nums text-muted-foreground"
+            >
               {percent}%
             </span>
           )}
-        </div>
-        <div
-          role="progressbar"
-          aria-label={t('pwa.progressLabel')}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent ?? undefined}
-          className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted"
-        >
-          <div
-            className={cn(
-              'update-banner-fill h-full rounded-full',
-              shown.phase === 'waiting' ? 'bg-warning' : 'bg-primary',
-            )}
-            data-indeterminate={percent === null || undefined}
-            data-shimmer={shown.phase === 'applying' || undefined}
-            style={{ width: `${percent ?? 0}%` }}
-          />
         </div>
       </div>
     </div>
