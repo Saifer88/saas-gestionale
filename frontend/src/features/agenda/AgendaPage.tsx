@@ -25,7 +25,7 @@ import { DayView, WeekList } from './DayView'
 import { BATCH_LIMIT, BATCH_WINDOW_SIZE, BATCH_WINDOW_STEP, batchDays, batchSlotBusy, batchStart, shiftBatchDays, type BatchRow } from './domain/batch'
 import { conflictIds } from './domain/conflicts'
 import { matchesSlot } from './domain/filter'
-import { daysOf, periodRange, shiftPeriod, visibleWeekDays } from './domain/period'
+import { daysOf, periodRange, shiftPeriod, shiftWeekToEdge, visibleWeekDays } from './domain/period'
 import { accountingTotals, scheduledMinutes, totalsAreComplete } from './domain/totals'
 import { periodTitle } from './format'
 import { MonthView } from './MonthView'
@@ -543,7 +543,7 @@ export function AgendaPage() {
                     showWeekends={preferences.data.showWeekends}
                     onSelect={params.setDate}
                     onShiftWeek={(direction) => {
-                      params.setDate(shiftPeriod('settimana', date, direction))
+                      params.setDate(shiftWeekToEdge(date, direction, preferences.data.showWeekends))
                     }}
                   />
                 ) : (

@@ -65,6 +65,16 @@ export function shiftPeriod(period: AgendaPeriod, date: Date, direction: -1 | 1)
 }
 
 /**
+ * Week arrows of the day view: the selected day lands on the edge of the new week next to the
+ * previous one — Monday going forward, the last visible day (Friday, or Sunday with weekends)
+ * going back.
+ */
+export function shiftWeekToEdge(date: Date, direction: -1 | 1, showWeekends: boolean): Date {
+  const monday = startOfWeekMonday(addDays(startOfDayLocal(date), 7 * direction))
+  return direction === 1 ? monday : addDays(monday, showWeekends ? 6 : 4)
+}
+
+/**
  * What the Agenda fetches for a period: day and week views share the week (the mobile week
  * strip needs its dots, and moving between days of a week is instant); month fetches the month.
  * `reference` is normalised (Monday / first of the month) so every view shares the cache.

@@ -5,6 +5,7 @@ import {
   monthGridDays,
   periodRange,
   shiftPeriod,
+  shiftWeekToEdge,
   touchesDay,
   visibleWeekDays,
 } from '../period'
@@ -35,6 +36,18 @@ describe('shiftPeriod', () => {
     expect(toLocalDate(shiftPeriod('giorno', d(2025, 3, 1), -1))).toBe('2025-02-28')
     expect(toLocalDate(shiftPeriod('settimana', d(2025, 3, 12), 1))).toBe('2025-03-19')
     expect(toLocalDate(shiftPeriod('mese', d(2025, 1, 31), 1))).toBe('2025-02-28')
+  })
+})
+
+describe('shiftWeekToEdge', () => {
+  it('goes to Monday forward and to the last visible day back', () => {
+    // Wednesday 12 March 2025.
+    expect(toLocalDate(shiftWeekToEdge(d(2025, 3, 12), 1, false))).toBe('2025-03-17')
+    expect(toLocalDate(shiftWeekToEdge(d(2025, 3, 12), -1, false))).toBe('2025-03-07')
+    expect(toLocalDate(shiftWeekToEdge(d(2025, 3, 12), -1, true))).toBe('2025-03-09')
+    // From Monday back and from Friday forward.
+    expect(toLocalDate(shiftWeekToEdge(d(2025, 3, 10), -1, false))).toBe('2025-03-07')
+    expect(toLocalDate(shiftWeekToEdge(d(2025, 3, 14), 1, false))).toBe('2025-03-17')
   })
 })
 

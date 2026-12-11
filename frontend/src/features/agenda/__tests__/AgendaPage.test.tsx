@@ -67,6 +67,16 @@ describe('AgendaPage — period summary', () => {
 })
 
 describe('AgendaPage — phone day view', () => {
+  it('week arrows land on Monday going forward and on Friday going back', async () => {
+    const user = userEvent.setup()
+    // Wednesday 12 March 2025, weekends hidden (default).
+    const { router } = renderAgenda('/agenda?vista=giorno&data=2025-03-12')
+    await user.click(await screen.findByRole('button', { name: 'Settimana successiva' }))
+    await waitFor(() => expect(router.state.location.search).toContain('data=2025-03-17'))
+    await user.click(screen.getByRole('button', { name: 'Settimana precedente' }))
+    await waitFor(() => expect(router.state.location.search).toContain('data=2025-03-14'))
+  })
+
   it('shows "Nuovo appuntamento" as a floating button on the page, not inside the header', async () => {
     renderAgenda('/agenda?vista=giorno')
     const fab = await screen.findByRole('button', { name: 'Nuovo appuntamento' })
@@ -84,6 +94,8 @@ describe('AgendaPage — phone day view', () => {
     const martina = card(ids.martinaToday)
     expect(martina).toHaveTextContent('09:00 – 10:00')
     expect(martina).toHaveTextContent('Martina Rossi')
+    // Phones: the service name is not shown on the card (screen readers still get it).
+    expect(within(martina).getByText('Personal training')).toHaveClass('sr-only')
     expect(
       await within(martina).findByRole('button', { name: /09:00 – 10:00.*Personal training/ }),
     ).toBeVisible()

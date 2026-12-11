@@ -67,7 +67,7 @@ export function SessionCard({
       data-status={status}
       aria-busy={busy || undefined}
       className={cn(
-        'relative min-w-0 rounded-2xl border px-3 py-1.5 shadow-card transition-colors duration-150',
+        'relative min-w-0 rounded-2xl border px-3 py-0.5 shadow-card transition-colors duration-150',
         statusTone(slot),
         moved && 'agenda-moved',
         slot.courseId && 'border-l-4 border-l-info-soft',
@@ -80,12 +80,9 @@ export function SessionCard({
           className="min-w-[7rem] flex-1 text-left leading-tight outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
           <span className="tabular mr-1.5 inline-block text-base font-semibold">{time}</span>
-          {title && (
-            <span className="text-sm break-words text-muted-foreground">
-              {slot.courseId && <Dumbbell className="mr-1 inline size-3.5" aria-hidden="true" />}
-              {title}
-            </span>
-          )}
+          {slot.courseId && <Dumbbell className="mr-1 inline size-3.5 text-info-soft" aria-hidden="true" />}
+          {/* Phones: the time and the client lead; the service stays for screen readers. */}
+          {title && <span className="sr-only">{title}</span>}
           {status !== 'PLANNED' && status !== 'COMPLETED' && (
             <span aria-hidden="true" className="block text-xs font-semibold text-muted-foreground">
               {sessionStatusLabel(status)}
@@ -96,7 +93,7 @@ export function SessionCard({
         <div className="ml-auto flex shrink-0 items-center">
           {status === 'PLANNED' &&
             (completing ? (
-              <span role="status" className="grid size-11 place-items-center">
+              <span role="status" className="grid size-10 place-items-center">
                 <Loader2
                   className="size-5 text-muted-foreground motion-safe:animate-spin"
                   aria-hidden="true"
@@ -138,7 +135,7 @@ export function SessionCard({
           )}
           {status === 'COMPLETED' && (
             <Hint label={t('card.completed')}>
-              <span className="relative z-10 grid size-11 place-items-center">
+              <span className="relative z-10 grid size-10 place-items-center">
                 <CheckCircle2
                   className="size-6 fill-success text-card"
                   role="img"
@@ -171,7 +168,7 @@ export function SessionCard({
                 onClick={(event) => {
                   if (event.detail === 0 || !didDrag?.()) onMove()
                 }}
-                className="relative z-10 ml-1 grid size-11 shrink-0 touch-none place-items-center rounded-lg text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className="relative z-10 ml-1 grid size-10 shrink-0 touch-none place-items-center rounded-lg text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
                 <GripVertical className="size-5" aria-hidden="true" />
               </button>
@@ -186,7 +183,7 @@ export function SessionCard({
             return (
               <li
                 key={person.clientId}
-                className="flex min-h-10 flex-wrap items-center gap-x-2 py-1"
+                className="flex min-h-8 flex-wrap items-center gap-x-2 py-0.5"
               >
                 <span
                   className={cn(
@@ -260,7 +257,7 @@ export function SessionCard({
   )
 }
 const ACTION =
-  'pressable relative z-10 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
+  'pressable relative z-10 grid size-10 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
 
 /**
  * Icon controls: a 44px hit area (`before:` overlay, no layout cost) around a small visual.
