@@ -9,6 +9,8 @@
     "expand": "Espandi barra laterale",
     "overview": "Panoramica",
     "today": "Oggi",
+    "todayPull": "Apri Oggi (puoi anche trascinare verso il basso)",
+    "todaySwipe": "Scorri verso l'alto per chiudere.",
     "todayAttention_one": "1 lezione da sistemare",
     "todayAttention_other": "{{count}} lezioni da sistemare",
     "agenda": "Agenda",

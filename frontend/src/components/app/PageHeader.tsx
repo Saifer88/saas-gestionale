@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { useTranslation } from 'react-i18next'
+import { TodayButton, TodayPullTab } from '@/features/overview/TodaySheet'
+import { useTodayPull } from '@/features/overview/useTodayPull'
 import { PrivacyToggle } from '@/privacy/PrivacyToggle'
 import { InfoTip } from './InfoTip'
 import { MoreNavButton } from './MoreNavButton'
@@ -48,6 +50,8 @@ export function PageHeader({
   const titleRef = useRef<HTMLHeadingElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const [compact, setCompact] = useState(false)
+  // Phones: pulling the bar down opens "Oggi" (vertical drags here never scroll the page).
+  const pull = useTodayPull()
 
   useEffect(() => {
     const node = titleRef.current
@@ -73,11 +77,14 @@ export function PageHeader({
         ref={barRef}
         data-testid="page-header"
         data-compact={compact || undefined}
+        {...(hideMoreButton ? {} : pull)}
         className={cn(
+          !hideMoreButton && 'touch-pan-x lg:touch-auto',
           'pt-safe sticky top-[var(--app-banner-height,0px)] z-30 border-b border-transparent bg-background/80 backdrop-blur-xl backdrop-saturate-150 transition-[border-color] duration-150 data-[compact]:border-border',
           className,
         )}
       >
+        {!hideMoreButton && <TodayPullTab />}
         <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-1 px-2 sm:px-4 lg:px-8">
           <div className="flex min-w-11 items-center">{leading}</div>
           <p
@@ -92,6 +99,7 @@ export function PageHeader({
           <div className="flex min-w-11 items-center justify-end gap-1">
             {actions}
             <PrivacyToggle className="lg:hidden" />
+            {!hideMoreButton && <TodayButton />}
             {!hideMoreButton && <MoreNavButton />}
           </div>
         </div>

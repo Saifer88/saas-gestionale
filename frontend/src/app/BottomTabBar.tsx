@@ -2,10 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 import { cn } from '@/lib/cn'
 import { activeMobileTabIndex, mobileTabs } from './sections'
-import { TodayBadge } from './TodayBadge'
 
 /** Keep the same destinations across all widths below the desktop breakpoint. */
-export function BottomTabBar({ issueCount }: { issueCount?: number }) {
+export function BottomTabBar() {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const active = activeMobileTabIndex(pathname)
@@ -38,11 +37,6 @@ export function BottomTabBar({ issueCount }: { issueCount?: number }) {
               key={tab.id}
               to={tab.path}
               aria-current={isActive ? 'page' : undefined}
-              aria-description={
-                tab.id === 'today' && issueCount
-                  ? t('nav.todayAttention', { count: issueCount })
-                  : undefined
-              }
               className={cn(
                 'pressable flex min-w-0 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                 isActive ? 'text-link' : 'text-muted-foreground',
@@ -63,9 +57,6 @@ export function BottomTabBar({ issueCount }: { issueCount?: number }) {
               ) : (
                 <span className="relative">
                   <Icon className="size-6" strokeWidth={isActive ? 2.1 : 1.75} aria-hidden="true" />
-                  {tab.id === 'today' && !!issueCount && (
-                    <TodayBadge count={issueCount} className="absolute -top-1 left-4" />
-                  )}
                 </span>
               )}
               <span className={cn('max-w-full truncate px-0.5', isAgenda && 'font-semibold')}>

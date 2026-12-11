@@ -1,0 +1,21 @@
+/* Pull tab under the header: bounces a few times until "Oggi" has been opened once. */
+.today-pull-tab-bounce {
+  animation: today-pull-bounce 1.4s ease-in-out 1s 3;
+}
+
+@keyframes today-pull-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  30% {
+    transform: translate(-50%, 6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-pull-tab-bounce {
+    animation: none;
+  }
+}

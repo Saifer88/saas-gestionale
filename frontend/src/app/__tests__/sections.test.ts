@@ -1,4 +1,10 @@
-import { activeMobileTabIndex, activeSectionIndex, mobileTabs, sections, sectionsForRole } from '../sections'
+import {
+  activeMobileTabIndex,
+  activeSectionIndex,
+  mobileTabs,
+  sections,
+  sectionsForRole,
+} from '../sections'
 
 const ids = (list: readonly { id: string }[]) => list.map((item) => item.id)
 
@@ -28,11 +34,12 @@ describe('navigation sections', () => {
 
   it.each([
     ['/panoramica', 'overview'],
-    ['/panoramica/oggi/', 'today'],
+    // "Oggi" is a header sheet on phones, not a tab: its page highlights Panoramica.
+    ['/panoramica/oggi/', 'overview'],
     ['/agenda', 'agenda'],
     ['/pacchetti/123', 'packages'],
     ['/spese', 'expenses'],
-    ['/clienti/123/appuntamenti', undefined],
+    ['/clienti/123/appuntamenti', 'clients'],
     ['/corsi/123', undefined],
     ['/servizi', undefined],
     ['/utenti', undefined],

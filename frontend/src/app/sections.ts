@@ -139,9 +139,10 @@ function sectionTab(id: Section['id']): Section {
   return section
 }
 
+/** "Oggi" is not a tab on phones: the header icon opens it as a sheet (`TodaySheet`). */
 export const mobileTabs: readonly Section[] = [
   sectionTab('overview'),
-  sectionTab('today'),
+  sectionTab('clients'),
   sectionTab('agenda'),
   sectionTab('packages'),
   sectionTab('expenses'),
@@ -164,9 +165,7 @@ export function activeMobileTabIndex(pathname: string): number {
 function owningIndex(items: readonly Section[], pathname: string): number {
   return items.reduce(
     (best, tab, index) =>
-      owns(tab.path, pathname) && tab.path.length > (items[best]?.path.length ?? 0)
-        ? index
-        : best,
+      owns(tab.path, pathname) && tab.path.length > (items[best]?.path.length ?? 0) ? index : best,
     -1,
   )
 }

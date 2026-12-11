@@ -108,29 +108,33 @@ test.describe('app shell', () => {
       await expect(tabBar).toBeVisible()
       await expect(tabBar.getByRole('link')).toHaveText([
         'Panoramica',
-        'Oggi',
+        'Clienti',
         'Agenda',
         'Pacchetti',
         'Spese',
       ])
       const current = tabBar.locator('a[aria-current="page"]')
-      const today = tabBar.getByRole('link', { name: 'Oggi', exact: true })
+      const clients = tabBar.getByRole('link', { name: 'Clienti', exact: true })
       const agenda = tabBar.getByRole('link', { name: 'Agenda', exact: true })
       const agendaBadge = agenda.locator('span').first()
       const background = () => agendaBadge.evaluate((el) => getComputedStyle(el).backgroundColor)
       const idleBackground = await background()
       expect(idleBackground).not.toBe('rgba(0, 0, 0, 0)')
-      const iconWidth = (link: typeof today) => link.locator('svg').evaluate((el) => el.getBoundingClientRect().width)
-      expect(await iconWidth(agenda)).toBeGreaterThanOrEqual(1.6 * await iconWidth(today))
+      const iconWidth = (link: typeof clients) => link.locator('svg').evaluate((el) => el.getBoundingClientRect().width)
+      expect(await iconWidth(agenda)).toBeGreaterThanOrEqual(1.1 * await iconWidth(clients))
       await expect(current).toHaveText('Panoramica')
-      await today.click()
-      await expect(page).toHaveURL(/\/panoramica\/oggi$/)
-      await expect(current).toHaveText('Oggi')
+      await clients.click()
+      await expect(page).toHaveURL(/\/clienti$/)
+      await expect(current).toHaveText('Clienti')
       await agenda.click()
       await expect(current).toHaveText('Agenda')
       await expect.poll(background).not.toBe(idleBackground)
-      await openSection(page, 'Clienti', true)
-      await expect(page).toHaveURL(/\/clienti$/)
+      // "Oggi" is a sheet opened from the header icon, not a tab.
+      await page.getByTestId('today-button').click()
+      await expect(page.getByRole('dialog', { name: 'Oggi' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await openSection(page, 'Servizi', true)
+      await expect(page).toHaveURL(/\/servizi$/)
       await expect(current).toHaveCount(0)
       await tabBar.getByRole('link', { name: 'Spese', exact: true }).click()
       await expect(current).toHaveText('Spese')

@@ -5,6 +5,7 @@ import { OfflineBanner } from './OfflineBanner'
 import { Sidebar } from './Sidebar'
 import { ScreenMain } from './ScreenMain'
 import { useNow } from '@/features/agenda/useNow'
+import { TodaySheet } from '@/features/overview/TodaySheet'
 import { useTodayIssues } from '@/features/overview/useTodayIssues'
 
 /** Authenticated layout: desktop sidebar, mobile tabs and header menu. */
@@ -30,7 +31,8 @@ export function AppShell() {
           <Outlet />
         </ScreenMain>
       </div>
-      <BottomTabBar issueCount={count} />
+      <BottomTabBar />
+      <TodaySheet />
       <ScrollRestoration />
     </div>
   )
