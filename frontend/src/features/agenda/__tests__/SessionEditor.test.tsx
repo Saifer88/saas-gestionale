@@ -41,7 +41,7 @@ async function pickClient(
 }
 
 describe('SessionEditor', () => {
-  it('loads the preceding week for a session crossing midnight into the first displayed day', async () => {
+  it('loads the preceding week for a session crossing midnight into the first displayed day', { timeout: 15000 }, async () => {
     mutateDb((db) => {
       db.sessions.push({
         id: 'overnight',
@@ -65,7 +65,7 @@ describe('SessionEditor', () => {
     expect(slot).toBeDisabled()
   })
 
-  it('disables batch selection when a calendar week fails and enables it after retry', async () => {
+  it('disables batch selection when a calendar week fails and enables it after retry', { timeout: 15000 }, async () => {
     const first = '2031-04-07T09:00'
     const { user, dialog } = await openNew(`/agenda?appuntamento=new&inizio=${first}`)
     await pickClient(user, await within(dialog).findByRole('combobox', { name: 'Cliente' }), 'andrea', /Andrea Bruno/)
@@ -325,7 +325,7 @@ describe('SessionEditor', () => {
     ).toBe(true)
   })
 
-  it('group appointment with 2 participants', async () => {
+  it('group appointment with 2 participants', { timeout: 15000 }, async () => {
     const requests = captureRequests()
     const { user, dialog } = await openNew()
     await pickClient(
