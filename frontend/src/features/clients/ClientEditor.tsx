@@ -180,6 +180,7 @@ export function ClientEditor() {
 
   return (
     <ResponsiveSheet
+      reveal={mode !== 'edit'}
       open={open}
       onOpenChange={(next) => {
         if (!next) sheet.close()

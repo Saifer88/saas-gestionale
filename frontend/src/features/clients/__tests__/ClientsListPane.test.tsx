@@ -110,10 +110,10 @@ describe('ClientsListPane', () => {
     expect(
       screen.getByText('Aggiungi un cliente per conservare recapiti e note organizzative.'),
     ).toBeInTheDocument()
-    // Header "+" and the empty-state call to action.
+    // On a phone the empty state is the only "Nuovo cliente" (no floating "+" next to it).
     const buttons = screen.getAllByRole('button', { name: 'Nuovo cliente' })
-    expect(buttons).toHaveLength(2)
-    await user.click(buttons[1]!)
+    expect(buttons).toHaveLength(1)
+    await user.click(buttons[0]!)
     await waitFor(() => {
       expect(router.state.location.search).toBe('?editor=new')
     })
@@ -199,5 +199,20 @@ describe('ClientsListPane', () => {
       expect(within(editor).getByLabelText('Telefono')).toHaveValue('+39 347 000 1122')
       expect(within(editor).getByLabelText('Nome')).toHaveValue('')
     })
+  })
+
+  it('puts "Nuovo cliente" in a floating button on phones and in the header on desktop', async () => {
+    const user = userEvent.setup()
+    const { router, unmount } = renderClients('/clienti')
+    const fab = await screen.findByRole('button', { name: 'Nuovo cliente' })
+    expect(fab).toHaveClass('fixed')
+    await user.click(fab)
+    await user.click(await screen.findByRole('menuitem', { name: 'Nuovo cliente' }))
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?editor=new')
+    })
+    unmount()
+    renderClients('/clienti', { desktop: true })
+    expect(await screen.findByRole('button', { name: 'Nuovo cliente' })).not.toHaveClass('fixed')
   })
 })

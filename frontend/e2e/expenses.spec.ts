@@ -6,19 +6,18 @@ const row = (page: Page, name: string) => rows(page).filter({ hasText: name })
 /** The open editor: vaul drawer on mobile, Radix dialog on desktop (both role=dialog). */
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name })
 
-/** `"1.250,00 €"` → 125000. */
-async function cents(locator: Locator): Promise<number> {
+/** Summary totals are whole euros: `"1.250 €"` → 1250. */
+async function euros(locator: Locator): Promise<number> {
   const text = (await locator.locator('dd').textContent()) ?? ''
-  const digits = text.replace(/[^\d,]/g, '').replace(',', '')
-  return Number(digits)
+  return Number(text.replace(/[^\d]/g, ''))
 }
 
 async function totals(page: Page) {
   return {
-    businessMonth: await cents(page.getByTestId('expense-totals-business-month')),
-    businessYear: await cents(page.getByTestId('expense-totals-business-year')),
-    personalMonth: await cents(page.getByTestId('expense-totals-personal-month')),
-    personalYear: await cents(page.getByTestId('expense-totals-personal-year')),
+    businessMonth: await euros(page.getByTestId('expense-totals-business-month')),
+    businessYear: await euros(page.getByTestId('expense-totals-business-year')),
+    personalMonth: await euros(page.getByTestId('expense-totals-personal-month')),
+    personalYear: await euros(page.getByTestId('expense-totals-personal-year')),
   }
 }
 
@@ -98,12 +97,13 @@ test.describe('spese', () => {
         'Importo non valido: usare al massimo due decimali, senza separatori delle migliaia.',
       ),
     ).toBeVisible()
-    await editor.getByLabel('Importo (€)').fill('12,50')
+    // Whole euros: the summary rounds to the euro, so the deltas below stay exact.
+    await editor.getByLabel('Importo (€)').fill('12')
     await shot(page, testInfo, 'expense-editor')
     await expectNoA11yViolations(page)
     await editor.getByRole('button', { name: 'Salva' }).click()
     await expect(editor).toBeHidden()
-    await expect(row(page, 'Cancelleria')).toContainText('12,50')
+    await expect(row(page, 'Cancelleria')).toContainText('12,00')
 
     await addExpense(page, { name: 'Noleggio attrezzi', amount: '20', recurring: true })
     await expect(
@@ -114,10 +114,10 @@ test.describe('spese', () => {
     await expect
       .poll(() => totals(page))
       .toEqual({
-        businessMonth: before.businessMonth + 1250 + 2000,
-        businessYear: before.businessYear + 1250 + 2000,
-        personalMonth: before.personalMonth + 800,
-        personalYear: before.personalYear + 800,
+        businessMonth: before.businessMonth + 12 + 20,
+        businessYear: before.businessYear + 12 + 20,
+        personalMonth: before.personalMonth + 8,
+        personalYear: before.personalYear + 8,
       })
   })
 
@@ -170,7 +170,7 @@ test.describe('spese', () => {
     // "Mai": counted up to the current month again.
     await expect
       .poll(async () => (await totals(page)).businessMonth)
-      .toBe(before.businessMonth + 1000)
+      .toBe(before.businessMonth + 10)
   })
 
   test('edit an expense', async ({ page }) => {

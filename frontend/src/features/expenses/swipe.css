@@ -1,0 +1,11 @@
+/* One-off hint: the first row slides left to reveal "Elimina", then returns. */
+@keyframes expense-swipe-peek {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  35%,
+  60% {
+    transform: translateX(-56px);
+  }
+}

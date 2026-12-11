@@ -1,19 +1,14 @@
-import { AlertTriangle, Clock, Layers, Plus, X } from 'lucide-react'
+import { AlertTriangle, Layers, Plus, X } from 'lucide-react'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { PackageKind } from '@/api/types'
+import { AddFab } from '@/components/app/AddFab'
 import { ClientCombobox } from '@/components/app/ClientCombobox'
 import { EmptyState } from '@/components/app/EmptyState'
 import { ListSkeleton } from '@/components/app/ListSkeleton'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { SwitchRow } from '@/features/clients/form'
+import { useIsDesktop } from '@/lib/useMediaQuery'
 import { isAvailable } from './domain/status'
 import { PackageRow } from './PackageRow'
 import {
@@ -30,44 +25,35 @@ interface PackagesListPaneProps {
   className?: string
 }
 
-/** Header `+` menu: Swift "Pacchetto a lezioni" / "Pacchetto a tempo". */
-export function NewPackageMenu({ trigger }: { trigger?: ReactNode }) {
+/**
+ * "Assegna pacchetto": opens the editor straight away on "A lezioni" (the most common kind);
+ * the editor itself switches to "A tempo".
+ */
+export function NewPackageButton({ variant = 'header' }: { variant?: 'header' | 'fab' | 'cta' }) {
   const { t } = useTranslation('packages')
   const openEditor = useOpenPackageEditor()
-  const items: { kind: PackageKind; label: string; icon: typeof Layers }[] = [
-    { kind: 'LESSONS', label: t('newLessons'), icon: Layers },
-    { kind: 'TIME', label: t('newTime'), icon: Clock },
-  ]
+  const open = () => {
+    openEditor('LESSONS')
+  }
+  if (variant === 'fab') return <AddFab label={t('newPackage')} onClick={open} />
+  if (variant === 'cta')
+    return (
+      <Button onClick={open}>
+        <Plus aria-hidden="true" />
+        {t('newPackage')}
+      </Button>
+    )
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        {trigger ?? (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-link"
-            aria-label={t('newPackage')}
-            title={t('newPackage')}
-          >
-            <Plus className="size-6" aria-hidden="true" />
-          </Button>
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52">
-        {items.map(({ kind, label, icon: Icon }) => (
-          <DropdownMenuItem
-            key={kind}
-            className="min-h-11"
-            onSelect={() => {
-              openEditor(kind)
-            }}
-          >
-            <Icon aria-hidden="true" />
-            {label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Button
+      variant="ghost"
+      size="icon"
+      className="text-link"
+      aria-label={t('newPackage')}
+      title={t('newPackage')}
+      onClick={open}
+    >
+      <Plus className="size-6" aria-hidden="true" />
+    </Button>
   )
 }
 
@@ -91,6 +77,7 @@ export function PackagesListPane({ selectedId, className }: PackagesListPaneProp
     [packages.data],
   )
 
+  const isDesktop = useIsDesktop()
   const visible = useMemo(
     () =>
       (packages.data ?? []).filter(
@@ -122,16 +109,7 @@ export function PackagesListPane({ selectedId, className }: PackagesListPaneProp
         icon={Layers}
         title={t('list.emptyTitle')}
         description={t('list.emptyBody')}
-        action={
-          <NewPackageMenu
-            trigger={
-              <Button>
-                <Plus aria-hidden="true" />
-                {t('newPackage')}
-              </Button>
-            }
-          />
-        }
+        action={<NewPackageButton variant="cta" />}
       />
     )
   } else {
@@ -159,8 +137,9 @@ export function PackagesListPane({ selectedId, className }: PackagesListPaneProp
         titleId="packages-title"
         info={t('list.footer')}
         className="bg-background/95 data-[compact]:border-transparent"
-        actions={<NewPackageMenu />}
+        actions={isDesktop && <NewPackageButton />}
       />
+      {!isDesktop && visible.length > 0 && <NewPackageButton variant="fab" />}
       <div className="space-y-2 px-4 pt-1 pb-4">
         <div
           role="group"

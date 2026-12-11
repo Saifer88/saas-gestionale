@@ -10,13 +10,9 @@ export function matchesService(
   service: TrainingService,
   query: string,
   showArchived: boolean,
-  usableServiceIds?: ReadonlySet<string>,
 ): boolean {
-  if (
-    (service.importedPackagesOnly && !usableServiceIds?.has(service.id)) ||
-    (service.archived && !showArchived)
-  )
-    return false
+  // The import-only service is a technical placeholder for imported packages: never listed.
+  if (service.importedPackagesOnly || (service.archived && !showArchived)) return false
   const needle = key(query)
   return !needle || key(service.name).includes(needle)
 }

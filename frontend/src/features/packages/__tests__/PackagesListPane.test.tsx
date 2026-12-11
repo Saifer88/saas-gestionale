@@ -86,16 +86,18 @@ describe('PackagesListPane', () => {
     expect(router.state.location.search).toBe('')
   })
 
-  it('opens the purchase editor of the chosen kind from the header menu', async () => {
+  it('"+" opens the purchase editor directly on a lesson package, without a menu', async () => {
     const user = userEvent.setup()
     const { router } = renderPackages('/pacchetti')
     await screen.findAllByTestId('package-row')
     await user.click(screen.getAllByRole('button', { name: 'Assegna pacchetto' })[0]!)
-    await user.click(await screen.findByRole('menuitem', { name: 'Pacchetto a tempo' }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     const dialog = await screen.findByRole('dialog', { name: 'Assegna pacchetto' })
     await waitFor(() => {
-      expect(within(dialog).getByRole('radio', { name: 'A tempo' })).toBeChecked()
+      expect(within(dialog).getByRole('radio', { name: 'A lezioni' })).toBeChecked()
     })
-    expect(router.state.location.search).toBe('?pacchetto=new&tipo=tempo')
+    expect(router.state.location.search).toBe('?pacchetto=new&tipo=lezioni')
+    await user.click(within(dialog).getByRole('radio', { name: 'A tempo' }))
+    expect(within(dialog).getByRole('radio', { name: 'A tempo' })).toBeChecked()
   })
 })

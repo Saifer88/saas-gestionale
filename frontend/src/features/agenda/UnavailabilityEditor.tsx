@@ -145,6 +145,7 @@ export function UnavailabilityEditor() {
   const ready = !editing || existing.isSuccess
   return (
     <ResponsiveSheet
+      reveal={!editing}
       open={sheet.isOpen}
       onOpenChange={(next) => {
         if (!next) sheet.close()

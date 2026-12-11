@@ -17,7 +17,7 @@ export function BottomTabBar({ issueCount }: { issueCount?: number }) {
       className="pb-safe pl-safe pr-safe fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 backdrop-blur-xl backdrop-saturate-150 lg:hidden"
     >
       <div className="relative mx-auto grid h-(--tabbar-height) max-w-xl grid-cols-5">
-        {active >= 0 && (
+        {active >= 0 && mobileTabs[active]?.id !== 'agenda' && (
           <span
             aria-hidden="true"
             className="absolute top-0 left-0 flex h-0.5 justify-center transition-transform duration-[220ms] ease-out motion-reduce:transition-none"
@@ -49,13 +49,16 @@ export function BottomTabBar({ issueCount }: { issueCount?: number }) {
               )}
             >
               {isAgenda ? (
+                // Raised centre action: a filled circle cut out of the bar by a background ring.
                 <span
+                  data-testid="agenda-tab-button"
                   className={cn(
-                    'grid h-11 w-[3.75rem] max-w-full place-items-center rounded-2xl transition-colors',
-                    isActive ? 'bg-primary text-primary-foreground' : 'bg-primary/15 text-link',
+                    '-mt-6 mb-0.5 grid size-14 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-float ring-4 ring-background transition-[box-shadow,transform] duration-200',
+                    isActive &&
+                      'shadow-[0_0_0_6px_color-mix(in_srgb,var(--primary)_22%,transparent)]',
                   )}
                 >
-                  <Icon className="size-10" strokeWidth={isActive ? 2 : 1.75} aria-hidden="true" />
+                  <Icon className="size-7" strokeWidth={2} aria-hidden="true" />
                 </span>
               ) : (
                 <span className="relative">
@@ -65,9 +68,7 @@ export function BottomTabBar({ issueCount }: { issueCount?: number }) {
                   )}
                 </span>
               )}
-              <span
-                className={cn('max-w-full truncate px-0.5', isAgenda && 'text-xs font-semibold')}
-              >
+              <span className={cn('max-w-full truncate px-0.5', isAgenda && 'font-semibold')}>
                 {t(tab.labelKey)}
               </span>
             </Link>

@@ -1,5 +1,5 @@
 import { ClipboardPaste, Contact, Plus, UserRoundPlus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router'
 import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
@@ -30,16 +30,18 @@ function useOpenPrefilledEditor() {
 }
 
 /** Header `+` of Clienti: "Nuovo cliente" or "Importa da WhatsApp". */
-export function NewClientMenu({ onNew }: { onNew: () => void }) {
+export function NewClientMenu({ onNew, trigger }: { onNew: () => void; trigger?: ReactNode }) {
   const { t } = useTranslation('clients')
   const [importing, setImporting] = useState(false)
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="text-link" aria-label={t('newClient')}>
-            <Plus className="size-6" aria-hidden="true" />
-          </Button>
+          {trigger ?? (
+            <Button variant="ghost" size="icon" className="text-link" aria-label={t('newClient')}>
+              <Plus className="size-6" aria-hidden="true" />
+            </Button>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"

@@ -9,7 +9,13 @@
     "month": "Mese",
     "year": "Da gennaio a fine {{month}}",
     "yearThrough": "Dal 1° gennaio al {{day}}",
-    "footer": "Le spese ricorrenti mensili sono considerate il primo giorno di ogni mese, fino alla data di fine se indicata. Le spese personali e le tasse pagate sono escluse dai costi dell’attività."
+    "footer": "Le spese ricorrenti mensili sono considerate il primo giorno di ogni mese, fino alla data di fine se indicata. Le spese personali e le tasse pagate sono escluse dai costi dell’attività.",
+    "businessShort": "Attività",
+    "personalShort": "Personali",
+    "taxShort": "Tasse",
+    "periodLabel": "Periodo del riepilogo",
+    "yearToMonth": "Da inizio anno",
+    "yearShort": "Anno"
   },
   "list": {
     "all": "Movimenti · tutto lo storico",
@@ -37,7 +43,17 @@
     "delete": "Elimina spesa",
     "actions": "Azioni per {{name}}",
     "feeNote": "Commissione automatica: si rimuove modificando o eliminando l'incasso collegato.",
-    "feeLabel": "Commissione automatica"
+    "feeLabel": "Commissione automatica",
+    "filters": "Filtra i movimenti",
+    "filterAll": "Tutte",
+    "search": "Cerca una spesa",
+    "searchEmpty": "Nessuna spesa con questo nome.",
+    "monthly": "Mensile",
+    "collapseRecurring": "Nascondi le spese ricorrenti",
+    "expandRecurring": "Mostra le spese ricorrenti ({{count}})",
+    "swipeDelete": "Elimina {{name}}",
+    "swipeHint": "Scorri una spesa verso sinistra per eliminarla.",
+    "swipeHintDismiss": "Ho capito"
   },
   "delete": {
     "done": "Spesa eliminata",

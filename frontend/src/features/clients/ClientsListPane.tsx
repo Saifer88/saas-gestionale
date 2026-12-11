@@ -1,6 +1,7 @@
 import { AlertTriangle, Plus, Search, SearchX, UserRoundPlus, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AddFab } from '@/components/app/AddFab'
 import { EmptyState } from '@/components/app/EmptyState'
 import { ListSkeleton } from '@/components/app/ListSkeleton'
 import { PageHeader } from '@/components/app/PageHeader'
@@ -143,8 +144,11 @@ export function ClientsListPane({
         title={t('title')}
         titleId="clients-title"
         className="bg-background/95 data-[compact]:border-transparent"
-        actions={<NewClientMenu onNew={openNew} />}
+        actions={isDesktop && <NewClientMenu onNew={openNew} />}
       />
+      {!isDesktop && clients.data?.length ? (
+        <NewClientMenu onNew={openNew} trigger={<AddFab label={t('newClient')} />} />
+      ) : null}
       <div className="sticky top-[calc(var(--app-banner-height,0px)+3.5rem+env(safe-area-inset-top))] z-20 -mt-2 border-b bg-background/85 px-4 pt-1 pb-3 backdrop-blur-xl backdrop-saturate-150 lg:px-4">
         <div className="relative">
           <Search

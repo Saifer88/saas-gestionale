@@ -153,6 +153,7 @@ export function ExpenseEditor({ onDelete }: { onDelete?: (expense: Expense) => v
 
   return (
     <ResponsiveSheet
+      reveal={mode !== 'edit'}
       open={sheet.isOpen}
       onOpenChange={(next) => {
         if (!next) sheet.close()

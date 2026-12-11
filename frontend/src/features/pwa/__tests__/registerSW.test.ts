@@ -1,9 +1,8 @@
-import { toast } from 'sonner'
 import { registerSW } from 'virtual:pwa-register'
 import { registerServiceWorker } from '../registerSW'
+import { getUpdateStatus, setUpdateStatus } from '../updateStatus'
 
 vi.mock('virtual:pwa-register', () => ({ registerSW: vi.fn() }))
-vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { dismiss: vi.fn() }) }))
 
 describe('automatic PWA updates', () => {
   let serviceWorker: EventTarget
@@ -34,6 +33,8 @@ describe('automatic PWA updates', () => {
     Object.defineProperty(serviceWorker, 'getRegistration', {
       value: vi.fn().mockResolvedValue({ waiting }),
     })
+    // A running app: updates are shown (first installs are silent).
+    Object.defineProperty(serviceWorker, 'controller', { configurable: true, value: {} })
     Object.defineProperty(navigator, 'serviceWorker', {
       configurable: true,
       value: serviceWorker,
@@ -46,7 +47,7 @@ describe('automatic PWA updates', () => {
     }
     vi.stubGlobal('MessageChannel', TestMessageChannel)
     vi.mocked(registerSW).mockReset()
-    vi.mocked(toast).mockClear()
+    setUpdateStatus({ phase: 'idle' })
     registerServiceWorker()
   })
 
@@ -67,7 +68,10 @@ describe('automatic PWA updates', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
     const listen = vi.spyOn(document, 'addEventListener')
     const update = vi.fn<ServiceWorkerRegistration['update']>()
-    const partial: Pick<ServiceWorkerRegistration, 'update'> = { update }
+    const partial: Pick<ServiceWorkerRegistration, 'update' | 'addEventListener'> = {
+      update,
+      addEventListener: vi.fn(),
+    }
     const registration = partial as ServiceWorkerRegistration
     update.mockResolvedValue(registration)
     vi.mocked(registerSW).mock.calls.at(-1)?.[0]?.onRegisteredSW?.('/sw.js', registration)
@@ -140,12 +144,39 @@ describe('automatic PWA updates', () => {
     expect(reply).toHaveBeenLastCalledWith(false)
   })
 
-  it('announces an update and dismisses the notice if it is cancelled', () => {
-    serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'PWA_UPDATE_READY' } }))
-    expect(toast).toHaveBeenCalledOnce()
-    serviceWorker.dispatchEvent(
-      new MessageEvent('message', { data: { type: 'PWA_UPDATE_CANCELLED' } }),
-    )
-    expect(toast.dismiss).toHaveBeenCalledWith('pwa-update')
+  const fromWorker = (data: Record<string, unknown>) => {
+    serviceWorker.dispatchEvent(new MessageEvent('message', { data }))
+  }
+
+  it('shows the download progress, then applies the update', async () => {
+    fromWorker({ type: 'PWA_UPDATE_PROGRESS', done: 3, total: 12 })
+    expect(getUpdateStatus()).toEqual({ phase: 'downloading', done: 3, total: 12 })
+    needRefresh()
+    expect(getUpdateStatus()).toEqual({ phase: 'applying' })
+    // Late progress messages do not bring the download back.
+    fromWorker({ type: 'PWA_UPDATE_PROGRESS', done: 12, total: 12 })
+    expect(getUpdateStatus()).toEqual({ phase: 'applying' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(waiting.postMessage).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the waiting state while a form is open, and when another tab cancels', async () => {
+    const form = document.createElement('form')
+    document.body.append(form)
+    needRefresh()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(getUpdateStatus()).toEqual({ phase: 'waiting' })
+    form.remove()
+    await vi.advanceTimersByTimeAsync(0)
+    fromWorker({ type: 'PWA_UPDATE_READY' })
+    expect(getUpdateStatus()).toEqual({ phase: 'applying' })
+    fromWorker({ type: 'PWA_UPDATE_CANCELLED' })
+    expect(getUpdateStatus()).toEqual({ phase: 'waiting' })
+  })
+
+  it('ignores progress of a first install', () => {
+    Object.defineProperty(serviceWorker, 'controller', { configurable: true, value: null })
+    fromWorker({ type: 'PWA_UPDATE_PROGRESS', done: 1, total: 10 })
+    expect(getUpdateStatus()).toEqual({ phase: 'idle' })
   })
 })

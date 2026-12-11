@@ -259,6 +259,7 @@ export function PackageEditor({ clientId: fixedClientId, onSaved }: PackageEdito
 
   return (
     <ResponsiveSheet
+      reveal={mode !== 'edit'}
       open={sheet.isOpen}
       onOpenChange={(next) => {
         if (!next) close()

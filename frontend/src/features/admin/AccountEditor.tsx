@@ -107,6 +107,7 @@ export function AccountEditor({ selfId, onTemporaryPassword }: AccountEditorProp
 
   return (
     <ResponsiveSheet
+      reveal={mode !== 'edit'}
       open={sheet.isOpen}
       onOpenChange={(next) => {
         if (!next) sheet.close()

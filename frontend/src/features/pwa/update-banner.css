@@ -1,0 +1,90 @@
+/* App update banner: slides in from the top, animated progress, shimmer while indeterminate. */
+.update-banner {
+  animation: update-banner-in 360ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.update-banner[data-leaving] {
+  animation: update-banner-out 220ms cubic-bezier(0.76, 0, 0.24, 1) both;
+}
+.update-banner-fill {
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.update-banner-fill[data-indeterminate] {
+  width: 40% !important;
+  animation: update-banner-slide 1.1s ease-in-out infinite;
+}
+.update-banner-fill[data-shimmer] {
+  background-image: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, white 45%, transparent) 50%,
+    transparent 80%
+  );
+  background-size: 200% 100%;
+  animation: update-banner-shimmer 1.2s linear infinite;
+}
+.update-banner-icon[data-spin] {
+  animation: update-banner-spin 1s linear infinite;
+}
+.update-banner-icon[data-bob] {
+  animation: update-banner-bob 1.4s ease-in-out infinite;
+}
+
+@keyframes update-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes update-banner-out {
+  to {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes update-banner-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@keyframes update-banner-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes update-banner-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes update-banner-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-banner,
+  .update-banner[data-leaving] {
+    animation-duration: 1ms;
+  }
+  .update-banner-fill[data-indeterminate],
+  .update-banner-fill[data-shimmer],
+  .update-banner-icon[data-spin],
+  .update-banner-icon[data-bob] {
+    animation: none;
+  }
+}

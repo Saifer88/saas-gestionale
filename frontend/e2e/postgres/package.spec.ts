@@ -1,4 +1,4 @@
-import { expect, pickOption, test } from '../fixtures'
+import { expect, pickOption, test, chooseClient } from '../fixtures'
 import { bootstrap } from './account'
 
 test('completare una lezione lascia una lezione residua anche dopo il reload', async ({
@@ -30,10 +30,8 @@ test('completare una lezione lascia una lezione residua anche dopo il reload', a
   // Reload the catalog after seeding it via the API rather than through unrelated editors.
   await page.reload()
   await page.getByRole('button', { name: 'Assegna pacchetto' }).first().click()
-  await page.getByRole('menuitem', { name: 'Pacchetto a lezioni' }).click()
   const editor = page.getByRole('dialog', { name: 'Assegna pacchetto' })
-  await editor.getByRole('combobox', { name: 'Cliente attivo' }).fill('Smoke')
-  await page.getByRole('option', { name: /Ada Smoke/ }).click()
+  await chooseClient(page, editor, 'Smoke', /Ada Smoke/, 'Cliente attivo')
   await pickOption(editor.getByLabel('Servizio'), { label: 'Pilates smoke' })
   await editor.getByLabel('Lezioni incluse').fill('2')
   await editor.getByLabel('Prezzo totale del pacchetto (€)').fill('50')

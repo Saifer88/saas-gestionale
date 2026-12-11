@@ -8,9 +8,12 @@
  * - Web Share Target: a contact shared from WhatsApp/Contacts (`POST /condividi`, vCard or text)
  *   is read here and handed to the page as `GET /condividi?nome=…&telefono=…`.
  */
+import { cacheNames } from 'workbox-core'
 import {
+  addPlugins,
   cleanupOutdatedCaches,
   createHandlerBoundToURL,
+  getCacheKeyForURL,
   precacheAndRoute,
 } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
@@ -39,7 +42,61 @@ const FALLBACK = {
   url: '/panoramica',
 }
 
-precacheAndRoute(self.__WB_MANIFEST)
+const manifest = self.__WB_MANIFEST
+
+async function broadcast(message: Record<string, unknown>) {
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  for (const client of clients) client.postMessage(message)
+}
+
+// Download progress of an update (`PWA_UPDATE_PROGRESS`): files missing from the precache vs
+// files stored so far. Counting and downloading overlap, so the total never drops below done.
+const download = { active: false, total: 0, done: 0, sentAt: 0 }
+
+function reportProgress(force = false) {
+  const now = Date.now()
+  if (!force && now - download.sentAt < 120) return
+  download.sentAt = now
+  void broadcast({
+    type: 'PWA_UPDATE_PROGRESS',
+    done: download.done,
+    total: Math.max(download.total, download.done),
+  })
+}
+
+addPlugins([
+  {
+    cacheDidUpdate: () => {
+      if (download.active) {
+        download.done += 1
+        reportProgress(download.done >= download.total)
+      }
+      return Promise.resolve()
+    },
+  },
+])
+
+self.addEventListener('install', (event) => {
+  download.active = true
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(cacheNames.precache)
+      let missing = 0
+      for (const entry of manifest) {
+        const key = getCacheKeyForURL(typeof entry === 'string' ? entry : entry.url)
+        if (!key || !(await cache.match(key))) missing += 1
+      }
+      download.total = missing
+      reportProgress(true)
+    })(),
+  )
+})
+
+self.addEventListener('activate', () => {
+  download.active = false
+})
+
+precacheAndRoute(manifest)
 cleanupOutdatedCaches()
 
 registerRoute(

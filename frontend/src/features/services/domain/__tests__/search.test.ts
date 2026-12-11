@@ -13,7 +13,7 @@ const service = (name: string, archived = false): TrainingService => ({
 })
 
 describe('matchesService (Swift localizedStandardContains)', () => {
-  it('hides the import-only service when no usable packages are known', () => {
+  it('always hides the import-only service', () => {
     expect(
       matchesService({ ...service('Pacchetto importato'), importedPackagesOnly: true }, '', true),
     ).toBe(false)

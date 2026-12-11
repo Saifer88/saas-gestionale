@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { CalendarSlot, SessionDetail, SessionDraft, SessionStatus, Uuid } from '@/api/types'
+import { AddFab } from '@/components/app/AddFab'
 import { EmptyState } from '@/components/app/EmptyState'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -449,16 +450,7 @@ export function AgendaPage() {
             </div>
           ) : (
             <>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-link"
-                aria-label={t('newAppointment')}
-                title={t('newAppointment')}
-                onClick={newAppointment}
-              >
-                <Plus className="size-6" aria-hidden="true" />
-              </Button>
+              <AddFab label={t('newAppointment')} onClick={newAppointment} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button

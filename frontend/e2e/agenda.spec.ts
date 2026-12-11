@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, expectNoA11yViolations, expectOptions, expectSelectValue, isMobile, login, pickOption, shot, test } from './fixtures'
+import { expect, expectNoA11yViolations, expectOptions, expectSelectValue, isMobile, login, pickOption, shot, test, chooseClient } from './fixtures'
 
 /** Seed ids (src/mocks/seed.ts `seedIds`). */
 const ids = {
@@ -61,8 +61,7 @@ test.describe('agenda', () => {
     await login(page, `/agenda?appuntamento=new&inizio=${first}`)
     const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
     const startBatch = editor.getByRole('button', { name: 'Pianifica più sessioni' })
-    await editor.getByRole('combobox', { name: 'Cliente' }).fill('andrea')
-    await page.getByRole('option', { name: /Andrea Bruno/ }).click()
+    await chooseClient(page, editor, 'andrea', /Andrea Bruno/)
     await expect(editor.getByRole('button', { name: 'Aggiungi partecipante' }).locator(
       'xpath=following-sibling::*[1]',
     )).toHaveText('Pianifica più sessioni')
@@ -223,8 +222,7 @@ test.describe('agenda', () => {
     const today = await localDay(page, { days: 0 })
     await page.goto(`/agenda?appuntamento=new&inizio=${today}T07:00`)
     const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
-    await editor.getByRole('combobox', { name: 'Cliente' }).fill('andrea')
-    await page.getByRole('option', { name: /Andrea Bruno/ }).click()
+    await chooseClient(page, editor, 'andrea', /Andrea Bruno/)
     await editor.getByRole('button', { name: 'Pianifica più sessioni' }).click()
     const grid = page.getByTestId('week-grid')
     const todayColumn = grid.locator(`[data-testid="grid-day"][data-date="${today}"]`)
@@ -251,8 +249,7 @@ test.describe('agenda', () => {
     const first = '2031-12-29T09:00'
     await login(page, `/agenda?appuntamento=new&inizio=${first}`)
     const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
-    await editor.getByRole('combobox', { name: 'Cliente' }).fill('andrea')
-    await page.getByRole('option', { name: /Andrea Bruno/ }).click()
+    await chooseClient(page, editor, 'andrea', /Andrea Bruno/)
     await editor.getByRole('button', { name: 'Pianifica più sessioni' }).click()
     await expect(page.getByRole('button', { name: 'Periodo successivo' })).toHaveCount(0)
     const grid = page.getByTestId('week-grid')
@@ -683,8 +680,7 @@ test.describe('agenda', () => {
     }
     const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
     await expect(editor.getByText('Seleziona un cliente per continuare.')).toBeVisible()
-    await editor.getByRole('combobox', { name: 'Cliente' }).fill('martina')
-    await page.getByRole('option', { name: /Martina Rossi/ }).click()
+    await chooseClient(page, editor, 'martina', /Martina Rossi/)
 
     const service = editor.getByLabel('Servizio')
     const pkg = editor.getByLabel('Pacchetto in uso')
@@ -723,8 +719,7 @@ test.describe('agenda', () => {
     const openEditor = async (time: string) => {
       await page.goto(`/agenda?appuntamento=new&inizio=${day}T${time}`)
       const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
-      await editor.getByRole('combobox', { name: 'Cliente' }).fill('lorenzo')
-      await page.getByRole('option', { name: /Lorenzo Ricci/ }).click()
+      await chooseClient(page, editor, 'lorenzo', /Lorenzo Ricci/)
       return editor
     }
 
@@ -751,14 +746,12 @@ test.describe('agenda', () => {
     const monday = await localDay(page, { weekday: 8 })
     await page.getByRole('button', { name: 'Nuovo appuntamento', exact: true }).click()
     const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
-    await editor.getByRole('combobox', { name: 'Cliente' }).fill('lorenzo')
-    await page.getByRole('option', { name: /Lorenzo Ricci/ }).click()
+    await chooseClient(page, editor, 'lorenzo', /Lorenzo Ricci/)
     await expectSelectValue(editor.getByLabel('Servizio'), ids.personal)
     await editor.getByRole('button', { name: 'Aggiungi partecipante' }).click()
     const row = editor.getByTestId('participant-row')
     await expect(row.getByText('Cliente', { exact: true })).toBeVisible()
-    await row.getByRole('combobox', { name: 'Cliente' }).fill('elena')
-    await page.getByRole('option', { name: /Elena De Luca/ }).click()
+    await chooseClient(page, row, 'elena', /Elena De Luca/)
     await editor.getByLabel('Data').fill(monday)
     await editor.getByLabel('Ora di inizio').fill('16:00')
     await editor.getByRole('button', { name: 'Programma' }).click()
@@ -780,13 +773,11 @@ test.describe('agenda', () => {
     const monday = await localDay(page, { weekday: 8 })
     await page.getByRole('button', { name: 'Nuovo appuntamento', exact: true }).click()
     const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
-    await editor.getByRole('combobox', { name: 'Cliente' }).fill('lorenzo')
-    await page.getByRole('option', { name: /Lorenzo Ricci/ }).click()
+    await chooseClient(page, editor, 'lorenzo', /Lorenzo Ricci/)
     await expectSelectValue(editor.getByLabel('Servizio'), ids.personal)
     await editor.getByRole('button', { name: 'Aggiungi partecipante' }).click()
     const row = editor.getByTestId('participant-row')
-    await row.getByRole('combobox', { name: 'Cliente' }).fill('elena')
-    await page.getByRole('option', { name: /Elena De Luca/ }).click()
+    await chooseClient(page, row, 'elena', /Elena De Luca/)
     // Cash defaults to Nero for both; Elena is switched to Bianco and keeps it.
     const accounting = editor.getByTestId('participant-accounting')
     await expect(accounting).toHaveCount(2)
@@ -820,8 +811,7 @@ test.describe('agenda', () => {
     const today = await localDay(page, { days: 0 })
     await page.goto(`/agenda?vista=giorno&data=${today}&appuntamento=new&inizio=${today}T09:00`)
     const editor = page.getByRole('dialog', { name: 'Nuovo appuntamento' })
-    await editor.getByRole('combobox', { name: 'Cliente' }).fill('chiara')
-    await page.getByRole('option', { name: /Chiara Marino/ }).click()
+    await chooseClient(page, editor, 'chiara', /Chiara Marino/)
     await expectSelectValue(editor.getByLabel('Servizio'), ids.personal)
     await expect(editor.getByTestId('editor-conflicts')).toBeVisible()
     await editor.getByRole('button', { name: 'Programma' }).click()

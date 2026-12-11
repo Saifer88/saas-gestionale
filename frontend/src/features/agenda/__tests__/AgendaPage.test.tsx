@@ -67,6 +67,14 @@ describe('AgendaPage — period summary', () => {
 })
 
 describe('AgendaPage — phone day view', () => {
+  it('shows "Nuovo appuntamento" as a floating button on the page, not inside the header', async () => {
+    renderAgenda('/agenda?vista=giorno')
+    const fab = await screen.findByRole('button', { name: 'Nuovo appuntamento' })
+    expect(fab).toHaveClass('fixed')
+    expect(fab.parentElement).toBe(document.body)
+    expect(screen.getByTestId('page-header')).not.toContainElement(fab)
+  })
+
   it("renders today's seed sessions with names, prices, packages and status", async () => {
     renderAgenda('/agenda')
     expect(await screen.findByRole('heading', { level: 1, name: 'Agenda' })).toBeInTheDocument()
@@ -100,7 +108,9 @@ describe('AgendaPage — phone day view', () => {
     expect(elenaPaid).toHaveAttribute('aria-pressed', 'false')
     expect(within(group).getAllByTestId('session-package')).toHaveLength(2)
     const giulia = within(group).getByText('Giulia Esposito').closest('li')!
-    expect(within(giulia).getByTestId('session-package')).toHaveTextContent('A tempo · Pacchetto pagato')
+    expect(within(giulia).getByTestId('session-package')).toHaveTextContent(
+      'A tempo · Pacchetto pagato',
+    )
     // Accounting is a read-only label per direct payer (not a button).
     expect(within(group).getByRole('img', { name: 'Contabilità: nero' })).toHaveAttribute(
       'data-black',
@@ -180,7 +190,12 @@ describe('AgendaPage — phone day view', () => {
       const session = db.sessions.find((s) => s.id === ids.martinaToday)
       const service = db.services.find((s) => s.id === services.personal)
       if (!pkg || !session || !service) throw new Error('Missing lesson fixture')
-      db.services.push({ ...service, id: 'legacy', name: 'Pacchetto importato', importedPackagesOnly: true })
+      db.services.push({
+        ...service,
+        id: 'legacy',
+        name: 'Pacchetto importato',
+        importedPackagesOnly: true,
+      })
       session.serviceId = pkg.serviceId = 'legacy'
       pkg.capacity = 5
     })
@@ -199,7 +214,9 @@ describe('AgendaPage — phone day view', () => {
       within(card(ids.martinaToday)).getByRole('img', { name: 'Completato' }),
     ).toBeInTheDocument()
     expect(usedCredits(getDb(), packages.martina)).toBe(5)
-    expect(await within(card(ids.martinaToday)).findByText('Completata · da 1 a 0 lezioni rimaste')).toBeVisible()
+    expect(
+      await within(card(ids.martinaToday)).findByText('Completata · da 1 a 0 lezioni rimaste'),
+    ).toBeVisible()
     await waitFor(() => expect(card(ids.martinaToday)).not.toHaveTextContent('Pacchetto importato'))
   })
 

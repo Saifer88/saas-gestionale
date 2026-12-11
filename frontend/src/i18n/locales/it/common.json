@@ -86,9 +86,20 @@
     "body": "Questa sezione è in preparazione."
   },
   "pwa": {
-    "updateTitle": "Aggiornamento in corso",
-    "updateBody": "L'app verrà ricaricata per usare la nuova versione.",
-    "update": "Aggiorna"
+    "progressLabel": "Avanzamento dell'aggiornamento",
+    "downloading": {
+      "title": "Download dell'aggiornamento",
+      "preparing": "Preparazione della nuova versione…",
+      "progress": "{{done}} di {{files}} file"
+    },
+    "waiting": {
+      "title": "Aggiornamento pronto",
+      "body": "Si installerà appena chiudi il modulo o la scheda aperta."
+    },
+    "applying": {
+      "title": "Aggiornamento in corso",
+      "body": "L'app verrà ricaricata per usare la nuova versione."
+    }
   },
   "more": {
     "title": "Altro",

@@ -1,11 +1,9 @@
-import { toast } from 'sonner'
 import { registerSW } from 'virtual:pwa-register'
-import i18n from '@/i18n'
+import { getUpdateStatus, setUpdateStatus } from './updateStatus'
 
 const RETRY_MS = 5 * 1000
 const UPDATE_CHECK_MS = 60 * 1000
 const RESPONSE_TIMEOUT_MS = 8000
-const UPDATE_TOAST_ID = 'pwa-update'
 
 export function registerServiceWorker(): void {
   if (!('serviceWorker' in navigator)) return
@@ -15,6 +13,8 @@ export function registerServiceWorker(): void {
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const isSafeToUpdate = () => !document.querySelector('form, [role="dialog"]')
+  // A first install (no controlling worker) is silent: only updates of a running app are shown.
+  const isUpdate = () => !!navigator.serviceWorker.controller
 
   const scheduleUpdate = (delay: number) => {
     if (timer !== undefined) clearTimeout(timer)
@@ -37,17 +37,16 @@ export function registerServiceWorker(): void {
 
   navigator.serviceWorker.addEventListener(
     'message',
-    (event: MessageEvent<{ type?: string } | null>) => {
+    (event: MessageEvent<{ type?: string; done?: number; total?: number } | null>) => {
       if (event.data?.type === 'PWA_UPDATE_SAFETY_CHECK') {
         event.ports[0]?.postMessage(isSafeToUpdate())
+      } else if (event.data?.type === 'PWA_UPDATE_PROGRESS') {
+        const { done = 0, total = 0 } = event.data as { done?: number; total?: number }
+        if (isUpdate() && !updatePending) setUpdateStatus({ phase: 'downloading', done, total })
       } else if (event.data?.type === 'PWA_UPDATE_READY') {
-        toast(i18n.t('common:pwa.updateTitle'), {
-          id: UPDATE_TOAST_ID,
-          description: i18n.t('common:pwa.updateBody'),
-          duration: 3000,
-        })
+        setUpdateStatus({ phase: 'applying' })
       } else if (event.data?.type === 'PWA_UPDATE_CANCELLED') {
-        toast.dismiss(UPDATE_TOAST_ID)
+        setUpdateStatus({ phase: 'waiting' })
       }
     },
   )
@@ -56,6 +55,7 @@ export function registerServiceWorker(): void {
     timer = undefined
     if (checking || !updatePending) return
     if (!isSafeToUpdate()) {
+      setUpdateStatus({ phase: 'waiting' })
       return
     }
 
@@ -64,8 +64,10 @@ export function registerServiceWorker(): void {
       const registration = await navigator.serviceWorker.getRegistration()
       if (!registration?.waiting) {
         updatePending = false
+        setUpdateStatus({ phase: 'idle' })
         return
       }
+      setUpdateStatus({ phase: 'applying' })
       const channel = new MessageChannel()
       const accepted = await new Promise<boolean>((resolve, reject) => {
         const timeout = setTimeout(() => {
@@ -81,6 +83,9 @@ export function registerServiceWorker(): void {
       })
       if (accepted) {
         updatePending = false
+      } else {
+        // Another tab has an open form or sheet.
+        setUpdateStatus({ phase: 'waiting' })
       }
     } catch (error) {
       console.warn('Service worker update failed', error)
@@ -108,11 +113,22 @@ export function registerServiceWorker(): void {
         }
       }
 
+      registration.addEventListener('updatefound', () => {
+        const installing = registration.installing
+        if (!installing || !isUpdate()) return
+        if (getUpdateStatus().phase === 'idle')
+          setUpdateStatus({ phase: 'downloading', done: 0, total: 0 })
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'redundant' && !updatePending) setUpdateStatus({ phase: 'idle' })
+        })
+      })
+
       window.setInterval(() => void checkForRelease(), UPDATE_CHECK_MS)
       document.addEventListener('visibilitychange', () => void checkForRelease())
     },
     onNeedRefresh() {
       updatePending = true
+      setUpdateStatus({ phase: isSafeToUpdate() ? 'applying' : 'waiting' })
       scheduleUpdate(0)
     },
     onRegisterError(error: unknown) {

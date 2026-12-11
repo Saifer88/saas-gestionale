@@ -1,5 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { getDb, mutateDb } from '@/mocks/db'
 import { mockExpense, renderExpenses } from './helpers'
 
@@ -92,9 +93,15 @@ describe('ExpensesPage', () => {
     expect(rowNames()).toEqual(['Canone', 'Ultimo giorno'])
     expect(rowOf('Canone')).toHaveTextContent('3 mensilità nel periodo')
     expect(rowOf('Canone')).toHaveTextContent('150,00')
-    expect(screen.getByTestId('expense-totals-business-year')).toHaveTextContent('162,00')
+    expect(screen.getByTestId('expense-totals-business-year')).toHaveTextContent(/^.*162\s€$/)
     await user.click(within(screen.getByTestId('expense-totals-personal-month')).getByRole('link'))
     expect(rowNames()).toEqual(['Privata'])
+    // The filtering total is highlighted (no underline) and marked as the current view.
+    expect(screen.getByTestId('expense-totals-personal')).toHaveAttribute('data-active')
+    expect(screen.getByTestId('expense-totals-business')).not.toHaveAttribute('data-active')
+    const current = within(screen.getByTestId('expense-totals-personal-month')).getByRole('link')
+    expect(current).toHaveAttribute('aria-current', 'page')
+    expect(current).not.toHaveClass('underline')
     await user.click(within(screen.getByTestId('expense-totals-tax-month')).getByRole('link'))
     expect(screen.getByText('Nessun movimento per questa categoria nel periodo.')).toBeVisible()
     await user.click(screen.getByRole('link', { name: 'Mostra tutti i movimenti' }))
@@ -126,7 +133,7 @@ describe('ExpensesPage', () => {
     await screen.findByText('Fino al giorno')
     expect(screen.queryByText('Giorno successivo')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Dal 1° gennaio al 15 marzo 2025/ })).toBeVisible()
-    expect(screen.getByTestId('expense-totals-business-year')).toHaveTextContent('12,00')
+    expect(screen.getByTestId('expense-totals-business-year')).toHaveTextContent(/^.*12\s€$/)
   })
 
   it('shows an accessible category icon before each expense description', async () => {
@@ -220,6 +227,116 @@ describe('ExpensesPage', () => {
     expect(await screen.findByText('Nessuna spesa')).toBeInTheDocument()
     expect(screen.getByText('Aggiungi una spesa con il pulsante in alto.')).toBeInTheDocument()
     const business = screen.getByTestId('expense-totals-business-month')
-    expect(business).toHaveTextContent('0,00')
+    expect(business).toHaveTextContent(/^.*\b0\s€$/)
+    expect(business).not.toHaveTextContent(',00')
+  })
+})
+
+describe('ExpensesPage on a phone', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('shows one period at a time in the totals and filters by category chips', async () => {
+    const user = userEvent.setup()
+    renderExpenses('/spese', { desktop: false })
+    await screen.findByRole('region', { name: 'Una tantum' })
+    expect(screen.getByTestId('expense-totals-business-year')).toHaveClass('hidden')
+    await user.click(screen.getByRole('radio', { name: 'Da inizio anno' }))
+    expect(screen.getByTestId('expense-totals-business-month')).toHaveClass('hidden')
+    expect(screen.getByTestId('expense-totals-business-year')).not.toHaveClass('hidden')
+
+    const filters = within(screen.getByRole('navigation', { name: 'Filtra i movimenti' }))
+    await user.click(filters.getByRole('link', { name: 'Personali' }))
+    expect(filters.getByRole('link', { name: 'Personali' })).toHaveAttribute('aria-current', 'page')
+    expect(rowNames()).toEqual(
+      expect.arrayContaining(['Abbonamento telefono', 'Abbigliamento tecnico']),
+    )
+    expect(rowNames()).not.toContain('Tappetini pilates')
+    // The chosen period is kept by the category filter.
+    expect(screen.getByTestId('expense-totals-personal-month')).toHaveClass('hidden')
+
+    await user.click(filters.getByRole('link', { name: 'Tutte' }))
+    expect(rowNames()).toContain('Tappetini pilates')
+  })
+
+  it('searches by name without accents and groups one-time expenses by month with a subtotal', async () => {
+    const user = userEvent.setup()
+    renderExpenses('/spese', { desktop: false })
+    const oneTime = await screen.findByRole('region', { name: 'Una tantum' })
+    const groups = within(oneTime).getAllByRole('heading', { level: 3 })
+    expect(groups.length).toBeGreaterThan(1)
+    const firstMonth = within(oneTime).getByRole('list', {
+      name: groups[0]!.firstChild!.textContent!,
+    })
+    const total = within(firstMonth)
+      .getAllByTestId('expense-row')
+      .map((row) => mockExpense(row.querySelector('[data-expense-name]')!.textContent).amountCents)
+      .reduce((sum, cents) => sum + cents, 0)
+    expect(groups[0]).toHaveTextContent((total / 100).toFixed(2).replace('.', ','))
+
+    await user.type(screen.getByRole('searchbox', { name: 'Cerca una spesa' }), 'KETTLEBELL')
+    expect(rowNames()).toEqual(['Kettlebell set'])
+    await user.clear(screen.getByRole('searchbox', { name: 'Cerca una spesa' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Cerca una spesa' }), 'zzz')
+    expect(screen.getByText('Nessuna spesa con questo nome.')).toBeVisible()
+  })
+
+  it('collapses the recurring expenses and remembers it', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderExpenses('/spese', { desktop: false })
+    const recurring = await screen.findByRole('region', { name: 'Ricorrenti mensili' })
+    await user.click(
+      within(recurring).getByRole('button', { name: 'Nascondi le spese ricorrenti' }),
+    )
+    expect(
+      within(recurring).getByRole('button', { name: 'Mostra le spese ricorrenti (3)' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    expect(within(recurring).getAllByTestId('expense-row')[0]).not.toBeVisible()
+    unmount()
+    renderExpenses('/spese', { desktop: false })
+    const again = await screen.findByRole('region', { name: 'Ricorrenti mensili' })
+    expect(within(again).getByRole('button', { name: /Mostra le spese ricorrenti/ })).toBeVisible()
+  })
+
+  it('offers a bottom add button instead of the header one', async () => {
+    renderExpenses('/spese', { desktop: false })
+    await screen.findByRole('region', { name: 'Una tantum' })
+    expect(screen.getAllByRole('button', { name: 'Nuova spesa' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Nuova spesa' })).toHaveClass('fixed')
+  })
+
+  it('teaches the swipe once and deletes a row swiped to the left', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderExpenses('/spese', { desktop: false, touch: true })
+    await screen.findByRole('region', { name: 'Una tantum' })
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'Scorri una spesa verso sinistra per eliminarla.',
+    )
+    const content = within(rowOf('Tappetini pilates')).getByTestId('expense-row-content')
+    // jsdom has no PointerEvent: dispatch mouse events carrying the touch pointer fields.
+    const pointer = (type: string, clientX: number) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX, clientY: 20 })
+      Object.assign(event, { pointerType: 'touch', pointerId: 1 })
+      fireEvent(content, event)
+    }
+    pointer('pointerdown', 300)
+    pointer('pointermove', 260)
+    pointer('pointermove', 180)
+    pointer('pointerup', 180)
+    await user.click(
+      within(rowOf('Tappetini pilates')).getByRole('button', { name: 'Elimina Tappetini pilates' }),
+    )
+    expect(await screen.findByText('Spesa eliminata')).toBeInTheDocument()
+    expect(rowNames()).not.toContain('Tappetini pilates')
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    unmount()
+    renderExpenses('/spese', { desktop: false, touch: true })
+    await screen.findByRole('region', { name: 'Una tantum' })
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    toast.dismiss()
+    await waitFor(() => {
+      expect(screen.queryByText('Spesa eliminata')).not.toBeInTheDocument()
+    })
   })
 })

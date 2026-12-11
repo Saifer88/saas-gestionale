@@ -287,6 +287,7 @@ export function SessionEditor({ clientId: fixedClientId, onSaved, onPlanMultiple
 
   return (
     <ResponsiveSheet
+      reveal={!editing}
       open={sheet.isOpen}
       onOpenChange={(next) => {
         if (!next) close()

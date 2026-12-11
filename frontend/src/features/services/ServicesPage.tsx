@@ -4,14 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import type { TrainingService } from '@/api/types'
+import { AddFab } from '@/components/app/AddFab'
 import { EmptyState } from '@/components/app/EmptyState'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SwitchRow } from '@/features/clients/form'
-import { usablePackageServiceIds } from '@/features/packages/domain/status'
-import { usePackages } from '@/features/packages/usePackages'
+import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { byServiceName, matchesService } from './domain/search'
 import { ServiceCard } from './ServiceCard'
@@ -30,8 +30,6 @@ const ARCHIVED_PARAM = 'archiviati'
 export function ServicesPage() {
   const { t } = useTranslation(['services', 'common'])
   const services = useServices()
-  const needsPackages = services.data?.some((service) => service.importedPackagesOnly) ?? false
-  const packages = usePackages(needsPackages)
   const editor = useSearchParamSheet(SERVICE_PARAM)
   const archive = useArchiveService()
   const restore = useRestoreService()
@@ -52,12 +50,14 @@ export function ServicesPage() {
     )
   }
 
-  const visible = useMemo(() => {
-    const usable = usablePackageServiceIds(packages.data ?? [])
-    return (services.data ?? [])
-      .filter((service) => matchesService(service, query, showArchived, usable))
-      .sort(byServiceName)
-  }, [services.data, packages.data, query, showArchived])
+  const isDesktop = useIsDesktop()
+  const visible = useMemo(
+    () =>
+      (services.data ?? [])
+        .filter((service) => matchesService(service, query, showArchived))
+        .sort(byServiceName),
+    [services.data, query, showArchived],
+  )
 
   const openService = (service: TrainingService) => {
     editor.open(service.id)
@@ -99,7 +99,7 @@ export function ServicesPage() {
   }
 
   let body: ReactNode
-  if (services.isPending || (needsPackages && packages.isPending)) {
+  if (services.isPending) {
     body = (
       <div role="status" aria-live="polite" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <span className="sr-only">{t('common:status.loading')}</span>
@@ -108,17 +108,14 @@ export function ServicesPage() {
         ))}
       </div>
     )
-  } else if (services.isError || (needsPackages && packages.isError)) {
+  } else if (services.isError) {
     body = (
       <EmptyState
         icon={AlertTriangle}
         title={t('list.loadError')}
         description={t('common:errors.generic')}
         action={
-          <Button
-            variant="outline"
-            onClick={() => void (services.isError ? services.refetch() : packages.refetch())}
-          >
+          <Button variant="outline" onClick={() => void services.refetch()}>
             {t('common:actions.retry')}
           </Button>
         }
@@ -171,18 +168,23 @@ export function ServicesPage() {
         info={t('list.footer')}
         className="bg-background/95 data-[compact]:border-transparent"
         actions={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-link"
-            aria-label={t('newService')}
-            title={t('newService')}
-            onClick={openNew}
-          >
-            <Plus className="size-6" aria-hidden="true" />
-          </Button>
+          isDesktop && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-link"
+              aria-label={t('newService')}
+              title={t('newService')}
+              onClick={openNew}
+            >
+              <Plus className="size-6" aria-hidden="true" />
+            </Button>
+          )
         }
       />
+      {!isDesktop && !(services.isSuccess && visible.length === 0 && !query.trim()) && (
+        <AddFab label={t('newService')} onClick={openNew} />
+      )}
       <div className="sticky top-[calc(var(--app-banner-height,0px)+3.5rem+env(safe-area-inset-top))] z-20 -mt-2 border-b bg-background/85 pt-1 pb-3 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto max-w-[1200px] px-4 lg:px-8">
           <div className="relative lg:max-w-md">

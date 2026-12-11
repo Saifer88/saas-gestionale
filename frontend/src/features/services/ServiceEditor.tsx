@@ -127,6 +127,7 @@ export function ServiceEditor({ onArchive }: ServiceEditorProps) {
 
   return (
     <ResponsiveSheet
+      reveal={mode !== 'edit'}
       open={sheet.isOpen}
       onOpenChange={(next) => {
         if (!next) sheet.close()

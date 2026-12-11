@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { PrivacyProvider } from '@/privacy/PrivacyProvider'
 import { ThemeProvider } from '@/theme/ThemeProvider'
+import { UpdateBanner } from '@/features/pwa/UpdateBanner'
 import { DevelopmentBanner } from './DevelopmentBanner'
 import { createAppRouter } from './router'
 
@@ -19,6 +20,7 @@ export function App() {
             <DevelopmentBanner />
             <RouterProvider router={router} />
             <Toaster position="top-center" closeButton={false} />
+            <UpdateBanner />
           </TooltipProvider>
         </AuthProvider>
       </PrivacyProvider>

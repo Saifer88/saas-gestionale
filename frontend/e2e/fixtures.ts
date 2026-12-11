@@ -9,6 +9,30 @@ export function isMobile(testInfo: TestInfo): boolean {
   return testInfo.project.name.startsWith('mobile')
 }
 
+/**
+ * Picks a client in a ClientCombobox: the dropdown (desktop) or, on touch phones, the
+ * full-screen list opened by the "Scegli il cliente" button.
+ */
+export async function chooseClient(
+  page: Page,
+  scope: Locator,
+  query: string,
+  name: RegExp,
+  label = 'Cliente',
+) {
+  const combobox = scope.getByRole('combobox', { name: label })
+  if (await combobox.isVisible()) {
+    await combobox.fill(query)
+    await page.getByRole('option', { name }).click()
+    return
+  }
+  await scope.getByRole('button', { name: label, exact: true }).click()
+  const picker = page.getByRole('dialog', { name: 'Cliente' })
+  await picker.getByRole('searchbox').fill(query)
+  await picker.getByRole('button', { name }).click()
+  await expect(picker).toBeHidden()
+}
+
 /** Logs in through the real login form (mock API) and waits for the shell. */
 export async function login(page: Page, next?: string) {
   await page.goto(next ? `/login?next=${encodeURIComponent(next)}` : '/login')

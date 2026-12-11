@@ -17,7 +17,6 @@
     "rateDuration": "{{n}} min",
     "ratesLabel": "Tariffe di {{name}}",
     "noRates": "Nessuna tariffa attiva",
-    "importedPackagesOnly": "Servizio di sola lettura per utilizzare i pacchetti importati già acquistati.",
     "archived": "Archiviato",
     "count": "Servizi visualizzati: {{n}}",
     "actions": "Azioni per {{name}}"

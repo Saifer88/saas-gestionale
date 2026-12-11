@@ -1,0 +1,91 @@
+/*
+ * "Nuovo" sheets on phones: a circle grows from the tapped point (like the paolamincuzzi.it
+ * mobile menu), then the form sections rise in sequence. Reduced motion: a plain fade.
+ */
+.sheet-reveal {
+  /* Opening starts fast (visible on the first frame) and settles; closing accelerates out. */
+  --reveal-ease-in: cubic-bezier(0.32, 0.72, 0, 1);
+  --reveal-ease-out: cubic-bezier(0.76, 0, 0.24, 1);
+}
+.sheet-reveal[data-state='open'] {
+  animation: sheet-reveal-in 420ms var(--reveal-ease-in) both;
+}
+.sheet-reveal[data-state='closed'] {
+  animation: sheet-reveal-out 280ms var(--reveal-ease-out) both;
+}
+.sheet-reveal[data-state='open'] [data-reveal-header],
+.sheet-reveal[data-state='open'] [data-reveal-body] > *,
+.sheet-reveal[data-state='open'] [data-reveal-footer] {
+  animation: sheet-reveal-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(60ms + var(--reveal-i, 0) * 40ms);
+}
+.sheet-reveal [data-reveal-body] > :nth-child(1) {
+  --reveal-i: 1;
+}
+.sheet-reveal [data-reveal-body] > :nth-child(2) {
+  --reveal-i: 2;
+}
+.sheet-reveal [data-reveal-body] > :nth-child(3) {
+  --reveal-i: 3;
+}
+.sheet-reveal [data-reveal-body] > :nth-child(4) {
+  --reveal-i: 4;
+}
+.sheet-reveal [data-reveal-body] > :nth-child(5) {
+  --reveal-i: 5;
+}
+.sheet-reveal [data-reveal-body] > :nth-child(n + 6) {
+  --reveal-i: 6;
+}
+.sheet-reveal [data-reveal-footer] {
+  --reveal-i: 4;
+}
+
+@keyframes sheet-reveal-in {
+  from {
+    clip-path: circle(28px at var(--reveal-origin));
+  }
+  to {
+    clip-path: circle(150vmax at var(--reveal-origin));
+  }
+}
+@keyframes sheet-reveal-out {
+  from {
+    clip-path: circle(150vmax at var(--reveal-origin));
+  }
+  to {
+    clip-path: circle(0 at var(--reveal-origin));
+  }
+}
+@keyframes sheet-reveal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-reveal[data-state='open'] {
+    animation: sheet-reveal-fade 200ms ease both;
+  }
+  .sheet-reveal[data-state='closed'] {
+    animation: sheet-reveal-fade 150ms ease reverse both;
+  }
+  .sheet-reveal[data-state='open'] [data-reveal-header],
+  .sheet-reveal[data-state='open'] [data-reveal-body] > *,
+  .sheet-reveal[data-state='open'] [data-reveal-footer] {
+    animation: none;
+  }
+}
+@keyframes sheet-reveal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

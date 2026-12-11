@@ -1,17 +1,17 @@
 import type { Page } from '@playwright/test'
-import { expect, expectNoA11yViolations, expectOptions, isMobile, login, pickOption, shot, test } from './fixtures'
+import { expect, expectNoA11yViolations, expectOptions, isMobile, login, pickOption, shot, test, chooseClient } from './fixtures'
 
 const rows = (page: Page) => page.getByTestId('package-row')
 const row = (page: Page, name: string) => rows(page).filter({ hasText: name })
 /** The open editor: vaul drawer on mobile, Radix dialog on desktop (both role=dialog). */
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name })
 
-/** Header `+` menu → "Pacchetto a lezioni" / "Pacchetto a tempo". */
+/** `+` opens the editor on "A lezioni"; the editor switches to "A tempo". */
 async function openPurchase(page: Page, kind: 'Pacchetto a lezioni' | 'Pacchetto a tempo') {
   await page.getByRole('button', { name: 'Assegna pacchetto' }).first().click()
-  await page.getByRole('menuitem', { name: kind }).click()
   const editor = sheet(page, 'Assegna pacchetto')
   await expect(editor).toBeVisible()
+  if (kind === 'Pacchetto a tempo') await editor.getByRole('radio', { name: 'A tempo' }).click()
   return editor
 }
 
@@ -21,8 +21,7 @@ async function pickClient(
   query: string,
   name: string,
 ) {
-  await editor.getByRole('combobox', { name: 'Cliente attivo' }).fill(query)
-  await page.getByRole('option', { name: new RegExp(name) }).click()
+  await chooseClient(page, editor, query, new RegExp(name), 'Cliente attivo')
   await expect(editor.getByTestId('client-combobox-selected')).toContainText(name)
 }
 
