@@ -15,7 +15,7 @@ function rowOf(name: string) {
 
 describe('PackagesListPane', () => {
   it('lists every package, newest purchase first, with residue, expiry and badges', async () => {
-    renderPackages('/pacchetti')
+    renderPackages('/pacchetti?disponibili=0')
     await screen.findAllByTestId('package-row')
     expect(rows().map((row) => row.querySelector('p')?.textContent)).toEqual([
       'Sofia Gallo',
@@ -48,42 +48,46 @@ describe('PackagesListPane', () => {
     expect(screen.getByText('7 pacchetti')).toBeInTheDocument()
   })
 
-  it('"Solo pacchetti con lezioni disponibili" hides exhausted and expired packages', async () => {
+  it('"Attivi" is on by default and hides exhausted and expired packages', async () => {
     const user = userEvent.setup()
     const { router } = renderPackages('/pacchetti')
     await screen.findAllByTestId('package-row')
-    await user.click(screen.getByRole('switch', { name: 'Solo pacchetti con lezioni disponibili' }))
+    expect(screen.getByRole('switch', { name: 'Attivi' })).toBeChecked()
     expect(rows()).toHaveLength(5)
     const names = rows().map((row) => row.querySelector('p')?.textContent)
     expect(names).not.toContain('Andrea Bruno')
     expect(names).not.toContain('Niccolò Zanardelli')
-    expect(router.state.location.search).toBe('?disponibili=1')
+    expect(router.state.location.search).toBe('')
+    // Off: every package, kept in the URL and in the detail links.
+    await user.click(screen.getByRole('switch', { name: 'Attivi' }))
+    expect(rows()).toHaveLength(7)
+    expect(router.state.location.search).toBe('?disponibili=0')
     expect(rowOf('Martina Rossi')).toHaveAttribute(
       'href',
-      `/pacchetti/${seedIds.packages.martina}?disponibili=1`,
+      `/pacchetti/${seedIds.packages.martina}?disponibili=0`,
     )
   })
 
   it('filters by client and clears back to "Tutti i clienti"', async () => {
     const user = userEvent.setup()
-    const { router } = renderPackages('/pacchetti')
+    const { router } = renderPackages('/pacchetti?disponibili=0')
     await screen.findAllByTestId('package-row')
     const client = screen.getByRole('combobox', { name: 'Cliente' })
     expect(client).toHaveAttribute('placeholder', 'Tutti i clienti')
     await user.type(client, 'andrea')
     await user.click(await screen.findByRole('option', { name: /Andrea Bruno/ }))
     expect(rows()).toHaveLength(1)
-    expect(router.state.location.search).toBe(`?cliente=${seedIds.clients.andrea}`)
+    expect(router.state.location.search).toBe(`?disponibili=0&cliente=${seedIds.clients.andrea}`)
     // The filter can also hide everything: Swift empty state.
-    await user.click(screen.getByRole('switch', { name: 'Solo pacchetti con lezioni disponibili' }))
+    await user.click(screen.getByRole('switch', { name: 'Attivi' }))
     expect(screen.getByRole('heading', { name: 'Nessun pacchetto' })).toBeInTheDocument()
     expect(
       screen.getByText('Assegna un pacchetto oppure modifica il filtro per consultare lo storico.'),
     ).toBeInTheDocument()
-    await user.click(screen.getByRole('switch', { name: 'Solo pacchetti con lezioni disponibili' }))
+    await user.click(screen.getByRole('switch', { name: 'Attivi' }))
     await user.click(screen.getByRole('button', { name: 'Mostra i pacchetti di tutti i clienti' }))
     expect(rows()).toHaveLength(7)
-    expect(router.state.location.search).toBe('')
+    expect(router.state.location.search).toBe('?disponibili=0')
   })
 
   it('"+" opens the purchase editor directly on a lesson package, without a menu', async () => {

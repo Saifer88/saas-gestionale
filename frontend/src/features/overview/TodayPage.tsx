@@ -93,6 +93,8 @@ export function TodayPage() {
     if (context === 'issue') return [when, details.issueParticipants].filter(Boolean).join(' · ')
     return [when, details.title, details.participants].join(' · ')
   }
+  // Hidden only once packages are verified: a pending or failed check still shows the card.
+  const attentionClear = lookups.packagesReady && !lookups.packagesFailed && issues.length === 0
   const todayIssues = issues.filter(({ slot }) => slot.startDate.startsWith(day))
   const earlierIssues = issues.filter(({ slot }) => !slot.startDate.startsWith(day))
   const applyAction = async (session: SessionDetail, choice: CloseChoice) => {
@@ -148,195 +150,205 @@ export function TodayPage() {
           <div className="min-w-0 space-y-3 empty:hidden">
             <NextBooking now={now} lookups={lookups} />
           </div>
-          <section
-            aria-labelledby="today-attention"
-            aria-describedby={count !== undefined ? 'today-attention-count-description' : undefined}
-            className="rounded-2xl border bg-card p-4 sm:p-6 lg:col-span-2"
-          >
-            <h2 id="today-attention" className="flex items-center gap-2 font-semibold">
-              {t('today.attention')}
+          {attentionClear ? (
+            // Nothing to fix: no card. The outcome of the last quick action is still announced.
+            <p role="status" className="sr-only">
+              {notice}
+            </p>
+          ) : (
+            <section
+              aria-labelledby="today-attention"
+              aria-describedby={
+                count !== undefined ? 'today-attention-count-description' : undefined
+              }
+              className="rounded-2xl border bg-card p-4 sm:p-6 lg:col-span-2"
+            >
+              <h2 id="today-attention" className="flex items-center gap-2 font-semibold">
+                {t('today.attention')}
+                {count !== undefined && (
+                  <span
+                    aria-hidden="true"
+                    data-testid="today-attention-count"
+                    className="inline-flex min-w-6 items-center justify-center rounded-full bg-primary/10 px-2 py-0.5 text-sm tabular-nums text-primary"
+                  >
+                    {count}
+                  </span>
+                )}
+              </h2>
               {count !== undefined && (
-                <span
-                  aria-hidden="true"
-                  data-testid="today-attention-count"
-                  className="inline-flex min-w-6 items-center justify-center rounded-full bg-primary/10 px-2 py-0.5 text-sm tabular-nums text-primary"
-                >
-                  {count}
-                </span>
+                <p id="today-attention-count-description" className="sr-only">
+                  {t('today.attentionCount', { count })}
+                </p>
               )}
-            </h2>
-            {count !== undefined && (
-              <p id="today-attention-count-description" className="sr-only">
-                {t('today.attentionCount', { count })}
-              </p>
-            )}
-            {lookups.packagesReady && !issues.length && <p className="mt-2">{t('today.clear')}</p>}
-            {[
-              { group: todayIssues, historical: false },
-              { group: earlierIssues, historical: true },
-            ].map(
-              ({ group, historical }) =>
-                group.length > 0 && (
-                  <div key={historical ? 'previous' : 'today'}>
-                    {historical && (
-                      <Button
-                        variant="link"
-                        aria-expanded={showEarlier}
-                        aria-controls="earlier-issues"
-                        onClick={() => setShowEarlier(!showEarlier)}
+              {[
+                { group: todayIssues, historical: false },
+                { group: earlierIssues, historical: true },
+              ].map(
+                ({ group, historical }) =>
+                  group.length > 0 && (
+                    <div key={historical ? 'previous' : 'today'}>
+                      {historical && (
+                        <Button
+                          variant="link"
+                          aria-expanded={showEarlier}
+                          aria-controls="earlier-issues"
+                          onClick={() => setShowEarlier(!showEarlier)}
+                        >
+                          {t(showEarlier ? 'today.hideEarlier' : 'today.showEarlier', {
+                            count: group.length,
+                          })}
+                        </Button>
+                      )}
+                      <ul
+                        id={historical ? 'earlier-issues' : undefined}
+                        hidden={historical && !showEarlier}
+                        className="divide-y"
                       >
-                        {t(showEarlier ? 'today.hideEarlier' : 'today.showEarlier', {
-                          count: group.length,
-                        })}
-                      </Button>
-                    )}
-                    <ul
-                      id={historical ? 'earlier-issues' : undefined}
-                      hidden={historical && !showEarlier}
-                      className="divide-y"
-                    >
-                      {(!historical || showEarlier) &&
-                        group.map(({ slot, reason, overdue, blocked }) => {
-                          const sessionChoices = choices(slot)
-                          const hasCompletionChoices =
-                            sessionChoices.includes('paid') && sessionChoices.includes('unpaid')
-                          const hasPaymentPrimary =
-                            sessionChoices.includes('paid') || sessionChoices.includes('paidAll')
-                          return (
-                            <li key={slot.id} className="py-3">
-                              <Link
-                                to={detail(slot)}
-                                className="flex min-h-11 items-center gap-3 rounded-lg"
-                              >
-                                <span className="flex w-14 shrink-0 flex-col">
-                                  <span className="text-base leading-tight font-semibold tabular-nums text-foreground">
-                                    {formatTime(slot.startDate)}
-                                  </span>
-                                  {historical && (
-                                    <span className="text-xs text-muted-foreground">
-                                      {t('today.yesterday')}
-                                    </span>
-                                  )}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                  <span className="block text-base leading-snug font-semibold text-foreground">
-                                    {sessionDetails(slot).issueParticipants ||
-                                      sessionDetails(slot).title}
-                                  </span>
-                                  <span className="block text-xs leading-snug text-muted-foreground">
-                                    {reason}
-                                  </span>
-                                </span>
-                                <ChevronRight
-                                  className="size-4 shrink-0 text-muted-foreground"
-                                  aria-hidden="true"
-                                />
-                              </Link>
-                              {overdue && (
-                                <div
-                                  className={cn(
-                                    'mt-2 grid gap-2',
-                                    hasCompletionChoices
-                                      ? 'grid-cols-2 sm:grid-cols-4'
-                                      : hasPaymentPrimary
-                                        ? 'grid-cols-3 md:grid-cols-5'
-                                        : 'grid-cols-2 sm:grid-cols-4',
-                                  )}
+                        {(!historical || showEarlier) &&
+                          group.map(({ slot, reason, overdue, blocked }) => {
+                            const sessionChoices = choices(slot)
+                            const hasCompletionChoices =
+                              sessionChoices.includes('paid') && sessionChoices.includes('unpaid')
+                            const hasPaymentPrimary =
+                              sessionChoices.includes('paid') || sessionChoices.includes('paidAll')
+                            return (
+                              <li key={slot.id} className="py-3">
+                                <Link
+                                  to={detail(slot)}
+                                  className="flex min-h-11 items-center gap-3 rounded-lg"
                                 >
-                                  {sessionChoices.map((choice) => {
-                                    const renderAction = (action: CloseChoice | 'detail') => {
-                                      const Icon = actionIcons[action]
-                                      const paymentPrimary =
-                                        action === 'paid' || action === 'paidAll'
-                                      const compact =
-                                        'h-auto min-h-11 w-full min-w-0 gap-1 px-2 py-2 text-left text-xs leading-snug whitespace-nowrap has-[>svg]:px-2'
-                                      return action === 'detail' ? (
-                                        <Button
-                                          key={action}
-                                          asChild
-                                          variant="outline"
-                                          size="sm"
-                                          className={compact}
-                                        >
-                                          <Link to={detail(slot)}>
-                                            <Icon className="size-4" aria-hidden="true" />
-                                            {t('today.openDetail')}
-                                          </Link>
-                                        </Button>
-                                      ) : (
-                                        <Button
-                                          key={action}
-                                          size="sm"
-                                          className={cn(
-                                            compact,
-                                            paymentPrimary &&
-                                              (hasCompletionChoices
-                                                ? 'bg-success text-success-foreground hover:bg-success/90'
-                                                : 'col-span-3 bg-success text-success-foreground hover:bg-success/90 md:col-span-2'),
-                                          )}
-                                          variant={paymentPrimary ? 'default' : 'outline'}
-                                          disabled={
-                                            actions.isPending ||
-                                            (blocked && action !== 'cancel' && action !== 'noShow')
-                                          }
-                                          onClick={() => void applyAction(slot, action)}
-                                        >
-                                          <Icon
-                                            className={
-                                              paymentPrimary
-                                                ? 'size-4 text-success-foreground'
-                                                : action === 'cancel'
-                                                  ? 'size-4 text-destructive'
-                                                  : action === 'unpaid' || action === 'noShow'
-                                                    ? 'size-4 text-warning'
-                                                    : 'size-4 text-success'
+                                  <span className="flex w-14 shrink-0 flex-col">
+                                    <span className="text-base leading-tight font-semibold tabular-nums text-foreground">
+                                      {formatTime(slot.startDate)}
+                                    </span>
+                                    {historical && (
+                                      <span className="text-xs text-muted-foreground">
+                                        {t('today.yesterday')}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block text-base leading-snug font-semibold text-foreground">
+                                      {sessionDetails(slot).issueParticipants ||
+                                        sessionDetails(slot).title}
+                                    </span>
+                                    <span className="block text-xs leading-snug text-muted-foreground">
+                                      {reason}
+                                    </span>
+                                  </span>
+                                  <ChevronRight
+                                    className="size-4 shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                  />
+                                </Link>
+                                {overdue && (
+                                  <div
+                                    className={cn(
+                                      'mt-2 grid gap-2',
+                                      hasCompletionChoices
+                                        ? 'grid-cols-2 sm:grid-cols-4'
+                                        : hasPaymentPrimary
+                                          ? 'grid-cols-3 md:grid-cols-5'
+                                          : 'grid-cols-2 sm:grid-cols-4',
+                                    )}
+                                  >
+                                    {sessionChoices.map((choice) => {
+                                      const renderAction = (action: CloseChoice | 'detail') => {
+                                        const Icon = actionIcons[action]
+                                        const paymentPrimary =
+                                          action === 'paid' || action === 'paidAll'
+                                        const compact =
+                                          'h-auto min-h-11 w-full min-w-0 gap-1 px-2 py-2 text-left text-xs leading-snug whitespace-nowrap has-[>svg]:px-2'
+                                        return action === 'detail' ? (
+                                          <Button
+                                            key={action}
+                                            asChild
+                                            variant="outline"
+                                            size="sm"
+                                            className={compact}
+                                          >
+                                            <Link to={detail(slot)}>
+                                              <Icon className="size-4" aria-hidden="true" />
+                                              {t('today.openDetail')}
+                                            </Link>
+                                          </Button>
+                                        ) : (
+                                          <Button
+                                            key={action}
+                                            size="sm"
+                                            className={cn(
+                                              compact,
+                                              paymentPrimary &&
+                                                (hasCompletionChoices
+                                                  ? 'bg-success text-success-foreground hover:bg-success/90'
+                                                  : 'col-span-3 bg-success text-success-foreground hover:bg-success/90 md:col-span-2'),
+                                            )}
+                                            variant={paymentPrimary ? 'default' : 'outline'}
+                                            disabled={
+                                              actions.isPending ||
+                                              (blocked &&
+                                                action !== 'cancel' &&
+                                                action !== 'noShow')
                                             }
-                                            aria-hidden="true"
-                                          />
-                                          {t(`today.choices.${action}`)}
-                                        </Button>
+                                            onClick={() => void applyAction(slot, action)}
+                                          >
+                                            <Icon
+                                              className={
+                                                paymentPrimary
+                                                  ? 'size-4 text-success-foreground'
+                                                  : action === 'cancel'
+                                                    ? 'size-4 text-destructive'
+                                                    : action === 'unpaid' || action === 'noShow'
+                                                      ? 'size-4 text-warning'
+                                                      : 'size-4 text-success'
+                                              }
+                                              aria-hidden="true"
+                                            />
+                                            {t(`today.choices.${action}`)}
+                                          </Button>
+                                        )
+                                      }
+                                      if (choice === 'unpaid' && hasCompletionChoices) return null
+                                      if (choice !== 'paid' || !hasCompletionChoices)
+                                        return renderAction(choice)
+                                      return (
+                                        <fieldset
+                                          key="completed"
+                                          className="col-span-2 grid min-w-0 grid-cols-2 gap-2 rounded-xl border border-success/25 px-2 pb-2 pt-1 sm:col-span-2"
+                                        >
+                                          <legend className="px-1 text-xs font-medium text-success">
+                                            {t('today.completed')}
+                                          </legend>
+                                          {sessionChoices
+                                            .filter(
+                                              (action) => action === 'paid' || action === 'unpaid',
+                                            )
+                                            .map(renderAction)}
+                                        </fieldset>
                                       )
-                                    }
-                                    if (choice === 'unpaid' && hasCompletionChoices) return null
-                                    if (choice !== 'paid' || !hasCompletionChoices)
-                                      return renderAction(choice)
-                                    return (
-                                      <fieldset
-                                        key="completed"
-                                        className="col-span-2 grid min-w-0 grid-cols-2 gap-2 rounded-xl border border-success/25 px-2 pb-2 pt-1 sm:col-span-2"
-                                      >
-                                        <legend className="px-1 text-xs font-medium text-success">
-                                          {t('today.completed')}
-                                        </legend>
-                                        {sessionChoices
-                                          .filter(
-                                            (action) => action === 'paid' || action === 'unpaid',
-                                          )
-                                          .map(renderAction)}
-                                      </fieldset>
-                                    )
-                                  })}
-                                </div>
-                              )}
-                            </li>
-                          )
-                        })}
-                    </ul>
-                  </div>
-                ),
-            )}
-            <p role="status">{notice}</p>
-            {lookups.packagesFailed ? (
-              <div role="alert" className="mt-2">
-                <p>{t('today.packageError')}</p>
-                <Button variant="link" onClick={() => void lookups.retryPackages()}>
-                  {t('common:actions.retry')}
-                </Button>
-              </div>
-            ) : (
-              !lookups.packagesReady && <p role="status">{t('common:status.loading')}</p>
-            )}
-          </section>
+                                    })}
+                                  </div>
+                                )}
+                              </li>
+                            )
+                          })}
+                      </ul>
+                    </div>
+                  ),
+              )}
+              <p role="status">{notice}</p>
+              {lookups.packagesFailed ? (
+                <div role="alert" className="mt-2">
+                  <p>{t('today.packageError')}</p>
+                  <Button variant="link" onClick={() => void lookups.retryPackages()}>
+                    {t('common:actions.retry')}
+                  </Button>
+                </div>
+              ) : (
+                !lookups.packagesReady && <p role="status">{t('common:status.loading')}</p>
+              )}
+            </section>
+          )}
           <section
             aria-labelledby="today-rest"
             className="rounded-2xl border bg-card p-4 sm:p-6 lg:col-span-2"
@@ -378,12 +390,12 @@ export function TodayPage() {
                           {formatTime(slot.startDate)}
                         </span>
                         <span className="min-w-0">
-                          <span className="block text-sm leading-snug font-medium text-link">
-                            {details.title}
+                          <span className="block text-[0.9375rem] leading-snug font-semibold text-foreground">
+                            {details.participants}
                           </span>
                           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="text-sm leading-snug text-muted-foreground">
-                              {details.participants}
+                              {details.title}
                             </span>
                             {status && (
                               <span

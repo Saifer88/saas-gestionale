@@ -23,7 +23,7 @@
     "client": "Cliente",
     "allClients": "Tutti i clienti",
     "showAllClients": "Mostra i pacchetti di tutti i clienti",
-    "onlyAvailable": "Solo pacchetti con lezioni disponibili",
+    "onlyAvailable": "Attivi",
     "footer": "Pacchetti con numero di lezioni configurabile, personali e senza rinnovo automatico. Il saldo economico è separato dal numero di lezioni residue.",
     "emptyTitle": "Nessun pacchetto",
     "emptyBody": "Assegna un pacchetto oppure modifica il filtro per consultare lo storico.",

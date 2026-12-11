@@ -58,8 +58,8 @@ export function NewPackageButton({ variant = 'header' }: { variant?: 'header' | 
 }
 
 /**
- * Pacchetti list (Swift `PackagesView`): client filter ("Tutti i clienti"), "Solo pacchetti con
- * lezioni disponibili", rows with residue/expiry/badges, newest purchase first.
+ * Pacchetti list (Swift `PackagesView`): client filter ("Tutti i clienti"), "Attivi" (packages
+ * with lessons available, on by default), rows with residue/expiry/badges, newest purchase first.
  */
 export function PackagesListPane({ selectedId, className }: PackagesListPaneProps) {
   const { t } = useTranslation(['packages', 'common'])

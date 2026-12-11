@@ -32,7 +32,7 @@ async function confirmPurchase(page: Page) {
 }
 
 test.describe('pacchetti', () => {
-  test('list: residue and badges, "solo disponibili", screenshot and axe', async ({
+  test('list: "Attivi" by default, then every package with residue and badges, axe', async ({
     page,
   }, testInfo) => {
     await login(page, '/pacchetti')
@@ -42,6 +42,15 @@ test.describe('pacchetti', () => {
         page.getByTestId('sidebar').getByRole('link', { name: 'Pacchetti' }),
       ).toHaveAttribute('aria-current', 'page')
     }
+    // "Attivi" is on by default: exhausted and expired packages are hidden.
+    await expect(page.getByRole('switch', { name: 'Attivi' })).toBeChecked()
+    await expect(rows(page)).toHaveCount(5)
+    await expect(row(page, 'Andrea Bruno')).toHaveCount(0)
+    await expect(row(page, 'Niccolò Zanardelli')).toHaveCount(0)
+    await expect(page.getByText('5 pacchetti')).toBeVisible()
+
+    await page.getByRole('switch', { name: 'Attivi' }).click()
+    await expect(page).toHaveURL(/disponibili=0/)
     await expect(rows(page)).toHaveCount(7)
     await expect(row(page, 'Martina Rossi')).toContainText('6 lezioni rimaste su 10')
     await expect(row(page, 'Andrea Bruno')).toContainText('Esaurito')
@@ -50,19 +59,12 @@ test.describe('pacchetti', () => {
     await expect(row(page, 'Giulia Esposito')).toContainText('A tempo')
     await shot(page, testInfo, 'packages-list')
     await expectNoA11yViolations(page)
-
-    await page.getByRole('switch', { name: 'Solo pacchetti con lezioni disponibili' }).click()
-    await expect(page).toHaveURL(/disponibili=1/)
-    await expect(rows(page)).toHaveCount(5)
-    await expect(row(page, 'Andrea Bruno')).toHaveCount(0)
-    await expect(row(page, 'Niccolò Zanardelli')).toHaveCount(0)
-    await expect(page.getByText('5 pacchetti')).toBeVisible()
   })
 
   test('purchase a LESSONS package: archived service not offered, confirmation, 10/10', async ({
     page,
   }, testInfo) => {
-    await login(page, '/pacchetti')
+    await login(page, '/pacchetti?disponibili=0')
     await expect(rows(page)).toHaveCount(7)
     const editor = await openPurchase(page, 'Pacchetto a lezioni')
     await expect(page).toHaveURL(/pacchetto=new&tipo=lezioni/)
@@ -109,7 +111,7 @@ test.describe('pacchetti', () => {
   })
 
   test('purchase a TIME package with the computed expiry', async ({ page }) => {
-    await login(page, '/pacchetti')
+    await login(page, '/pacchetti?disponibili=0')
     await expect(rows(page)).toHaveCount(7)
     const editor = await openPurchase(page, 'Pacchetto a tempo')
     await expect(editor.getByRole('radio', { name: 'A tempo' })).toBeChecked()

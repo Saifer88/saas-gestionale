@@ -150,13 +150,14 @@ export function useOpenPackageEditor() {
 }
 
 /**
- * List filters in the URL: `?cliente=<id>` and `?disponibili=1` (survive reload, back and the
- * list → detail → list round trip). `cliente` also prefills the purchase editor.
+ * List filters in the URL: `?cliente=<id>` and "Attivi" (on by default; `?disponibili=0` shows
+ * every package). They survive reload, back and the list → detail → list round trip. `cliente`
+ * also prefills the purchase editor.
  */
 export function usePackageFilters() {
   const [params, setParams] = useSearchParams()
   const clientId = params.get(CLIENT_PARAM)
-  const onlyAvailable = params.get(AVAILABLE_PARAM) === '1'
+  const onlyAvailable = params.get(AVAILABLE_PARAM) !== '0'
   const update = (change: (next: URLSearchParams) => void) => {
     setParams(
       (prev) => {
@@ -178,14 +179,14 @@ export function usePackageFilters() {
     },
     setOnlyAvailable: (only: boolean) => {
       update((next) => {
-        if (only) next.set(AVAILABLE_PARAM, '1')
-        else next.delete(AVAILABLE_PARAM)
+        if (only) next.delete(AVAILABLE_PARAM)
+        else next.set(AVAILABLE_PARAM, '0')
       })
     },
   }
 }
 
-/** `?cliente=…&disponibili=1` to carry over to list/detail links. */
+/** `?cliente=…&disponibili=0` to carry over to list/detail links. */
 export function usePackageFilterSearch(): string {
   const [params] = useSearchParams()
   const carried = new URLSearchParams()

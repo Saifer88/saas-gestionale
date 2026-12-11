@@ -174,7 +174,11 @@ it('keeps ongoing and upcoming sessions in the list while highlighting only the 
   expect(screen.queryByRole('region', { name: 'Prossima seduta' })).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Seduta in corso' })).not.toBeInTheDocument()
   const rest = within(restRegion)
-  expect(rest.getByRole('link', { name: /09:00.*Martina Rossi.*In corso/ })).toBeVisible()
+  const ongoing = rest.getByRole('link', { name: /09:00.*Martina Rossi.*In corso/ })
+  expect(ongoing).toBeVisible()
+  // The client leads the row; the service is secondary.
+  expect(within(ongoing).getByText('Martina Rossi')).toHaveClass('font-semibold')
+  expect(within(ongoing).getByText('Personal training')).toHaveClass('text-muted-foreground')
   const next = rest.getByRole('link', { name: /11:00.*Lorenzo Ricci.*Prossima seduta/ })
   expect(next).toBeVisible()
   expect(next).toHaveAttribute('href', expect.stringContaining(seedIds.sessions.lorenzoProvisional))
@@ -209,11 +213,26 @@ it('lists the last appointment even when it is also the next session', async () 
   expect(rest.getAllByRole('listitem')).toHaveLength(1)
 })
 
-it('does not report all clear when package checks are unavailable', async () => {
+it('keeps "Da sistemare" when package checks are unavailable', async () => {
   server.use(http.get('*/api/packages', () => new HttpResponse(null, { status: 503 })))
   openToday()
-  expect(await screen.findByText('Impossibile verificare i pacchetti.')).toBeVisible()
-  expect(screen.queryByText('Tutto in ordine per oggi')).not.toBeInTheDocument()
+  const attention = await screen.findByRole('region', { name: 'Da sistemare' })
+  expect(await within(attention).findByText('Impossibile verificare i pacchetti.')).toBeVisible()
+})
+
+it('hides "Da sistemare" when there is nothing to fix', async () => {
+  mutateDb((db) => {
+    for (const session of db.sessions) {
+      if (session.status === 'PLANNED' || session.status === 'PROVISIONAL') {
+        session.status = 'CANCELLED'
+      }
+    }
+  })
+  openToday()
+  expect(await screen.findByRole('region', { name: 'Resto della giornata' })).toBeVisible()
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: 'Da sistemare' })).not.toBeInTheDocument(),
+  )
 })
 
 it('hides the next-booking card when nobody needs rebooking', async () => {
