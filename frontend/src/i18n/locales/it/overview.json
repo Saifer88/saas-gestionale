@@ -192,9 +192,8 @@
   "conversions": {
     "scope": "Parametri fiscali attuali",
     "title": "Conversioni",
+    "open": "Tabella delle conversioni",
     "helpTitle": "Quanto mi resta a seconda di come incasso",
-    "show": "Mostra la tabella",
-    "hide": "Nascondi la tabella",
     "caption": "Importo lordo e relativo netto per modalità di incasso",
     "gross": "Lordo",
     "cash": "Contanti",
@@ -226,8 +225,8 @@
     "actions": "Azioni",
     "dueLabel": "Da incassare",
     "settle": {
-      "button": "Incassa lezioni",
-      "title": "Incassa lezioni di {{name}}",
+      "button": "Dettagli",
+      "title": "Resoconto di {{name}}",
       "description": "Segna come pagate solo le lezioni elencate. I pacchetti si gestiscono separatamente. Non viene registrato alcun incasso separato.",
       "total": "Totale lezioni",
       "confirm": "Conferma incasso",
@@ -237,7 +236,15 @@
       "success": "Lezioni segnate come pagate.",
       "error": "Impossibile segnare le lezioni come pagate.",
       "lessonOn": "{{service}} del {{date}}",
-      "noService": "Lezione"
+      "noService": "Lezione",
+      "whatsappAction": "Invia resoconto",
+      "whatsapp": "Invia il resoconto su WhatsApp a {{name}}",
+      "whatsappMissing": "Aggiungi il numero WhatsApp di {{name}}",
+      "message": {
+        "greeting": "Ciao {{name}}, ecco le lezioni ancora da saldare:",
+        "line": "• {{date}}: {{price}}",
+        "total": "Totale: {{price}}"
+      }
     }
   },
   "tip": {

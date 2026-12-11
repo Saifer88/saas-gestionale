@@ -24,3 +24,13 @@ export function useAmountFormatter(): (cents: number) => string {
     [hidden, locale],
   )
 }
+
+/**
+ * Amounts in a message the user explicitly sends to a client (e.g. the WhatsApp summary of the
+ * lessons to pay): always the real value, the client must read it whatever the privacy mode.
+ * Never use it for text shown in the app.
+ */
+export function useMessageAmountFormatter(): (cents: number) => string {
+  const locale = useLocale()
+  return useCallback((cents: number) => formatCents(cents, locale), [locale])
+}

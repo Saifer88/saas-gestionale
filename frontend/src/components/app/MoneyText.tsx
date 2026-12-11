@@ -31,6 +31,11 @@ interface MoneyTextProps {
    * the row): the mask is then plain text and the row keeps its own action.
    */
   peek?: boolean
+  /**
+   * Always shown, even while amounts are hidden. Only for values that reveal nothing about the
+   * studio (e.g. the conversion table: hypothetical gross amounts and their net).
+   */
+  unmasked?: boolean
   className?: string
 }
 /**
@@ -46,9 +51,10 @@ export function MoneyText({
   absolute,
   tone = 'default',
   peek = true,
+  unmasked = false,
   className,
 }: MoneyTextProps) {
-  const hidden = useAmountsHidden()
+  const hidden = useAmountsHidden() && !unmasked
   if (!hidden) {
     return (
       <VisibleAmount

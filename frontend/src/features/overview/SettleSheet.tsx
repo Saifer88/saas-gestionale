@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Uuid } from '@/api/types'
@@ -5,7 +6,10 @@ import { MoneyText } from '@/components/app/MoneyText'
 import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useServices } from '@/features/clients/useClients'
+import { WhatsAppIcon, WhatsAppPhoneSheet } from '@/features/clients/WhatsApp'
+import { whatsappMessageUrl } from '@/features/clients/domain/whatsapp'
+import { useClient, useServices } from '@/features/clients/useClients'
+import { useMessageAmountFormatter } from '@/privacy/usePrivacy'
 import { useLocale } from '@/i18n'
 import { formatDateTime } from '@/lib/dates'
 import { useSettleLessons, useUnpaidLessons } from './useOverview'
@@ -32,9 +36,51 @@ export function SettleSheet({
   const services = useServices(target !== null)
   const serviceNames = new Map(services.data?.map((service) => [service.id, service.name]))
   const settle = useSettleLessons()
+  const client = useClient(target?.clientId)
+  const messageAmount = useMessageAmountFormatter()
   const items = lessons.data ?? []
   const total = items.reduce((sum, lesson) => sum + lesson.priceCents, 0)
   const name = target?.name ?? ''
+
+  const [askingPhone, setAskingPhone] = useState(false)
+  // Built on tap only: the real prices never sit in the page while amounts are hidden.
+  const summaryMessage = () => {
+    const lines = [
+      t('overview:unpaid.settle.message.greeting', { name: client.data?.firstName ?? name }),
+      ...items.map((lesson) =>
+        t('overview:unpaid.settle.message.line', {
+          date: formatDateTime(lesson.startDate, locale),
+          price: messageAmount(lesson.priceCents),
+        }),
+      ),
+      t('overview:unpaid.settle.message.total', { price: messageAmount(total) }),
+    ]
+    return lines.join('\n')
+  }
+  const phone = client.data?.phone ?? ''
+  const hasPhone = whatsappMessageUrl(phone, '') !== null
+  const whatsapp =
+    target && client.isSuccess && lessons.isSuccess && items.length > 0 ? (
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        data-testid="settle-whatsapp"
+        aria-label={t(
+          hasPhone ? 'overview:unpaid.settle.whatsapp' : 'overview:unpaid.settle.whatsappMissing',
+          { name },
+        )}
+        className="w-full border-[#1DA851]/60 text-[#128C4A] hover:bg-[#25D366]/10 hover:text-[#128C4A] sm:w-auto dark:border-[#25D366]/60 dark:text-[#25D366] dark:hover:text-[#25D366]"
+        onClick={() => {
+          const url = hasPhone ? whatsappMessageUrl(phone, summaryMessage()) : null
+          if (url) window.open(url, '_blank', 'noopener,noreferrer')
+          else setAskingPhone(true)
+        }}
+      >
+        <WhatsAppIcon className="size-5" />
+        {t('overview:unpaid.settle.whatsappAction')}
+      </Button>
+    ) : null
 
   const confirm = () => {
     if (!target || items.length === 0) return
@@ -61,18 +107,23 @@ export function SettleSheet({
       title={t('overview:unpaid.settle.title', { name })}
       description={t('overview:unpaid.settle.description')}
       cancelLabel={t('common:actions.cancel')}
-      action={
-        <Button
-          type="button"
-          data-testid="settle-confirm"
-          disabled={settle.isPending || !lessons.isSuccess || items.length === 0}
-          onClick={confirm}
-        >
-          {t('overview:unpaid.settle.confirm')}
-          {lessons.isSuccess && items.length > 0 && (
-            <MoneyText cents={total} peek={false} className="text-inherit" />
-          )}
-        </Button>
+      footer={
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          {whatsapp}
+          <Button
+            type="button"
+            size="lg"
+            data-testid="settle-confirm"
+            className="w-full sm:w-auto"
+            disabled={settle.isPending || !lessons.isSuccess || items.length === 0}
+            onClick={confirm}
+          >
+            {t('overview:unpaid.settle.confirm')}
+            {lessons.isSuccess && items.length > 0 && (
+              <MoneyText cents={total} peek={false} className="text-inherit" />
+            )}
+          </Button>
+        </div>
       }
     >
       <div data-testid="settle-sheet" aria-busy={lessons.isPending || undefined}>
@@ -100,15 +151,19 @@ export function SettleSheet({
                   className="flex items-center gap-3 px-4 py-3"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[0.9375rem] font-medium">
+                    <span className="tabular block text-[0.9375rem] font-semibold">
+                      {formatDateTime(lesson.startDate, locale)}
+                    </span>
+                    <span className="block truncate text-sm text-muted-foreground">
                       {(lesson.serviceId && serviceNames.get(lesson.serviceId)) ??
                         t('overview:unpaid.settle.noService')}
                     </span>
-                    <span className="tabular block text-sm text-muted-foreground">
-                      {formatDateTime(lesson.startDate, locale)}
-                    </span>
                   </span>
-                  <MoneyText cents={lesson.priceCents} peek={false} className="text-[0.9375rem]" />
+                  <MoneyText
+                    cents={lesson.priceCents}
+                    peek={false}
+                    className="text-[0.9375rem] font-medium"
+                  />
                 </li>
               ))}
             </ul>
@@ -121,6 +176,17 @@ export function SettleSheet({
           </>
         )}
       </div>
+      {askingPhone && target && (
+        <WhatsAppPhoneSheet
+          clientId={target.clientId}
+          name={name}
+          message={summaryMessage()}
+          openLabel={t('overview:unpaid.settle.whatsappAction')}
+          onClose={() => {
+            setAskingPhone(false)
+          }}
+        />
+      )}
     </ResponsiveSheet>
   )
 }

@@ -92,8 +92,12 @@ describe('privacy guard', () => {
       .sort()
     // Each of these receives an amount from `useAmountFormatter` (masked while hidden).
     // Adding a key here means its call site must format through the privacy hook.
+    // Exception: `overview.json:unpaid.settle.message.*` is the text the user sends to a client
+    // (WhatsApp), formatted by `useMessageAmountFormatter` and never rendered in the app.
     expect(found).toEqual([
       'clients.json:editor.rateOption',
+      'overview.json:unpaid.settle.message.line',
+      'overview.json:unpaid.settle.message.total',
       'packages.json:editor.confirmIncome.body',
       'packages.json:editor.confirmUnpaid.body',
       'packages.json:label.lessonSelection',

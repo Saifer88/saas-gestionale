@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react'
+import { ChevronRight, CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -89,8 +89,8 @@ export function UnpaidCard({ query }: { query: ReturnType<typeof useOverviewUnpa
                           onClick={() => setTarget({ clientId: row.clientId, name })}
                         >
                           {t('unpaid.settle.button')}
-                          <MoneyText cents={row.lessonCents} peek={false} />
                           <span className="sr-only">{t('unpaid.forClient', { name })}</span>
+                          <ChevronRight className="size-4" aria-hidden="true" />
                         </Button>
                       </div>
                     )}

@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, Calculator } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { fullName } from '@/features/clients/domain/search'
 import { useAllClients } from '@/features/clients/useClients'
 import { useLocale } from '@/i18n'
+import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import {
   addMonthsLocal,
   formatLongDay,
@@ -20,7 +21,7 @@ import {
   toLocalDate,
 } from '@/lib/dates'
 import { BestClientsCard } from './BestClientsCard'
-import { ConversionsCard } from './ConversionsCard'
+import { ConversionsSheet } from './ConversionsSheet'
 import { ExpensesCard, IncomeCard, PeriodComparison, PersonalCard } from './FinanceCards'
 import { PeriodSwitcher } from './PeriodSwitcher'
 import { ActivePackagesCard } from './ActivePackagesCard'
@@ -50,6 +51,8 @@ export function OverviewPage() {
   )
   const overview = useOverview(today, toLocalDate(anchorDate))
   const unpaid = useOverviewUnpaid()
+  const conversionsSheet = useSearchParamSheet('conversioni')
+  const conversions = overview.data?.conversions
   const clients = useAllClients()
   const clientNames = useMemo(
     () => new Map(clients.data?.map((client) => [client.id, fullName(client)])),
@@ -105,11 +108,37 @@ export function OverviewPage() {
         title={t('title')}
         subtitle={formatLongDay(now, locale)}
         actions={
-          <Button asChild variant="outline" className="hidden lg:inline-flex">
-            <Link to="/panoramica/oggi">{t('today.title')}</Link>
-          </Button>
+          <>
+            <Button asChild variant="outline" className="hidden lg:inline-flex">
+              <Link to="/panoramica/oggi">{t('today.title')}</Link>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-link"
+              data-testid="conversions-toggle"
+              aria-label={t('conversions.open')}
+              aria-haspopup="dialog"
+              aria-expanded={conversionsSheet.isOpen}
+              disabled={!conversions}
+              onClick={() => {
+                conversionsSheet.open('1')
+              }}
+            >
+              <Calculator className="size-6" aria-hidden="true" />
+            </Button>
+          </>
         }
       />
+      {conversions && (
+        <ConversionsSheet
+          conversions={conversions}
+          open={conversionsSheet.isOpen}
+          onOpenChange={(open) => {
+            if (!open) conversionsSheet.close()
+          }}
+        />
+      )}
       <div className="mx-auto max-w-[1200px] px-4 pb-8 lg:px-8">{body}</div>
     </>
   )
@@ -253,9 +282,6 @@ function OverviewBody({
             <BestClientsCard best={data.bestClients} clientName={clientName} periods={periods} />
           </div>
         </div>
-      </div>
-      <div className="min-w-0 lg:col-span-12">
-        <ConversionsCard conversions={data.conversions} />
       </div>
     </div>
   )

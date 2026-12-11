@@ -137,7 +137,6 @@ describe('OverviewPage', () => {
       'Spese',
       'Flusso di cassa',
       'Migliori clienti',
-      'Conversioni',
       'Da incassare',
     ]) {
       expect(screen.getByRole('heading', { name })).toBeVisible()
@@ -202,11 +201,8 @@ describe('OverviewPage', () => {
     })
     expect(row).toHaveAttribute('href', `/clienti/${seedIds.clients.martina}`)
     expect(screen.getByTestId('overview-unpaid-row')).toHaveTextContent('2 lezioni')
-    // Conversions are open on desktop, with the fixed row.
-    expect(
-      within(screen.getByTestId('overview-conversions')).getAllByTestId('conversion-row'),
-    ).toHaveLength(1)
-    expect(screen.getByTestId('conversion-60000-white')).toHaveTextContent('442,26')
+    // Conversions are no longer on the page: the header icon opens them.
+    expect(screen.queryByTestId('overview-conversions')).not.toBeInTheDocument()
   })
 
   it('explains the monthly average and shows when it is unavailable', async () => {
@@ -264,15 +260,20 @@ describe('OverviewPage', () => {
     )
   })
 
-  it('conversions: collapsed on a phone, the input row converts a free amount', async () => {
+  it('conversions: opened from the header icon, the input row converts a free amount', async () => {
     const user = userEvent.setup()
     serve(payload())
-    renderOverview()
-    const toggle = await screen.findByTestId('conversions-toggle')
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    const { router } = renderOverview()
+    const toggle = await screen.findByRole('button', { name: 'Tabella delle conversioni' })
+    await waitFor(() => {
+      expect(toggle).toBeEnabled()
+    })
     expect(screen.queryByTestId('conversion-row')).not.toBeInTheDocument()
     await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const sheet = await screen.findByRole('dialog', { name: 'Conversioni' })
+    expect(router.state.location.search).toBe('?conversioni=1')
+    expect(within(sheet).getAllByTestId('conversion-row')).toHaveLength(1)
+    expect(within(sheet).getByTestId('conversion-60000-white')).toHaveTextContent('442,26')
     await user.type(screen.getByLabelText('Altro importo (€)'), '600')
     // 600 € gross → 442,26 € white, 433,76 € card, 433,01 € Stripe (Swift golden values).
     expect(screen.getByTestId('conversion-custom-white')).toHaveTextContent('442,26')
@@ -352,7 +353,7 @@ describe('OverviewPage', () => {
     try {
       await user.click(screen.getByTestId('period-previous'))
       expect(expenses.closest(busy)).not.toBeNull()
-      for (const id of ['overview-unpaid', 'overview-conversions', 'overview-period']) {
+      for (const id of ['overview-unpaid', 'overview-period']) {
         expect(screen.getByTestId(id).closest(`${busy}, [data-stale]`)).toBeNull()
       }
       expect(
@@ -454,18 +455,15 @@ describe('OverviewPage', () => {
     renderOverview({ desktop: true })
     const unpaid = await screen.findByTestId('overview-unpaid')
     const first = within(unpaid).getAllByTestId('overview-unpaid-row')[0]!
-    const action = within(first).getByRole('button', { name: /Incassa lezioni .*?,23/ })
+    const action = within(first).getByRole('button', { name: /^Dettagli/ })
     expect(within(first).getByRole('link', { name: /Gestisci pacchetti/ })).toHaveAttribute(
       'href',
       `/pacchetti?cliente=${clientId}`,
     )
-    const exact = within(action).getByText(/,23\s*€/).textContent
     await user.click(action)
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('dialog', { name: /^Resoconto di / })
     expect(await within(dialog).findAllByTestId('settle-lesson')).not.toHaveLength(0)
-    expect(within(dialog).getByTestId('settle-confirm')).toHaveTextContent(
-      exact.replace(/\s+/g, ' '),
-    )
+    expect(within(dialog).getByTestId('settle-confirm')).toHaveTextContent(/,23\s*€/)
     await user.click(within(dialog).getByTestId('settle-confirm'))
     await waitFor(() => {
       expect(within(first).queryByTestId('overview-settle')).not.toBeInTheDocument()
@@ -473,6 +471,61 @@ describe('OverviewPage', () => {
     expect(first).toHaveTextContent(/450\s*€/)
     expect(within(first).getByRole('link', { name: /Gestisci pacchetti/ })).toBeVisible()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('settlement summary: date first, confirm at the bottom, WhatsApp with real prices while hidden', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(PRIVACY_STORAGE_KEY, '1')
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    try {
+      renderOverview({ desktop: true })
+      const action = (await screen.findAllByTestId('overview-settle'))[0]!
+      await user.click(action)
+      const dialog = await screen.findByRole('dialog', { name: /^Resoconto di / })
+      const lessons = await within(dialog).findAllByTestId('settle-lesson')
+      // Date and time lead the row, the service is secondary.
+      const lead = lessons[0]!.querySelector('span > span')!
+      expect(lead).toHaveClass('font-semibold')
+      expect(lead.textContent).toMatch(/\d{1,2} \w{3} \d{4}, \d{2}:\d{2}/)
+      // "Conferma incasso" sits in the bottom bar, after the list.
+      const confirm = within(dialog).getByTestId('settle-confirm')
+      expect(
+        lessons.at(-1)!.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      const whatsapp = await within(dialog).findByRole('button', {
+        name: /^Invia il resoconto su WhatsApp a /,
+      })
+      // Prominent: a labelled button in the bottom bar, next to the confirmation.
+      expect(whatsapp).toHaveTextContent('Invia resoconto')
+      expect(whatsapp.parentElement).toBe(confirm.parentElement)
+      // No amount in the page (not even in a link) while hidden.
+      expect(dialog.innerHTML).not.toMatch(/\d,\d{2}/)
+      await user.click(whatsapp)
+      const url = new URL(String(open.mock.calls[0]?.[0]))
+      expect(url.hostname).toBe('wa.me')
+      const text = url.searchParams.get('text') ?? ''
+      expect(text).toMatch(/^Ciao .*, ecco le lezioni ancora da saldare:/)
+      expect(text.split('\n').filter((line) => line.startsWith('• '))).toHaveLength(lessons.length)
+      expect(text).toMatch(/• \d{1,2} \w{3} \d{4}, \d{2}:\d{2}: [\d.]+,\d{2}\s€/)
+      expect(text).toMatch(/Totale: [\d.]+,\d{2}\s€$/)
+    } finally {
+      open.mockRestore()
+    }
+  })
+
+  it('keeps the conversion table readable while amounts are hidden', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(PRIVACY_STORAGE_KEY, '1')
+    serve(payload())
+    renderOverview()
+    const toggle = await screen.findByRole('button', { name: 'Tabella delle conversioni' })
+    await waitFor(() => {
+      expect(toggle).toBeEnabled()
+    })
+    await user.click(toggle)
+    const sheet = await screen.findByRole('dialog', { name: 'Conversioni' })
+    expect(within(sheet).getByTestId('conversion-60000-white')).toHaveTextContent('442,26')
+    expect(within(sheet).queryByTestId('amount-mask')).not.toBeInTheDocument()
   })
 
   it('loads renewal packages once and only fetches service names on opening settlement', async () => {
@@ -597,6 +650,11 @@ describe('OverviewPage', () => {
     const user = userEvent.setup()
     serve(payload())
     renderOverview({ desktop: true })
+    const toggle = await screen.findByRole('button', { name: 'Tabella delle conversioni' })
+    await waitFor(() => {
+      expect(toggle).toBeEnabled()
+    })
+    await user.click(toggle)
     await user.click(await screen.findByTestId('conversion-white-info'))
     let tip = await screen.findByTestId('info-tip-content')
     expect(tip).toHaveTextContent('Lordo × 4%')

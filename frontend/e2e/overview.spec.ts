@@ -33,7 +33,6 @@ const SECTIONS = [
   'overview-expenses',
   'overview-personal',
   'overview-best',
-  'overview-conversions',
 ] as const
 
 const SHOTS = process.env.SCREENSHOT_DIR
@@ -100,7 +99,6 @@ test.describe('panoramica', () => {
       expect(income.y).toBeLessThan(expenses.y)
       expect((await year.boundingBox())!.y).toBeLessThan(unpaid.y)
       expect((await box(page, 'overview-period')).y).toBeLessThan(unpaid.y)
-      await expect(page.getByTestId('conversions-toggle')).toHaveAttribute('aria-expanded', 'false')
     } else {
       // 12-column grid: Incassi | Spese side by side, "Da incassare" in the right column.
       expect(Math.abs(income.y - expenses.y)).toBeLessThan(2)
@@ -110,8 +108,10 @@ test.describe('panoramica', () => {
       expect(Math.abs(income.height - expenses.height)).toBeLessThan(1)
       expect(expenses.x).toBeGreaterThan(income.x + income.width - 1)
       expect(unpaid.x).toBeGreaterThan(expenses.x + expenses.width - 1)
-      await expect(page.getByTestId('conversions-toggle')).toHaveAttribute('aria-expanded', 'true')
     }
+    // The conversions table is not on the page: the header calculator opens it.
+    await expect(page.getByTestId('overview-conversions')).toHaveCount(0)
+    await expect(page.getByTestId('conversions-toggle')).toBeVisible()
     await expectNoA11yViolations(page)
   })
 
@@ -233,8 +233,6 @@ test.describe('panoramica', () => {
   }, testInfo) => {
     await login(page)
     await expect(page.getByTestId('overview-income')).toBeVisible()
-    if (isMobile(testInfo)) await page.getByTestId('conversions-toggle').click()
-    await expect(page.getByTestId('conversion-row').first()).toBeVisible()
     await setHidden(page, false)
     expect((await amountLeaks(page)).length).toBeGreaterThan(0)
     await shot(page, testInfo, 'overview-visible')
@@ -245,12 +243,14 @@ test.describe('panoramica', () => {
       page.getByTestId('overview-income').getByTestId('amount-mask').first(),
     ).toBeVisible()
     expect(await amountLeaks(page)).toEqual([])
-    // The custom conversion row stays masked too.
+    // The conversions table (header calculator) stays readable: hypothetical amounts only.
+    await page.getByTestId('conversions-toggle').click()
+    await expect(page.getByTestId('conversion-row').first()).toBeVisible()
     await page.getByLabel('Altro importo (€)').fill('600')
-    await expect(
-      page.getByTestId('conversion-custom-white').getByTestId('amount-mask'),
-    ).toBeVisible()
-    await page.getByLabel('Altro importo (€)').fill('')
+    await expect(page.getByTestId('conversion-custom-white')).toContainText('442,26')
+    await expect(page.getByTestId('overview-conversions').getByTestId('amount-mask')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('overview-conversions')).toBeHidden()
     expect(await amountLeaks(page)).toEqual([])
     // An explanation opened while hidden masks its amounts as well.
     await page.getByTestId('overview-net-month-info').click()
@@ -283,7 +283,7 @@ test.describe('panoramica', () => {
     page,
   }, testInfo) => {
     await login(page)
-    if (isMobile(testInfo)) await page.getByTestId('conversions-toggle').click()
+    await page.getByTestId('conversions-toggle').click()
     const trigger = page.getByTestId('conversion-white-info')
     await expect(trigger).toBeVisible()
     const tip = openTip(page)
@@ -333,7 +333,7 @@ test.describe('panoramica', () => {
     const first = rows.filter({ has: page.getByTestId('overview-settle') }).first()
     const client = await first.getByRole('link').first().getAttribute('href')
     await setHidden(page, true)
-    await first.getByRole('button', { name: /Incassa lezioni Importo nascosto/ }).click()
+    await first.getByRole('button', { name: /^Dettagli/ }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByTestId('settle-lesson').first()).toBeVisible()
     await expect(dialog.getByTestId('settle-confirm')).toHaveAccessibleName(
