@@ -53,6 +53,10 @@ describe('forced password change', () => {
     expect(router.state.location.pathname).toBe(FORCED_PASSWORD_PATH)
     expect(router.state.location.search).toBe(`?next=${encodeURIComponent('/spese')}`)
     expect(screen.queryByText('Elenco spese')).not.toBeInTheDocument()
+    // Password managers save the new password under the signed-in account.
+    expect(document.querySelector('input[autocomplete="username"]')).toHaveValue(
+      'paola@studio.it',
+    )
   })
 
   it('validates, then replaces the temporary password and continues to the destination', async () => {

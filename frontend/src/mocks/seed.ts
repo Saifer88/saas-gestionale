@@ -214,7 +214,7 @@ interface ClientSeed {
 
 function client(now: Date, seed: ClientSeed): MockClient {
   const joined = daysAgo(now, seed.joinedDaysAgo, 0)
-  const legacyHistory = (seed.history ?? []).slice().sort((a, b) => b.date.localeCompare(a.date))
+  const legacyHistory = (seed.history ?? []).toSorted((a, b) => b.date.localeCompare(a.date))
   return {
     id: seed.id,
     firstName: seed.firstName,

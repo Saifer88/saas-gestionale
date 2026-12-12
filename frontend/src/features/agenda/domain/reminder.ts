@@ -26,7 +26,7 @@ export function reminderMessage(
   firstName: string,
   items: ReminderItem[],
 ): string {
-  const sorted = [...items].sort((a, b) => a.start.localeCompare(b.start))
+  const sorted = items.toSorted((a, b) => a.start.localeCompare(b.start))
   const greeting = firstName.trim()
     ? i18n.t('agenda:reminder.greeting', { name: firstName.trim() })
     : i18n.t('agenda:reminder.greetingNoName')

@@ -313,6 +313,64 @@
   }
 }
 
+/*
+ * Native <progress>: the track is the element, the fill the vendor pseudo-element. Consumers set
+ * --progress-bar-track / --progress-bar-fill (any `background` value) and, optionally,
+ * --progress-bar-animation. WebKit and Firefox rules must stay separate (one invalid selector
+ * drops the whole rule).
+ */
+@layer components {
+  .progress-bar {
+    --progress-bar-indeterminate-size: 40%;
+    --progress-bar-indeterminate-duration: 1.1s;
+    appearance: none;
+    display: block;
+    inline-size: 100%;
+    border: 0 solid;
+    border-radius: 9999px;
+    overflow: clip;
+    container-type: inline-size;
+    background: var(--progress-bar-track, var(--muted));
+  }
+  .progress-bar::-webkit-progress-bar {
+    background: transparent;
+  }
+  .progress-bar::-webkit-progress-value {
+    background: var(--progress-bar-fill, var(--primary));
+    border-radius: 9999px;
+    transition: inline-size 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: var(--progress-bar-animation, revert-rule);
+  }
+  .progress-bar::-moz-progress-bar {
+    background: var(--progress-bar-fill, var(--primary));
+    border-radius: 9999px;
+    animation: var(--progress-bar-animation, revert-rule);
+  }
+  .progress-bar:indeterminate {
+    --progress-bar-animation: progress-bar-indeterminate var(--progress-bar-indeterminate-duration)
+      infinite ease-in-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .progress-bar {
+      /* Never `animation: none`: Chromium would leave an empty indeterminate bar. */
+      --progress-bar-indeterminate-duration: 10s;
+    }
+  }
+}
+@keyframes progress-bar-indeterminate {
+  from,
+  to {
+    inline-size: var(--progress-bar-indeterminate-size);
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
+}
+
 /* Loading skeletons: a light band sweeps left → right (static with reduced motion). */
 @keyframes skeleton-shimmer {
   from {

@@ -268,8 +268,7 @@ function CourseDetailContent({ course, back }: { course: CourseDetail; back: Rea
         ? t('detail.enrollFull')
         : null
   const participants = course.participants
-    .slice()
-    .sort((a, b) =>
+    .toSorted((a, b) =>
       lookups.clientName(a.clientId).localeCompare(lookups.clientName(b.clientId), 'it'),
     )
   const upcoming = (sessions.data ?? [])

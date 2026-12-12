@@ -49,6 +49,12 @@ export function sessionAccountId(session: Session): string | null {
   return typeof sub === 'string' ? sub : null
 }
 
+/** The account email (`upn`) of the session's token, or `null` when unreadable. */
+export function sessionEmail(session: Session): string | null {
+  const upn = jwtClaims(session.accessToken)?.upn
+  return typeof upn === 'string' ? upn : null
+}
+
 export function sessionFromToken(response: TokenResponse, now: number = Date.now()): Session {
   return {
     accessToken: response.accessToken,

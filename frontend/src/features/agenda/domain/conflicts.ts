@@ -18,8 +18,7 @@ const counts = (status: SessionStatus | null) => status === 'PLANNED' || status 
 export function conflictIds(sessions: readonly ConflictCandidate[]): Set<Uuid> {
   const active = sessions
     .filter((s) => counts(s.status))
-    .slice()
-    .sort((a, b) => a.start.localeCompare(b.start))
+    .toSorted((a, b) => a.start.localeCompare(b.start))
   const result = new Set<Uuid>()
   active.forEach((session, index) => {
     for (let next = index + 1; next < active.length; next += 1) {

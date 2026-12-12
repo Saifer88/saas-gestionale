@@ -157,7 +157,7 @@ test.describe('pacchetti', () => {
     ).toHaveCount(2)
     await expect(
       page.getByTestId('package-summary').getByRole('progressbar', { name: 'Lezioni utilizzate' }),
-    ).toHaveAttribute('aria-valuenow', '4')
+    ).toHaveAttribute('value', '4')
     await shot(page, testInfo, 'package-detail')
     await expectNoA11yViolations(page)
 

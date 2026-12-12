@@ -22,13 +22,13 @@ describe('UpdateBanner', () => {
     )
     expect(
       screen.getByRole('progressbar', { name: "Avanzamento dell'aggiornamento" }),
-    ).not.toHaveAttribute('aria-valuenow')
+    ).not.toHaveAttribute('value')
 
     act(() => {
       setUpdateStatus({ phase: 'downloading', done: 6, total: 8 })
     })
     expect(screen.getByRole('status')).not.toHaveTextContent(/file/)
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
+    expect(screen.getByRole('progressbar')).toHaveAttribute('value', '75')
     // The percentage sits next to the bar.
     const percent = screen.getByTestId('update-banner-percent')
     expect(percent).toHaveTextContent('75%')
@@ -44,7 +44,7 @@ describe('UpdateBanner', () => {
       setUpdateStatus({ phase: 'applying' })
     })
     expect(screen.getByRole('status')).toHaveTextContent('Aggiornamento in corso')
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
+    expect(screen.getByRole('progressbar')).toHaveAttribute('value', '100')
     // Never a dialog: an open dialog holds the update back.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })

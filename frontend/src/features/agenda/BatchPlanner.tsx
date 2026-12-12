@@ -62,7 +62,7 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, onSaved, sele
     return () => observer.disconnect()
   }, [rows.length])
 
-  const sorted = [...rows].sort((a, b) => a.start.localeCompare(b.start))
+  const sorted = rows.toSorted((a, b) => a.start.localeCompare(b.start))
   const invalid = sorted.some((row) => !row.start || !parseLocalDateTime(row.start))
   const overlapping = !invalid && sorted.some((row, index) => {
     const next = sorted[index + 1]

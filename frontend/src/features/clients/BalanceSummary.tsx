@@ -51,7 +51,7 @@ export function BalanceHistory({ history }: { history: HistoryEntry[] }) {
   const { t } = useTranslation('clients')
   const locale = useLocale()
   const [expanded, setExpanded] = useState(false)
-  const entries = history.slice().sort((a, b) => b.date.localeCompare(a.date))
+  const entries = history.toSorted((a, b) => b.date.localeCompare(a.date))
   const shown = expanded ? entries : entries.slice(0, HISTORY_PREVIEW)
 
   return (

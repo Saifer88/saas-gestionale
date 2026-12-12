@@ -209,7 +209,7 @@ function GenerationForm({
 function GenerationResult({ result }: { result: CourseOccurrences }) {
   const { t } = useTranslation('courses')
   const locale = useLocale()
-  const skipped = result.skipped.slice().sort((a, b) => a.startDate.localeCompare(b.startDate))
+  const skipped = result.skipped.toSorted((a, b) => a.startDate.localeCompare(b.startDate))
   return (
     <div className="space-y-6" data-testid="generation-result">
       <div

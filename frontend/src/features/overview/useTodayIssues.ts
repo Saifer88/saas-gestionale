@@ -27,8 +27,7 @@ export function useTodayIssues(now: Date, clientName: (id: string) => string = (
   )
   const knownPackages = new Set(packages.data?.map((pkg) => pkg.id))
   const issues = sessions
-    .slice()
-    .reverse()
+    .toReversed()
     .flatMap((slot) => {
       const overdue = sessionEnd(slot) <= time
       const incomplete = slot.participants.some(

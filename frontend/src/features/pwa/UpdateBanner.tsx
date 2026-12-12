@@ -87,24 +87,13 @@ export function UpdateBanner() {
           </div>
         </div>
         <div className="mt-2.5 flex items-center gap-2.5">
-          <div
-            role="progressbar"
+          <progress
             aria-label={t('pwa.progressLabel')}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent ?? undefined}
-            className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
-          >
-            <div
-              className={cn(
-                'update-banner-fill h-full rounded-full',
-                shown.phase === 'waiting' ? 'bg-warning' : 'bg-primary',
-              )}
-              data-indeterminate={percent === null || undefined}
-              data-shimmer={shown.phase === 'applying' || undefined}
-              style={{ width: `${percent ?? 0}%` }}
-            />
-          </div>
+            max={100}
+            value={percent ?? undefined}
+            data-phase={shown.phase}
+            className="progress-bar update-banner-progress h-1.5 min-w-0 flex-1"
+          />
           {percent !== null && (
             <span
               aria-hidden="true"

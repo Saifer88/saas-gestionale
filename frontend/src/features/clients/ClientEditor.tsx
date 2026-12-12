@@ -330,7 +330,7 @@ function ClientEditorForm({
         <Field label={t('editor.fields.firstName')} htmlFor={ids.firstName}>
           <Input
             id={ids.firstName}
-            autoComplete="given-name"
+            autoComplete="off"
             autoCapitalize="words"
             aria-invalid={!!errors.firstName}
             {...register('firstName')}
@@ -339,7 +339,7 @@ function ClientEditorForm({
         <Field label={t('editor.fields.lastName')} htmlFor={ids.lastName}>
           <Input
             id={ids.lastName}
-            autoComplete="family-name"
+            autoComplete="off"
             autoCapitalize="words"
             aria-invalid={!!errors.lastName}
             {...register('lastName')}
@@ -363,7 +363,7 @@ function ClientEditorForm({
             <Input
               id={ids.birthDate}
               type="date"
-              autoComplete="bday"
+              autoComplete="off"
               value={birthDate}
               max={todayLocalDate()}
               onChange={(event) => {
@@ -454,7 +454,7 @@ function ClientEditorForm({
             id={ids.phone}
             type="tel"
             inputMode="tel"
-            autoComplete="tel"
+            autoComplete="off"
             {...register('phone')}
           />
         </Field>
@@ -468,7 +468,7 @@ function ClientEditorForm({
             id={ids.email}
             type="email"
             inputMode="email"
-            autoComplete="email"
+            autoComplete="off"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -495,7 +495,7 @@ function ClientEditorForm({
           <Textarea
             id={ids.address}
             rows={2}
-            autoComplete="street-address"
+            autoComplete="off"
             className="max-h-[7.25rem] min-h-[4.5rem] resize-none"
             {...register('billingAddress')}
           />

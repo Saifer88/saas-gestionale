@@ -64,7 +64,7 @@ describe('PackageDetailPage', () => {
     expect(summary).toHaveTextContent('6 lezioni rimaste su 10')
     expect(
       within(summary).getByRole('progressbar', { name: 'Lezioni utilizzate' }),
-    ).toHaveAttribute('aria-valuenow', '4')
+    ).toHaveAttribute('value', '4')
     expect(summary).toHaveTextContent(/Prezzo\s*400,00\s€/)
     expect(summary).toHaveTextContent('Carta')
     expect(summary).toHaveTextContent('Bianco')

@@ -136,6 +136,8 @@ export function LoginPage() {
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
+                enterKeyHint="next"
+                required
                 placeholder={t('login.emailPlaceholder')}
                 aria-invalid={errors.email ? true : undefined}
                 aria-describedby={errors.email ? `${ids.email}-error` : undefined}
@@ -155,6 +157,8 @@ export function LoginPage() {
                   id={ids.password}
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
+                  enterKeyHint="go"
+                  required
                   className="pr-12"
                   aria-invalid={errors.password ? true : undefined}
                   aria-describedby={errors.password ? `${ids.password}-error` : undefined}

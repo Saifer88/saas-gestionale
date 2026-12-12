@@ -6,7 +6,7 @@ export function formatBytes(bytes: number, locale: string): string {
     { unit: 'megabyte', size: 1e6 },
     { unit: 'gigabyte', size: 1e9 },
   ] as const
-  const chosen = [...units].reverse().find((entry) => bytes >= entry.size) ?? units[0]
+  const chosen = units.findLast((entry) => bytes >= entry.size) ?? units[0]
   const value = bytes / chosen.size
   return new Intl.NumberFormat(locale, {
     style: 'unit',

@@ -141,22 +141,14 @@ function UsageBar({ pkg }: { pkg: LessonPackage }) {
   const { t } = useTranslation('packages')
   const capacity = Math.max(1, pkg.capacity)
   const used = Math.min(pkg.usedCredits, capacity)
-  const percent = Math.round((used / capacity) * 100)
   return (
-    <div
-      role="progressbar"
+    <progress
       aria-label={t('detail.progressLabel')}
-      aria-valuemin={0}
-      aria-valuemax={capacity}
-      aria-valuenow={used}
+      max={capacity}
+      value={used}
       aria-valuetext={t('row.residueLabel', { remaining: remaining(pkg) ?? 0, capacity })}
-      className="h-2.5 overflow-hidden rounded-full bg-muted"
-    >
-      <div
-        className="data-bar data-bar-segment h-full rounded-full bg-success"
-        style={{ width: `${String(percent)}%` }}
-      />
-    </div>
+      className="progress-bar data-bar h-2.5 [--progress-bar-fill:var(--success)] [--progress-bar-track:color-mix(in_oklab,var(--success)_20%,transparent)]"
+    />
   )
 }
 
@@ -206,8 +198,7 @@ function PackageDetailContent({ pkg, back }: { pkg: LessonPackage; back: ReactNo
   const serviceName = names.serviceName(pkg.serviceId)
   const expired = isExpiredAt(pkg, now)
   const chronological = (sessions.data ?? [])
-    .slice()
-    .sort((a, b) => a.startDate.localeCompare(b.startDate))
+    .toSorted((a, b) => a.startDate.localeCompare(b.startDate))
   const uses = chronological.filter((session) => session.status === 'COMPLETED')
   const bookings = chronological.filter(
     (session) => session.status === 'PLANNED' || session.status === 'PROVISIONAL',

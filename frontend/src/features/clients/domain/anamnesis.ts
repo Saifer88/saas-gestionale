@@ -193,7 +193,7 @@ export function inactiveEntries(version: AnamnesisVersion): { key: string; value
 // ---- history ----
 
 function byDateDesc(versions: readonly AnamnesisVersion[]): AnamnesisVersion[] {
-  return versions.slice().sort((a, b) => b.date - a.date)
+  return versions.toSorted((a, b) => b.date - a.date)
 }
 
 /** Swift `upsert`: replace by id or append, then newest first. */

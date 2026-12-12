@@ -340,7 +340,7 @@ function PhoneForm({
             id={`${id}-phone`}
             type="tel"
             inputMode="tel"
-            autoComplete="tel"
+            autoComplete="off"
             value={phone}
             aria-invalid={!!error || undefined}
             aria-describedby={error ? `${id}-error` : undefined}

@@ -30,7 +30,7 @@ const AT_LEAST_ONE_RATE = 'Inserisci almeno una tariffa.'
 
 /** Rates in list order: `sortOrder`, then price (`ServiceRateRepository.listByServices`). */
 function ordered(rates: ServiceRate[]): ServiceRate[] {
-  return [...rates].sort((a, b) => a.sortOrder - b.sortOrder || a.priceCents - b.priceCents)
+  return rates.toSorted((a, b) => a.sortOrder - b.sortOrder || a.priceCents - b.priceCents)
 }
 
 function view(service: TrainingService, includeArchivedRates: boolean): TrainingService {

@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { changePassword } from '@/api/auth'
 import { ApiRequestError, NetworkError } from '@/api/http'
 import { useAuth } from '@/auth/useAuth'
+import { sessionEmail } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -27,7 +28,8 @@ interface ChangePasswordFormProps {
  */
 export function ChangePasswordForm({ forced = false, onChanged }: ChangePasswordFormProps) {
   const { t } = useTranslation(['settings', 'common', 'auth'])
-  const { replaceSession } = useAuth()
+  const { session, replaceSession } = useAuth()
+  const username = session ? (sessionEmail(session) ?? '') : ''
   const baseId = useId()
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -105,6 +107,8 @@ export function ChangePasswordForm({ forced = false, onChanged }: ChangePassword
           id={id}
           type="password"
           autoComplete={autoComplete}
+          enterKeyHint={name === 'confirmPassword' ? 'done' : 'next'}
+          required
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           {...register(name)}
@@ -126,7 +130,14 @@ export function ChangePasswordForm({ forced = false, onChanged }: ChangePassword
   return (
     <form noValidate onSubmit={onSubmit} className="space-y-4">
       {/* Lets password managers associate the new password with the account. */}
-      <input type="text" name="username" autoComplete="username" hidden readOnly />
+      <input
+        type="text"
+        name="username"
+        autoComplete="username"
+        value={username}
+        hidden
+        readOnly
+      />
       {field(
         'currentPassword',
         forced ? t('auth:forced.current') : t('password.current'),
