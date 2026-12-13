@@ -4,18 +4,16 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ApiRequestError } from '@/api/http'
 import {
+  EXPORT_CSV_SECTIONS,
   fetchExportCsv,
   fetchExportJson,
   saveBlob,
-  shareBlob,
-  type ExportCsvSection,
+  shareFiles,
   type ExportOptions,
 } from '@/api/export'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-
-const CSV_SECTIONS: readonly ExportCsvSection[] = ['clients', 'lessons', 'packages', 'expenses']
 
 /** Settings page that downloads the studio's data (JSON or CSV) to hand to an AI assistant. */
 export function ExportSettings() {
@@ -51,9 +49,31 @@ export function ExportSettings() {
   async function share() {
     setBusy('share')
     try {
-      const name = `gestionale-export-${new Date().toISOString().slice(0, 10)}.json`
-      const result = await shareBlob(await fetchExportJson(options), name)
+      const day = new Date().toISOString().slice(0, 10)
+      const files = await Promise.all(
+        EXPORT_CSV_SECTIONS.map(async (section) => ({
+          blob: await fetchExportCsv(section, options),
+          name: `gestionale-${section}-${day}.csv`,
+        })),
+      )
+      const result = await shareFiles(files)
       if (result === 'unsupported') toast.info(t('export.shareUnsupported'))
+      if (result === 'needs-gesture') {
+        // The files are ready: a fresh tap on the toast action opens the share sheet at once.
+        toast(t('export.shareReady'), {
+          duration: 30_000,
+          action: {
+            label: t('export.shareNow'),
+            onClick: () => {
+              void shareFiles(files).then((retry) => {
+                if (retry === 'unsupported' || retry === 'needs-gesture') {
+                  toast.info(t('export.shareUnsupported'))
+                }
+              })
+            },
+          },
+        })
+      }
     } catch {
       toast.error(t('export.error'))
     } finally {
@@ -173,7 +193,7 @@ export function ExportSettings() {
       <div className="space-y-2">
         <h3 className="text-[0.9375rem] font-semibold">{t('export.csvTitle')}</h3>
         <div className="grid grid-cols-2 gap-2">
-          {CSV_SECTIONS.map((section) => (
+          {EXPORT_CSV_SECTIONS.map((section) => (
             <Button
               key={section}
               type="button"

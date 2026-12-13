@@ -29,25 +29,46 @@ export async function fetchExportCsv(
   return new Blob([await response.text()], { type: 'text/csv;charset=utf-8' })
 }
 
-export type ShareResult = 'shared' | 'cancelled' | 'unsupported'
+/**
+ * `needs-gesture`: the browser refused because the tap that started the download expired
+ * while the files were loading (iOS Safari); calling again from a new tap works.
+ */
+export type ShareResult = 'shared' | 'cancelled' | 'unsupported' | 'needs-gesture'
 
 /**
- * Opens the system share sheet with the file, so it can be sent to an installed app
- * (e.g. Gemini, ChatGPT). `unsupported` when the browser cannot share files (most desktops).
+ * Opens the system share sheet with the files, so they can be sent to an installed app
+ * (e.g. Gemini, ChatGPT). Browsers only let a few MIME types through (text/csv, text/plain,
+ * PDF, images…), so only CSV is shared. `unsupported` when the browser cannot share files.
  */
-export async function shareBlob(blob: Blob, fileName: string): Promise<ShareResult> {
-  const file = new File([blob], fileName, { type: blob.type })
-  if (typeof navigator.canShare !== 'function' || !navigator.canShare({ files: [file] })) {
+export async function shareFiles(
+  files: readonly { blob: Blob; name: string }[],
+): Promise<ShareResult> {
+  const shareable = files.map(({ blob, name }) => new File([blob], name, { type: 'text/csv' }))
+  if (
+    typeof navigator.share !== 'function' ||
+    typeof navigator.canShare !== 'function' ||
+    !navigator.canShare({ files: shareable })
+  ) {
     return 'unsupported'
   }
   try {
-    await navigator.share({ files: [file], title: fileName })
+    await navigator.share({ files: shareable })
     return 'shared'
   } catch (failure) {
     if (failure instanceof DOMException && failure.name === 'AbortError') return 'cancelled'
+    // Sharing is only allowed shortly after a tap.
+    if (failure instanceof DOMException && failure.name === 'NotAllowedError') return 'needs-gesture'
     throw failure
   }
 }
+
+/** Every CSV section of the export, in a fixed order. */
+export const EXPORT_CSV_SECTIONS: readonly ExportCsvSection[] = [
+  'clients',
+  'lessons',
+  'packages',
+  'expenses',
+]
 
 /** Hands a blob to the browser as a download. */
 export function saveBlob(blob: Blob, fileName: string): void {
