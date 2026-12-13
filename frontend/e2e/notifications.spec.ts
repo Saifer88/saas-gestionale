@@ -275,10 +275,11 @@ test.describe('notification settings', () => {
       db.notificationPreferences.dailySummary.includeAmount = false
       sessionStorage.setItem('gestionale.mockdb.v2', JSON.stringify(db))
     })
-    await page.reload()
+    await page.goto('/impostazioni/privacy')
     const privacy = page.getByRole('switch', { name: 'Nascondi importi', exact: true })
     await privacy.click()
     await expect(privacy).toBeChecked()
+    await page.goto('/impostazioni/notifiche')
     await expect(page.getByRole('switch', { name: 'Incasso previsto nel testo' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Prova: riepilogo' }).click()
     await expect(page.getByText('Notifica accettata dal servizio push')).toBeVisible()

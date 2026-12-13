@@ -21,12 +21,15 @@ export async function chooseClient(
   label = 'Cliente',
 ) {
   const combobox = scope.getByRole('combobox', { name: label })
+  const button = scope.getByRole('button', { name: label, exact: true })
+  // Wait for the editor to mount: isVisible() alone does not wait and races the dialog.
+  await expect(combobox.or(button).first()).toBeVisible()
   if (await combobox.isVisible()) {
     await combobox.fill(query)
     await page.getByRole('option', { name }).click()
     return
   }
-  await scope.getByRole('button', { name: label, exact: true }).click()
+  await button.click()
   const picker = page.getByRole('dialog', { name: 'Cliente' })
   await picker.getByRole('searchbox').fill(query)
   await picker.getByRole('button', { name }).click()
