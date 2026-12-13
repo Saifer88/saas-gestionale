@@ -238,6 +238,52 @@ describe('SessionEditor', () => {
     ).toBeInTheDocument()
   })
 
+  it('offers to renew a used-up package: an unpaid copy, selected and booked', async () => {
+    const requests = captureRequests()
+    const { user, dialog } = await openNew()
+    await pickClient(
+      user,
+      await within(dialog).findByRole('combobox', { name: 'Cliente' }),
+      'andrea',
+      /Andrea Bruno/,
+    )
+    await waitFor(() => {
+      expect(selectValue(within(dialog).getByLabelText('Servizio'))).toBe(services.personal)
+    })
+    const offer = await within(dialog).findByTestId('package-renewal')
+    expect(offer).toHaveTextContent(
+      'Il pacchetto di Andrea Bruno è terminato: 5 lezioni svolte e 1 prenotate su 5.',
+    )
+    await user.click(within(offer).getByRole('button', { name: 'Crea nuovo pacchetto uguale' }))
+    const confirm = await screen.findByRole('alertdialog', {
+      name: 'Nuovo pacchetto per Andrea Bruno?',
+    })
+    expect(confirm).toHaveTextContent(/5 lezioni · Personal training · 225,00\s€ · da pagare/)
+    await user.click(within(confirm).getByRole('button', { name: 'Crea pacchetto' }))
+
+    const packageSelect = within(dialog).getByLabelText('Pacchetto in uso')
+    await waitFor(() => expect(selectValue(packageSelect)).not.toBe(''))
+    const created = getDb().packages.find(
+      (p) => p.clientId === clients.andrea && p.id !== packages.andrea,
+    )
+    expect(created).toMatchObject({
+      serviceId: services.personal,
+      kind: 'LESSONS',
+      capacity: 5,
+      priceCents: 22500,
+      paid: false,
+      paymentMethod: 'CARD',
+    })
+    expect(selectValue(packageSelect)).toBe(created?.id)
+    expect(within(dialog).queryByTestId('package-renewal')).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Programma' }))
+    await waitFor(() => expect(sessionPosts(requests)).toHaveLength(1))
+    expect(sessionPosts(requests)[0]?.body).toMatchObject({
+      participants: [{ clientId: clients.andrea, packageId: created?.id }],
+    })
+  })
+
   it('reuses a saved imported package automatically and still requires it for the system service', async () => {
     mutateDb((db) => {
       const pkg = db.packages.find((p) => p.id === packages.martina)

@@ -82,6 +82,8 @@ export type MockAccount = Omit<AdminAccount, 'studioName' | 'studioActive'> & {
   agendaShowWeekends?: boolean
   /** Default on (backend column default). */
   whatsappReminders?: boolean
+  /** Default on (backend column default). */
+  doubleBookingAlert?: boolean
 }
 
 export interface MockDb {

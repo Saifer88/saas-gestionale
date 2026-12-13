@@ -213,7 +213,7 @@ test.describe('agenda', () => {
 
   test('batch grid shows surnames and respects the weekend preference', async ({ page }, testInfo) => {
     const mobile = isMobile(testInfo)
-    await login(page, '/impostazioni')
+    await login(page, '/impostazioni/agenda')
     if (mobile) {
       const weekends = page.getByRole('switch', { name: 'Mostra sabato e domenica' })
       if (!(await weekends.isChecked())) await weekends.click()
@@ -393,7 +393,7 @@ test.describe('agenda', () => {
     const title = await page.getByTestId('period-title').innerText()
     await page.getByRole('button', { name: 'Periodo successivo' }).click()
     await expect(page.getByTestId('period-title')).not.toHaveText(title)
-    await page.goto('/impostazioni')
+    await page.goto('/impostazioni/agenda')
     const weekends = page.getByRole('switch', { name: 'Mostra sabato e domenica' })
     await expect(weekends).not.toBeChecked()
     await weekends.click()

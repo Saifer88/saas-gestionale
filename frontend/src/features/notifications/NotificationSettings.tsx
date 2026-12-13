@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { AlertSettings } from '@/features/alerts/AlertSettings'
 import { InstallGuidance } from '@/features/pwa/InstallCard'
 import { cn } from '@/lib/cn'
 import { showTestNotification } from './push'
@@ -346,7 +347,7 @@ function TypeList() {
   )
 }
 
-/** Settings › Notifiche: device subscription + per-type preferences. */
+/** Settings › Notifiche: device subscription, per-type push preferences, in-app alerts. */
 export function NotificationSettings() {
   const { t } = useTranslation('settings')
   return (
@@ -357,6 +358,12 @@ export function NotificationSettings() {
           {t('notifications.typesTitle')}
         </h3>
         <TypeList />
+      </div>
+      <div className="mt-5 border-t pt-5" data-testid="alert-settings">
+        <h3 className="mb-1 text-[0.8125rem] font-semibold tracking-wide text-muted-foreground uppercase">
+          {t('notifications.alerts.title')}
+        </h3>
+        <AlertSettings />
       </div>
       <div className="mt-5 space-y-2 border-t pt-4 text-sm text-muted-foreground">
         <p>{t('notifications.scopeHint')}</p>

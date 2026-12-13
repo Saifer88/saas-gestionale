@@ -18,6 +18,7 @@ import { EmptyState } from '@/components/app/EmptyState'
 import { ListSkeleton } from '@/components/app/ListSkeleton'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
+import { UpcomingAlerts } from '@/features/alerts/UpcomingAlerts'
 import { sessionEnd } from '@/features/agenda/format'
 import { useAgendaLookups, useSessionActions } from '@/features/agenda/useAgenda'
 import { useNow } from '@/features/agenda/useNow'
@@ -55,8 +56,8 @@ function choices(session: SessionDetail): (CloseChoice | 'detail')[] {
 
 /**
  * "Oggi". `page`: the full screen (desktop sidebar, `/panoramica/oggi`). `sheet`: the mobile
- * "Oggi" sheet opened from the header icon — a compact summary, the clients to rebook and
- * "Da sistemare"; the rest of the day lives in the Agenda day view.
+ * "Oggi" sheet opened from the header icon — a compact summary, the clients to rebook,
+ * "Da sistemare" and "Avvisi"; the rest of the day lives in the Agenda day view.
  */
 export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) {
   const sheet = variant === 'sheet'
@@ -372,6 +373,7 @@ export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) 
               )}
             </section>
           )}
+          <UpcomingAlerts now={now} lookups={lookups} className="lg:col-span-2" />
           {sheet ? (
             <Button asChild variant="outline" className="w-full">
               <Link to={agenda}>{t('today.agenda')}</Link>

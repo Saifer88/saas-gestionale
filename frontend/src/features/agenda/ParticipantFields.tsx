@@ -7,7 +7,8 @@ import { SegmentedControl } from '@/components/app/SegmentedControl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, FormSection, FormSelect } from '@/features/clients/form'
-import { compatiblePackages, packageLabel } from '@/features/packages/domain/status'
+import { compatiblePackages, packageLabel, renewablePackage } from '@/features/packages/domain/status'
+import { PackageRenewal } from '@/features/packages/PackageRenewal'
 import { cn } from '@/lib/cn'
 import { tryParseMoney } from '@/lib/money'
 import { useAmountFormatter } from '@/privacy/usePrivacy'
@@ -28,6 +29,10 @@ interface BillingProps {
   priceError?: string
   disabled?: boolean
   compact?: boolean
+  /** Package ids the edited session already books (one per participant). */
+  ownBookings?: readonly Uuid[]
+  /** Names for the renewal offer (client, service). */
+  names?: { client: (id: Uuid) => string; service: (id: Uuid) => string }
   paymentField?: ReactNode
   packageFirst?: {
     services: readonly TrainingService[]
@@ -54,6 +59,8 @@ export function ParticipantBilling({
   compact = false,
   paymentField,
   packageFirst,
+  ownBookings,
+  names,
 }: BillingProps) {
   const { t } = useTranslation('agenda')
   const formatAmount = useAmountFormatter()
@@ -66,6 +73,21 @@ export function ParticipantBilling({
     at: start ?? new Date(),
     selectedId: participant.packageId,
   }).filter((pkg) => !packageFirst || packageFirst.services.some((service) => service.id === pkg.serviceId))
+  const renewal = names
+    ? renewablePackage({
+        packages: packageFirst
+          ? packages.filter((pkg) => packageFirst.services.some((service) => service.id === pkg.serviceId))
+          : packages,
+        clientId: participant.clientId,
+        serviceId: serviceId ?? (packageFirst ? undefined : null),
+        at: start ?? new Date(),
+        ownBookings,
+      })
+    : null
+  const selectPackage = (pkg: LessonPackage) => {
+    if (packageFirst && pkg.serviceId !== serviceId) packageFirst.onSelect(pkg)
+    else onChange({ ...participant, packageId: pkg.id })
+  }
   const packageHint = !packageFirst && !serviceId
     ? t('editor.hints.packageNeedsService')
     : options.length === 0
@@ -175,6 +197,15 @@ export function ParticipantBilling({
           })}
         </FormSelect>
       </Field>
+      {renewal && names && participant.clientId && (
+        <PackageRenewal
+          pkg={renewal}
+          clientName={names.client(participant.clientId)}
+          serviceName={names.service(renewal.serviceId)}
+          disabled={disabled}
+          onCreated={selectPackage}
+        />
+      )}
       {packageFirst?.serviceField}
       {participant.packageId === null && (
         <>

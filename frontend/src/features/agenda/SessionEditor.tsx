@@ -152,9 +152,12 @@ export function SessionEditor({ clientId: fixedClientId, onSaved, onPlanMultiple
   const [overlap, setOverlap] = useState<{ message: string; values: SessionFormValues } | null>(
     null,
   )
+  // From "Programma" on, the refetched packages already count this booking: no renewal offer.
+  const [submitted, setSubmitted] = useState(false)
   const [session, setSession] = useState(sheet.session)
   if (session !== sheet.session) {
     setSession(sheet.session)
+    setSubmitted(false)
     setDirty(false)
     setSubmitError(null)
     setOverlap(null)
@@ -183,6 +186,7 @@ export function SessionEditor({ clientId: fixedClientId, onSaved, onPlanMultiple
 
   const submit = async (values: SessionFormValues, status: SessionStatus) => {
     setSubmitError(null)
+    setSubmitted(true)
     try {
       const saved = await save.mutateAsync({
         id: editing ? target : null,
@@ -192,6 +196,7 @@ export function SessionEditor({ clientId: fixedClientId, onSaved, onPlanMultiple
       close()
       onSaved?.(saved, stored?.startDate, stored?.status)
     } catch (error) {
+      setSubmitted(false)
       if (status === 'PLANNED' && isApiRequestError(error) && error.status === 409) {
         setOverlap({ message: errorMessage(error), values })
       } else {
@@ -242,6 +247,7 @@ export function SessionEditor({ clientId: fixedClientId, onSaved, onPlanMultiple
         packages={packages.data}
         lookups={lookups}
         readOnly={readOnly}
+        submitted={submitted}
         submitError={submitError}
         errorMessage={errorMessage}
         statusRef={statusRef}
@@ -333,6 +339,8 @@ interface SessionFormProps {
   packages: LessonPackage[]
   lookups: AgendaLookups
   readOnly: boolean
+  /** Saving or saved: the renewal offer is hidden. */
+  submitted: boolean
   submitError: string | null
   errorMessage: (error: unknown) => string
   statusRef: RefObject<SessionStatus>
@@ -351,6 +359,7 @@ function SessionForm({
   packages,
   lookups,
   readOnly,
+  submitted,
   submitError,
   errorMessage,
   statusRef,
@@ -373,6 +382,17 @@ function SessionForm({
   )
   const [values, setValues] = useState(initial)
   const [touched, setTouched] = useState(false)
+  // Renewal offer for used-up packages; the edited booking is already counted in `bookedCredits`.
+  const ownBookings = useMemo(
+    () =>
+      stored && (stored.status === 'PLANNED' || stored.status === 'PROVISIONAL')
+        ? stored.participants.flatMap((p) => (p.packageId ? [p.packageId] : []))
+        : [],
+    [stored],
+  )
+  const renewalNames = readOnly || submitted
+    ? undefined
+    : { client: lookups.clientName, service: (serviceId: Uuid) => lookups.agendaServiceName(serviceId) }
   const [errors, setErrors] = useState<SessionErrors>({})
   const [notices, setNotices] = useState<string[]>([])
   const [serviceNotice, setServiceNotice] = useState<string | null>(null)
@@ -566,6 +586,10 @@ function SessionForm({
   const selectService = (serviceId: Uuid | null, selectedPackage?: LessonPackage) => {
     const service = services.find((item) => item.id === serviceId) ?? null
     const at = start ?? `${values.day}T00:00:00`
+    // A package just created (renewal) may not be in the loaded list yet.
+    const known = selectedPackage && !packages.some((p) => p.id === selectedPackage.id)
+      ? [...packages, selectedPackage]
+      : packages
     const configured = values.participants.map((current, index) => {
       const participant = index === 0 && selectedPackage
         ? { ...current, packageId: selectedPackage.id }
@@ -573,7 +597,7 @@ function SessionForm({
       if (!service) return participant
       if (service.importedPackagesOnly) {
         const eligible = compatiblePackages({
-          packages,
+          packages: known,
           clientId: participant.clientId,
           serviceId,
           at,
@@ -596,13 +620,13 @@ function SessionForm({
         participantDefaults({
           client: participant.clientId ? (details[participant.clientId] ?? null) : null,
           service,
-          packages,
+          packages: known,
           at,
           updatePackage: false,
         }),
       )
     })
-    const dropped = dropIncompatiblePackages(configured, serviceId, packages)
+    const dropped = dropIncompatiblePackages(configured, serviceId, known)
     setTouched(true)
     setValues({
       ...values,
@@ -812,6 +836,8 @@ function SessionForm({
                 priceError={errors.prices?.[main.key]}
                 disabled={readOnly}
                 compact={compactBilling}
+                ownBookings={ownBookings}
+                names={renewalNames}
                 paymentField={pairPayment ? paymentField : undefined}
                 packageFirst={!editing ? {
                   services: selectableServices,
@@ -839,6 +865,8 @@ function SessionForm({
                 priceError={errors.prices?.[participant.key]}
                 disabled={readOnly}
                 compact={compactBilling}
+                ownBookings={ownBookings}
+                names={renewalNames}
                 onChange={(next) => {
                   updateParticipant(participant.key, next)
                 }}

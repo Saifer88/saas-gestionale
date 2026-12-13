@@ -21,10 +21,15 @@ import jakarta.ws.rs.core.MediaType;
 @Consumes(MediaType.APPLICATION_JSON)
 @RolesAllowed({ "admin", "user" })
 public class AgendaPreferencesResource {
-    /** {@code whatsappReminders}: {@code null} on PUT keeps the current value (older clients). */
-    public record AgendaPreferencesDto(@NotNull Boolean showWeekends, Boolean whatsappReminders) {
+    /**
+     * {@code whatsappReminders}, {@code doubleBookingAlert}: {@code null} on PUT keeps the
+     * current value (older clients).
+     */
+    public record AgendaPreferencesDto(
+            @NotNull Boolean showWeekends, Boolean whatsappReminders, Boolean doubleBookingAlert) {
         static AgendaPreferencesDto of(AccountModel account) {
-            return new AgendaPreferencesDto(account.agendaShowWeekends, account.whatsappReminders);
+            return new AgendaPreferencesDto(
+                    account.agendaShowWeekends, account.whatsappReminders, account.doubleBookingAlert);
         }
     }
 
@@ -51,6 +56,9 @@ public class AgendaPreferencesResource {
         account.agendaShowWeekends = preferences.showWeekends();
         if (preferences.whatsappReminders() != null) {
             account.whatsappReminders = preferences.whatsappReminders();
+        }
+        if (preferences.doubleBookingAlert() != null) {
+            account.doubleBookingAlert = preferences.doubleBookingAlert();
         }
         return AgendaPreferencesDto.of(account);
     }

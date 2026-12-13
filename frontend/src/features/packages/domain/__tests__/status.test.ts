@@ -7,6 +7,8 @@ import {
   isExpiredAt,
   packageLabel,
   remaining,
+  renewablePackage,
+  renewalDraft,
   usablePackageServiceIds,
 } from '../status'
 
@@ -145,5 +147,75 @@ describe('packageLabel', () => {
       'A tempo · fino al 12 marzo 2025 · Pacchetto pagato',
     )
     expect(packageLabel(pkg({ kind: 'TIME' }), format)).toBe('A tempo · senza scadenza · Pacchetto pagato')
+  })
+})
+
+describe('renewablePackage', () => {
+  const at = '2025-04-01T09:00:00'
+  const input = (packages: LessonPackage[], ownBookings: string[] = []) => ({
+    packages,
+    clientId: CLIENT,
+    serviceId: PERSONAL,
+    at,
+    ownBookings,
+  })
+
+  it('offers the latest package once completed plus booked lessons reach the capacity', () => {
+    const old = pkg({ id: 'old', purchasedOn: '2024-01-01T10:00:00', usedCredits: 10 })
+    const latest = pkg({ id: 'latest', usedCredits: 6, bookedCredits: 4 })
+    expect(renewablePackage(input([old, latest]))?.id).toBe('latest')
+  })
+
+  it('offers nothing while a lesson is still free or a TIME package is valid', () => {
+    expect(renewablePackage(input([pkg({ usedCredits: 6, bookedCredits: 3 })]))).toBeNull()
+    expect(
+      renewablePackage(
+        input([pkg({ usedCredits: 10 }), pkg({ id: 'time', kind: 'TIME', expiresOn: null })]),
+      ),
+    ).toBeNull()
+  })
+
+  it('does not count the bookings of the session being edited', () => {
+    expect(
+      renewablePackage(input([pkg({ id: 'p-1', usedCredits: 6, bookedCredits: 4 })], ['p-1'])),
+    ).toBeNull()
+  })
+
+  it('needs a client and ignores other clients and services', () => {
+    const full = pkg({ usedCredits: 10 })
+    expect(renewablePackage({ ...input([full]), clientId: null })).toBeNull()
+    expect(renewablePackage({ ...input([full]), serviceId: null })).toBeNull()
+    expect(renewablePackage({ ...input([full]), serviceId: PILATES })).toBeNull()
+    expect(renewablePackage({ ...input([full]), clientId: OTHER_CLIENT })).toBeNull()
+    expect(renewablePackage({ ...input([full]), serviceId: undefined })?.id).toBe('p-1')
+  })
+})
+
+describe('renewalDraft', () => {
+  it('copies the package as unpaid, bought now, keeping the expiry length', () => {
+    const draft = renewalDraft(
+      pkg({
+        paid: true,
+        black: true,
+        notes: 'vecchie note',
+        purchasedOn: '2025-03-01T10:00:00',
+        expiresOn: '2025-03-31T23:59:59',
+      }),
+      new Date(2025, 4, 10, 8, 30),
+    )
+    expect(draft).toEqual({
+      clientId: CLIENT,
+      serviceId: PERSONAL,
+      kind: 'LESSONS',
+      capacity: 10,
+      purchasedOn: '2025-05-10T08:30:00',
+      priceCents: 40000,
+      paid: false,
+      expiresOn: '2025-06-09T23:59:59',
+      notes: '',
+      paymentMethod: 'CARD',
+      invoiceDate: null,
+      black: true,
+    })
   })
 })

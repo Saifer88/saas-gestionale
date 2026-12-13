@@ -16,6 +16,8 @@ import type { CalendarSlot, SessionParticipant } from '@/api/types'
 import { MoneyText } from '@/components/app/MoneyText'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { Hint } from '@/components/ui/tooltip'
+import { useSessionAlerts } from '@/features/alerts/alerts'
+import { SessionAlertMarker } from '@/features/alerts/AlertMarker'
 import { cn } from '@/lib/cn'
 import { canReschedule, sessionStatusLabel } from './domain/status'
 import { completionEffects } from './domain/completion'
@@ -49,6 +51,7 @@ export function SessionCard({
   const actions = useSessionActions()
   const moved = useMovedMessage(slot.id, slot.start)
   const people = slotPeople(slot, lookups)
+  const alerts = useSessionAlerts(slot.id)
   const title = slotTitle(slot, lookups)
   const time = timeRange(slot.start, slot.end)
   const status = slot.status ?? 'PLANNED'
@@ -185,13 +188,20 @@ export function SessionCard({
                 key={person.clientId}
                 className="flex min-h-8 flex-wrap items-center gap-x-2 py-0.5"
               >
-                <span
-                  className={cn(
-                    'mr-auto min-w-0 break-words text-[0.9375rem] font-semibold',
-                    status === 'NO_SHOW' && 'text-muted-foreground line-through decoration-1',
-                  )}
-                >
-                  {person.name}
+                <span className="mr-auto flex min-w-0 items-center gap-1.5">
+                  <span
+                    className={cn(
+                      'min-w-0 break-words text-[0.9375rem] font-semibold',
+                      status === 'NO_SHOW' && 'text-muted-foreground line-through decoration-1',
+                    )}
+                  >
+                    {person.name}
+                  </span>
+                  <SessionAlertMarker
+                    sessionId={slot.id}
+                    bookings={alerts.filter((booking) => booking.clientId === person.clientId)}
+                    lookups={lookups}
+                  />
                 </span>
                 {participant?.packageId ? (
                   <CompactPackageBadge {...lookups.packageBalance(participant.packageId)} />

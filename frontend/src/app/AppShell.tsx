@@ -5,13 +5,16 @@ import { OfflineBanner } from './OfflineBanner'
 import { Sidebar } from './Sidebar'
 import { ScreenMain } from './ScreenMain'
 import { useNow } from '@/features/agenda/useNow'
+import { useUpcomingAlerts } from '@/features/alerts/useUpcomingAlerts'
 import { TodaySheet } from '@/features/overview/TodaySheet'
 import { useTodayIssues } from '@/features/overview/useTodayIssues'
 
 /** Authenticated layout: desktop sidebar, mobile tabs and header menu. */
 export function AppShell() {
   const { t } = useTranslation()
-  const { count } = useTodayIssues(useNow())
+  const now = useNow()
+  const { count } = useTodayIssues(now)
+  const alerts = useUpcomingAlerts(now).count
   return (
     <div className="flex min-h-dvh">
       <a
@@ -20,7 +23,7 @@ export function AppShell() {
       >
         {t('actions.skipToContent')}
       </a>
-      <Sidebar issueCount={count} />
+      <Sidebar issueCount={count} alertCount={alerts} />
       <div className="flex min-w-0 flex-1 flex-col">
         <OfflineBanner />
         <ScreenMain

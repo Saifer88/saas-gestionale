@@ -6,6 +6,8 @@ import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
 import { Button } from '@/components/ui/button'
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer'
 import { useNow } from '@/features/agenda/useNow'
+import { AlertSignal } from '@/features/alerts/AlertMarker'
+import { useUpcomingAlerts } from '@/features/alerts/useUpcomingAlerts'
 import { cn } from '@/lib/cn'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
@@ -14,19 +16,30 @@ import { useTodayIssues } from './useTodayIssues'
 import './today-sheet.css'
 import { hintSeen, TODAY_PARAM, useOpenToday, useTodayPull } from './useTodayPull'
 
-/** Header icon (phones): opens "Oggi"; the badge counts the lessons to fix (today + yesterday). */
+/**
+ * Header icon (phones): opens "Oggi"; the red badge counts the lessons to fix (today +
+ * yesterday), the yellow triangle signals upcoming alerts.
+ */
 export function TodayButton() {
   const { t } = useTranslation()
   const sheet = useSearchParamSheet(TODAY_PARAM)
   const open = useOpenToday()
-  const { count } = useTodayIssues(useNow())
+  const now = useNow()
+  const { count } = useTodayIssues(now)
+  const alerts = useUpcomingAlerts(now).count
+  const description = [
+    count ? t('nav.todayAttention', { count }) : '',
+    alerts ? t('nav.todayAlerts', { count: alerts }) : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
   return (
     <Button
       variant="ghost"
       size="icon"
       data-testid="today-button"
       aria-label={t('nav.today')}
-      aria-description={count ? t('nav.todayAttention', { count }) : undefined}
+      aria-description={description || undefined}
       aria-haspopup="dialog"
       aria-expanded={sheet.isOpen}
       className="relative size-11 rounded-full text-muted-foreground lg:hidden"
@@ -34,6 +47,7 @@ export function TodayButton() {
     >
       <Bell className="size-6" strokeWidth={1.9} aria-hidden="true" />
       {!!count && <TodayBadge count={count} className="absolute top-1 right-0.5" />}
+      {!!alerts && <AlertSignal className="absolute right-0 bottom-0.5" />}
     </Button>
   )
 }

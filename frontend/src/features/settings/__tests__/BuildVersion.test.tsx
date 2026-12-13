@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { renderRoutes, signIn } from '@/test/utils'
-import { SettingsPage } from '../SettingsPage'
+import { SettingsSectionPage } from '../SettingsPage'
 import type { getBuildInfo } from '@/lib/buildInfo'
 
 const metadata = vi.hoisted((): { buildInfo: ReturnType<typeof getBuildInfo> } => ({
@@ -17,7 +17,10 @@ describe('installed build version', () => {
   ] as const)('shows the version of the %o build', (info, expected) => {
     metadata.buildInfo = info
     signIn()
-    renderRoutes([{ path: '/impostazioni', element: <SettingsPage /> }], '/impostazioni')
+    renderRoutes(
+      [{ path: '/impostazioni/:section', element: <SettingsSectionPage /> }],
+      '/impostazioni/informazioni',
+    )
     const section = screen.getByRole('region', { name: 'Informazioni' })
     expect(within(section).getByText(expected)).toBeInTheDocument()
   })

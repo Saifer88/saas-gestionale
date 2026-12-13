@@ -112,7 +112,7 @@ test.describe('privacy mode', () => {
   test('it is a device preference: logout keeps it, first launch is visible', async ({
     page,
   }, testInfo) => {
-    await login(page, '/impostazioni')
+    await login(page, '/impostazioni/privacy')
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false')
     const settingsSwitch = page.getByRole('switch', { name: 'Nascondi importi' })
     await expect(settingsSwitch).toBeVisible()

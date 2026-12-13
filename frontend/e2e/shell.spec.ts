@@ -77,7 +77,7 @@ test.describe('app shell', () => {
       ['Clienti', /\/clienti$/],
       ['Spese', /\/spese$/],
       ['Servizi', /\/servizi$/],
-      ['Impostazioni', /\/impostazioni$/],
+      ['Impostazioni', /\/impostazioni(\/notifiche)?$/],
       ['Agenda', /\/agenda$/],
       ['Corsi', /\/corsi$/],
       ['Pacchetti', /\/pacchetti$/],
@@ -197,7 +197,7 @@ test.describe('app shell', () => {
   test('theme choice persists across reloads and applies before first paint', async ({
     page,
   }, testInfo) => {
-    await login(page, '/impostazioni')
+    await login(page, '/impostazioni/aspetto')
     const html = page.locator('html')
     const systemDark = testInfo.project.name.endsWith('dark')
     await expect(html).toHaveClass(systemDark ? /dark/ : /^(?!.*dark)/)
@@ -230,15 +230,15 @@ test.describe('app shell', () => {
   })
 
   test('settings page is accessible', async ({ page }, testInfo) => {
-    await login(page, '/impostazioni')
-    await expect(page.getByRole('heading', { name: 'Aspetto' })).toBeVisible()
+    await login(page, '/impostazioni/account')
+    await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible()
     await expect(page.getByTestId('settings-display-name')).toHaveText('Paola')
     await shot(page, testInfo, 'settings')
     await expectNoA11yViolations(page)
   })
 
   test('change password validates and succeeds against the mock', async ({ page }) => {
-    await login(page, '/impostazioni')
+    await login(page, '/impostazioni/account')
     await page.getByLabel('Password attuale').fill('demo1234')
     await page.getByLabel('Nuova password', { exact: true }).fill('corta')
     await page.getByRole('button', { name: 'Aggiorna password' }).click()

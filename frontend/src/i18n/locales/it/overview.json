@@ -64,7 +64,13 @@
     "remaining": "Resto della giornata",
     "noRemaining": "Hai completato tutto per oggi.",
     "participants_one": "{{count}} partecipante",
-    "participants_other": "{{count}} partecipanti"
+    "participants_other": "{{count}} partecipanti",
+    "alerts": {
+      "title": "Avvisi",
+      "details": "Dettagli avviso: {{name}}",
+      "doubleBooking_one": "{{count}} appuntamento · {{day}} · {{times}}",
+      "doubleBooking_other": "{{count}} appuntamenti · {{day}} · {{times}}"
+    }
   },
   "loadError": "Impossibile caricare la panoramica.",
   "weather": {

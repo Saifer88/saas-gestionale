@@ -34,6 +34,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
+import { useSessionAlerts } from '@/features/alerts/alerts'
+import { SessionAlertMarker } from '@/features/alerts/AlertMarker'
 import { addDays, formatDay, formatTime, toLocalDate } from '@/lib/dates'
 import { useLocale } from '@/i18n'
 import { BATCH_WINDOW_STEP, batchIntervals, batchStart, type BatchSlots } from './domain/batch'
@@ -809,6 +811,7 @@ function SessionBlock({
   const [confirmCancel, setConfirmCancel] = useState(false)
   const status = slot.status ?? 'PLANNED'
   const people = slotPeople(slot, lookups)
+  const alerts = useSessionAlerts(slot.id)
   const names = people.map((p) => p.name).join(', ')
   const title = slotTitle(slot, lookups)
   const time = timeRange(slot.start, slot.end)
@@ -826,6 +829,7 @@ function SessionBlock({
     names || t('card.noClient'),
     sessionStatusLabel(status),
     conflict ? t('card.conflict') : '',
+    alerts.length ? t('alerts.doubleBooking.short') : '',
     slot.notes,
   ]
     .filter(Boolean)
@@ -926,6 +930,7 @@ function SessionBlock({
               )}
               <span className="ml-auto flex items-center gap-0.5">
                 {busy && <Loader2 className="size-3 motion-safe:animate-spin" aria-hidden="true" />}
+                <SessionAlertMarker sessionId={slot.id} bookings={alerts} lookups={lookups} size="sm" />
                 {conflict && (
                   <StatusHint label={t('card.conflict')}>
                     <AlertTriangle className="size-3 text-warning" aria-hidden="true" />

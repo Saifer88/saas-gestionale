@@ -11,6 +11,7 @@ import { PrivacyToggle } from '@/privacy/PrivacyToggle'
 import type { Theme } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
 import { sectionGroups, sectionsForRole } from './sections'
+import { AlertSignal } from '@/features/alerts/AlertMarker'
 import { TodayBadge } from './TodayBadge'
 
 const nextTheme: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
@@ -19,7 +20,7 @@ const themeIcons = { system: Monitor, light: Sun, dark: Moon } as const
 const COLLAPSED_KEY = 'gestionale.sidebar.collapsed'
 
 /** Desktop navigation (≥ lg); the compact rail keeps every destination available. */
-export function Sidebar({ issueCount }: { issueCount?: number }) {
+export function Sidebar({ issueCount, alertCount }: { issueCount?: number; alertCount?: number }) {
   const { t } = useTranslation(['common', 'settings'])
   const { session, logout } = useAuth()
   const { theme, setTheme } = useTheme()
@@ -99,8 +100,13 @@ export function Sidebar({ issueCount }: { issueCount?: number }) {
                         to={section.path}
                         end={section.id === 'overview'}
                         aria-description={
-                          section.id === 'today' && issueCount
-                            ? t('nav.todayAttention', { count: issueCount })
+                          section.id === 'today'
+                            ? [
+                                issueCount ? t('nav.todayAttention', { count: issueCount }) : '',
+                                alertCount ? t('nav.todayAlerts', { count: alertCount }) : '',
+                              ]
+                                .filter(Boolean)
+                                .join(', ') || undefined
                             : undefined
                         }
                         title={collapsed ? t(section.labelKey) : undefined}
@@ -118,6 +124,11 @@ export function Sidebar({ issueCount }: { issueCount?: number }) {
                         <span className={collapsed ? 'sr-only' : undefined}>
                           {t(section.labelKey)}
                         </span>
+                        {section.id === 'today' && !!alertCount && (
+                          <AlertSignal
+                            className={collapsed ? 'absolute right-0 bottom-0' : 'ml-auto'}
+                          />
+                        )}
                         {section.id === 'today' && !!issueCount && (
                           <TodayBadge
                             count={issueCount}

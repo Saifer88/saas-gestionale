@@ -148,8 +148,22 @@ export const routes: RouteObject[] = [
       {
         path: 'impostazioni',
         lazy: async () => ({
-          Component: (await import('@/features/settings/SettingsPage')).SettingsPage,
+          Component: (await import('@/features/settings/SettingsPage')).SettingsLayout,
         }),
+        children: [
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('@/features/settings/SettingsPage')).SettingsIndex,
+            }),
+          },
+          {
+            path: ':section',
+            lazy: async () => ({
+              Component: (await import('@/features/settings/SettingsPage')).SettingsSectionPage,
+            }),
+          },
+        ],
       },
       {
         path: 'condividi',

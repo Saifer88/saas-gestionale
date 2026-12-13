@@ -64,4 +64,7 @@ public class AccountModel extends AuditedModel {
     /** Offer a WhatsApp reminder after booking or moving an appointment (the user sends it). */
     @Column(name = "whatsapp_reminders", nullable = false)
     public boolean whatsappReminders = true;
+    /** In-app alert (Agenda, "Oggi") when a client is booked more than once on the same day. */
+    @Column(name = "double_booking_alert", nullable = false)
+    public boolean doubleBookingAlert = true;
 }

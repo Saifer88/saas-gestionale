@@ -18,6 +18,8 @@ import { cn } from '@/lib/cn'
 import { addDays, formatDateTime, formatTime, parseLocalDateTime, toLocalDate } from '@/lib/dates'
 import { useLocale } from '@/i18n'
 import { useIsDesktop } from '@/lib/useMediaQuery'
+import { SessionAlertsContext, useAlertEnabled } from '@/features/alerts/alerts'
+import { doubleBookings, doubleBookingsBySession } from '@/features/alerts/domain/doubleBooking'
 import { useAgendaPreferences } from './useAgendaPreferences'
 import { AgendaFilters, PeriodNavigator, PeriodSwitch } from './AgendaToolbar'
 import { BatchPlanner } from './BatchPlanner'
@@ -166,6 +168,28 @@ export function AgendaPage() {
       minutes: scheduledMinutes(sessions),
     }
   }, [calendar.data, period, date, status, query, lookups, justCompleted, batch])
+
+  const doubleBookingAlert = useAlertEnabled('doubleBookingAlert')
+  const alerts = useMemo(
+    () =>
+      doubleBookingAlert
+        ? doubleBookingsBySession(
+            doubleBookings(
+              (calendar.data ?? [])
+                .filter((slot) => slot.type === 'SESSION')
+                .map((slot) => ({
+                  id: slot.id,
+                  start: slot.start,
+                  status: slot.status,
+                  serviceId: slot.serviceId,
+                  courseId: slot.courseId,
+                  clientIds: slot.participants?.map((p) => p.clientId) ?? slot.clientIds,
+                })),
+            ),
+          )
+        : new Map(),
+    [calendar.data, doubleBookingAlert],
+  )
 
   const today = new Date()
   const isCurrent = today >= view.range.start && today < view.range.end
@@ -579,7 +603,9 @@ export function AgendaPage() {
           </BatchPlanner>
         )}
         {!batch && params.sessionId !== destination?.id && destinationNotice}
-        {!batch && body}
+        {!batch && (
+          <SessionAlertsContext.Provider value={alerts}>{body}</SessionAlertsContext.Provider>
+        )}
         {!batch && !isDesktop && period === 'giorno' && <div className="mt-4">{totals}</div>}
       </div>
       <SessionDetailSheet notice={params.sessionId === destination?.id ? destinationNotice : null} />

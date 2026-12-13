@@ -48,7 +48,7 @@ function mockSubscriptions(page: Page) {
 }
 
 test('language select opens its list under the trigger', async ({ page }) => {
-  await login(page, '/impostazioni')
+  await login(page, '/impostazioni/lingua')
   const trigger = page.getByRole('combobox', { name: "Lingua dell'app" })
   // Keep a handle: once open, Radix hides the rest of the page from the accessibility tree,
   // and the click may scroll the page, so the trigger is measured after opening.
@@ -78,7 +78,7 @@ test.describe('notification settings', () => {
   test('device switch subscribes this device and posts the subscription', async ({
     page,
   }, testInfo) => {
-    await login(page, '/impostazioni')
+    await login(page, '/impostazioni/notifiche')
     const device = page.getByRole('switch', { name: 'Notifiche su questo dispositivo' })
     await expect(device).toBeEnabled()
     await expect(device).not.toBeChecked()
@@ -127,7 +127,7 @@ test.describe('notification settings', () => {
         return Promise.resolve()
       }
     })
-    await login(page, '/impostazioni')
+    await login(page, '/impostazioni/notifiche')
     await page.getByRole('switch', { name: 'Notifiche su questo dispositivo' }).click()
     await page.getByRole('button', { name: 'Prova: inizio lezione' }).click()
     await expect(page.getByText('Notifica accettata dal servizio push')).toBeVisible()
@@ -215,7 +215,7 @@ test.describe('notification settings', () => {
         return Promise.resolve()
       }
     })
-    await login(page, '/impostazioni')
+    await login(page, '/impostazioni/notifiche')
     await page.getByRole('switch', { name: 'Notifiche su questo dispositivo' }).click()
     await expect(
       page.getByRole('switch', { name: 'Notifiche su questo dispositivo' }),
@@ -298,7 +298,7 @@ test.describe('notification settings', () => {
   })
 
   test('dailySummary off persists across a reload, lessonStart untouched', async ({ page }) => {
-    await login(page, '/impostazioni')
+    await login(page, '/impostazioni/notifiche')
     const summary = page.getByRole('switch', { name: 'Riepilogo della giornata' })
     const lesson = page.getByRole('switch', { name: 'Inizio lezione' })
     await expect(summary).toBeChecked()

@@ -37,17 +37,17 @@ test.describe('Utenti e studi: navigation and access', () => {
     page,
     context,
   }) => {
-    await login(page, '/impostazioni')
+    await login(page, '/impostazioni/agenda')
     const weekends = page.getByRole('switch', { name: 'Mostra sabato e domenica' })
     await weekends.click()
     await expect(weekends).toBeChecked()
 
     const other = await context.newPage()
-    await other.goto('/impostazioni')
+    await other.goto('/impostazioni/agenda')
     await signOut(other)
     await expect(page).toHaveURL(/\/login\?next=/)
     await signInAs(other, 'luca@palestra.it', 'qualunque')
-    await expect(page).toHaveURL(/\/impostazioni$/)
+    await expect(page).toHaveURL(/\/impostazioni\/agenda$/)
     await expect(weekends).toBeVisible()
     await expect(weekends).not.toBeChecked()
   })

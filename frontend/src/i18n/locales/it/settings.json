@@ -115,7 +115,18 @@
     "testActivate": "Attiva le notifiche su questo dispositivo per inviare una prova.",
     "testHint": "La prova viene inviata ai dispositivi associati al tuo account; verifica che sia arrivata.",
     "testDisabled": "L'invio di prova non è abilitato sul server.",
-    "testUnavailable": "Impossibile verificare la disponibilità delle notifiche di prova."
+    "testUnavailable": "Impossibile verificare la disponibilità delle notifiche di prova.",
+    "alerts": {
+      "title": "Avvisi",
+      "hint": "Compaiono con un triangolo giallo sulle schede dell'Agenda e nella sezione Avvisi di Oggi. Valgono su tutti i tuoi dispositivi.",
+      "loadError": "Impossibile caricare gli avvisi.",
+      "types": {
+        "doubleBookingAlert": {
+          "title": "Prenotazione doppia",
+          "description": "Segnala quando una persona ha più di un appuntamento nello stesso giorno."
+        }
+      }
+    }
   },
   "install": {
     "sectionTitle": "App",

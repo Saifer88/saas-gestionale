@@ -400,5 +400,14 @@
     "tabCount_one": "Invia promemoria a {{count}} cliente",
     "tabCount_other": "Invia promemoria a {{count}} clienti",
     "collapse": "Riduci il promemoria"
+  },
+  "alerts": {
+    "label": "Avviso: {{text}}",
+    "doubleBooking": {
+      "short": "Prenotazione doppia nello stesso giorno",
+      "title_one": "{{name}} ha {{count}} appuntamento {{day}}",
+      "title_other": "{{name}} ha {{count}} appuntamenti {{day}}",
+      "current": "questo"
+    }
   }
 }
