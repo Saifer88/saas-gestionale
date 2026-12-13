@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { getDb, mutateDb } from '@/mocks/db'
+import { receiptExpenses } from '@/mocks/receiptExpenses'
 import { mockExpense, renderExpenses } from './helpers'
 
 const rowOf = (name: string) => {
@@ -269,9 +270,11 @@ describe('ExpensesPage on a phone', () => {
     const firstMonth = within(oneTime).getByRole('list', {
       name: groups[0]!.firstChild!.textContent!,
     })
+    // By id: fee rows are derived from the receipts and share their name.
+    const listed = receiptExpenses(getDb())
     const total = within(firstMonth)
       .getAllByTestId('expense-row')
-      .map((row) => mockExpense(row.querySelector('[data-expense-name]')!.textContent).amountCents)
+      .map((row) => listed.find((item) => item.id === row.dataset.expenseId)!.amountCents)
       .reduce((sum, cents) => sum + cents, 0)
     expect(groups[0]).toHaveTextContent((total / 100).toFixed(2).replace('.', ','))
 
