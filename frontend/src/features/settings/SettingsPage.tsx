@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Download,
   EyeOff,
   Info,
   Languages,
@@ -37,6 +38,7 @@ import { usePrivacy } from '@/privacy/usePrivacy'
 import type { Theme } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
 import { ChangePasswordForm } from './ChangePasswordForm'
+import { ExportSettings } from './ExportSettings'
 
 function Card({ children }: { children: ReactNode }) {
   return <div className="rounded-2xl border bg-card p-4 shadow-card sm:p-5">{children}</div>
@@ -238,6 +240,7 @@ interface SettingsPageDefinition {
     | 'agenda.title'
     | 'language.title'
     | 'install.sectionTitle'
+    | 'export.title'
     | 'account.title'
     | 'about.title'
   icon: LucideIcon
@@ -252,6 +255,7 @@ const settingsPages: readonly SettingsPageDefinition[] = [
   { slug: 'agenda', titleKey: 'agenda.title', icon: CalendarDays, Content: AgendaSettings },
   { slug: 'lingua', titleKey: 'language.title', icon: Languages, Content: LanguageSettings },
   { slug: 'app', titleKey: 'install.sectionTitle', icon: Smartphone, Content: InstallCard },
+  { slug: 'esporta', titleKey: 'export.title', icon: Download, Content: ExportSettings },
   { slug: 'account', titleKey: 'account.title', icon: UserRound, Content: AccountSettings },
   { slug: 'informazioni', titleKey: 'about.title', icon: Info, Content: AboutSettings },
 ]

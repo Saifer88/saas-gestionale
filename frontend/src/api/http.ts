@@ -128,8 +128,22 @@ export async function throwApiError(
  * {@link ApiRequestError} for non-2xx (remembered sessions refresh and retry once on 401).
  */
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
-  const { method = 'GET', body, query, signal, auth = true } = options
-  const headers = new Headers({ Accept: 'application/json' })
+  const response = await apiResponse(path, options)
+  if (response.status === 204) return undefined as T
+  const text = await response.text()
+  return (text ? JSON.parse(text) : undefined) as T
+}
+
+/**
+ * Same auth, refresh-on-401 and error handling as {@link apiFetch}, but returns the
+ * successful {@link Response} untouched (for file downloads). `accept` sets the Accept header.
+ */
+export async function apiResponse(
+  path: string,
+  options: ApiFetchOptions & { accept?: string } = {},
+): Promise<Response> {
+  const { method = 'GET', body, query, signal, auth = true, accept = 'application/json' } = options
+  const headers = new Headers({ Accept: accept })
   if (body !== undefined) headers.set('Content-Type', 'application/json')
   const session = auth ? loadSession() : null
   if (session) headers.set('Authorization', `Bearer ${session.accessToken}`)
@@ -161,8 +175,5 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
 
   if (!response.ok) return throwApiError(response, responseToken)
-
-  if (response.status === 204) return undefined as T
-  const text = await response.text()
-  return (text ? JSON.parse(text) : undefined) as T
+  return response
 }

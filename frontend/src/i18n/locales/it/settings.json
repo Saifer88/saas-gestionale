@@ -54,6 +54,27 @@
     "confirmBody": "Per tornare a lavorare dovrai accedere di nuovo con email e password.",
     "confirm": "Esci"
   },
+  "export": {
+    "title": "Esporta dati",
+    "intro": "Scarica i dati dello studio in un file da dare a un assistente IA (per esempio per fare domande su incassi, pacchetti o clienti).",
+    "from": "Dal",
+    "to": "Al",
+    "rangeHint": "Vale per lezioni, pacchetti e spese. Lascia vuoto per esportare tutto lo storico.",
+    "invalidRange": "La data iniziale deve precedere quella finale.",
+    "personal": "Includi dati personali dei clienti",
+    "personalHint": "Aggiunge telefono, email, codice fiscale, indirizzo, data di nascita e note. Lascialo spento se il file va a un servizio esterno.",
+    "json": "Scarica tutto (JSON)",
+    "jsonHint": "Consigliato: un solo file con clienti, lezioni, pacchetti, spese e servizi già collegati tra loro.",
+    "csvTitle": "Oppure una sezione in CSV",
+    "sections": {
+      "clients": "Clienti",
+      "lessons": "Lezioni",
+      "packages": "Pacchetti",
+      "expenses": "Spese"
+    },
+    "privacyNote": "Anamnesi e analisi fisica non vengono mai esportate. I saldi dei clienti e i crediti dei pacchetti sono già calcolati nel file. Gli importi sono in centesimi.",
+    "error": "Impossibile scaricare l'esportazione. Riprova."
+  },
   "about": {
     "title": "Informazioni",
     "version": "Versione",
