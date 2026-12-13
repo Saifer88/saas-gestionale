@@ -65,6 +65,12 @@
     "personalHint": "Aggiunge telefono, email, codice fiscale, indirizzo, data di nascita e note. Lascialo spento se il file va a un servizio esterno.",
     "json": "Scarica tutto (JSON)",
     "jsonHint": "Consigliato: un solo file con clienti, lezioni, pacchetti, spese e servizi già collegati tra loro.",
+    "aiTitle": "Invia a un assistente IA",
+    "share": "Condividi file",
+    "copy": "Copia testo",
+    "aiHint": "Condividi apre il menu del telefono: scegli l'app dell'assistente (Gemini, ChatGPT, Claude). Su computer usa Copia testo e incollalo nella chat. I dati escono dall'app: controlla l'interruttore dei dati personali.",
+    "shareUnsupported": "Questo dispositivo non può condividere file. Usa «Copia testo» o scarica il file.",
+    "copied": "Copiato negli appunti",
     "csvTitle": "Oppure una sezione in CSV",
     "sections": {
       "clients": "Clienti",

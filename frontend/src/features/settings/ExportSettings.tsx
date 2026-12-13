@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react'
+import { Copy, Download, Share2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -7,6 +7,7 @@ import {
   fetchExportCsv,
   fetchExportJson,
   saveBlob,
+  shareBlob,
   type ExportCsvSection,
   type ExportOptions,
 } from '@/api/export'
@@ -46,6 +47,31 @@ export function ExportSettings() {
   }
 
   const options: ExportOptions = { from, to, includePersonalData: personal }
+
+  async function share() {
+    setBusy('share')
+    try {
+      const name = `gestionale-export-${new Date().toISOString().slice(0, 10)}.json`
+      const result = await shareBlob(await fetchExportJson(options), name)
+      if (result === 'unsupported') toast.info(t('export.shareUnsupported'))
+    } catch {
+      toast.error(t('export.error'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function copy() {
+    setBusy('copy')
+    try {
+      await navigator.clipboard.writeText(await (await fetchExportJson(options)).text())
+      toast.success(t('export.copied'))
+    } catch {
+      toast.error(t('export.error'))
+    } finally {
+      setBusy(null)
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -117,6 +143,31 @@ export function ExportSettings() {
           {t('export.json')}
         </Button>
         <p className="text-sm text-muted-foreground">{t('export.jsonHint')}</p>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="text-[0.9375rem] font-semibold">{t('export.aiTitle')}</h3>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy !== null || invalidRange}
+            onClick={() => void share()}
+          >
+            <Share2 aria-hidden="true" />
+            {t('export.share')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy !== null || invalidRange}
+            onClick={() => void copy()}
+          >
+            <Copy aria-hidden="true" />
+            {t('export.copy')}
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">{t('export.aiHint')}</p>
       </div>
 
       <div className="space-y-2">

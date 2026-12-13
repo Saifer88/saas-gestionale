@@ -29,6 +29,26 @@ export async function fetchExportCsv(
   return new Blob([await response.text()], { type: 'text/csv;charset=utf-8' })
 }
 
+export type ShareResult = 'shared' | 'cancelled' | 'unsupported'
+
+/**
+ * Opens the system share sheet with the file, so it can be sent to an installed app
+ * (e.g. Gemini, ChatGPT). `unsupported` when the browser cannot share files (most desktops).
+ */
+export async function shareBlob(blob: Blob, fileName: string): Promise<ShareResult> {
+  const file = new File([blob], fileName, { type: blob.type })
+  if (typeof navigator.canShare !== 'function' || !navigator.canShare({ files: [file] })) {
+    return 'unsupported'
+  }
+  try {
+    await navigator.share({ files: [file], title: fileName })
+    return 'shared'
+  } catch (failure) {
+    if (failure instanceof DOMException && failure.name === 'AbortError') return 'cancelled'
+    throw failure
+  }
+}
+
 /** Hands a blob to the browser as a download. */
 export function saveBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob)

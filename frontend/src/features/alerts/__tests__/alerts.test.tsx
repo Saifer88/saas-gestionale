@@ -105,6 +105,7 @@ describe('Impostazioni menu (phones)', () => {
       'Agenda',
       'Lingua',
       'App',
+      'Esporta dati',
       'Account',
       'Informazioni',
     ])
