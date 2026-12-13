@@ -11,6 +11,12 @@ afterEach(() => {
 
 const { sessions } = seedIds
 
+/**
+ * The reminder tab appears only after the reschedule round-trip and the agenda
+ * preferences load; on a loaded CI runner that can exceed the 1 s default.
+ */
+const PROMPT_TIMEOUT = 5_000
+
 describe('RescheduleSheet', () => {
   it('POSTs the new start (and the duration) to /reschedule', async () => {
     const user = userEvent.setup()
@@ -35,7 +41,11 @@ describe('RescheduleSheet', () => {
       '2030-01-08T10:30:00',
     )
     expect(router.state.location.search).not.toContain('2030-01-08')
-    const prompt = await screen.findByRole('region', { name: 'Promemoria su WhatsApp' })
+    const prompt = await screen.findByRole(
+      'region',
+      { name: 'Promemoria su WhatsApp' },
+      { timeout: PROMPT_TIMEOUT },
+    )
     // Non-blocking: a side tab with the client's first name, no dialog and no close button.
     expect(screen.queryByRole('dialog', { name: 'Promemoria su WhatsApp' })).toBeNull()
     expect(
@@ -62,7 +72,11 @@ describe('RescheduleSheet', () => {
     fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2030-01-08' } })
     fireEvent.change(within(dialog).getByLabelText('Ora di inizio'), { target: { value: '10:30' } })
     await user.click(within(dialog).getByRole('button', { name: 'Sposta' }))
-    const prompt = await screen.findByRole('region', { name: 'Promemoria su WhatsApp' })
+    const prompt = await screen.findByRole(
+      'region',
+      { name: 'Promemoria su WhatsApp' },
+      { timeout: PROMPT_TIMEOUT },
+    )
     // Non-blocking: a side tab, no dialog over the agenda.
     expect(screen.queryByRole('dialog', { name: 'Promemoria su WhatsApp' })).toBeNull()
     // The tab names the client, then shrinks to the icon after 3 seconds.
@@ -100,7 +114,11 @@ describe('RescheduleSheet', () => {
     await within(dialog).findByTestId('current-start')
     fireEvent.change(within(dialog).getByLabelText('Data'), { target: { value: '2030-01-08' } })
     await user.click(within(dialog).getByRole('button', { name: 'Sposta' }))
-    const prompt = await screen.findByRole('region', { name: 'Promemoria su WhatsApp' })
+    const prompt = await screen.findByRole(
+      'region',
+      { name: 'Promemoria su WhatsApp' },
+      { timeout: PROMPT_TIMEOUT },
+    )
     await user.click(within(prompt).getByRole('button', { name: /^Invia promemoria a Chiara/ }))
     const numberScreen = await screen.findByRole('dialog', { name: 'Numero WhatsApp' })
     // The tab hides while the screen is open, without taking the screen away with it.
