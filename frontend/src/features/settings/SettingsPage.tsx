@@ -38,6 +38,7 @@ import { usePrivacy } from '@/privacy/usePrivacy'
 import type { Theme } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
 import { ChangePasswordForm } from './ChangePasswordForm'
+import { SettingInfo } from './SettingInfo'
 import { ExportSettings } from './ExportSettings'
 
 function Card({ children }: { children: ReactNode }) {
@@ -59,6 +60,8 @@ function AgendaSettings() {
   const update = useUpdateAgendaPreferences()
   const id = useId()
   const remindersId = useId()
+  const weekendsHintId = useId()
+  const remindersHintId = useId()
   if (preferences.isPending) return <p role="status">{t('common:status.loading')}</p>
   if (preferences.isError) {
     return (
@@ -72,28 +75,34 @@ function AgendaSettings() {
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-4">
-        <div>
+        <div className="flex min-h-9 items-center gap-1.5">
           <label htmlFor={id} className="text-[0.9375rem] font-medium">{t('agenda.showWeekends')}</label>
-          <p className="mt-1 text-sm text-muted-foreground">{t('agenda.weekendsHint')}</p>
+          <SettingInfo id={weekendsHintId} title={t('agenda.showWeekends')} text={t('agenda.weekendsHint')} />
         </div>
         <Switch
           id={id}
           size="lg"
+          aria-describedby={weekendsHintId}
           checked={preferences.data.showWeekends}
           disabled={update.isPending}
           onCheckedChange={(checked) => update.mutate({ showWeekends: checked }, { onError })}
         />
       </div>
       <div className="flex items-start justify-between gap-4">
-        <div>
+        <div className="flex min-h-9 items-center gap-1.5">
           <label htmlFor={remindersId} className="text-[0.9375rem] font-medium">
             {t('agenda.whatsappReminders')}
           </label>
-          <p className="mt-1 text-sm text-muted-foreground">{t('agenda.whatsappRemindersHint')}</p>
+          <SettingInfo
+            id={remindersHintId}
+            title={t('agenda.whatsappReminders')}
+            text={t('agenda.whatsappRemindersHint')}
+          />
         </div>
         <Switch
           id={remindersId}
           size="lg"
+          aria-describedby={remindersHintId}
           checked={preferences.data.whatsappReminders}
           disabled={update.isPending}
           onCheckedChange={(checked) => update.mutate({ whatsappReminders: checked }, { onError })}
@@ -115,9 +124,12 @@ function AppearanceSettings() {
   ] as const satisfies readonly { value: Theme; label: string; icon: typeof Sun }[]
   return (
     <>
-      <p id={id} className="mb-3 text-[0.9375rem] font-medium">
-        {t('appearance.theme')}
-      </p>
+      <div className="mb-3 flex items-center gap-1.5">
+        <p id={id} className="text-[0.9375rem] font-medium">
+          {t('appearance.theme')}
+        </p>
+        <SettingInfo id={hintId} title={t('appearance.theme')} text={t('appearance.themeHint')} />
+      </div>
       <SegmentedControl
         value={theme}
         onValueChange={setTheme}
@@ -125,9 +137,6 @@ function AppearanceSettings() {
         aria-labelledby={id}
         aria-describedby={hintId}
       />
-      <p id={hintId} className="mt-3 text-sm text-muted-foreground">
-        {t('appearance.themeHint')}
-      </p>
     </>
   )
 }
@@ -140,9 +149,12 @@ function PrivacySettings() {
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <label htmlFor={id} className="text-[0.9375rem] font-medium">
-          {t('privacy.label')}
-        </label>
+        <div className="flex items-center gap-1.5">
+          <label htmlFor={id} className="text-[0.9375rem] font-medium">
+            {t('privacy.label')}
+          </label>
+          <SettingInfo id={hintId} title={t('privacy.label')} text={t('privacy.hint')} />
+        </div>
         <Switch
           id={id}
           size="lg"
@@ -151,9 +163,6 @@ function PrivacySettings() {
           onCheckedChange={setHidden}
         />
       </div>
-      <p id={hintId} className="mt-3 text-sm text-muted-foreground">
-        {t('privacy.hint')}
-      </p>
     </>
   )
 }
@@ -164,13 +173,13 @@ function LanguageSettings() {
   const hintId = useId()
   return (
     <>
-      <label htmlFor={id} className="mb-3 block text-[0.9375rem] font-medium">
-        {t('language.label')}
-      </label>
+      <div className="mb-3 flex items-center gap-1.5">
+        <label htmlFor={id} className="text-[0.9375rem] font-medium">
+          {t('language.label')}
+        </label>
+        <SettingInfo id={hintId} title={t('language.label')} text={t('language.hint')} />
+      </div>
       <LanguageSelect id={id} aria-describedby={hintId} />
-      <p id={hintId} className="mt-3 text-sm text-muted-foreground">
-        {t('language.hint')}
-      </p>
     </>
   )
 }

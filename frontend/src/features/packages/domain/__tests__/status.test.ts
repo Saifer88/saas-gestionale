@@ -1,6 +1,8 @@
 import type { LessonPackage } from '@/api/types'
 import { formatCents } from '@/lib/money'
 import {
+  allocateLessons,
+  creditState,
   compatiblePackages,
   isAvailable,
   isExhausted,
@@ -217,5 +219,31 @@ describe('renewalDraft', () => {
       invoiceDate: null,
       black: true,
     })
+  })
+})
+
+describe('allocateLessons', () => {
+  const starts = ['2025-04-01T09:00:00', '2025-04-02T09:00:00', '2025-04-03T09:00:00']
+
+  it('fills the free lessons first, then the renewals, leaving the rest uncovered', () => {
+    const old = pkg({ id: 'old', capacity: 10, usedCredits: 8, bookedCredits: 1 })
+    expect(allocateLessons(starts, [old])).toEqual(['old', null, null])
+    const renewal = pkg({ id: 'new', capacity: 1, usedCredits: 0, bookedCredits: 0 })
+    expect(allocateLessons(starts, [old, renewal])).toEqual(['old', 'new', null])
+  })
+
+  it('skips a package expired at the lesson start', () => {
+    const old = pkg({ id: 'old', usedCredits: 0, expiresOn: '2025-04-01T23:59:59' })
+    expect(allocateLessons(starts, [old])).toEqual(['old', null, null])
+  })
+})
+
+describe('creditState', () => {
+  it('separates last lessons, all booked and completed', () => {
+    expect(creditState(pkg({ capacity: 10, usedCredits: 4, bookedCredits: 1 }))).toBe('ok')
+    expect(creditState(pkg({ capacity: 10, usedCredits: 9, bookedCredits: 0 }))).toBe('low')
+    expect(creditState(pkg({ capacity: 10, usedCredits: 8, bookedCredits: 2 }))).toBe('booked')
+    expect(creditState(pkg({ capacity: 10, usedCredits: 10, bookedCredits: 1 }))).toBe('done')
+    expect(creditState(pkg({ kind: 'TIME' }))).toBeNull()
   })
 })

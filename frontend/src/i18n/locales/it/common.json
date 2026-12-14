@@ -28,7 +28,8 @@
       "app": "Applicazione"
     },
     "todayAlerts_one": "1 avviso",
-    "todayAlerts_other": "{{count}} avvisi"
+    "todayAlerts_other": "{{count}} avvisi",
+    "conversions": "Conversioni"
   },
   "actions": {
     "close": "Chiudi",

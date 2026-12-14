@@ -22,6 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { AlertSettings } from '@/features/alerts/AlertSettings'
 import { InstallGuidance } from '@/features/pwa/InstallCard'
+import { SettingInfo } from '@/features/settings/SettingInfo'
 import { cn } from '@/lib/cn'
 import { showTestNotification } from './push'
 import {
@@ -141,18 +142,23 @@ function DeviceRow() {
         </div>
       )}
       <div className="mt-4 border-t pt-4">
-        <h3 className="text-sm font-semibold">{t('notifications.testTitle')}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {state !== 'subscribed'
-            ? t('notifications.testActivate')
-            : vapid.isPending
-              ? t('notifications.device.checking')
-              : vapid.isError
-                ? t('notifications.testUnavailable')
-                : testEnabled
-                  ? t('notifications.testHint')
+        <div className="flex items-center gap-1.5">
+          <h3 className="text-sm font-semibold">{t('notifications.testTitle')}</h3>
+          {testEnabled && (
+            <SettingInfo title={t('notifications.testTitle')} text={t('notifications.testHint')} />
+          )}
+        </div>
+        {!testEnabled && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {state !== 'subscribed'
+              ? t('notifications.testActivate')
+              : vapid.isPending
+                ? t('notifications.device.checking')
+                : vapid.isError
+                  ? t('notifications.testUnavailable')
                   : t('notifications.testDisabled')}
-        </p>
+          </p>
+        )}
         {testEnabled && (
           <div
             role="group"
@@ -207,13 +213,15 @@ function TypeRow({
         >
           <Icon className="size-5" />
         </span>
-        <div className="min-w-0 flex-1">
-          <label htmlFor={switchId} className="block text-[0.9375rem] font-semibold">
+        <div className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5">
+          <label htmlFor={switchId} className="text-[0.9375rem] font-semibold">
             {t(`notifications.types.${key}.title`)}
           </label>
-          <p id={descriptionId} className="mt-0.5 text-sm text-muted-foreground">
-            {t(`notifications.types.${key}.description`)}
-          </p>
+          <SettingInfo
+            id={descriptionId}
+            title={t(`notifications.types.${key}.title`)}
+            text={t(`notifications.types.${key}.description`)}
+          />
         </div>
         <Switch
           id={switchId}
@@ -354,23 +362,33 @@ export function NotificationSettings() {
     <div>
       <DeviceRow />
       <div className="mt-5 border-t pt-5">
-        <h3 className="mb-4 text-[0.8125rem] font-semibold tracking-wide text-muted-foreground uppercase">
-          {t('notifications.typesTitle')}
-        </h3>
+        <div className="mb-4 flex items-center gap-1.5">
+          <h3 className="text-[0.8125rem] font-semibold tracking-wide text-muted-foreground uppercase">
+            {t('notifications.typesTitle')}
+          </h3>
+          <SettingInfo
+            title={t('notifications.typesTitle')}
+            text={
+              <>
+                <span className="block">{t('notifications.scopeHint')}</span>
+                <span className="mt-2 flex items-start gap-2">
+                  <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+                  {t('notifications.privacy')}
+                </span>
+              </>
+            }
+          />
+        </div>
         <TypeList />
       </div>
       <div className="mt-5 border-t pt-5" data-testid="alert-settings">
-        <h3 className="mb-1 text-[0.8125rem] font-semibold tracking-wide text-muted-foreground uppercase">
-          {t('notifications.alerts.title')}
-        </h3>
+        <div className="mb-4 flex items-center gap-1.5">
+          <h3 className="text-[0.8125rem] font-semibold tracking-wide text-muted-foreground uppercase">
+            {t('notifications.alerts.title')}
+          </h3>
+          <SettingInfo title={t('notifications.alerts.title')} text={t('notifications.alerts.hint')} />
+        </div>
         <AlertSettings />
-      </div>
-      <div className="mt-5 space-y-2 border-t pt-4 text-sm text-muted-foreground">
-        <p>{t('notifications.scopeHint')}</p>
-        <p className="flex items-start gap-2">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
-          {t('notifications.privacy')}
-        </p>
       </div>
     </div>
   )

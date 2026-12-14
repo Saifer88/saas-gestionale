@@ -102,6 +102,10 @@ describe('AgendaPage — phone day view', () => {
     const balance = await within(martina).findByTestId('session-package')
     expect(balance).toHaveTextContent('6 lezioni rimaste su 10')
     expect(balance).toHaveTextContent('Pacchetto pagato')
+    // Compact like a price: lessons left; the € mark only for unpaid packages.
+    expect(balance).toHaveTextContent('6 rimaste')
+    expect(balance).toHaveAttribute('data-state', 'ok')
+    expect(within(balance).queryByTestId('package-unpaid')).toBeNull()
     expect(within(martina).queryByTestId('accounting-dot')).not.toBeInTheDocument()
     expect(within(martina).queryByRole('button', { name: /Pagato/ })).not.toBeInTheDocument()
 
@@ -137,6 +141,38 @@ describe('AgendaPage — phone day view', () => {
     expect(
       screen.getByRole('button', { name: 'Nuovo appuntamento alle 07:00' }),
     ).toBeInTheDocument()
+  })
+
+  it('tells a fully booked package apart from a completed one', async () => {
+    mutateDb((db) => {
+      db.packages.find((p) => p.id === packages.martina)!.capacity = 6
+    })
+    renderAgenda('/agenda')
+    const martina = await within(
+      await waitFor(() => card(ids.martinaToday)),
+    ).findByTestId('session-package')
+    // The rest of Martina's lessons is booked: still "N rimaste", amber, explained in the hint.
+    expect(martina).toHaveAttribute('data-state', 'booked')
+    expect(martina).toHaveTextContent('2 rimaste')
+    expect(martina).toHaveTextContent('Tutte le lezioni rimaste sono già prenotate')
+    expect(martina).not.toHaveTextContent('Completo')
+    // Andrea has done all 5 lessons.
+    const andrea = within(card(ids.andreaExhausted)).getByTestId('session-package')
+    expect(andrea).toHaveAttribute('data-state', 'done')
+    expect(andrea).toHaveTextContent('Completo')
+    expect(andrea).toHaveTextContent('Tutte le lezioni sono state svolte')
+  })
+
+  it('marks an unpaid package with the € circle, like an unpaid lesson', async () => {
+    mutateDb((db) => {
+      db.packages.find((p) => p.id === packages.martina)!.paid = false
+    })
+    renderAgenda('/agenda')
+    const balance = await within(
+      await waitFor(() => card(ids.martinaToday)),
+    ).findByTestId('session-package')
+    expect(within(balance).getByTestId('package-unpaid')).toBeInTheDocument()
+    expect(balance).toHaveTextContent('Pacchetto da pagare')
   })
 
   it('keeps exact prices beside each direct payer and toggles only the selected person', async () => {

@@ -159,6 +159,9 @@
           },
           "doubleBookingAlert" : {
             "type" : "boolean"
+          },
+          "packageAlert" : {
+            "type" : "boolean"
           }
         }
       },
@@ -439,6 +442,48 @@
           "totalCents" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "ClientRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "firstName" : {
+            "type" : "string"
+          },
+          "lastName" : {
+            "type" : "string"
+          },
+          "joinedOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "archived" : {
+            "type" : "boolean"
+          },
+          "balanceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "taxCode" : {
+            "type" : "string"
+          },
+          "billingAddress" : {
+            "type" : "string"
+          },
+          "birthDate" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "notes" : {
+            "type" : "string"
           }
         }
       },
@@ -877,6 +922,74 @@
         "type" : "string",
         "enum" : [ "ONE_TIME", "RECURRING" ]
       },
+      "ExpenseRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "date" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "amountCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "endDate" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "personal" : {
+            "type" : "boolean"
+          },
+          "taxPayment" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ExportDto" : {
+        "type" : "object",
+        "properties" : {
+          "meta" : {
+            "$ref" : "#/components/schemas/Meta"
+          },
+          "services" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceRow"
+            }
+          },
+          "clients" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClientRow"
+            }
+          },
+          "lessons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LessonRow"
+            }
+          },
+          "packages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PackageRow"
+            }
+          },
+          "expenses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExpenseRow"
+            }
+          }
+        }
+      },
       "ForfettarioDto" : {
         "type" : "object",
         "properties" : {
@@ -1090,6 +1203,52 @@
           }
         }
       },
+      "LessonRow" : {
+        "type" : "object",
+        "properties" : {
+          "sessionId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "start" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "service" : {
+            "type" : "string"
+          },
+          "course" : {
+            "type" : "boolean"
+          },
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "clientName" : {
+            "type" : "string"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "paymentMethod" : {
+            "type" : "string"
+          },
+          "paid" : {
+            "type" : "boolean"
+          },
+          "black" : {
+            "type" : "boolean"
+          },
+          "packageId" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }
+      },
       "LessonStart" : {
         "type" : "object",
         "properties" : {
@@ -1137,6 +1296,26 @@
           },
           "rememberMe" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "Meta" : {
+        "type" : "object",
+        "properties" : {
+          "generatedAt" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "from" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "to" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "includesPersonalData" : {
+            "type" : "boolean"
+          },
+          "notes" : {
+            "type" : "string"
           }
         }
       },
@@ -1278,6 +1457,57 @@
           },
           "kind" : {
             "$ref" : "#/components/schemas/PackageKind"
+          }
+        }
+      },
+      "PackageRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "clientId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "clientName" : {
+            "type" : "string"
+          },
+          "service" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "purchasedOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "expiresOn" : {
+            "$ref" : "#/components/schemas/LocalDateTime"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "paid" : {
+            "type" : "boolean"
+          },
+          "paymentMethod" : {
+            "type" : "string"
+          },
+          "black" : {
+            "type" : "boolean"
+          },
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "usedLessons" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "remainingLessons" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -1457,6 +1687,28 @@
           }
         }
       },
+      "RateRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "priceCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "archived" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "RefreshTokenRequest" : {
         "type" : "object",
         "required" : [ "refreshToken" ],
@@ -1599,6 +1851,30 @@
           }
         },
         "required" : [ "name" ]
+      },
+      "ServiceRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "archived" : {
+            "type" : "boolean"
+          },
+          "rates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RateRow"
+            }
+          }
+        }
       },
       "SessionBatchDraftDto" : {
         "type" : "object",
@@ -3950,6 +4226,83 @@
         },
         "summary" : "Delete",
         "tags" : [ "Expense Resource Impl" ]
+      }
+    },
+    "/api/export" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
+          "name" : "includePersonalData",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Export Json",
+        "tags" : [ "Export Resource Impl" ]
+      }
+    },
+    "/api/export/{entity}.csv" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "entity",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
+          "name" : "includePersonalData",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/csv" : { }
+            }
+          }
+        },
+        "summary" : "Export Csv",
+        "tags" : [ "Export Resource Impl" ]
       }
     },
     "/api/notifications/preferences" : {

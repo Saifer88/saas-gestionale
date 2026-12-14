@@ -64,12 +64,14 @@ test.describe('Utenti e studi: navigation and access', () => {
       await page.getByTestId('more-nav-button').click()
       await expect(page.getByTestId('mobile-navigation').getByRole('link')).toHaveText([
         'Panoramica',
+        'Oggi',
         'Agenda',
         'Clienti',
         'Corsi',
         'Pacchetti',
         'Spese',
         'Servizi',
+        'Conversioni',
         'Utenti e studi',
         'Impostazioni',
       ])
@@ -102,12 +104,14 @@ test.describe('Utenti e studi: navigation and access', () => {
       await page.getByTestId('more-nav-button').click()
       await expect(page.getByTestId('mobile-navigation').getByRole('link')).toHaveText([
         'Panoramica',
+        'Oggi',
         'Agenda',
         'Clienti',
         'Corsi',
         'Pacchetti',
         'Spese',
         'Servizi',
+        'Conversioni',
         'Impostazioni',
       ])
     } else {

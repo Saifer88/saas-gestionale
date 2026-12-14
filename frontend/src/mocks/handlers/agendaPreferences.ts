@@ -14,6 +14,7 @@ export const agendaPreferencesHandlers = [
       showWeekends: account.agendaShowWeekends ?? false,
       whatsappReminders: account.whatsappReminders ?? true,
       doubleBookingAlert: account.doubleBookingAlert ?? true,
+      packageAlert: account.packageAlert ?? true,
     })
   }),
   http.put(`${API}/agenda/preferences`, async ({ request }) => {
@@ -35,11 +36,15 @@ export const agendaPreferencesHandlers = [
       if (typeof body.doubleBookingAlert === 'boolean') {
         account.doubleBookingAlert = body.doubleBookingAlert
       }
+      if (typeof body.packageAlert === 'boolean') {
+        account.packageAlert = body.packageAlert
+      }
     })
     return HttpResponse.json({
       showWeekends: account.agendaShowWeekends,
       whatsappReminders: account.whatsappReminders ?? true,
       doubleBookingAlert: account.doubleBookingAlert ?? true,
+      packageAlert: account.packageAlert ?? true,
     })
   }),
 ]

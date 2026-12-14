@@ -13,4 +13,5 @@
     <include file="migrations/0002-auth-sessions.xml" relativeToChangelogFile="true"/>
     <include file="migrations/0003-account-whatsapp-reminders.xml" relativeToChangelogFile="true"/>
     <include file="migrations/0004-account-double-booking-alert.xml" relativeToChangelogFile="true"/>
+    <include file="migrations/0005-account-package-alert.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

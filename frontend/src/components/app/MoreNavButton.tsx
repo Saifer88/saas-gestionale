@@ -2,7 +2,7 @@ import { Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
-import { activeSectionIndex, sections, sectionsForRole } from '@/app/sections'
+import { activeSectionIndex, sections as allSections, sectionsForRole, type Section } from '@/app/sections'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import {
@@ -26,7 +26,30 @@ function MobileMenu() {
   const { session } = useAuth()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
-  const active = sections[activeSectionIndex(pathname)]?.id
+  const active = allSections[activeSectionIndex(pathname)]?.id
+  const sections = sectionsForRole(session?.role)
+  const item = (section: Section) => {
+    const Icon = section.icon
+    return (
+      <li key={section.id}>
+        <Link
+          to={section.path}
+          aria-current={section.id === active ? 'page' : undefined}
+          className={cn(
+            'flex min-h-12 items-center gap-3 rounded-xl px-3 text-[1.0625rem] font-medium transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+            section.id === active && 'bg-secondary text-secondary-foreground',
+          )}
+          onClick={() => {
+            setOpen(false)
+          }}
+        >
+          <Icon className="size-5 shrink-0" aria-hidden="true" />
+          {t(section.labelKey)}
+        </Link>
+      </li>
+    )
+  }
+
   return (
     <Drawer direction="right" open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
@@ -53,30 +76,14 @@ function MobileMenu() {
         <nav
           aria-label={t('nav.main')}
           data-testid="mobile-navigation"
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <ul className="space-y-1">
-            {sectionsForRole(session?.role).map((section) => {
-              const Icon = section.icon
-              return (
-                <li key={section.id}>
-                  <Link
-                    to={section.path}
-                    aria-current={section.id === active ? 'page' : undefined}
-                    className={cn(
-                      'flex min-h-12 items-center gap-3 rounded-xl px-3 text-[1.0625rem] font-medium transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
-                      section.id === active && 'bg-secondary text-secondary-foreground',
-                    )}
-                    onClick={() => {
-                      setOpen(false)
-                    }}
-                  >
-                    <Icon className="size-5 shrink-0" aria-hidden="true" />
-                    {t(section.labelKey)}
-                  </Link>
-                </li>
-              )
-            })}
+          <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">
+            {sections.filter((section) => section.group !== 'settings').map(item)}
+          </ul>
+          {/* Impostazioni is anchored to the bottom, apart from the sections. */}
+          <ul className="border-t p-3">
+            {sections.filter((section) => section.group === 'settings').map(item)}
           </ul>
         </nav>
       </DrawerContent>

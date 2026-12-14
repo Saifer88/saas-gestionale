@@ -69,7 +69,9 @@
       "title": "Avvisi",
       "details": "Dettagli avviso: {{name}}",
       "doubleBooking_one": "{{count}} appuntamento · {{day}} · {{times}}",
-      "doubleBooking_other": "{{count}} appuntamenti · {{day}} · {{times}}"
+      "doubleBooking_other": "{{count}} appuntamenti · {{day}} · {{times}}",
+      "package_one": "{{service}}: {{count}} prenotazione non coperta dal pacchetto · {{when}}",
+      "package_other": "{{service}}: {{count}} prenotazioni non coperte dal pacchetto · {{when}}"
     }
   },
   "loadError": "Impossibile caricare la panoramica.",

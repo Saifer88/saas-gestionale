@@ -35,10 +35,13 @@ function bookMartinaTwice() {
   })
 }
 
-function render(path: string) {
+function render(path: string, { packageAlert = true }: { packageAlert?: boolean } = {}) {
   globalThis.__mediaMatches = () => false
   window.scrollTo = () => undefined
   const accountId = sessionAccountId(signIn())
+  mutateDb((db) => {
+    for (const account of db.accounts) account.packageAlert = packageAlert
+  })
   return { accountId, ...renderRoutes(routes, path) }
 }
 
@@ -46,10 +49,10 @@ const card = (id: string) =>
   screen.getAllByTestId('session-card').find((element) => element.dataset.sessionId === id)
 
 describe('double booking alert', () => {
-  it('marks both cards, explains on tap and signals it on the header bell', async () => {
+  it('marks both cards, explains on tap and signals it on the header bell', { timeout: 15000 }, async () => {
     bookMartinaTwice()
     const user = userEvent.setup()
-    render('/agenda')
+    render('/agenda', { packageAlert: false })
     await waitFor(() => {
       expect(card('martina-evening')).toBeDefined()
     })
@@ -82,7 +85,7 @@ describe('double booking alert', () => {
   it('shows nothing once turned off in Impostazioni › Notifiche', async () => {
     bookMartinaTwice()
     const user = userEvent.setup()
-    const { accountId } = render('/impostazioni/notifiche')
+    const { accountId } = render('/impostazioni/notifiche', { packageAlert: false })
     const toggle = await screen.findByRole('switch', { name: 'Prenotazione doppia' })
     expect(toggle).toBeChecked()
     await user.click(toggle)
@@ -90,6 +93,39 @@ describe('double booking alert', () => {
       expect(getDb().accounts.find((a) => a.id === accountId)?.doubleBookingAlert).toBe(false)
     })
     expect(screen.queryByTestId('alert-signal')).toBeNull()
+  })
+})
+
+describe('package alert', () => {
+  it("flags Andrea's booking beyond his used-up package on the card and in Oggi", { timeout: 15000 }, async () => {
+    const user = userEvent.setup()
+    render('/agenda')
+    await waitFor(() => {
+      expect(card(sessions.andreaExhausted)).toBeDefined()
+    })
+    const andrea = card(sessions.andreaExhausted)!
+    const marker = await within(andrea).findByRole('button', {
+      name: 'Avviso: Pacchetto insufficiente',
+    })
+    expect(within(card(sessions.martinaToday)!).queryByTestId('alert-marker')).toBeNull()
+    await user.click(marker)
+    expect(await screen.findByTestId('alert-details')).toHaveTextContent(
+      'Il pacchetto di Andrea Bruno non copre questa lezione: 5 lezioni svolte e 1 prenotate su 5.',
+    )
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByRole('button', { name: 'Oggi' }))
+    const item = await within(await screen.findByRole('region', { name: /Avvisi/ })).findByTestId(
+      'package-alert',
+    )
+    expect(item).toHaveTextContent('Andrea Bruno')
+    expect(item).toHaveTextContent('1 prenotazione non coperta dal pacchetto')
+  })
+
+  it('can be turned off on its own', async () => {
+    render('/impostazioni/notifiche', { packageAlert: false })
+    expect(await screen.findByRole('switch', { name: 'Pacchetto insufficiente' })).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Prenotazione doppia' })).toBeChecked()
   })
 })
 

@@ -2262,6 +2262,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Json */
+        get: {
+            parameters: {
+                query?: {
+                    from?: components["schemas"]["LocalDate"];
+                    includePersonalData?: boolean;
+                    to?: components["schemas"]["LocalDate"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExportDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/{entity}.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Csv */
+        get: {
+            parameters: {
+                query?: {
+                    from?: components["schemas"]["LocalDate"];
+                    includePersonalData?: boolean;
+                    to?: components["schemas"]["LocalDate"];
+                };
+                header?: never;
+                path: {
+                    entity: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications/preferences": {
         parameters: {
             query?: never;
@@ -3416,6 +3498,7 @@ export interface components {
             showWeekends: boolean;
             whatsappReminders?: boolean;
             doubleBookingAlert?: boolean;
+            packageAlert?: boolean;
         };
         AnamnesisDraftDto: {
             /** Format: int64 */
@@ -3511,6 +3594,21 @@ export interface components {
             clientId?: components["schemas"]["UUID"];
             /** Format: int64 */
             totalCents?: number;
+        };
+        ClientRow: {
+            id?: components["schemas"]["UUID"];
+            firstName?: string;
+            lastName?: string;
+            joinedOn?: components["schemas"]["LocalDateTime"];
+            archived?: boolean;
+            /** Format: int64 */
+            balanceCents?: number;
+            phone?: string;
+            email?: string;
+            taxCode?: string;
+            billingAddress?: string;
+            birthDate?: components["schemas"]["LocalDate"];
+            notes?: string;
         };
         ClientSummaryDto: {
             id?: components["schemas"]["UUID"];
@@ -3682,6 +3780,25 @@ export interface components {
         };
         /** @enum {string} */
         ExpenseKind: "ONE_TIME" | "RECURRING";
+        ExpenseRow: {
+            id?: components["schemas"]["UUID"];
+            name?: string;
+            date?: components["schemas"]["LocalDateTime"];
+            /** Format: int64 */
+            amountCents?: number;
+            kind?: string;
+            endDate?: components["schemas"]["LocalDate"];
+            personal?: boolean;
+            taxPayment?: boolean;
+        };
+        ExportDto: {
+            meta?: components["schemas"]["Meta"];
+            services?: components["schemas"]["ServiceRow"][];
+            clients?: components["schemas"]["ClientRow"][];
+            lessons?: components["schemas"]["LessonRow"][];
+            packages?: components["schemas"]["PackageRow"][];
+            expenses?: components["schemas"]["ExpenseRow"][];
+        };
         ForfettarioDto: {
             /** Format: int32 */
             year?: number;
@@ -3768,6 +3885,23 @@ export interface components {
             /** Format: int32 */
             bookedCredits?: number;
         };
+        LessonRow: {
+            sessionId?: components["schemas"]["UUID"];
+            start?: components["schemas"]["LocalDateTime"];
+            /** Format: int32 */
+            durationMinutes?: number;
+            status?: string;
+            service?: string;
+            course?: boolean;
+            clientId?: components["schemas"]["UUID"];
+            clientName?: string;
+            /** Format: int64 */
+            priceCents?: number;
+            paymentMethod?: string;
+            paid?: boolean;
+            black?: boolean;
+            packageId?: components["schemas"]["UUID"];
+        };
         LessonStart: {
             enabled?: boolean;
             /** Format: int32 */
@@ -3792,6 +3926,13 @@ export interface components {
             email: string;
             password: string;
             rememberMe?: boolean;
+        };
+        Meta: {
+            generatedAt?: components["schemas"]["LocalDateTime"];
+            from?: components["schemas"]["LocalDate"];
+            to?: components["schemas"]["LocalDate"];
+            includesPersonalData?: boolean;
+            notes?: string;
         };
         MethodAmount: {
             method?: components["schemas"]["PaymentMethod"];
@@ -3843,6 +3984,26 @@ export interface components {
             invoiceDate?: components["schemas"]["LocalDateTime"];
             black?: boolean;
             kind: components["schemas"]["PackageKind"];
+        };
+        PackageRow: {
+            id?: components["schemas"]["UUID"];
+            clientId?: components["schemas"]["UUID"];
+            clientName?: string;
+            service?: string;
+            kind?: string;
+            purchasedOn?: components["schemas"]["LocalDateTime"];
+            expiresOn?: components["schemas"]["LocalDateTime"];
+            /** Format: int64 */
+            priceCents?: number;
+            paid?: boolean;
+            paymentMethod?: string;
+            black?: boolean;
+            /** Format: int32 */
+            capacity?: number;
+            /** Format: int32 */
+            usedLessons?: number;
+            /** Format: int32 */
+            remainingLessons?: number;
         };
         PackageUpdateDraftDto: {
             purchasedOn?: components["schemas"]["LocalDateTime"];
@@ -3910,6 +4071,15 @@ export interface components {
         PushTestDraftDto: {
             type: components["schemas"]["NotificationType"];
         };
+        RateRow: {
+            id?: components["schemas"]["UUID"];
+            name?: string;
+            /** Format: int64 */
+            priceCents?: number;
+            /** Format: int32 */
+            durationMinutes?: number;
+            archived?: boolean;
+        };
         RefreshTokenRequest: {
             refreshToken: string;
         };
@@ -3961,6 +4131,14 @@ export interface components {
             durationMinutes?: number;
             /** Format: int32 */
             sortOrder?: number;
+        };
+        ServiceRow: {
+            id?: components["schemas"]["UUID"];
+            name?: string;
+            /** Format: int32 */
+            durationMinutes?: number;
+            archived?: boolean;
+            rates?: components["schemas"]["RateRow"][];
         };
         SessionBatchDraftDto: {
             sessions: components["schemas"]["SessionDraftDto"][];

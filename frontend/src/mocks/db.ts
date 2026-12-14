@@ -84,6 +84,8 @@ export type MockAccount = Omit<AdminAccount, 'studioName' | 'studioActive'> & {
   whatsappReminders?: boolean
   /** Default on (backend column default). */
   doubleBookingAlert?: boolean
+  /** Default on (backend column default). */
+  packageAlert?: boolean
 }
 
 export interface MockDb {

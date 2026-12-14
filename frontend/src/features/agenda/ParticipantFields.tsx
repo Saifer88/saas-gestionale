@@ -198,6 +198,7 @@ export function ParticipantBilling({
         </FormSelect>
       </Field>
       {renewal && names && participant.clientId && (
+        <div className="px-4">
         <PackageRenewal
           pkg={renewal}
           clientName={names.client(participant.clientId)}
@@ -205,6 +206,7 @@ export function ParticipantBilling({
           disabled={disabled}
           onCreated={selectPackage}
         />
+        </div>
       )}
       {packageFirst?.serviceField}
       {participant.packageId === null && (

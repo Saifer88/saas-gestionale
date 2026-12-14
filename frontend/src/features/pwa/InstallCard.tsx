@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { isIosSafari, useDisplayMode } from './useDisplayMode'
+import { SettingInfo } from '@/features/settings/SettingInfo'
 import { useInstallPrompt } from './useInstallPrompt'
 
 /** «Aggiungi alla schermata Home» steps (iOS Share sheet) or the generic browser-menu hint. */
@@ -57,8 +58,10 @@ export function InstallCard() {
 
   return (
     <div data-testid="install-card" data-state={canPrompt ? 'prompt' : 'guide'}>
-      <p className="text-[0.9375rem] font-semibold">{t('install.title')}</p>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">{t('install.body')}</p>
+      <div className="mb-4 flex items-center gap-1.5">
+        <p className="text-[0.9375rem] font-semibold">{t('install.title')}</p>
+        <SettingInfo title={t('install.title')} text={t('install.body')} />
+      </div>
       {canPrompt ? (
         <Button
           type="button"

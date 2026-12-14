@@ -1,5 +1,6 @@
 import type { AccountRole } from '@/api/types'
 import {
+  Calculator,
   CalendarDays,
   ClipboardList,
   Dumbbell,
@@ -13,7 +14,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-export type SectionGroup = 'studio' | 'app'
+/** `settings` stands apart, below the labelled groups. */
+export type SectionGroup = 'studio' | 'app' | 'settings'
 
 export interface Section {
   id:
@@ -25,6 +27,7 @@ export interface Section {
     | 'packages'
     | 'expenses'
     | 'services'
+    | 'conversions'
     | 'admin'
     | 'settings'
   path: string
@@ -38,6 +41,7 @@ export interface Section {
     | 'nav.packages'
     | 'nav.expenses'
     | 'nav.services'
+    | 'nav.conversions'
     | 'nav.admin'
     | 'nav.settings'
   group: SectionGroup
@@ -104,6 +108,13 @@ export const sections: readonly Section[] = [
     group: 'studio',
   },
   {
+    id: 'conversions',
+    path: '/conversioni',
+    icon: Calculator,
+    labelKey: 'nav.conversions',
+    group: 'studio',
+  },
+  {
     id: 'admin',
     path: '/utenti',
     icon: ShieldCheck,
@@ -116,7 +127,7 @@ export const sections: readonly Section[] = [
     path: '/impostazioni',
     icon: Settings,
     labelKey: 'nav.settings',
-    group: 'app',
+    group: 'settings',
   },
 ]
 

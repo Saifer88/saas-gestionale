@@ -33,7 +33,13 @@
     "discard": "Scarta pianificazione",
     "discardShort": "Scarta",
     "discardTitle": "Scartare la pianificazione?",
-    "discardHint": "Le lezioni selezionate e i dati dell'appuntamento non verranno salvati."
+    "discardHint": "Le lezioni selezionate e i dati dell'appuntamento non verranno salvati.",
+    "packageShortage_one": "Il pacchetto di {{name}} non copre {{count}} delle {{selected}} lezioni selezionate.",
+    "packageShortage_other": "Il pacchetto di {{name}} non copre {{count}} delle {{selected}} lezioni selezionate.",
+    "packageShortageBar": "Il pacchetto non basta per tutte le lezioni: puoi crearne uno nuovo in Conferma.",
+    "packageRenewalHint": "Stesse caratteristiche del pacchetto attuale. Sarà da pagare e comparirà in Panoramica tra gli importi da incassare; verrà usato per le lezioni che il pacchetto attuale non copre.",
+    "rowNewPackage": "Nuovo pacchetto",
+    "rowUncovered": "Non coperta dal pacchetto"
   },
   "periods": {
     "label": "Vista agenda",
@@ -117,7 +123,13 @@
     "paidHelpOff": "{{name}}: segna come pagato.",
     "accountingBlack": "Contabilità: nero",
     "accountingWhite": "Contabilità: bianco",
-    "pending": "Aggiornamento in corso"
+    "pending": "Aggiornamento in corso",
+    "packageLow": "Ultime lezioni",
+    "lessonsLeft_one": "{{count}} rimasta",
+    "lessonsLeft_other": "{{count}} rimaste",
+    "packageComplete": "Completo",
+    "packageBooked": "Tutte le lezioni rimaste sono già prenotate",
+    "packageDone": "Tutte le lezioni sono state svolte"
   },
   "menu": {
     "open": "Apri",
@@ -408,6 +420,12 @@
       "title_one": "{{name}} ha {{count}} appuntamento {{day}}",
       "title_other": "{{name}} ha {{count}} appuntamenti {{day}}",
       "current": "questo"
+    },
+    "package": {
+      "short": "Pacchetto insufficiente",
+      "exhausted": "Il pacchetto di {{name}} non copre questa lezione: {{used}} lezioni svolte e {{booked}} prenotate su {{capacity}}.",
+      "expired": "Il pacchetto di {{name}} scade il {{date}}, prima di questa lezione.",
+      "hint": "Apri l'appuntamento per scegliere un altro pacchetto o crearne uno nuovo."
     }
   }
 }

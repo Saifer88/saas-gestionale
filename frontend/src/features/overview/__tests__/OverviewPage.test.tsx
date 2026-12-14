@@ -201,8 +201,9 @@ describe('OverviewPage', () => {
     })
     expect(row).toHaveAttribute('href', `/clienti/${seedIds.clients.martina}`)
     expect(screen.getByTestId('overview-unpaid-row')).toHaveTextContent('2 lezioni')
-    // Conversions are no longer on the page: the header icon opens them.
+    // Conversions have their own page (menu): neither on Panoramica nor in its header.
     expect(screen.queryByTestId('overview-conversions')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tabella delle conversioni' })).toBeNull()
   })
 
   it('explains the monthly average and shows when it is unavailable', async () => {
@@ -260,18 +261,15 @@ describe('OverviewPage', () => {
     )
   })
 
-  it('conversions: opened from the header icon, the input row converts a free amount', async () => {
+  it('conversions: their own page converts a free amount; old sheet links redirect there', async () => {
     const user = userEvent.setup()
     serve(payload())
-    const { router } = renderOverview()
-    const toggle = await screen.findByRole('button', { name: 'Tabella delle conversioni' })
-    await waitFor(() => {
-      expect(toggle).toBeEnabled()
-    })
-    expect(screen.queryByTestId('conversion-row')).not.toBeInTheDocument()
-    await user.click(toggle)
-    const sheet = await screen.findByRole('dialog', { name: 'Conversioni' })
-    expect(router.state.location.search).toBe('?conversioni=1')
+    const { router } = renderOverview({ path: '/panoramica?conversioni=1' })
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Conversioni' }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/conversioni')
+    const sheet = await screen.findByTestId('overview-conversions')
     expect(within(sheet).getAllByTestId('conversion-row')).toHaveLength(1)
     expect(within(sheet).getByTestId('conversion-60000-white')).toHaveTextContent('442,26')
     await user.type(screen.getByLabelText('Altro importo (€)'), '600')
@@ -514,16 +512,10 @@ describe('OverviewPage', () => {
   })
 
   it('keeps the conversion table readable while amounts are hidden', async () => {
-    const user = userEvent.setup()
     localStorage.setItem(PRIVACY_STORAGE_KEY, '1')
     serve(payload())
-    renderOverview()
-    const toggle = await screen.findByRole('button', { name: 'Tabella delle conversioni' })
-    await waitFor(() => {
-      expect(toggle).toBeEnabled()
-    })
-    await user.click(toggle)
-    const sheet = await screen.findByRole('dialog', { name: 'Conversioni' })
+    renderOverview({ path: '/conversioni' })
+    const sheet = await screen.findByTestId('overview-conversions')
     expect(within(sheet).getByTestId('conversion-60000-white')).toHaveTextContent('442,26')
     expect(within(sheet).queryByTestId('amount-mask')).not.toBeInTheDocument()
   })
@@ -649,12 +641,7 @@ describe('OverviewPage', () => {
   it('explanations: the Bianco column header and cells give the formula and the steps', async () => {
     const user = userEvent.setup()
     serve(payload())
-    renderOverview({ desktop: true })
-    const toggle = await screen.findByRole('button', { name: 'Tabella delle conversioni' })
-    await waitFor(() => {
-      expect(toggle).toBeEnabled()
-    })
-    await user.click(toggle)
+    renderOverview({ desktop: true, path: '/conversioni' })
     await user.click(await screen.findByTestId('conversion-white-info'))
     let tip = await screen.findByTestId('info-tip-content')
     expect(tip).toHaveTextContent('Lordo × 4%')

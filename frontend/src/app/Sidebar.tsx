@@ -77,18 +77,23 @@ export function Sidebar({ issueCount, alertCount }: { issueCount?: number; alert
       <nav
         id="desktop-navigation"
         aria-label={t('nav.main')}
-        className={cn('flex-1 space-y-6 overflow-y-auto', collapsed ? 'px-1.5' : 'px-3')}
+        className={cn('flex flex-1 flex-col gap-6 overflow-y-auto', collapsed ? 'px-1.5' : 'px-3')}
       >
-        {sectionGroups.map((group) => (
-          <div key={group.id}>
-            <p
-              className={cn(
-                'px-3 pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase',
-                collapsed && 'sr-only',
-              )}
-            >
-              {t(group.labelKey)}
-            </p>
+        {[...sectionGroups, { id: 'settings' as const, labelKey: null }]
+          .filter((group) => sectionsForRole(session?.role).some((s) => s.group === group.id))
+          .map((group) => (
+          // Impostazioni is pinned to the bottom, apart from the sections.
+          <div key={group.id} className={cn(!group.labelKey && 'mt-auto border-t pt-4')}>
+            {group.labelKey && (
+              <p
+                className={cn(
+                  'px-3 pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase',
+                  collapsed && 'sr-only',
+                )}
+              >
+                {t(group.labelKey)}
+              </p>
+            )}
             <ul className="space-y-0.5">
               {sectionsForRole(session?.role)
                 .filter((section) => section.group === group.id)
@@ -126,13 +131,16 @@ export function Sidebar({ issueCount, alertCount }: { issueCount?: number; alert
                         </span>
                         {section.id === 'today' && !!alertCount && (
                           <AlertSignal
+                            count={alertCount}
                             className={collapsed ? 'absolute right-0 bottom-0' : 'ml-auto'}
                           />
                         )}
                         {section.id === 'today' && !!issueCount && (
                           <TodayBadge
                             count={issueCount}
-                            className={collapsed ? 'absolute top-0 right-0' : 'ml-auto'}
+                            className={
+                              collapsed ? 'absolute top-0 right-0' : alertCount ? 'ml-1' : 'ml-auto'
+                            }
                           />
                         )}
                       </NavLink>

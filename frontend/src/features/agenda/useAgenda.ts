@@ -289,13 +289,19 @@ export function useAgendaLookups() {
       retryPackages: packages.refetch,
       packageBalance: (id: Uuid) => {
         const pkg = packageMap.get(id)
-        if (!pkg) return { text: t('card.package'), payment: '', compact: t('card.package') }
+        if (!pkg) {
+          return { text: t('card.package'), payment: '', compact: t('card.package'), quantity: '', paid: null, pkg: null }
+        }
         const left = remaining(pkg)
         const quantity = left === null ? t('card.timeShort') : `${left}/${pkg.capacity}`
         return {
           text: availableLessons(pkg),
           payment: packagePayment(pkg),
           compact: `${quantity} · ${t(pkg.paid ? 'card.paidLabel' : 'card.unpaidLabel')}`,
+          /** "6/10" (or "A tempo"): what the card shows. */
+          quantity,
+          paid: pkg.paid,
+          pkg,
         }
       },
       packageLabel: (id: Uuid) => {

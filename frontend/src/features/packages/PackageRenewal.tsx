@@ -24,12 +24,18 @@ export function PackageRenewal({
   clientName,
   serviceName,
   disabled = false,
+  message,
+  confirmHint,
   onCreated,
 }: {
   pkg: LessonPackage
   clientName: string
   serviceName: string
   disabled?: boolean
+  /** Why it is offered (default: the package has ended). */
+  message?: string
+  /** What happens to the new package (default: selected for this appointment). */
+  confirmHint?: string
   onCreated: (created: LessonPackage) => void
 }) {
   const { t } = useTranslation(['packages', 'common'])
@@ -73,17 +79,18 @@ export function PackageRenewal({
   return (
     <div
       data-testid="package-renewal"
-      className="mx-4 my-3 rounded-xl border border-yellow-500/40 bg-yellow-400/10 p-3 text-sm"
+      className="my-3 rounded-xl border border-yellow-500/40 bg-yellow-400/10 p-3 text-sm"
     >
       <p className="flex items-start gap-2">
         <WarningTriangle className="mt-0.5 size-4" />
         <span>
-          {t('renewal.ended', {
-            name: clientName,
-            used: pkg.usedCredits,
-            booked: pkg.bookedCredits,
-            capacity: pkg.capacity,
-          })}
+          {message ??
+            t('renewal.ended', {
+              name: clientName,
+              used: pkg.usedCredits,
+              booked: pkg.bookedCredits,
+              capacity: pkg.capacity,
+            })}
         </span>
       </p>
       <Button
@@ -108,7 +115,7 @@ export function PackageRenewal({
         description={
           <>
             <span className="block font-medium text-foreground">{summary}</span>
-            <span className="mt-2 block">{t('renewal.confirmDescription')}</span>
+            <span className="mt-2 block">{confirmHint ?? t('renewal.confirmDescription')}</span>
           </>
         }
         confirmLabel={t('renewal.confirm')}

@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { SettingInfo } from '@/features/settings/SettingInfo'
 import {
   useAgendaPreferences,
   useUpdateAgendaPreferences,
@@ -36,13 +37,15 @@ function AlertRow({
           <Icon className="size-5" />
           <WarningTriangle className="absolute -right-1 -bottom-1 size-4" />
         </span>
-        <div className="min-w-0 flex-1">
-          <label htmlFor={switchId} className="block text-[0.9375rem] font-semibold">
+        <div className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5">
+          <label htmlFor={switchId} className="text-[0.9375rem] font-semibold">
             {t(`notifications.alerts.types.${key}.title`)}
           </label>
-          <p id={descriptionId} className="mt-0.5 text-sm text-muted-foreground">
-            {t(`notifications.alerts.types.${key}.description`)}
-          </p>
+          <SettingInfo
+            id={descriptionId}
+            title={t(`notifications.alerts.types.${key}.title`)}
+            text={t(`notifications.alerts.types.${key}.description`)}
+          />
         </div>
         <Switch
           id={switchId}
@@ -87,7 +90,6 @@ export function AlertSettings() {
   }
   return (
     <>
-      <p className="mb-4 text-sm text-muted-foreground">{t('notifications.alerts.hint')}</p>
       <ul className="divide-y">
         {alertTypes.map((definition) => (
           <AlertRow

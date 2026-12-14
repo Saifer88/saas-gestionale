@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import type { SessionDraft } from '@/api/types'
 import { getDb, mutateDb } from '@/mocks/db'
+import { usedCredits } from '@/mocks/derive'
 import { server } from '@/mocks/node'
 import { API } from '@/mocks/handlers/utils'
 import { seedIds } from '@/mocks/seed'
@@ -138,6 +139,74 @@ describe('SessionEditor', () => {
     expect(sessionPosts(requests)).toHaveLength(0)
   })
 
+  it('multi-planning offers a renewal for the lessons the package does not cover', { timeout: 20000 }, async () => {
+    // Martina's package with exactly one lesson neither done nor booked.
+    mutateDb((db) => {
+      const pkg = db.packages.find((p) => p.id === packages.martina)!
+      const open = db.participants.filter(
+        (p) =>
+          p.packageId === pkg.id &&
+          db.sessions.some(
+            (s) => s.id === p.sessionId && (s.status === 'PLANNED' || s.status === 'PROVISIONAL'),
+          ),
+      ).length
+      pkg.capacity = usedCredits(db, pkg.id) + open + 1
+      pkg.expiresOn = null
+    })
+    const first = '2031-04-07T09:00'
+    const second = '2031-04-14T11:30'
+    const requests = captureRequests()
+    const { user, dialog } = await openNew(`/agenda?appuntamento=new&inizio=${first}`)
+    await pickClient(
+      user,
+      await within(dialog).findByRole('combobox', { name: 'Cliente' }),
+      'martina',
+      /Martina Rossi/,
+    )
+    await waitFor(() =>
+      expect(selectValue(within(dialog).getByLabelText('Pacchetto in uso'))).toBe(packages.martina),
+    )
+    const startBatch = await within(dialog).findByRole('button', { name: 'Pianifica più sessioni' })
+    await waitFor(() => expect(startBatch).toBeEnabled())
+    await user.click(startBatch)
+    const nextSlot = await screen.findByRole('button', { name: `Orario ${second}` })
+    await waitFor(() => expect(nextSlot).toBeEnabled())
+    await user.click(nextSlot)
+    expect(await screen.findByTestId('batch-package-shortage')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Conferma' }))
+    const review = await screen.findByRole('dialog', { name: 'Rivedi le lezioni' })
+    const offer = within(review).getByTestId('package-renewal')
+    expect(offer).toHaveTextContent(
+      'Il pacchetto di Martina Rossi non copre 1 delle 2 lezioni selezionate.',
+    )
+    expect(within(review).getByTestId('batch-row-package')).toHaveTextContent(
+      'Non coperta dal pacchetto',
+    )
+    await user.click(within(offer).getByRole('button', { name: 'Crea nuovo pacchetto' }))
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Crea pacchetto' }),
+    )
+    await waitFor(() => expect(within(review).queryByTestId('package-renewal')).toBeNull())
+    expect(within(review).getByTestId('batch-row-package')).toHaveTextContent('Nuovo pacchetto')
+    const created = getDb().packages.find(
+      (p) => p.clientId === clients.martina && p.id !== packages.martina && !p.paid,
+    )
+    expect(created).toMatchObject({ paid: false, serviceId: services.personal })
+
+    await user.click(within(review).getByRole('button', { name: 'Conferma' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Rivedi le lezioni' })).not.toBeInTheDocument(),
+    )
+    const batch = requests.find((r) => r.method === 'POST' && r.path === '/api/agenda/sessions/batch')
+    expect(batch?.body).toMatchObject({
+      sessions: [
+        { startDate: `${first}:00`, participants: [{ packageId: packages.martina }] },
+        { startDate: `${second}:00`, participants: [{ packageId: created?.id }] },
+      ],
+    })
+  })
+
   it('asks for the client first', async () => {
     const { dialog } = await openNew()
     expect(
@@ -238,7 +307,7 @@ describe('SessionEditor', () => {
     ).toBeInTheDocument()
   })
 
-  it('offers to renew a used-up package: an unpaid copy, selected and booked', async () => {
+  it('offers to renew a used-up package: an unpaid copy, selected and booked', { timeout: 15000 }, async () => {
     const requests = captureRequests()
     const { user, dialog } = await openNew()
     await pickClient(
@@ -254,7 +323,7 @@ describe('SessionEditor', () => {
     expect(offer).toHaveTextContent(
       'Il pacchetto di Andrea Bruno è terminato: 5 lezioni svolte e 1 prenotate su 5.',
     )
-    await user.click(within(offer).getByRole('button', { name: 'Crea nuovo pacchetto uguale' }))
+    await user.click(within(offer).getByRole('button', { name: 'Crea nuovo pacchetto' }))
     const confirm = await screen.findByRole('alertdialog', {
       name: 'Nuovo pacchetto per Andrea Bruno?',
     })

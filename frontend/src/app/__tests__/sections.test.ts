@@ -21,6 +21,11 @@ describe('navigation sections', () => {
     expect(order.indexOf('admin')).toBe(order.indexOf('settings') - 1)
   })
 
+  it('keeps Impostazioni apart from the other sections, last', () => {
+    expect(sections.at(-1)).toMatchObject({ id: 'settings', group: 'settings' })
+    expect(sections.filter((section) => section.group === 'settings')).toHaveLength(1)
+  })
+
   it('shows the admin entry to admins only', () => {
     expect(ids(sectionsForRole('admin'))).toContain('admin')
     expect(ids(sectionsForRole('user'))).not.toContain('admin')

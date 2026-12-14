@@ -17,8 +17,9 @@ import './today-sheet.css'
 import { hintSeen, TODAY_PARAM, useOpenToday, useTodayPull } from './useTodayPull'
 
 /**
- * Header icon (phones): opens "Oggi"; the red badge counts the lessons to fix (today +
- * yesterday), the yellow triangle signals upcoming alerts.
+ * Header icon (phones): opens "Oggi". One numeric badge, top right: red with the lessons to fix
+ * (today + yesterday), or, when there are none, yellow with the alerts. Alerts next to lessons
+ * to fix show as a small yellow dot, so the two counts never stack on the icon.
  */
 export function TodayButton() {
   const { t } = useTranslation()
@@ -46,21 +47,37 @@ export function TodayButton() {
       onClick={open}
     >
       <Bell className="size-6" strokeWidth={1.9} aria-hidden="true" />
-      {!!count && <TodayBadge count={count} className="absolute top-1 right-0.5" />}
-      {!!alerts && <AlertSignal className="absolute right-0 bottom-0.5" />}
+      {count ? (
+        <>
+          <TodayBadge count={count} className="absolute top-1 right-0.5" />
+          {!!alerts && (
+            <span
+              aria-hidden="true"
+              data-testid="alert-signal"
+              className="absolute right-2 bottom-2 size-2.5 rounded-full bg-yellow-400 ring-2 ring-background"
+            />
+          )}
+        </>
+      ) : (
+        !!alerts && <AlertSignal count={alerts} className="absolute top-1 -right-0.5" />
+      )}
     </Button>
   )
 }
 
 /**
- * The pull tab under the header (phones): shows that "Oggi" comes down from the top. Tap or
- * drag it down; it bounces until the sheet has been opened once.
+ * The pull tab under the header (phones): a one-time hint that "Oggi" comes down from the top.
+ * Tap or drag it down; it bounces and disappears for good once the sheet has been opened (the
+ * bell and the header pull keep working).
  */
 export function TodayPullTab() {
   const { t } = useTranslation()
   const open = useOpenToday()
   const pull = useTodayPull()
-  const [bounce] = useState(() => !hintSeen())
+  const sheet = useSearchParamSheet(TODAY_PARAM)
+  const [seen, setSeen] = useState(hintSeen)
+  if (sheet.isOpen && !seen) setSeen(true)
+  if (seen) return null
   return (
     <button
       type="button"
@@ -69,8 +86,7 @@ export function TodayPullTab() {
       onClick={open}
       {...pull}
       className={cn(
-        'today-pull-tab absolute top-full left-1/2 z-10 grid h-5 w-12 -translate-x-1/2 touch-none place-items-center rounded-b-xl border border-t-0 bg-background/95 text-muted-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden',
-        bounce && 'today-pull-tab-bounce',
+        'today-pull-tab today-pull-tab-bounce absolute top-full left-1/2 z-10 grid h-5 w-12 -translate-x-1/2 touch-none place-items-center rounded-b-xl border border-t-0 bg-background/95 text-muted-foreground shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden',
       )}
     >
       <ChevronDown className="size-4" aria-hidden="true" />

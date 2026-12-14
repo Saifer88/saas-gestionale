@@ -137,8 +137,12 @@ describe('NotificationSettings', () => {
   })
 
   it('explains that surnames and earnings remain visible in notifications', async () => {
+    const user = userEvent.setup()
     renderWithProviders(<NotificationSettings />)
-    expect(await screen.findByText(/Le notifiche mostrano i cognomi dei clienti/)).toBeVisible()
+    await user.click(await screen.findByRole('button', { name: 'Informazioni: Cosa ricevere' }))
+    expect(await screen.findByTestId('info-tip-content')).toHaveTextContent(
+      /Le notifiche mostrano i cognomi dei clienti/,
+    )
     expect(screen.queryByRole('switch', { name: 'Incasso previsto nel testo' })).toBeNull()
   })
 

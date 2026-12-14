@@ -49,12 +49,14 @@ test.describe('app shell', () => {
       await expect(menu).toHaveAttribute('data-vaul-drawer-direction', 'right')
       await expect(menu.getByRole('link')).toHaveText([
         'Panoramica',
+        'Oggi',
         'Agenda',
         'Clienti',
         'Corsi',
         'Pacchetti',
         'Spese',
         'Servizi',
+        'Conversioni',
         'Utenti e studi',
         'Impostazioni',
       ])

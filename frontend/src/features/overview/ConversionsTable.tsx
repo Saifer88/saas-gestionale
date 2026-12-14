@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import type { ConversionParams, Overview } from '@/api/types'
 import { InfoTip, type TipRow } from '@/components/app/InfoTip'
 import { MoneyText } from '@/components/app/MoneyText'
-import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
 import { Input } from '@/components/ui/input'
 import { tryParseMoney } from '@/lib/money'
 import { cardSteps, stripeSteps, whiteSteps, type ConversionSteps } from './domain/conversions'
@@ -124,15 +123,7 @@ function ResultCell({
  * and Stripe, plus a free amount; columns and cells explain their calculation (T1–T6). Opened
  * from the calculator icon in the Panoramica header (`?conversioni=1`).
  */
-export function ConversionsSheet({
-  conversions,
-  open,
-  onOpenChange,
-}: {
-  conversions: Overview['conversions']
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
+export function ConversionsTable({ conversions }: { conversions: Overview['conversions'] }) {
   const { t: translate } = useTranslation(['overview', 'common'])
   const t = translate as Translate
   const [text, setText] = useState('')
@@ -145,14 +136,7 @@ export function ConversionsSheet({
   const columns: ColumnKey[] = ['white', 'card', 'stripe']
 
   return (
-    <ResponsiveSheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title={t('conversions.title')}
-      description={t('conversions.scope')}
-      cancelLabel={t('common:actions.close')}
-    >
-      <div data-testid="overview-conversions" className="-mx-2">
+      <div data-testid="overview-conversions">
         <p className="px-2 pb-3 text-sm text-muted-foreground">{t('conversions.footer')}</p>
         <div className="px-1.5 pb-3">
           <label htmlFor={inputId} className="block text-sm font-medium">
@@ -262,6 +246,5 @@ export function ConversionsSheet({
           </table>
         </div>
       </div>
-    </ResponsiveSheet>
   )
 }

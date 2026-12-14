@@ -58,6 +58,21 @@ it('links directly to provisional and blocked sessions, including earlier ones t
   expect(screen.queryByRole('region', { name: 'Prossima seduta' })).toBeNull()
 })
 
+it('puts a lone "Completa" on its own row, with Assente and Annulla below', async () => {
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(19, 0, 0, 0)))
+  openToday()
+  const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
+  const row = (await issues.findByRole('link', { name: /09:00.*Martina Rossi/ })).closest('li')!
+  const complete = within(row).getByRole('button', { name: 'Completa' })
+  expect(complete.parentElement).toHaveClass('grid-cols-2')
+  expect(complete).toHaveClass('col-span-full', 'sm:col-span-1')
+  // Same green as "Pagata".
+  expect(complete).toHaveAttribute('data-variant', 'default')
+  expect(complete).toHaveClass('bg-success')
+  expect(within(row).getByRole('button', { name: 'Assente' })).not.toHaveClass('col-span-full')
+  expect(within(row).getByRole('button', { name: 'Annulla' })).not.toHaveClass('col-span-full')
+})
+
 it.each([
   ['Pagata', 'COMPLETED', false, true],
   ['Non pagata', 'COMPLETED', true, false],

@@ -20,6 +20,8 @@ import { useLocale } from '@/i18n'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { SessionAlertsContext, useAlertEnabled } from '@/features/alerts/alerts'
 import { doubleBookings, doubleBookingsBySession } from '@/features/alerts/domain/doubleBooking'
+import { packageAlertsBySession } from '@/features/alerts/domain/packageAlerts'
+import { usePackageAlerts } from '@/features/alerts/usePackageAlerts'
 import { useAgendaPreferences } from './useAgendaPreferences'
 import { AgendaFilters, PeriodNavigator, PeriodSwitch } from './AgendaToolbar'
 import { BatchPlanner } from './BatchPlanner'
@@ -170,7 +172,9 @@ export function AgendaPage() {
   }, [calendar.data, period, date, status, query, lookups, justCompleted, batch])
 
   const doubleBookingAlert = useAlertEnabled('doubleBookingAlert')
-  const alerts = useMemo(
+  const packageAlerts = usePackageAlerts()
+  const packageIndex = useMemo(() => packageAlertsBySession(packageAlerts), [packageAlerts])
+  const doubleBookingIndex = useMemo(
     () =>
       doubleBookingAlert
         ? doubleBookingsBySession(
@@ -189,6 +193,10 @@ export function AgendaPage() {
           )
         : new Map(),
     [calendar.data, doubleBookingAlert],
+  )
+  const alerts = useMemo(
+    () => ({ doubleBookings: doubleBookingIndex, packages: packageIndex }),
+    [doubleBookingIndex, packageIndex],
   )
 
   const today = new Date()

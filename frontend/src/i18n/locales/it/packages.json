@@ -168,7 +168,7 @@
   },
   "renewal": {
     "ended": "Il pacchetto di {{name}} è terminato: {{used}} lezioni svolte e {{booked}} prenotate su {{capacity}}.",
-    "action": "Crea nuovo pacchetto uguale",
+    "action": "Crea nuovo pacchetto",
     "confirmTitle": "Nuovo pacchetto per {{name}}?",
     "confirmDescription": "Stesse caratteristiche del pacchetto terminato. Sarà da pagare e comparirà in Panoramica tra gli importi da incassare; viene selezionato per questo appuntamento.",
     "confirm": "Crea pacchetto",
@@ -176,7 +176,7 @@
     "lessons_other": "{{count}} lezioni",
     "until": "valido fino al {{date}}",
     "unpaid": "da pagare",
-    "created": "Nuovo pacchetto creato e selezionato",
+    "created": "Nuovo pacchetto creato",
     "error": "Impossibile creare il pacchetto."
   }
 }

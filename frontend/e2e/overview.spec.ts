@@ -109,9 +109,8 @@ test.describe('panoramica', () => {
       expect(expenses.x).toBeGreaterThan(income.x + income.width - 1)
       expect(unpaid.x).toBeGreaterThan(expenses.x + expenses.width - 1)
     }
-    // The conversions table is not on the page: the header calculator opens it.
+    // The conversions table has its own page (menu / sidebar).
     await expect(page.getByTestId('overview-conversions')).toHaveCount(0)
-    await expect(page.getByTestId('conversions-toggle')).toBeVisible()
     await expectNoA11yViolations(page)
   })
 
@@ -243,14 +242,14 @@ test.describe('panoramica', () => {
       page.getByTestId('overview-income').getByTestId('amount-mask').first(),
     ).toBeVisible()
     expect(await amountLeaks(page)).toEqual([])
-    // The conversions table (header calculator) stays readable: hypothetical amounts only.
-    await page.getByTestId('conversions-toggle').click()
+    // The conversions page stays readable: hypothetical amounts only.
+    await page.goto('/conversioni')
     await expect(page.getByTestId('conversion-row').first()).toBeVisible()
     await page.getByLabel('Altro importo (€)').fill('600')
     await expect(page.getByTestId('conversion-custom-white')).toContainText('442,26')
     await expect(page.getByTestId('overview-conversions').getByTestId('amount-mask')).toHaveCount(0)
-    await page.keyboard.press('Escape')
-    await expect(page.getByTestId('overview-conversions')).toBeHidden()
+    await page.goto('/panoramica')
+    await expect(page.getByTestId('overview-income').getByTestId('amount-mask').first()).toBeVisible()
     expect(await amountLeaks(page)).toEqual([])
     // An explanation opened while hidden masks its amounts as well.
     await page.getByTestId('overview-net-month-info').click()

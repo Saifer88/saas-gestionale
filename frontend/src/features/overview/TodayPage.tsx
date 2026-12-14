@@ -273,7 +273,10 @@ export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) 
                                         ? 'grid-cols-2 sm:grid-cols-4'
                                         : hasPaymentPrimary
                                           ? 'grid-cols-3 md:grid-cols-5'
-                                          : 'grid-cols-2 sm:grid-cols-4',
+                                          : // Phones: "Completa" alone on the first row, the rest on the second.
+                                            sessionChoices.includes('detail')
+                                            ? 'grid-cols-3 sm:grid-cols-4'
+                                            : 'grid-cols-2 sm:grid-cols-4',
                                     )}
                                   >
                                     {sessionChoices.map((choice) => {
@@ -302,12 +305,18 @@ export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) 
                                             size="sm"
                                             className={cn(
                                               compact,
+                                              action === 'complete' &&
+                                                'col-span-full bg-success text-success-foreground hover:bg-success/90 sm:col-span-1',
                                               paymentPrimary &&
                                                 (hasCompletionChoices
                                                   ? 'bg-success text-success-foreground hover:bg-success/90'
                                                   : 'col-span-3 bg-success text-success-foreground hover:bg-success/90 md:col-span-2'),
                                             )}
-                                            variant={paymentPrimary ? 'default' : 'outline'}
+                                            variant={
+                                              paymentPrimary || action === 'complete'
+                                                ? 'default'
+                                                : 'outline'
+                                            }
                                             disabled={
                                               actions.isPending ||
                                               (blocked &&
@@ -318,13 +327,11 @@ export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) 
                                           >
                                             <Icon
                                               className={
-                                                paymentPrimary
+                                                paymentPrimary || action === 'complete'
                                                   ? 'size-4 text-success-foreground'
                                                   : action === 'cancel'
                                                     ? 'size-4 text-destructive'
-                                                    : action === 'unpaid' || action === 'noShow'
-                                                      ? 'size-4 text-warning'
-                                                      : 'size-4 text-success'
+                                                    : 'size-4 text-warning'
                                               }
                                               aria-hidden="true"
                                             />

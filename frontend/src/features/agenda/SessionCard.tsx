@@ -12,11 +12,12 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useState, type PointerEvent } from 'react'
-import type { CalendarSlot, SessionParticipant } from '@/api/types'
+import type { CalendarSlot, LessonPackage, SessionParticipant } from '@/api/types'
 import { MoneyText } from '@/components/app/MoneyText'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { Hint } from '@/components/ui/tooltip'
-import { useSessionAlerts } from '@/features/alerts/alerts'
+import { creditState } from '@/features/packages/domain/status'
+import { alertsOfClient, useSessionAlerts } from '@/features/alerts/alerts'
 import { SessionAlertMarker } from '@/features/alerts/AlertMarker'
 import { cn } from '@/lib/cn'
 import { canReschedule, sessionStatusLabel } from './domain/status'
@@ -199,7 +200,7 @@ export function SessionCard({
                   </span>
                   <SessionAlertMarker
                     sessionId={slot.id}
-                    bookings={alerts.filter((booking) => booking.clientId === person.clientId)}
+                    alerts={alertsOfClient(alerts, person.clientId)}
                     lookups={lookups}
                   />
                 </span>
@@ -333,32 +334,81 @@ export function PackageBadge({ label }: { label: string }) {
     </span>
   )
 }
+/**
+ * Package of a participant, compact like a direct payer's price: lessons left ("6 rimaste") on
+ * a pill, amber when it is time to renew (last lessons, or the rest all booked); blue "Completo" (calendar-check) once every lesson is done; "A tempo" for time packages. Only an unpaid package shows the orange € circle of an
+ * unpaid lesson. The meaning is in the hint and for screen readers too, never in colour alone.
+ */
 export function CompactPackageBadge({
-  text, payment, compact, dense = false,
-}: { text: string; payment: string; compact: string; dense?: boolean }) {
-  const label = [text, payment].filter(Boolean).join(' · ')
+  text,
+  payment,
+  quantity,
+  paid,
+  pkg,
+}: {
+  text: string
+  payment: string
+  compact?: string
+  quantity: string
+  paid: boolean | null
+  pkg: LessonPackage | null
+  dense?: boolean
+}) {
+  const { t } = useTranslation('agenda')
+  const state = pkg ? creditState(pkg) : null
+  const note =
+    state === 'low'
+      ? t('card.packageLow')
+      : state === 'booked'
+        ? t('card.packageBooked')
+        : state === 'done'
+          ? t('card.packageDone')
+          : ''
+  const label = [text, note, payment].filter(Boolean).join(' · ')
   return (
-    <Hint label={dense ? label : undefined}>
-    <span
-      data-testid="session-package"
-      className={cn(
-        'tabular inline-flex min-w-0 max-w-full items-baseline gap-x-1 text-xs font-medium',
-        dense ? 'whitespace-nowrap' : 'flex-wrap',
-      )}
-    >
-      <Layers className="size-3.5" aria-hidden="true" />
-      {dense ? (
-        <>
-          <span aria-hidden="true" className="truncate @min-[28rem]:hidden">{compact}</span>
-          <span className="sr-only @min-[28rem]:not-sr-only">{label}</span>
-        </>
-      ) : (
-        <>
-          <span>{text}</span>
-          {payment && <span className="text-muted-foreground"> · {payment}</span>}
-        </>
-      )}
-    </span>
+    <Hint label={label}>
+      <span
+        data-testid="session-package"
+        data-state={state ?? undefined}
+        data-paid={paid ?? undefined}
+        className="tabular relative z-10 inline-flex min-w-0 items-center gap-1 text-xs font-medium whitespace-nowrap"
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full px-1.5 py-px',
+            state === 'low' || state === 'booked'
+              ? 'bg-warning/15 text-warning'
+              : state === 'done'
+                ? 'bg-info/10 text-info'
+                : 'bg-muted text-foreground',
+          )}
+        >
+          {state === 'done' ? (
+            <>
+              <CalendarCheck className="size-3.5 shrink-0" />
+              {t('card.packageComplete')}
+            </>
+          ) : (
+            <>
+              <Layers className="size-3.5 shrink-0" />
+              {pkg && state
+                ? t('card.lessonsLeft', { count: Math.max(0, pkg.capacity - pkg.usedCredits) })
+                : quantity || text}
+            </>
+          )}
+        </span>
+        {paid === false && (
+          <span
+            aria-hidden="true"
+            data-testid="package-unpaid"
+            className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-warning text-warning"
+          >
+            <Euro className="size-2.5" strokeWidth={2.5} />
+          </span>
+        )}
+        <span className="sr-only">{label}</span>
+      </span>
     </Hint>
   )
 }

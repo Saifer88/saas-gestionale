@@ -51,7 +51,7 @@ describe('Oggi sheet (phones)', () => {
     expect(sheet).toHaveAttribute('data-vaul-drawer-direction', 'top')
   })
 
-  it('opens from the pull tab and by pulling the header down; the tab bounces until then', async () => {
+  it('opens from the pull tab, which then goes away, and by pulling the header down', async () => {
     localStorage.clear()
     const user = userEvent.setup()
     signIn()
@@ -63,6 +63,8 @@ describe('Oggi sheet (phones)', () => {
     await waitFor(() => expect(router.state.location.search).toContain('oggi=1'))
     await user.keyboard('{Escape}')
     await waitFor(() => expect(router.state.location.search).not.toContain('oggi=1'))
+    // A one-time hint: gone once "Oggi" has been opened.
+    expect(screen.queryByTestId('today-pull-tab')).toBeNull()
 
     // jsdom has no PointerEvent: mouse events carrying the touch pointer fields.
     const header = screen.getAllByTestId('page-header')[0]!

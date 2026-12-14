@@ -67,4 +67,7 @@ public class AccountModel extends AuditedModel {
     /** In-app alert (Agenda, "Oggi") when a client is booked more than once on the same day. */
     @Column(name = "double_booking_alert", nullable = false)
     public boolean doubleBookingAlert = true;
+    /** In-app alert on bookings that the client's package no longer covers (used up or expired). */
+    @Column(name = "package_alert", nullable = false)
+    public boolean packageAlert = true;
 }

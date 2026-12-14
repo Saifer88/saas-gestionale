@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { AgendaLookups } from '@/features/agenda/useAgenda'
 import { cn } from '@/lib/cn'
-import { formatLongDay, formatTime } from '@/lib/dates'
+import { formatDay, formatLongDay, formatTime } from '@/lib/dates'
+import { alertCount, alertSummary, type SessionAlerts } from './alerts'
 import type { DoubleBooking } from './domain/doubleBooking'
+import type { PackageAlert } from './domain/packageAlerts'
 
 /** The classic yellow warning triangle (yellow fill, dark outline and mark). */
 export function WarningTriangle({ className }: { className?: string }) {
@@ -137,42 +139,95 @@ export function DoubleBookingDetails({
   )
 }
 
-/** The marker of a session card: nothing when the session has no alert. */
+/** Why the package cannot cover the booking, plus the way out. */
+export function PackageAlertDetails({
+  alerts,
+  lookups,
+}: {
+  alerts: readonly PackageAlert[]
+  lookups: Pick<AgendaLookups, 'clientName' | 'courseName' | 'agendaServiceName'>
+}) {
+  const { t } = useTranslation('agenda')
+  return (
+    <div className="space-y-2">
+      <p className="flex items-center gap-2 font-semibold">
+        <WarningTriangle className="size-4" />
+        {t('alerts.package.short')}
+      </p>
+      {alerts.map(({ session, clientId, pkg, reason }) => (
+        <p key={`${session.id}-${pkg.id}`}>
+          {reason === 'expired'
+            ? t('alerts.package.expired', {
+                name: lookups.clientName(clientId),
+                date: formatDay(pkg.expiresOn ?? ''),
+              })
+            : t('alerts.package.exhausted', {
+                name: lookups.clientName(clientId),
+                used: pkg.usedCredits,
+                booked: pkg.bookedCredits,
+                capacity: pkg.capacity,
+              })}
+        </p>
+      ))}
+      <p className="text-muted-foreground">{t('alerts.package.hint')}</p>
+    </div>
+  )
+}
+
+/** The marker of a session card (or of one person in it): nothing without alerts. */
 export function SessionAlertMarker({
   sessionId,
-  bookings,
+  alerts,
   lookups,
   size,
   className,
 }: {
   sessionId: string
-  bookings: readonly DoubleBooking[]
+  alerts: SessionAlerts
   lookups: Pick<AgendaLookups, 'clientName' | 'courseName' | 'agendaServiceName'>
   size?: 'sm' | 'md'
   className?: string
 }) {
   const { t } = useTranslation('agenda')
-  if (bookings.length === 0) return null
+  if (alertCount(alerts) === 0) return null
   return (
     <AlertMarker
-      label={t('alerts.label', { text: t('alerts.doubleBooking.short') })}
+      label={t('alerts.label', { text: alertSummary(alerts, t) })}
       size={size}
       className={className}
     >
-      <DoubleBookingDetails bookings={bookings} lookups={lookups} currentId={sessionId} />
+      <div className="space-y-4">
+        {alerts.doubleBookings.length > 0 && (
+          <DoubleBookingDetails
+            bookings={alerts.doubleBookings}
+            lookups={lookups}
+            currentId={sessionId}
+          />
+        )}
+        {alerts.packages.length > 0 && (
+          <PackageAlertDetails alerts={alerts.packages} lookups={lookups} />
+        )}
+      </div>
     </AlertMarker>
   )
 }
 
-/** Top bar / sidebar signal that alerts are waiting in "Oggi" (decorative: pair it with text). */
-export function AlertSignal({ className }: { className?: string }) {
+/**
+ * Top bar / sidebar badge: how many alerts wait in "Oggi". A yellow pill with a warning mark,
+ * the same shape as the red "da sistemare" badge (decorative: pair it with text).
+ */
+export function AlertSignal({ count, className }: { count: number; className?: string }) {
   return (
     <span
       aria-hidden="true"
       data-testid="alert-signal"
-      className={cn('inline-grid place-items-center rounded-full bg-background p-px', className)}
+      className={cn(
+        'inline-flex h-4 min-w-4 items-center justify-center gap-px rounded-full bg-yellow-400 px-1 text-[10px] leading-4 font-bold text-yellow-950 tabular-nums ring-2 ring-background',
+        className,
+      )}
     >
-      <WarningTriangle className="size-3.5" />
+      <TriangleAlert className="size-2.5" strokeWidth={3} />
+      {count}
     </span>
   )
 }

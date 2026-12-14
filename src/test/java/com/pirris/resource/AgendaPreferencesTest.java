@@ -55,4 +55,18 @@ class AgendaPreferencesTest {
                 .body("{\"showWeekends\":true,\"whatsappReminders\":false}").when().put("/api/agenda/preferences")
                 .then().statusCode(200).body("doubleBookingAlert", is(false));
     }
+
+    @Test
+    void packageAlertIsOnByDefaultAndKeptWhenOmitted() {
+        var account = TestTokens.newStudioAccount();
+        given().header("Authorization", account.bearer())
+                .when().get("/api/agenda/preferences").then().statusCode(200)
+                .body("packageAlert", is(true));
+        given().header("Authorization", account.bearer()).contentType(ContentType.JSON)
+                .body("{\"showWeekends\":false,\"packageAlert\":false}").when().put("/api/agenda/preferences")
+                .then().statusCode(200).body("packageAlert", is(false)).body("doubleBookingAlert", is(true));
+        given().header("Authorization", account.bearer()).contentType(ContentType.JSON)
+                .body("{\"showWeekends\":true}").when().put("/api/agenda/preferences")
+                .then().statusCode(200).body("packageAlert", is(false));
+    }
 }

@@ -153,6 +153,10 @@
         "doubleBookingAlert": {
           "title": "Prenotazione doppia",
           "description": "Segnala quando una persona ha più di un appuntamento nello stesso giorno."
+        },
+        "packageAlert": {
+          "title": "Pacchetto insufficiente",
+          "description": "Segnala le prenotazioni che il pacchetto della persona non copre più: lezioni già tutte svolte o prenotate, oppure pacchetto scaduto."
         }
       }
     }

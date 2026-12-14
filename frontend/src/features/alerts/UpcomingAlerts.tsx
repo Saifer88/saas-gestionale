@@ -4,11 +4,17 @@ import { Link } from 'react-router'
 import type { AgendaLookups } from '@/features/agenda/useAgenda'
 import { cn } from '@/lib/cn'
 import { formatTime, formatWeekdayDay } from '@/lib/dates'
-import { AlertMarker, DoubleBookingDetails, WarningTriangle } from './AlertMarker'
+import {
+  AlertMarker,
+  DoubleBookingDetails,
+  PackageAlertDetails,
+  WarningTriangle,
+} from './AlertMarker'
 import { useUpcomingAlerts } from './useUpcomingAlerts'
 
 /**
- * "Avvisi" of the "Oggi" sheet: the upcoming double bookings (today and the next two weeks).
+ * "Avvisi" of the "Oggi" sheet: the upcoming double bookings (today and the next two weeks)
+ * and the bookings their package does not cover (one row per package).
  * Nothing at all when the alert is off or there is nothing to report.
  */
 export function UpcomingAlerts({
@@ -21,9 +27,9 @@ export function UpcomingAlerts({
   className?: string
 }) {
   const { t } = useTranslation('overview')
-  const { bookings } = useUpcomingAlerts(now)
+  const { bookings, packageGroups, count } = useUpcomingAlerts(now)
 
-  if (bookings.length === 0) return null
+  if (count === 0) return null
   return (
     <section
       aria-labelledby="today-alerts"
@@ -37,7 +43,7 @@ export function UpcomingAlerts({
           aria-hidden="true"
           className="inline-flex min-w-6 items-center justify-center rounded-full bg-yellow-400/25 px-2 py-0.5 text-sm tabular-nums text-foreground"
         >
-          {bookings.length}
+          {count}
         </span>
       </h2>
       <ul className="mt-1 divide-y">
@@ -68,6 +74,42 @@ export function UpcomingAlerts({
             </Link>
           </li>
         ))}
+        {packageGroups.map(({ pkg, clientId, alerts }) => {
+          const first = alerts[0]?.session
+          return (
+            <li key={pkg.id} data-testid="package-alert" className="flex items-center gap-2 py-2">
+              <AlertMarker label={t('today.alerts.details', { name: lookups.clientName(clientId) })}>
+                <PackageAlertDetails alerts={alerts.slice(0, 1)} lookups={lookups} />
+              </AlertMarker>
+              <Link
+                to={
+                  first
+                    ? `/agenda?vista=giorno&data=${first.startDate.slice(0, 10)}&sessione=${encodeURIComponent(first.id)}`
+                    : '/agenda'
+                }
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base leading-snug font-semibold text-foreground">
+                    {lookups.clientName(clientId)}
+                  </span>
+                  <span className="block text-xs leading-snug text-muted-foreground">
+                    {t('today.alerts.package', {
+                      count: alerts.length,
+                      service: lookups.agendaServiceName(pkg.serviceId),
+                      when: alerts
+                        .map(({ session }) =>
+                          `${formatWeekdayDay(session.startDate)} ${formatTime(session.startDate)}`,
+                        )
+                        .join(', '),
+                    })}
+                  </span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Link>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

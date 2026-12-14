@@ -4,12 +4,14 @@ import { agendaKeys, listSessions } from '@/api/agenda'
 import { addDays, toLocalDate } from '@/lib/dates'
 import { useAlertEnabled } from './alerts'
 import { doubleBookings } from './domain/doubleBooking'
+import { upcomingPackageGroups } from './domain/packageAlerts'
+import { usePackageAlerts } from './usePackageAlerts'
 
 /** Days looked ahead (today included). */
 export const ALERT_DAYS = 14
 
 /**
- * Upcoming alerts (today and the next two weeks), shared by the "Oggi" section and the
+ * Upcoming alerts (double bookings in the next two weeks, package shortfalls from today on), shared by the "Oggi" section and the
  * header/sidebar signal (same cached query). Empty while loading or when the alert is off.
  */
 export function useUpcomingAlerts(now: Date) {
@@ -36,5 +38,8 @@ export function useUpcomingAlerts(now: Date) {
         : [],
     [enabled, sessions.data],
   )
-  return { bookings, count: bookings.length }
+  const packageAlerts = usePackageAlerts()
+  const day = filter.from
+  const packageGroups = useMemo(() => upcomingPackageGroups(packageAlerts, day), [packageAlerts, day])
+  return { bookings, packageGroups, count: bookings.length + packageGroups.length }
 }

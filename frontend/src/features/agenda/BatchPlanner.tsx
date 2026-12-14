@@ -3,16 +3,20 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { isApiRequestError } from '@/api/http'
-import type { SessionDetail, SessionDraft } from '@/api/types'
+import type { LessonPackage, SessionDetail, SessionDraft, Uuid } from '@/api/types'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { ResponsiveSheet } from '@/components/app/ResponsiveSheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { WarningTriangle } from '@/features/alerts/AlertMarker'
+import { allocateLessons } from '@/features/packages/domain/status'
+import { PackageRenewal } from '@/features/packages/PackageRenewal'
+import { usePackages } from '@/features/packages/usePackages'
 import { useLocale } from '@/i18n'
 import { formatLongDay, formatTime, parseLocalDateTime } from '@/lib/dates'
 import { batchStart, type BatchRow } from './domain/batch'
 import { plusMinutesLocal } from './domain/suggestions'
-import { useAgendaErrorMessage, useSaveSessionBatch } from './useAgenda'
+import { useAgendaErrorMessage, useAgendaLookups, useSaveSessionBatch } from './useAgenda'
 
 interface BatchPlannerProps {
   draft: SessionDraft
@@ -33,6 +37,10 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, onSaved, sele
   const [error, setError] = useState<{ message: string; row?: BatchRow } | null>(null)
   const save = useSaveSessionBatch()
   const errorMessage = useAgendaErrorMessage()
+  const packages = usePackages()
+  const lookups = useAgendaLookups()
+  /** Renewals created while planning, by participant index (used after its package). */
+  const [renewals, setRenewals] = useState<Record<number, LessonPackage[]>>({})
   const heading = useRef<HTMLParagraphElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
   const plannerRef = useRef<HTMLDivElement>(null)
@@ -68,6 +76,42 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, onSaved, sele
     const next = sorted[index + 1]
     return next !== undefined && next.start < plusMinutesLocal(row.start, draft.durationMinutes)
   })
+  const starts = sorted.map((row) => row.start)
+  // Per participant with a package: which package pays for each lesson (sorted order).
+  const coverage = (draft.participants ?? []).map((participant, index) => {
+    const own = participant.packageId
+      ? packages.data?.find((pkg) => pkg.id === participant.packageId)
+      : undefined
+    if (!own) return null
+    const latest = (pkg: LessonPackage) => packages.data?.find((p) => p.id === pkg.id) ?? pkg
+    const chain = [own, ...(renewals[index] ?? []).map(latest)]
+    const assigned = invalid ? starts.map(() => own.id) : allocateLessons(starts, chain)
+    return {
+      index,
+      clientId: participant.clientId,
+      own,
+      last: chain[chain.length - 1] ?? own,
+      assigned,
+      missing: assigned.filter((id) => id === null).length,
+    }
+  })
+  const shortages = coverage.filter(
+    (item): item is NonNullable<typeof item> => item !== null && item.missing > 0,
+  )
+  const rowPackage = (row: BatchRow, participantIndex: number): Uuid | null | undefined => {
+    const item = coverage[participantIndex]
+    const position = sorted.findIndex((candidate) => candidate.id === row.id)
+    return item ? item.assigned[position] : undefined
+  }
+  const rowNote = (row: BatchRow) => {
+    const notes = coverage.flatMap((item) => {
+      if (!item) return []
+      const assigned = rowPackage(row, item.index)
+      return assigned === null ? ['uncovered'] : assigned !== item.own.id ? ['renewed'] : []
+    })
+    return notes.includes('uncovered') ? 'uncovered' : notes.includes('renewed') ? 'renewed' : null
+  }
+
   const visibleError = error && (!error.row || rows.some(
     (row) => row.id === error.row?.id && row.start === error.row.start,
   )) ? error : null
@@ -75,7 +119,17 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, onSaved, sele
   const submit = async () => {
     setError(null)
     try {
-      const saved = await save.mutateAsync(sorted.map((row) => ({ ...draft, startDate: row.start })))
+      const saved = await save.mutateAsync(
+        sorted.map((row) => ({
+          ...draft,
+          startDate: row.start,
+          participants: draft.participants?.map((participant, index) => ({
+            ...participant,
+            // Not covered: keep the chosen package (same as before the renewal offer).
+            packageId: rowPackage(row, index) ?? participant.packageId,
+          })),
+        })),
+      )
       onClose()
       toast.success(t('batch.saved', { count: saved.length }))
       onSaved?.(saved)
@@ -139,6 +193,12 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, onSaved, sele
           <Button size="sm" disabled={rows.length === 0} onClick={() => setReview(true)}>{t('batch.review')}</Button>
         </div>
         {selectionMessage && <p role="alert" className="text-sm text-destructive">{selectionMessage}</p>}
+        {shortages.length > 0 && (
+          <p data-testid="batch-package-shortage" className="mt-1 flex items-start gap-1.5 text-sm">
+            <WarningTriangle className="mt-0.5 size-4" />
+            {t('batch.packageShortageBar')}
+          </p>
+        )}
       </div>
       </div>
 
@@ -168,6 +228,27 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, onSaved, sele
       >
         {overlapping && <p role="alert" className="mb-3 text-sm text-destructive">{t('batch.overlap')}</p>}
         {invalid && <p role="alert" className="mb-3 text-sm text-destructive">{t('batch.invalidStart')}</p>}
+        {shortages.map((item) => (
+          <PackageRenewal
+            key={item.index}
+            pkg={item.last}
+            clientName={lookups.clientName(item.clientId)}
+            serviceName={lookups.agendaServiceName(item.last.serviceId)}
+            disabled={save.isPending}
+            message={t('batch.packageShortage', {
+              name: lookups.clientName(item.clientId),
+              count: item.missing,
+              selected: rows.length,
+            })}
+            confirmHint={t('batch.packageRenewalHint')}
+            onCreated={(created) =>
+              setRenewals((current) => ({
+                ...current,
+                [item.index]: [...(current[item.index] ?? []), created],
+              }))
+            }
+          />
+        ))}
         {visibleError && !visibleError.row && (
           <div role="alert" ref={errorRef} tabIndex={-1} className="mb-3 text-sm text-destructive">
             {visibleError.message}
@@ -206,6 +287,15 @@ export function BatchPlanner({ draft, rows, onRowsChange, onClose, onSaved, sele
                     <X aria-hidden="true" />
                   </Button>
                 </div>
+                {rowNote(row) && (
+                  <p
+                    data-testid="batch-row-package"
+                    className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                  >
+                    {rowNote(row) === 'uncovered' && <WarningTriangle className="size-3.5" />}
+                    {t(rowNote(row) === 'uncovered' ? 'batch.rowUncovered' : 'batch.rowNewPackage')}
+                  </p>
+                )}
                 {rowError && (
                   <div id={`${inputId}-error`} role="alert" ref={errorRef} tabIndex={-1} className="text-sm text-destructive">
                     {rowError}

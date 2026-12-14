@@ -199,3 +199,38 @@ export function packageLabel(pkg: LessonPackage, formatAmount: (cents: number) =
       : i18n.t('packages:label.timeOpen')
   return `${validity} · ${packagePayment(pkg)}`
 }
+
+/**
+ * Multi-planning: which package of `chain` (the participant's package, then its renewals) pays
+ * for each start, in order; a lesson goes to the first package not expired at its start with a
+ * free lesson left. `null` = not covered (it would overbook). TIME packages cover until expiry.
+ */
+export function allocateLessons(
+  starts: readonly LocalDateTime[],
+  chain: readonly LessonPackage[],
+): (Uuid | null)[] {
+  const left = new Map(chain.map((pkg) => [pkg.id, freeLessons(pkg) ?? Number.POSITIVE_INFINITY]))
+  return starts.map((start) => {
+    const pkg = chain.find((item) => (left.get(item.id) ?? 0) > 0 && !isExpiredAt(item, start))
+    if (!pkg) return null
+    left.set(pkg.id, (left.get(pkg.id) ?? 0) - 1)
+    return pkg.id
+  })
+}
+
+/** Below this share of lessons left a package is "ending" (last lessons). */
+const LOW_SHARE = 0.2
+
+/**
+ * Lesson state of a LESSONS package for compact badges: `done` when every lesson is done,
+ * `booked` when the rest is all booked (nothing left to book), `low` when less than 20% of the
+ * lessons are left, else `ok`. `null` for TIME packages.
+ */
+export function creditState(
+  pkg: Pick<LessonPackage, 'kind' | 'capacity' | 'usedCredits' | 'bookedCredits'>,
+): 'ok' | 'low' | 'booked' | 'done' | null {
+  if (pkg.kind !== 'LESSONS' || pkg.capacity <= 0) return null
+  if (pkg.usedCredits >= pkg.capacity) return 'done'
+  if (pkg.capacity - pkg.usedCredits - pkg.bookedCredits <= 0) return 'booked'
+  return (pkg.capacity - pkg.usedCredits) / pkg.capacity < LOW_SHARE ? 'low' : 'ok'
+}
