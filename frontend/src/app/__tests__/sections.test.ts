@@ -39,8 +39,8 @@ describe('navigation sections', () => {
 
   it.each([
     ['/panoramica', 'overview'],
-    // "Oggi" is a header sheet on phones, not a tab: its page highlights Panoramica.
-    ['/panoramica/oggi/', 'overview'],
+    // "Oggi" is a page opened from the header bell on phones, not a tab: no tab is active.
+    ['/panoramica/oggi/', undefined],
     ['/agenda', 'agenda'],
     ['/pacchetti/123', 'packages'],
     ['/spese', 'expenses'],

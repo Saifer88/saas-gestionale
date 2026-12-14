@@ -8,7 +8,11 @@
   --reveal-ease-out: cubic-bezier(0.76, 0, 0.24, 1);
 }
 .sheet-reveal[data-state='open'] {
-  animation: sheet-reveal-in 420ms var(--reveal-ease-in) both;
+  /*
+   * `backwards`, not `both`: once open the sheet keeps no clip. A kept `circle(150vmax)` shrinks
+   * with the viewport when the keyboard opens and cut the top of the sheet away.
+   */
+  animation: sheet-reveal-in 420ms var(--reveal-ease-in) backwards;
 }
 .sheet-reveal[data-state='closed'] {
   animation: sheet-reveal-out 280ms var(--reveal-ease-out) both;

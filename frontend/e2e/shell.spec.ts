@@ -131,10 +131,10 @@ test.describe('app shell', () => {
       await agenda.click()
       await expect(current).toHaveText('Agenda')
       await expect.poll(background).not.toBe(idleBackground)
-      // "Oggi" is a sheet opened from the header icon, not a tab.
+      // "Oggi" is a page opened from the header bell, not a tab.
       await page.getByTestId('today-button').click()
-      await expect(page.getByRole('dialog', { name: 'Oggi' })).toBeVisible()
-      await page.keyboard.press('Escape')
+      await expect(page).toHaveURL(/\/panoramica\/oggi$/)
+      await expect(page.getByRole('heading', { level: 1, name: 'Oggi' })).toBeVisible()
       await openSection(page, 'Servizi', true)
       await expect(page).toHaveURL(/\/servizi$/)
       await expect(current).toHaveCount(0)

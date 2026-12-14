@@ -150,7 +150,7 @@ function sectionTab(id: Section['id']): Section {
   return section
 }
 
-/** "Oggi" is not a tab on phones: the header icon opens it as a sheet (`TodaySheet`). */
+/** "Oggi" is not a tab on phones: the header bell opens its page (`TodayButton`). */
 export const mobileTabs: readonly Section[] = [
   sectionTab('overview'),
   sectionTab('clients'),
@@ -170,6 +170,8 @@ export function activeSectionIndex(pathname: string): number {
 }
 
 export function activeMobileTabIndex(pathname: string): number {
+  // "Oggi" lives under /panoramica but is not a tab: its bell is the active control there.
+  if (owns(sectionTab('today').path, pathname)) return -1
   return owningIndex(mobileTabs, pathname)
 }
 

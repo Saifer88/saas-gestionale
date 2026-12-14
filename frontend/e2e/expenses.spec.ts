@@ -173,6 +173,30 @@ test.describe('spese', () => {
       .toBe(before.businessMonth + 10)
   })
 
+  test('a new-expense sheet stays whole when the keyboard shrinks the screen', async ({
+    page,
+  }, testInfo) => {
+    test.skip(!testInfo.project.name.startsWith('mobile'), 'phones only: the circle reveal')
+    await login(page, '/spese')
+    await page.getByRole('button', { name: 'Nuova spesa' }).click()
+    const editor = page.getByTestId('sheet-reveal')
+    await expect(editor).toBeVisible()
+    await expect
+      .poll(() => editor.evaluate((el) => el.getAnimations().length))
+      .toBe(0)
+    // Once open no clip is kept: a kept circle(150vmax) shrank with the keyboard.
+    expect(await editor.evaluate((el) => getComputedStyle(el).clipPath)).toBe('none')
+    await editor.getByLabel('Importo (€)').focus()
+    const size = page.viewportSize()!
+    await page.setViewportSize({ width: size.width, height: Math.round(size.height / 2) })
+    const corner = await page.evaluate(() => {
+      const hit = document.elementFromPoint(4, 4)
+      return !!hit?.closest('[data-testid="sheet-reveal"]')
+    })
+    expect(corner).toBe(true)
+    await expect(editor.getByRole('button', { name: 'Annulla' })).toBeInViewport()
+  })
+
   test('edit an expense', async ({ page }) => {
     await login(page, '/spese')
     await row(page, 'Tappetini pilates').getByRole('button').first().click()

@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import { Outlet, ScrollRestoration } from 'react-router'
+import { Navigate, Outlet, ScrollRestoration, useSearchParams } from 'react-router'
 import { BottomTabBar } from './BottomTabBar'
 import { OfflineBanner } from './OfflineBanner'
 import { Sidebar } from './Sidebar'
 import { ScreenMain } from './ScreenMain'
 import { useNow } from '@/features/agenda/useNow'
 import { useUpcomingAlerts } from '@/features/alerts/useUpcomingAlerts'
-import { TodaySheet } from '@/features/overview/TodaySheet'
+import { TODAY_PATH } from '@/features/overview/TodayButton'
 import { useTodayIssues } from '@/features/overview/useTodayIssues'
 
 /** Authenticated layout: desktop sidebar, mobile tabs and header menu. */
@@ -15,6 +15,9 @@ export function AppShell() {
   const now = useNow()
   const { count } = useTodayIssues(now)
   const alerts = useUpcomingAlerts(now).count
+  // Old links to the former "Oggi" sheet (`?oggi=1` on any page) open its page.
+  const [params] = useSearchParams()
+  if (params.has('oggi')) return <Navigate to={TODAY_PATH} replace />
   return (
     <div className="flex min-h-dvh">
       <a
@@ -35,7 +38,6 @@ export function AppShell() {
         </ScreenMain>
       </div>
       <BottomTabBar />
-      <TodaySheet />
       <ScrollRestoration />
     </div>
   )

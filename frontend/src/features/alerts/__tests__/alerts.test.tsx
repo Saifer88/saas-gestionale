@@ -72,7 +72,7 @@ describe('double booking alert', () => {
     expect(details).toHaveTextContent('09:00 · Personal training (questo)')
     expect(details).toHaveTextContent('18:00 · Personal training')
 
-    const bell = screen.getByRole('button', { name: 'Oggi' })
+    const bell = screen.getByTestId('today-button')
     expect(within(bell).getByTestId('alert-signal')).toBeInTheDocument()
     expect(bell.getAttribute('aria-description')).toMatch(/1 avviso$/)
 
@@ -114,7 +114,7 @@ describe('package alert', () => {
     )
     await user.keyboard('{Escape}')
 
-    await user.click(screen.getByRole('button', { name: 'Oggi' }))
+    await user.click(screen.getByTestId('today-button'))
     const item = await within(await screen.findByRole('region', { name: /Avvisi/ })).findByTestId(
       'package-alert',
     )

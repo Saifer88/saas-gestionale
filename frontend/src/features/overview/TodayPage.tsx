@@ -56,12 +56,10 @@ function choices(session: SessionDetail): (CloseChoice | 'detail')[] {
 }
 
 /**
- * "Oggi". `page`: the full screen (desktop sidebar, `/panoramica/oggi`). `sheet`: the mobile
- * "Oggi" sheet opened from the header icon — a compact summary, the clients to rebook,
- * "Da sistemare" and "Avvisi"; the rest of the day lives in the Agenda day view.
+ * "Oggi" (`/panoramica/oggi`): sidebar on desktop, header bell on phones. Next booking,
+ * "Da sistemare", "Avvisi" and the rest of the day.
  */
-export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) {
-  const sheet = variant === 'sheet'
+export function TodayPage() {
   const { t } = useTranslation(['overview', 'agenda', 'common'])
   const now = useNow()
   const day = toLocalDate(now)
@@ -127,28 +125,16 @@ export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) 
 
   return (
     <>
-      {sheet ? (
-        <div className="mb-4 space-y-2" data-testid="today-summary">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[0.9375rem] text-muted-foreground first-letter:uppercase">
-              {formatLongDay(now)}
-            </span>
-            <BariWeather now={now} />
+      <PageHeader
+        title={t('today.title')}
+        subtitle={
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <span>{formatLongDay(now)}</span>
+            <WorkdayProgress now={now} />
           </div>
-          <WorkdayProgress now={now} />
-        </div>
-      ) : (
-        <PageHeader
-          title={t('today.title')}
-          subtitle={
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <span>{formatLongDay(now)}</span>
-              <WorkdayProgress now={now} />
-            </div>
-          }
-          titleAside={<BariWeather now={now} />}
-        />
-      )}
+        }
+        titleAside={<BariWeather now={now} />}
+      />
       {planned.isError || provisional.isError ? (
         <EmptyState
           title={t('agenda:loadError')}
@@ -169,10 +155,7 @@ export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) 
         <ListSkeleton />
       ) : (
         <div
-          className={cn(
-            'grid gap-4',
-            !sheet && 'mx-auto max-w-[1200px] px-4 lg:grid-cols-2 lg:px-8',
-          )}
+          className="mx-auto grid max-w-[1200px] gap-4 px-4 lg:grid-cols-2 lg:px-8"
         >
           <div className="min-w-0 space-y-3 empty:hidden">
             <NextBooking now={now} lookups={lookups} />
@@ -386,90 +369,84 @@ export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) 
             </section>
           )}
           <UpcomingAlerts now={now} lookups={lookups} className="lg:col-span-2" />
-          {sheet ? (
-            <Button asChild variant="outline" className="w-full">
-              <Link to={agenda}>{t('today.agenda')}</Link>
-            </Button>
-          ) : (
-            <section
-              aria-labelledby="today-rest"
-              className="rounded-2xl border bg-card p-4 sm:p-6 lg:col-span-2"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="today-rest" className="font-semibold">
-                  {t('today.remaining')}
-                </h2>
-                <Button asChild variant="outline">
-                  <Link to={agenda}>{t('today.agenda')}</Link>
-                </Button>
-              </div>
-              {rest.length ? (
-                <ul className="divide-y">
-                  {rest.map((slot) => {
-                    const isNext = slot.id === next?.id
-                    const isOngoing = slot.startDate <= time && sessionEnd(slot) > time
-                    const details = sessionDetails(slot)
-                    const status = isNext
-                      ? t('today.next')
-                      : isOngoing
-                        ? t('today.inProgress')
-                        : undefined
-                    return (
-                      <li key={slot.id}>
-                        <Link
-                          to={detail(slot)}
+          <section
+            aria-labelledby="today-rest"
+            className="rounded-2xl border bg-card p-4 sm:p-6 lg:col-span-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="today-rest" className="font-semibold">
+                {t('today.remaining')}
+              </h2>
+              <Button asChild variant="outline">
+                <Link to={agenda}>{t('today.agenda')}</Link>
+              </Button>
+            </div>
+            {rest.length ? (
+              <ul className="divide-y">
+                {rest.map((slot) => {
+                  const isNext = slot.id === next?.id
+                  const isOngoing = slot.startDate <= time && sessionEnd(slot) > time
+                  const details = sessionDetails(slot)
+                  const status = isNext
+                    ? t('today.next')
+                    : isOngoing
+                      ? t('today.inProgress')
+                      : undefined
+                  return (
+                    <li key={slot.id}>
+                      <Link
+                        to={detail(slot)}
+                        className={cn(
+                          'grid min-h-14 grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded px-2 py-2',
+                          isNext && 'bg-primary/5 ring-1 ring-primary/15',
+                        )}
+                      >
+                        <span
                           className={cn(
-                            'grid min-h-14 grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded px-2 py-2',
-                            isNext && 'bg-primary/5 ring-1 ring-primary/15',
+                            'text-sm font-semibold tabular-nums',
+                            isNext ? 'text-primary' : 'text-foreground',
                           )}
                         >
-                          <span
-                            className={cn(
-                              'text-sm font-semibold tabular-nums',
-                              isNext ? 'text-primary' : 'text-foreground',
-                            )}
-                          >
-                            {formatTime(slot.startDate)}
+                          {formatTime(slot.startDate)}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[0.9375rem] leading-snug font-semibold text-foreground">
+                            {details.participants}
                           </span>
-                          <span className="min-w-0">
-                            <span className="block text-[0.9375rem] leading-snug font-semibold text-foreground">
-                              {details.participants}
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm leading-snug text-muted-foreground">
+                              {details.title}
                             </span>
-                            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                              <span className="text-sm leading-snug text-muted-foreground">
-                                {details.title}
+                            {status && (
+                              <span
+                                className={cn(
+                                  'whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium',
+                                  isNext
+                                    ? 'bg-primary/10 text-primary'
+                                    : 'bg-success/10 text-success',
+                                )}
+                              >
+                                {status}
                               </span>
-                              {status && (
-                                <span
-                                  className={cn(
-                                    'whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium',
-                                    isNext
-                                      ? 'bg-primary/10 text-primary'
-                                      : 'bg-success/10 text-success',
-                                  )}
-                                >
-                                  {status}
-                                </span>
-                              )}
-                            </span>
+                            )}
                           </span>
-                          <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
-                        </Link>
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : (
-                <div
-                  role="status"
-                  className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground"
-                >
-                  <Trophy className="size-8 text-primary" aria-hidden="true" />
-                  <p className="font-medium text-foreground">{t('today.noRemaining')}</p>
-                </div>
-              )}
-            </section>
-          )}
+                        </span>
+                        <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <div
+                role="status"
+                className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground"
+              >
+                <Trophy className="size-8 text-primary" aria-hidden="true" />
+                <p className="font-medium text-foreground">{t('today.noRemaining')}</p>
+              </div>
+            )}
+          </section>
         </div>
       )}
     </>
