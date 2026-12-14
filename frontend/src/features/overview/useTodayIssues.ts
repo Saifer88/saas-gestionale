@@ -6,8 +6,9 @@ import { sessionEnd } from '@/features/agenda/format'
 import { usePackages } from '@/features/packages/usePackages'
 import { addDays, formatLocalDateTime, toLocalDate } from '@/lib/dates'
 
-function useOpenSessions(from: string, to: string, status: 'PLANNED' | 'PROVISIONAL') {
-  const filter = { from, to, status }
+/** Open sessions up to `to` (no lower bound: an old lesson left open still needs fixing). */
+function useOpenSessions(to: string, status: 'PLANNED' | 'PROVISIONAL') {
+  const filter = { to, status }
   return useQuery({
     queryKey: agendaKeys.sessionList(filter),
     queryFn: ({ signal }) => listSessions(filter, signal),
@@ -19,8 +20,8 @@ export function useTodayIssues(now: Date, clientName: (id: string) => string = (
   const day = toLocalDate(now)
   const yesterday = toLocalDate(addDays(now, -1))
   const time = formatLocalDateTime(now)
-  const planned = useOpenSessions(yesterday, day, 'PLANNED')
-  const provisional = useOpenSessions(yesterday, day, 'PROVISIONAL')
+  const planned = useOpenSessions(day, 'PLANNED')
+  const provisional = useOpenSessions(day, 'PROVISIONAL')
   const packages = usePackages()
   const sessions = [...(planned.data ?? []), ...(provisional.data ?? [])].sort((a, b) =>
     a.startDate.localeCompare(b.startDate),
@@ -45,10 +46,21 @@ export function useTodayIssues(now: Date, clientName: (id: string) => string = (
         packages.isSuccess && problem,
       ].filter(Boolean)
       return reasons.length
-        ? [{ slot, overdue, blocked: incomplete || !!problem, reason: reasons.join(' · ') }]
+        ? [
+            {
+              slot,
+              overdue,
+              blocked: incomplete || !!problem,
+              reason: reasons.join(' · '),
+              /** Today or yesterday: shown by default and counted on the badge. */
+              recent: slot.startDate.slice(0, 10) >= yesterday,
+            },
+          ]
         : []
     })
   const count =
-    planned.isSuccess && provisional.isSuccess && packages.isSuccess ? issues.length : undefined
+    planned.isSuccess && provisional.isSuccess && packages.isSuccess
+      ? issues.filter((issue) => issue.recent).length
+      : undefined
   return { planned, provisional, sessions, issues, count }
 }

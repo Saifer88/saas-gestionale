@@ -3942,6 +3942,7 @@ export interface components {
         NetProfit: {
             month?: components["schemas"]["TaxBreakdown"];
             year?: components["schemas"]["TaxBreakdown"];
+            monthBreakEven?: components["schemas"]["LocalDate"];
         };
         NotificationPreferencesDto: {
             lessonStart: components["schemas"]["LessonStart"];

@@ -1339,6 +1339,9 @@
           },
           "year" : {
             "$ref" : "#/components/schemas/TaxBreakdown"
+          },
+          "monthBreakEven" : {
+            "$ref" : "#/components/schemas/LocalDate"
           }
         }
       },

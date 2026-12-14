@@ -129,7 +129,8 @@ public class OverviewFinanceService {
                 sum(incomes, monthStart, monthEnd, null),
                 sum(incomes, yearStart, yearEnd, null),
                 expenseCounters,
-                new OverviewDto.NetProfit(monthNet, yearNet),
+                new OverviewDto.NetProfit(monthNet, yearNet,
+                        breakEven(incomes, monthStart, monthEnd, expenseCounters.monthCents())),
                 new OverviewDto.PersonalBalance(
                         cashFlow(paid, unpaid, allExpenses, monthStart, monthEnd, expenseCounters.monthCents()),
                         cashFlow(paid, unpaid, allExpenses, yearStart, monthEnd, expenseCounters.yearCents())),
@@ -148,6 +149,22 @@ public class OverviewFinanceService {
                     return BigDecimal.valueOf(annualNetCents).multiply(new BigDecimal("30.44"))
                             .divide(BigDecimal.valueOf(days), 0, RoundingMode.HALF_UP).longValueExact();
                 }).orElse(null);
+    }
+
+    /** First day whose cumulative net (earned income less taxes) covers the month's expenses. */
+    private LocalDate breakEven(List<Income> incomes, LocalDateTime monthStart, LocalDateTime monthEnd,
+            long expensesCents) {
+        if (expensesCents <= 0) return null;
+        List<Income> month = incomes.stream()
+                .filter(i -> !i.date().isBefore(monthStart) && i.date().isBefore(monthEnd))
+                .toList();
+        for (LocalDateTime day = monthStart; day.isBefore(monthEnd); day = day.plusDays(1)) {
+            LocalDateTime next = day.plusDays(1);
+            long net = tax.breakdown(sum(month, monthStart, next, true), sum(month, monthStart, next, false),
+                    expensesCents).netCents();
+            if (net >= 0) return day.toLocalDate();
+        }
+        return null;
     }
 
     /** Single lessons can be paid before they are earned; package sales are earned at purchase. */

@@ -28,6 +28,7 @@ import { WorkdayProgress } from './WorkdayProgress'
 import { NextBooking } from './NextBooking'
 import { useTodayIssues } from './useTodayIssues'
 import {
+  addDays,
   formatDateTime,
   formatLocalDateTime,
   formatLongDay,
@@ -102,8 +103,10 @@ export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) 
   }
   // Hidden only once packages are verified: a pending or failed check still shows the card.
   const attentionClear = lookups.packagesReady && !lookups.packagesFailed && issues.length === 0
-  const todayIssues = issues.filter(({ slot }) => slot.startDate.startsWith(day))
-  const earlierIssues = issues.filter(({ slot }) => !slot.startDate.startsWith(day))
+  // The last two days by default; older lessons left open behind "Mostra altro".
+  const todayIssues = issues.filter((issue) => issue.recent)
+  const earlierIssues = issues.filter((issue) => !issue.recent)
+  const yesterday = toLocalDate(addDays(now, -1))
   const applyAction = async (session: SessionDetail, choice: CloseChoice) => {
     if (actions.isPending) return
     setNotice('')
@@ -245,9 +248,11 @@ export function TodayPage({ variant = 'page' }: { variant?: 'page' | 'sheet' }) 
                                     <span className="text-base leading-tight font-semibold tabular-nums text-foreground">
                                       {formatTime(slot.startDate)}
                                     </span>
-                                    {historical && (
+                                    {!slot.startDate.startsWith(day) && (
                                       <span className="text-xs text-muted-foreground">
-                                        {t('today.yesterday')}
+                                        {slot.startDate.startsWith(yesterday)
+                                          ? t('today.yesterday')
+                                          : `${slot.startDate.slice(8, 10)}/${slot.startDate.slice(5, 7)}`}
                                       </span>
                                     )}
                                   </span>

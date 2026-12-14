@@ -167,7 +167,11 @@
     "unavailable": "Non disponibile",
     "thirteenthMonth": "Con tredicesima",
     "monthlyAverageHelpTitle": "Quanto vedrei in busta paga se fossi un dipendente?",
-    "monthlyAverageHelp": "Netto annuo ÷ giorni di calendario dal 1° gennaio o dalla prima sessione non annullata, se successiva, fino a oggi (o al 31 dicembre per gli anni passati) × 30,44. Incassi e spese coprono lo stesso periodo: è una stima, non una busta paga."
+    "monthlyAverageHelp": "Netto annuo ÷ giorni di calendario dal 1° gennaio o dalla prima sessione non annullata, se successiva, fino a oggi (o al 31 dicembre per gli anni passati) × 30,44. Incassi e spese coprono lo stesso periodo: è una stima, non una busta paga.",
+    "breakEvenTitle": "Pareggio del mese",
+    "breakEvenPendingShort": "non ancora",
+    "breakEvenMissedShort": "non raggiunto",
+    "breakEvenHelp": "Il primo giorno in cui il netto del mese copre tutte le spese del mese."
   },
   "personal": {
     "title": "Flusso di cassa",

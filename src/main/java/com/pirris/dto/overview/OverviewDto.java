@@ -55,8 +55,12 @@ public record OverviewDto(
             long futureCents) {
     }
 
-    /** Real net profit of the month and of the year. */
-    public record NetProfit(TaxBreakdown month, TaxBreakdown year) {
+    /**
+     * Real net profit of the month and of the year. {@code monthBreakEven}: first day of the
+     * month on which the net earned so far covers all of the month's business expenses;
+     * {@code null} when not reached (yet) or when the month has no expenses.
+     */
+    public record NetProfit(TaxBreakdown month, TaxBreakdown year, LocalDate monthBreakEven) {
     }
 
     /**

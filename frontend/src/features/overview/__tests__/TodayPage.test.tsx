@@ -79,7 +79,7 @@ it.each([
   ['Assente', 'NO_SHOW', false, false],
   ['Annulla', 'CANCELLED', false, false],
 ] as const)(
-  "shows yesterday's session after expanding and applies %s without a confirmation dialog",
+  "shows yesterday's session by default and applies %s without a confirmation dialog",
   async (action, status, initialPaid, expectedPaid) => {
     const user = userEvent.setup()
     const date = toLocalDate(addDays(new Date(), -1))
@@ -92,8 +92,6 @@ it.each([
     })
     openToday()
     const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
-    expect(issues.queryByRole('link', { name: /10:30.*Lorenzo Ricci/ })).not.toBeInTheDocument()
-    await user.click(issues.getByRole('button', { name: /Mostra altro/ }))
     const link = await issues.findByRole('link', { name: /10:30.*Lorenzo Ricci/ })
     expect(link.getAttribute('href')).toContain(`data=${date}`)
     expect(within(link).getByText('Ieri')).toBeVisible()
@@ -120,17 +118,19 @@ it.each([
   },
 )
 
-it('excludes issues older than yesterday from the Oggi counter and list', async () => {
+it('keeps older open lessons behind "Mostra altro", out of the Oggi counter', async () => {
+  const user = userEvent.setup()
   const id = seedIds.sessions.conflictPlanned
+  const older = addDays(new Date(), -5)
   mutateDb((db) => {
     const session = db.sessions.find((s) => s.id === id)!
-    session.startDate = `${toLocalDate(addDays(new Date(), -2))}T10:30:00`
+    session.startDate = `${toLocalDate(older)}T10:30:00`
     session.status = 'PROVISIONAL'
   })
   openToday()
   const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
   expect(issues.queryByRole('link', { name: /10:30.*Lorenzo Ricci/ })).not.toBeInTheDocument()
-  const count = issues.getAllByRole('listitem').length
+  const count = issues.getAllByRole('listitem').filter((item) => !item.closest('#earlier-issues')).length
   for (const link of screen.getAllByRole('link', { name: 'Oggi', hidden: true })) {
     expect(link.getAttribute('aria-description')).toMatch(new RegExp(`^${count} `))
   }
@@ -140,6 +140,10 @@ it('excludes issues older than yesterday from the Oggi counter and list', async 
       ?.getAttribute('aria-description')
       ?.match(/^\d+/)?.[0] ?? '',
   )
+  await user.click(issues.getByRole('button', { name: /Mostra altro \(1\)/ }))
+  const link = await issues.findByRole('link', { name: /10:30.*Lorenzo Ricci/ })
+  const pad = (n: number) => String(n).padStart(2, '0')
+  expect(link).toHaveTextContent(`${pad(older.getDate())}/${pad(older.getMonth() + 1)}`)
 })
 it('offers group settlement only for direct payers and no payment choices for a package lesson', async () => {
   vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(19, 0, 0, 0)))

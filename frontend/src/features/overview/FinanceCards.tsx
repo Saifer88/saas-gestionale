@@ -1,5 +1,5 @@
-import { TrendingDown, TrendingUp } from 'lucide-react'
-import { useState } from 'react'
+import { Flag, TrendingDown, TrendingUp } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { expenseDetailsUrl, type ExpensePeriod } from '@/features/expenses/domain/filter'
@@ -9,7 +9,9 @@ import { InfoTip } from '@/components/app/InfoTip'
 import { MoneyText } from '@/components/app/MoneyText'
 import { Hint } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
+import { formatDay } from '@/lib/dates'
 import { useAmountsHidden } from '@/privacy/usePrivacy'
+import { breakEvenHue, daysInMonthOf } from './domain/breakEven'
 import { CARD, FigureTiles, OverviewHelp, SectionTitle } from './parts'
 
 export function PeriodComparison({
@@ -19,6 +21,7 @@ export function PeriodComparison({
   expenses,
   breakdown,
   expensesThrough,
+  breakEven,
 }: {
   period: 'month' | 'year'
   anchor: string
@@ -26,6 +29,9 @@ export function PeriodComparison({
   expenses: number
   breakdown: TaxBreakdown
   expensesThrough?: string
+  /** Month only: the break-even day and whether the month is past, current or future. */
+  /** `today`: day of the month, colours a break-even not reached yet in the current month. */
+  breakEven?: { day: string | null; when: 'past' | 'current' | 'future'; today: number }
 }) {
   const { t } = useTranslation('overview')
   const hidden = useAmountsHidden()
@@ -59,6 +65,45 @@ export function PeriodComparison({
               : t(`composition.${period}.${selected}`)
           }
         />
+        {breakEven &&
+          breakdown.expensesCents > 0 &&
+          (breakEven.day !== null || breakEven.when !== 'future') && (
+            <span
+              className="ml-auto"
+              style={
+                {
+                  // Green early in the month, yellow then red near its end (past + missed: red).
+                  '--break-even-hue': breakEvenHue(
+                    breakEven.day
+                      ? Number(breakEven.day.slice(8, 10))
+                      : breakEven.when === 'current'
+                        ? breakEven.today
+                        : daysInMonthOf(anchor),
+                    daysInMonthOf(anchor),
+                  ),
+                } as CSSProperties
+              }
+            >
+              <InfoTip
+                testId="month-break-even"
+                label={t('net.breakEvenTitle')}
+                title={t('net.breakEvenTitle')}
+                description={t('net.breakEvenHelp')}
+                className="gap-1 px-1 text-xs no-underline text-[hsl(var(--break-even-hue)_70%_30%)] hover:text-[hsl(var(--break-even-hue)_70%_30%)] dark:text-[hsl(var(--break-even-hue)_70%_62%)] dark:hover:text-[hsl(var(--break-even-hue)_70%_62%)]"
+              >
+                <Flag className="size-4 shrink-0" aria-hidden="true" />
+                {breakEven.day ? (
+                  <>
+                    {/* The month is already in the period switcher: just the day. */}
+                    <span aria-hidden="true">{Number(breakEven.day.slice(8, 10))}</span>
+                    <span className="sr-only">{formatDay(breakEven.day)}</span>
+                  </>
+                ) : (
+                  t(breakEven.when === 'current' ? 'net.breakEvenPendingShort' : 'net.breakEvenMissedShort')
+                )}
+              </InfoTip>
+            </span>
+          )}
       </figcaption>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">

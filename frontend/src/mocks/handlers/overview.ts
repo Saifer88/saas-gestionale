@@ -12,7 +12,7 @@ import type { OverviewFigures } from '@/api/overview'
 import type { ClientRanking, ConversionParams, Expense, Overview, TaxBreakdown } from '@/api/types'
 import { fullName } from '@/features/clients/domain/search'
 import { transactionFee, whiteSteps } from '@/features/overview/domain/conversions'
-import { parseLocalDate, startOfDayLocal, startOfWeekMonday, toLocalDate } from '@/lib/dates'
+import { addDays, parseLocalDate, startOfDayLocal, startOfWeekMonday, toLocalDate } from '@/lib/dates'
 import { getDb, type MockDb } from '../db'
 import { wall } from '../derive'
 import { feeParams, receiptExpenses } from '../receiptExpenses'
@@ -273,6 +273,19 @@ function buildOverviewFigures(db: MockDb, reference: Date, anchor: Date): Overvi
     sumIncome(items, yearStart, yearNetEnd, false),
     expenseTotal(expenses, yearStart, yearNetEnd, false),
   )
+  // First day whose cumulative net covers the month's expenses (backend `breakEven`).
+  let monthBreakEven: string | null = null
+  if (expenseCounters.monthCents > 0) {
+    for (let d = monthStart; d < monthEnd && !monthBreakEven; d = addDays(d, 1)) {
+      const next = addDays(d, 1)
+      const net = breakdown(
+        sumIncome(items, monthStart, next, true),
+        sumIncome(items, monthStart, next, false),
+        expenseCounters.monthCents,
+      ).netCents
+      if (net >= 0) monthBreakEven = toLocalDate(d)
+    }
+  }
   const paid = events.filter((item) => item.paid)
   const unpaid = items.filter((item) => !item.paid && item.cents > 0)
   function cashFlow(from: Date, operating: number) {
@@ -315,7 +328,7 @@ function buildOverviewFigures(db: MockDb, reference: Date, anchor: Date): Overvi
       forecastCents: forecast(db, today),
     },
     expenses: expenseCounters,
-    netProfit: { month: monthNet, year: yearNet },
+    netProfit: { month: monthNet, year: yearNet, monthBreakEven },
     personal: {
       month: cashFlow(monthStart, expenseCounters.monthCents),
       year: cashFlow(yearStart, expenseCounters.yearCents),

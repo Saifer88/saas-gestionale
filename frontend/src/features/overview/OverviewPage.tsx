@@ -219,6 +219,11 @@ function OverviewBody({
               income={data.income.monthCents}
               expenses={data.expenses.monthCents}
               breakdown={data.netProfit.month}
+              breakEven={{
+                day: data.netProfit.monthBreakEven,
+                when: offset < 0 ? 'past' : offset === 0 ? 'current' : 'future',
+                today: now.getDate(),
+              }}
             />
             <PeriodComparison
               period="year"

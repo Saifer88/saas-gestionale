@@ -95,6 +95,25 @@ class OverviewFinanceTest {
     }
 
     @Test
+    void monthBreakEvenIsTheFirstDayWhoseNetCoversTheMonthExpenses() {
+        Api api = Api.newStudio();
+        String client = api.client("Ada", "Pareggio");
+        String service = api.service("Lezione");
+        expense(api, "2038-03-01T12:00:00", 5_000, "ONE_TIME", null, false);
+        // Black lessons (no taxes): 2.000 on 03-03, 4.000 by 03-05, 6.000 by 03-09.
+        session(api, service, "2038-03-03T10:00:00", "COMPLETED", 60, row(client, 2_000, true, true, null));
+        session(api, service, "2038-03-05T10:00:00", "COMPLETED", 60, row(client, 2_000, true, true, null));
+        session(api, service, "2038-03-09T10:00:00", "COMPLETED", 60, row(client, 2_000, true, true, null));
+        // Planned lessons are not earned yet.
+        session(api, service, "2038-03-04T10:00:00", "PLANNED", 60, row(client, 9_000, false, true, null));
+
+        overview(api, "2038-03-10", null).body("netProfit.monthBreakEven", is("2038-03-09"));
+        overview(api, "2038-03-10", "2038-02-01").body("netProfit.monthBreakEven", nullValue());
+        expense(api, "2038-03-20T12:00:00", 5_000, "ONE_TIME", null, false);
+        overview(api, "2038-03-10", null).body("netProfit.monthBreakEven", nullValue());
+    }
+
+    @Test
     void annualNetAndAverageUseTheSameElapsedPeriodRegardlessOfSelectedMonth() {
         Api api = Api.newStudio();
         String client = api.client("Ada", "Periodo");

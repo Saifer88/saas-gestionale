@@ -39,7 +39,7 @@ function payload(overrides: Partial<Overview> = {}): Overview {
     },
     income: { weekCents: 12_000, monthCents: 34_000, yearCents: 560_000, forecastCents: 9000 },
     expenses: { weekCents: 1100, monthCents: 22_000, yearCents: 330_000, futureCents: 44_000 },
-    netProfit: { month: breakdown(777_700), year: breakdown(-123_400) },
+    netProfit: { month: breakdown(777_700), year: breakdown(-123_400), monthBreakEven: null },
     personal: {
       month: {
         personalExpensesCents: 5500,
@@ -204,6 +204,22 @@ describe('OverviewPage', () => {
     // Conversions have their own page (menu): neither on Panoramica nor in its header.
     expect(screen.queryByTestId('overview-conversions')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Tabella delle conversioni' })).toBeNull()
+  })
+
+  it('shows the month break-even day top right, explained on tap', async () => {
+    const user = userEvent.setup()
+    const base = payload()
+    serve({ ...base, netProfit: { ...base.netProfit, monthBreakEven: '2038-03-09' } })
+    renderOverview()
+    const flag = await screen.findByTestId('month-break-even')
+    expect(flag).toHaveTextContent(/^9/)
+    // The hue lives on the wrapper (the info button cannot take a style): green on day 9 of 31.
+    expect(flag.parentElement?.style.getPropertyValue('--break-even-hue')).toBe('130')
+    expect(flag).toHaveTextContent('9 marzo 2038')
+    await user.click(flag)
+    const tip = await screen.findByTestId('info-tip-content')
+    expect(tip).toHaveTextContent('Il primo giorno in cui il netto del mese copre tutte le spese')
+    expect(tip).not.toHaveTextContent('marzo')
   })
 
   it('explains the monthly average and shows when it is unavailable', async () => {
@@ -720,6 +736,7 @@ describe('OverviewPage', () => {
         netProfit: {
           month: { ...breakdown(15000), rivalsaCents: 1000, inpsCents: 2000, taxCents: 7000 },
           year: breakdown(0),
+          monthBreakEven: null,
         },
       }),
     )
@@ -746,6 +763,7 @@ describe('OverviewPage', () => {
         netProfit: {
           month: { ...breakdown(-2500), rivalsaCents: 0, inpsCents: 0, taxCents: 0 },
           year: breakdown(0),
+          monthBreakEven: null,
         },
       }),
     )

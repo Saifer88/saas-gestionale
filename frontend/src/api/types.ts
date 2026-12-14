@@ -349,7 +349,8 @@ export interface Overview {
   period: Wire<Schemas['Period']>
   income: Wire<Schemas['IncomeCounters']>
   expenses: Wire<Schemas['ExpenseCounters']>
-  netProfit: { month: TaxBreakdown; year: TaxBreakdown }
+  /** `monthBreakEven`: first day the month's net covers its expenses (`null`: not reached / no expenses). */
+  netProfit: { month: TaxBreakdown; year: TaxBreakdown; monthBreakEven: LocalDate | null }
   personal: { month: PersonalPeriod; year: PersonalPeriod }
   bestClients: { month: ClientRanking[]; year: ClientRanking[] }
   unpaidByClient: UnpaidByClient[]
