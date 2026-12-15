@@ -112,6 +112,12 @@ describe('AgendaPage — phone day view', () => {
     expect(usage).toHaveAttribute('aria-hidden', 'true')
     expect(usage.querySelectorAll('[data-slot]')).toHaveLength(10)
     expect(usage.querySelectorAll('[data-slot="done"]')).toHaveLength(4)
+    // Today's lesson is the first booking after the 4 completed ones: square 5, outlined.
+    await waitFor(() => {
+      expect(usage.querySelectorAll('[data-current]')).toHaveLength(1)
+    })
+    expect(usage.querySelectorAll('[data-slot]')[4]).toHaveAttribute('data-current', 'true')
+    expect(balance).toHaveTextContent('Questa è la lezione 5 di 10')
     expect(within(martina).queryByTestId('accounting-dot')).not.toBeInTheDocument()
     expect(within(martina).queryByRole('button', { name: /Pagato/ })).not.toBeInTheDocument()
 

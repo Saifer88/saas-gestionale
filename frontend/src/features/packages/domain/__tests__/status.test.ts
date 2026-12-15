@@ -7,6 +7,7 @@ import {
   isAvailable,
   isExhausted,
   isExpiredAt,
+  lessonIndex,
   lessonSlots,
   lessonUsageSummary,
   packageLabel,
@@ -264,3 +265,26 @@ describe('lessonSlots', () => {
     )
   })
 })
+
+describe('lessonIndex', () => {
+  const session = (id: string, startDate: string, status: string, packageId = 'p-1') =>
+    ({ id, startDate, status, participants: [{ packageId }] }) as never
+
+  it('counts completed lessons first, then booked ones, each by start', () => {
+    const sessions = [
+      session('booked-late', '2025-03-20T10:00:00', 'PLANNED'),
+      session('done-late', '2025-03-10T10:00:00', 'COMPLETED'),
+      session('booked-early', '2025-03-15T10:00:00', 'PROVISIONAL'),
+      session('done-early', '2025-03-05T10:00:00', 'COMPLETED'),
+      session('missed', '2025-03-12T10:00:00', 'NO_SHOW'),
+      session('other', '2025-03-01T10:00:00', 'COMPLETED', 'p-2'),
+    ]
+    expect(lessonIndex(sessions, 'p-1', 'done-early')).toBe(0)
+    expect(lessonIndex(sessions, 'p-1', 'done-late')).toBe(1)
+    expect(lessonIndex(sessions, 'p-1', 'booked-early')).toBe(2)
+    expect(lessonIndex(sessions, 'p-1', 'booked-late')).toBe(3)
+    expect(lessonIndex(sessions, 'p-1', 'missed')).toBeNull()
+    expect(lessonIndex(sessions, 'p-1', 'other')).toBeNull()
+  })
+})
+

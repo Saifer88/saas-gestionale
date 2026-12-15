@@ -16,7 +16,8 @@ import type { CalendarSlot, ClientSummary, LessonPackage, SessionParticipant } f
 import { MoneyText } from '@/components/app/MoneyText'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { Hint } from '@/components/ui/tooltip'
-import { creditState, lessonUsageSummary } from '@/features/packages/domain/status'
+import { creditState, lessonIndex, lessonUsageSummary } from '@/features/packages/domain/status'
+import { usePackageSessions } from '@/features/packages/usePackages'
 import { PackageUsageGrid } from '@/features/packages/PackageUsageGrid'
 import { alertsOfClient, useSessionAlerts } from '@/features/alerts/alerts'
 import { compactName } from '@/features/clients/domain/search'
@@ -211,7 +212,10 @@ export function SessionCard({
                   />
                 </span>
                 {participant?.packageId ? (
-                  <PackageCell balance={lookups.packageBalance(participant.packageId)} />
+                  <PackageCell
+                    balance={lookups.packageBalance(participant.packageId)}
+                    sessionId={slot.id}
+                  />
                 ) : participant ? (
                   <>
                     <MoneyText
@@ -356,12 +360,22 @@ function ClientNameLabel({
  * Package of a participant on a card: one square per lesson, then the lessons left on the right
  * edge like the prices of direct payers. A completed package shows only its badge.
  */
-function PackageCell({ balance }: { balance: ReturnType<AgendaLookups['packageBalance']> }) {
-  const done = balance.pkg !== null && creditState(balance.pkg) === 'done'
+function PackageCell({
+  balance,
+  sessionId,
+}: {
+  balance: ReturnType<AgendaLookups['packageBalance']>
+  sessionId: string
+}) {
+  const pkg = balance.pkg
+  const done = pkg !== null && creditState(pkg) === 'done'
+  // Which square is this lesson: the package's own sessions, fetched only when squares show.
+  const sessions = usePackageSessions(pkg?.kind === 'LESSONS' && !done ? pkg.id : undefined)
+  const current = pkg && sessions.data ? lessonIndex(sessions.data, pkg.id, sessionId) : null
   return (
     <span className="ml-auto flex items-end gap-2">
-      {!done && <PackageUsageGrid pkg={balance.pkg} className="mb-1.5" />}
-      <CompactPackageBadge {...balance} />
+      {!done && <PackageUsageGrid pkg={pkg} current={current} className="mb-1.5" />}
+      <CompactPackageBadge {...balance} current={current} />
     </span>
   )
 }
@@ -387,6 +401,7 @@ export function CompactPackageBadge({
   quantity,
   paid,
   pkg,
+  current = null,
 }: {
   text: string
   payment: string
@@ -395,6 +410,8 @@ export function CompactPackageBadge({
   paid: boolean | null
   pkg: LessonPackage | null
   dense?: boolean
+  /** Index of this session's lesson in the package (`lessonIndex`), told to screen readers. */
+  current?: number | null
 }) {
   const { t } = useTranslation('agenda')
   const state = pkg ? creditState(pkg) : null
@@ -407,7 +424,11 @@ export function CompactPackageBadge({
           ? t('card.packageDone')
           : ''
   const usage = pkg ? lessonUsageSummary(pkg) : null
-  const label = [text, usage, note, payment].filter(Boolean).join(' · ')
+  const position =
+    pkg && current != null && current < pkg.capacity
+      ? t('card.currentLesson', { number: current + 1, capacity: pkg.capacity })
+      : ''
+  const label = [text, position, usage, note, payment].filter(Boolean).join(' · ')
   return (
     <Hint label={label}>
       <span

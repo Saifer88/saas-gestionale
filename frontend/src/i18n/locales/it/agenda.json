@@ -125,6 +125,7 @@
     "accountingWhite": "Contabilità: bianco",
     "pending": "Aggiornamento in corso",
     "packageLow": "Ultime lezioni",
+    "currentLesson": "Questa è la lezione {{number}} di {{capacity}}",
     "packageBooked": "Tutte le lezioni rimaste sono già prenotate",
     "packageDone": "Tutte le lezioni sono state svolte"
   },

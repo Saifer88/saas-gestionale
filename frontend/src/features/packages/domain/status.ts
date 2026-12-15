@@ -5,7 +5,13 @@
  * to the package service rule (a package pays only for sessions of its own service).
  */
 import i18n from 'i18next'
-import type { LessonPackage, LocalDateTime, PackagePurchaseDraft, Uuid } from '@/api/types'
+import type {
+  LessonPackage,
+  LocalDateTime,
+  PackagePurchaseDraft,
+  SessionDetail,
+  Uuid,
+} from '@/api/types'
 import {
   addDays,
   endOfDayLocalDateTime,
@@ -234,6 +240,31 @@ export function lessonSlots(
   return Array.from({ length: total }, (_, index) =>
     index >= pkg.capacity ? 'over' : index < used ? 'done' : index < used + booked ? 'booked' : 'free',
   )
+}
+
+/**
+ * Position (0-based) of a session among the lessons of a package, in the order of the squares
+ * (`lessonSlots`): completed lessons by start, then booked ones by start. One lesson per
+ * participant using the package, as the backend counts credits. `null` when the session takes
+ * no lesson of the package (cancelled, no-show, another package).
+ */
+export function lessonIndex(
+  sessions: readonly Pick<SessionDetail, 'id' | 'startDate' | 'status' | 'participants'>[],
+  packageId: Uuid,
+  sessionId: Uuid,
+): number | null {
+  const lessons = (statuses: readonly SessionDetail['status'][]) =>
+    sessions
+      .filter((session) => statuses.includes(session.status))
+      .flatMap((session) =>
+        session.participants
+          .filter((participant) => participant.packageId === packageId)
+          .map(() => session),
+      )
+      .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id))
+  const order = [...lessons(['COMPLETED']), ...lessons(['PLANNED', 'PROVISIONAL'])]
+  const index = order.findIndex((session) => session.id === sessionId)
+  return index < 0 ? null : index
 }
 
 /** Lessons per kind in display order, only the non-zero groups. */

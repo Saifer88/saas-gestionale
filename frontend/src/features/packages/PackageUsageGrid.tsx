@@ -28,10 +28,13 @@ type PackageLessons = Pick<LessonPackage, 'kind' | 'capacity' | 'usedCredits' | 
 export function PackageUsageGrid({
   pkg,
   size = 'sm',
+  current = null,
   className,
 }: {
   pkg: PackageLessons | null
   size?: 'sm' | 'md'
+  /** Index of the lesson being looked at (see `lessonIndex`): enlarged and ringed. */
+  current?: number | null
   className?: string
 }) {
   const { t } = useTranslation('packages')
@@ -54,10 +57,15 @@ export function PackageUsageGrid({
         <span
           key={index}
           data-slot={slot}
+          data-current={index === current || undefined}
           className={cn(
             'shrink-0',
             size === 'sm' ? 'size-2.5 rounded-[2px]' : 'size-3.5 rounded-[3px]',
             SQUARE[slot],
+            // Lifted over its neighbours (transform: the grid does not move) with a neutral ring:
+            // not the accent, which already means "planned" on the card, nor a lesson colour.
+            index === current &&
+              'relative z-10 scale-[1.3] outline-2 outline-offset-1 outline-foreground',
           )}
         />
       ))}
