@@ -5,46 +5,20 @@ import { Link } from 'react-router'
 import type { LessonPackage, Uuid } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { isAvailable } from '@/features/packages/domain/status'
+import { PackageUsageGrid } from '@/features/packages/PackageUsageGrid'
 import { usePackages } from '@/features/packages/usePackages'
-import { toLocalDate } from '@/lib/dates'
+import { useLocale } from '@/i18n'
+import { formatDay, toLocalDate } from '@/lib/dates'
 import { CARD, SectionTitle } from './parts'
 
-function CreditsBar({ pkg }: { pkg: LessonPackage }) {
-  const { t } = useTranslation('overview')
-  const left = pkg.capacity - pkg.usedCredits
-  const segments = [
-    { key: 'available', count: Math.max(0, left - pkg.bookedCredits), color: 'bg-success' },
-    { key: 'booked', count: pkg.bookedCredits, color: 'bg-primary' },
-    { key: 'used', count: pkg.usedCredits, color: 'bg-muted-foreground' },
-  ] as const
-  return (
-    <>
-      <span aria-hidden="true" className="data-bar my-2 flex h-2 overflow-hidden rounded-full">
-        {segments.map(({ key, count, color }) => (
-          <span
-            key={key}
-            className={`data-bar-segment ${color}`}
-            style={{
-              width: `${(100 * Math.min(count, key === 'booked' ? left : pkg.capacity)) / pkg.capacity}%`,
-            }}
-          />
-        ))}
-      </span>
-      <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">
-        {segments.map(({ key, count, color }) => (
-          <span key={key}>
-            <span aria-hidden="true" className={`mr-1 inline-block size-2 rounded-full ${color}`} />
-            {t(`activePackages.${key}`, { count })}
-          </span>
-        ))}
-      </span>
-      {pkg.bookedCredits > left && (
-        <span className="mt-1 block text-xs text-warning">
-          {t('activePackages.overbooked', { count: pkg.bookedCredits - left })}
-        </span>
-      )}
-    </>
-  )
+const ROW =
+  'flex min-h-11 items-center justify-between gap-2 rounded-xl px-4 py-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring'
+
+/** Active packages in expiry order, one group per client (first group = earliest expiry). */
+function byClient(packages: readonly LessonPackage[]): LessonPackage[][] {
+  const groups = new Map<Uuid, LessonPackage[]>()
+  for (const pkg of packages) groups.set(pkg.clientId, [...(groups.get(pkg.clientId) ?? []), pkg])
+  return [...groups.values()]
 }
 
 export function ActivePackagesCard({
@@ -54,8 +28,9 @@ export function ActivePackagesCard({
   now: Date
   clientName: (id: Uuid) => string | undefined
 }) {
-  const { t } = useTranslation(['overview', 'common'])
+  const { t } = useTranslation(['overview', 'common', 'packages'])
   const packages = usePackages()
+  const locale = useLocale()
   const [expanded, setExpanded] = useState(false)
   const today = toLocalDate(now)
   const active = packages.data
@@ -64,6 +39,10 @@ export function ActivePackagesCard({
         pkg.kind === 'LESSONS' && pkg.purchasedOn.slice(0, 10) <= today && isAvailable(pkg, now),
     )
     .sort((a, b) => (a.expiresOn ?? '9999').localeCompare(b.expiresOn ?? '9999'))
+  const groups = active ? byClient(active) : []
+  // Tells apart the packages of one client (services load only when settling, not here).
+  const packageName = (pkg: LessonPackage) =>
+    `${t('packages:detail.titleLessons', { count: pkg.capacity })} · ${formatDay(pkg.purchasedOn, locale)}`
   return (
     <section aria-labelledby="active-packages-title">
       <SectionTitle
@@ -80,37 +59,63 @@ export function ActivePackagesCard({
               {t('common:actions.retry')}
             </Button>
           </div>
-        ) : !active?.length ? (
+        ) : !groups.length ? (
           <p className="p-4 text-sm text-muted-foreground">
             {packages.isPending ? t('common:status.loading') : t('activePackages.empty')}
           </p>
         ) : (
           <>
             <ul className="divide-y">
-              {(expanded ? active : active.slice(0, 3)).map((pkg) => (
-                <li key={pkg.id}>
-                  <Link
-                    to={`/pacchetti/${pkg.id}`}
-                    className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-4 py-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">
-                        {clientName(pkg.clientId) ?? t('unknownClient')}
-                      </span>
-                      <CreditsBar pkg={pkg} />
-                    </span>
-                    <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
+              {(expanded ? groups : groups.slice(0, 3)).map(([first, ...others]) => {
+                if (!first) return null
+                const group = [first, ...others]
+                const name = clientName(first.clientId) ?? t('unknownClient')
+                return (
+                  <li key={first.clientId}>
+                    {group.length === 1 ? (
+                      <Link to={`/pacchetti/${first.id}`} className={ROW}>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{name}</span>
+                          <PackageUsageGrid pkg={first} size="md" className="mt-2" />
+                        </span>
+                        <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <div className="py-1">
+                        <h3
+                          id={`active-packages-${first.clientId}`}
+                          className="truncate px-4 pt-1 font-medium"
+                        >
+                          {name}
+                        </h3>
+                        <ul aria-labelledby={`active-packages-${first.clientId}`}>
+                          {group.map((pkg) => (
+                            <li key={pkg.id}>
+                              <Link to={`/pacchetti/${pkg.id}`} className={ROW}>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-sm text-muted-foreground">
+                                    {packageName(pkg)}
+                                  </span>
+                                  <PackageUsageGrid pkg={pkg} size="md" className="mt-1.5" />
+                                </span>
+                                <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
-            {active.length > 3 && (
+            {groups.length > 3 && (
               <Button
                 variant="link"
                 aria-expanded={expanded}
                 onClick={() => setExpanded(!expanded)}
               >
-                {expanded ? t('unpaid.showLess') : t('unpaid.showAll', { count: active.length })}
+                {expanded ? t('unpaid.showLess') : t('unpaid.showAll', { count: groups.length })}
               </Button>
             )}
           </>

@@ -120,15 +120,7 @@
   "activePackages": {
     "title": "Pacchetti attivi",
     "empty": "Nessun pacchetto attivo con lezioni residue.",
-    "error": "Impossibile caricare i pacchetti attivi.",
-    "available_one": "{{count}} disponibile",
-    "available_other": "{{count}} disponibili",
-    "booked_one": "{{count}} prenotata",
-    "booked_other": "{{count}} prenotate",
-    "used_one": "{{count}} fatta",
-    "used_other": "{{count}} fatte",
-    "overbooked_one": "{{count}} prenotazione oltre la capienza",
-    "overbooked_other": "{{count}} prenotazioni oltre la capienza"
+    "error": "Impossibile caricare i pacchetti attivi."
   },
   "period": {
     "month": "Mese · {{month}}",

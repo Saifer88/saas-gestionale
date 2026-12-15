@@ -27,6 +27,7 @@
  *     (site #b9651e is 4.04: darkened)
  *   info #16213e / background               15.12  aziendale text (AA)
  *   personal #ad2a5b / card #ffffff          6.44  "spese personali" rose (AA); 5.50 on accent
+ *   lesson-done #36598f / card #ffffff       7.04  completed package lessons (also booked border)
  *   ring #a26a37 / background                4.29  focus ring (>= 3:1 UI)
  *     (site accent #d4a574 is 2.12 on bg: kept only as --decoration)
  *   input #8f8a83 / background               3.26  form control boundary (>= 3:1 UI)
@@ -45,6 +46,7 @@
  *   warning #e3a35a / background             8.68  (AA)
  *   info #8ea4d8 / background                7.60  (AA)
  *   personal #ee8fb0 / card #1a1a1a          7.62  "spese personali" rose (AA); 6.62 on accent
+ *   lesson-done #8fa8d0 / card #1a1a1a       7.19  completed package lessons (also booked border)
  *   ring #d4a574 / background                8.48  focus ring
  *   input #75706a / card #1a1a1a             3.55  form control boundary (>= 3:1 UI)
  *   border #2d2d2d                           decorative dividers only
@@ -77,6 +79,10 @@
   --info-soft: #2a3d6b;
   --link: #805326;
   --personal: #ad2a5b;
+  /* Package lessons, app-wide: blue = completed, tinted blue = booked, white = available. */
+  --lesson-done: #36598f;
+  --lesson-booked: color-mix(in oklab, var(--lesson-done) 22%, var(--card));
+  --lesson-free: var(--card);
   --brand: #178f86;
   --decoration: #d4a574;
   --border: #ece5db;
@@ -117,6 +123,9 @@
   --info-soft: #8ea4d8;
   --link: #d4a574;
   --personal: #ee8fb0;
+  --lesson-done: #8fa8d0;
+  --lesson-booked: color-mix(in oklab, var(--lesson-done) 45%, var(--card));
+  --lesson-free: var(--card);
   --brand: #3cc2b3;
   --decoration: #d4a574;
   --border: #2d2d2d;
@@ -157,6 +166,9 @@
   --color-info-soft: var(--info-soft);
   --color-link: var(--link);
   --color-personal: var(--personal);
+  --color-lesson-done: var(--lesson-done);
+  --color-lesson-booked: var(--lesson-booked);
+  --color-lesson-free: var(--lesson-free);
   --color-brand: var(--brand);
   --color-decoration: var(--decoration);
   --color-border: var(--border);

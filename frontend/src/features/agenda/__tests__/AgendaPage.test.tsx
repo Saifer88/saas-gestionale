@@ -102,10 +102,16 @@ describe('AgendaPage — phone day view', () => {
     const balance = await within(martina).findByTestId('session-package')
     expect(balance).toHaveTextContent('6 lezioni rimaste su 10')
     expect(balance).toHaveTextContent('Pacchetto pagato')
-    // Compact like a price: lessons left; the € mark only for unpaid packages.
-    expect(balance).toHaveTextContent('6 rimaste')
+    // Compact like a price: just the lessons left; the € mark only for unpaid packages.
+    expect(balance.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^6$/)
     expect(balance).toHaveAttribute('data-state', 'ok')
     expect(within(balance).queryByTestId('package-unpaid')).toBeNull()
+    // One square per lesson next to the count; the breakdown is in the badge text.
+    expect(balance).toHaveTextContent('4 completate · 2 prenotate · 4 disponibili')
+    const usage = within(martina).getByTestId('package-usage')
+    expect(usage).toHaveAttribute('aria-hidden', 'true')
+    expect(usage.querySelectorAll('[data-slot]')).toHaveLength(10)
+    expect(usage.querySelectorAll('[data-slot="done"]')).toHaveLength(4)
     expect(within(martina).queryByTestId('accounting-dot')).not.toBeInTheDocument()
     expect(within(martina).queryByRole('button', { name: /Pagato/ })).not.toBeInTheDocument()
 
@@ -151,15 +157,19 @@ describe('AgendaPage — phone day view', () => {
     const martina = await within(
       await waitFor(() => card(ids.martinaToday)),
     ).findByTestId('session-package')
-    // The rest of Martina's lessons is booked: still "N rimaste", amber, explained in the hint.
+    // The rest of Martina's lessons is booked: still the count, amber, explained in the hint.
     expect(martina).toHaveAttribute('data-state', 'booked')
-    expect(martina).toHaveTextContent('2 rimaste')
+    expect(martina.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^2$/)
     expect(martina).toHaveTextContent('Tutte le lezioni rimaste sono già prenotate')
-    expect(martina).not.toHaveTextContent('Completo')
+    expect(martina).not.toHaveTextContent('Tutte le lezioni sono state svolte')
     // Andrea has done all 5 lessons.
     const andrea = within(card(ids.andreaExhausted)).getByTestId('session-package')
     expect(andrea).toHaveAttribute('data-state', 'done')
-    expect(andrea).toHaveTextContent('Completo')
+    expect(within(andrea).getByTestId('package-done')).toBeInTheDocument()
+    expect(andrea.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^$/)
+    expect(
+      within(card(ids.andreaExhausted)).queryByTestId('package-usage'),
+    ).not.toBeInTheDocument()
     expect(andrea).toHaveTextContent('Tutte le lezioni sono state svolte')
   })
 

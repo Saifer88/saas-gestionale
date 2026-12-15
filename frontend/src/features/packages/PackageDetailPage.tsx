@@ -28,7 +28,8 @@ import { useLocale } from '@/i18n'
 import { formatDay, formatTime, parseLocalDateTime } from '@/lib/dates'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
-import { isExpiredAt, remaining } from './domain/status'
+import { isExpiredAt } from './domain/status'
+import { PackageUsageGrid } from './PackageUsageGrid'
 import { useBriefFeedback } from '@/features/agenda/feedback'
 import { PackageBadges, PackageResidue } from './PackageRow'
 import {
@@ -134,21 +135,6 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
       <dt className="shrink-0 text-[0.9375rem] text-muted-foreground">{label}</dt>
       <dd className="tabular min-w-0 text-right text-[0.9375rem] break-words">{children}</dd>
     </div>
-  )
-}
-
-function UsageBar({ pkg }: { pkg: LessonPackage }) {
-  const { t } = useTranslation('packages')
-  const capacity = Math.max(1, pkg.capacity)
-  const used = Math.min(pkg.usedCredits, capacity)
-  return (
-    <progress
-      aria-label={t('detail.progressLabel')}
-      max={capacity}
-      value={used}
-      aria-valuetext={t('row.residueLabel', { remaining: remaining(pkg) ?? 0, capacity })}
-      className="progress-bar data-bar h-2.5 [--progress-bar-fill:var(--success)] [--progress-bar-track:color-mix(in_oklab,var(--success)_20%,transparent)]"
-    />
   )
 }
 
@@ -285,7 +271,7 @@ function PackageDetailContent({ pkg, back }: { pkg: LessonPackage; back: ReactNo
                 <PackageBadges pkg={pkg} now={now} />
               </div>
               {pkg.kind === 'LESSONS' ? (
-                <UsageBar pkg={pkg} />
+                <PackageUsageGrid pkg={pkg} size="md" />
               ) : (
                 <p className="text-sm text-muted-foreground">{t('detail.unlimited')}</p>
               )}

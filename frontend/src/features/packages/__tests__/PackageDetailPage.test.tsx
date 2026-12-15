@@ -62,9 +62,10 @@ describe('PackageDetailPage', () => {
     ).toBeInTheDocument()
     const summary = screen.getByTestId('package-summary')
     expect(summary).toHaveTextContent('6 lezioni rimaste su 10')
+    expect(summary).toHaveTextContent('4 completate')
     expect(
-      within(summary).getByRole('progressbar', { name: 'Lezioni utilizzate' }),
-    ).toHaveAttribute('value', '4')
+      within(summary).getByTestId('package-usage').querySelectorAll('[data-slot="done"]'),
+    ).toHaveLength(4)
     expect(summary).toHaveTextContent(/Prezzo\s*400,00\s€/)
     expect(summary).toHaveTextContent('Carta')
     expect(summary).toHaveTextContent('Bianco')
@@ -149,7 +150,7 @@ describe('PackageDetailPage', () => {
     const summary = screen.getByTestId('package-summary')
     expect(summary).toHaveTextContent('A tempo')
     expect(summary).toHaveTextContent('Sedute illimitate fino alla scadenza')
-    expect(within(summary).queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(within(summary).queryByTestId('package-usage')).not.toBeInTheDocument()
     expect(summary).toHaveTextContent('Data di avvio')
   })
 

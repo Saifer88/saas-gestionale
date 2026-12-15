@@ -16,7 +16,8 @@ import type { CalendarSlot, LessonPackage, SessionParticipant } from '@/api/type
 import { MoneyText } from '@/components/app/MoneyText'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { Hint } from '@/components/ui/tooltip'
-import { creditState } from '@/features/packages/domain/status'
+import { creditState, lessonUsageSummary } from '@/features/packages/domain/status'
+import { PackageUsageGrid } from '@/features/packages/PackageUsageGrid'
 import { alertsOfClient, useSessionAlerts } from '@/features/alerts/alerts'
 import { SessionAlertMarker } from '@/features/alerts/AlertMarker'
 import { cn } from '@/lib/cn'
@@ -187,7 +188,11 @@ export function SessionCard({
             return (
               <li
                 key={person.clientId}
-                className="flex min-h-8 flex-wrap items-center gap-x-2 py-0.5"
+                className={cn(
+                  'flex min-h-8 flex-wrap gap-x-2 py-0.5',
+                  // Package squares grow upwards: their last row sits on the name's line.
+                  participant?.packageId ? 'items-end' : 'items-center',
+                )}
               >
                 <span className="mr-auto flex min-w-0 items-center gap-1.5">
                   <span
@@ -205,7 +210,7 @@ export function SessionCard({
                   />
                 </span>
                 {participant?.packageId ? (
-                  <CompactPackageBadge {...lookups.packageBalance(participant.packageId)} />
+                  <PackageCell balance={lookups.packageBalance(participant.packageId)} />
                 ) : participant ? (
                   <>
                     <MoneyText
@@ -323,6 +328,19 @@ export function PaidToggle({
     </Hint>
   )
 }
+/**
+ * Package of a participant on a card: one square per lesson, then the lessons left on the right
+ * edge like the prices of direct payers. A completed package shows only its badge.
+ */
+function PackageCell({ balance }: { balance: ReturnType<AgendaLookups['packageBalance']> }) {
+  const done = balance.pkg !== null && creditState(balance.pkg) === 'done'
+  return (
+    <span className="ml-auto flex items-end gap-2">
+      {!done && <PackageUsageGrid pkg={balance.pkg} className="mb-1.5" />}
+      <CompactPackageBadge {...balance} />
+    </span>
+  )
+}
 export function PackageBadge({ label }: { label: string }) {
   return (
     <span
@@ -335,8 +353,8 @@ export function PackageBadge({ label }: { label: string }) {
   )
 }
 /**
- * Package of a participant, compact like a direct payer's price: lessons left ("6 rimaste") on
- * a pill, amber when it is time to renew (last lessons, or the rest all booked); blue "Completo" (calendar-check) once every lesson is done; "A tempo" for time packages. Only an unpaid package shows the orange € circle of an
+ * Package of a participant, compact like a direct payer's price: lessons left ("6"; the card puts one
+ * square per lesson before it, see `PackageUsageGrid`) on a pill, amber when it is time to renew (last lessons, or the rest all booked); just the package icon in lesson blue once every lesson is done (no count, no squares); "A tempo" for time packages. Only an unpaid package shows the orange € circle of an
  * unpaid lesson. The meaning is in the hint and for screen readers too, never in colour alone.
  */
 export function CompactPackageBadge({
@@ -364,7 +382,8 @@ export function CompactPackageBadge({
         : state === 'done'
           ? t('card.packageDone')
           : ''
-  const label = [text, note, payment].filter(Boolean).join(' · ')
+  const usage = pkg ? lessonUsageSummary(pkg) : null
+  const label = [text, usage, note, payment].filter(Boolean).join(' · ')
   return (
     <Hint label={label}>
       <span
@@ -380,20 +399,17 @@ export function CompactPackageBadge({
             state === 'low' || state === 'booked'
               ? 'bg-warning/15 text-warning'
               : state === 'done'
-                ? 'bg-info/10 text-info'
+                ? 'bg-lesson-done/10 text-lesson-done'
                 : 'bg-muted text-foreground',
           )}
         >
           {state === 'done' ? (
-            <>
-              <CalendarCheck className="size-3.5 shrink-0" />
-              {t('card.packageComplete')}
-            </>
+            <Layers data-testid="package-done" className="size-3.5 shrink-0" />
           ) : (
             <>
               <Layers className="size-3.5 shrink-0" />
               {pkg && state
-                ? t('card.lessonsLeft', { count: Math.max(0, pkg.capacity - pkg.usedCredits) })
+                ? Math.max(0, pkg.capacity - pkg.usedCredits)
                 : quantity || text}
             </>
           )}

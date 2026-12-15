@@ -724,8 +724,16 @@ describe('OverviewPage', () => {
       '/pacchetti/last',
       '/pacchetti/two',
     ])
-    expect(links[0]).toHaveTextContent('0 disponibili1 prenotata1 fatta')
-    expect(links[1]).toHaveTextContent('1 disponibile1 prenotata0 fatte')
+    expect(links[0]).toHaveTextContent('1 completata1 prenotata')
+    expect(links[0]).not.toHaveTextContent('disponibil')
+    expect(links[1]).toHaveTextContent('1 prenotata1 disponibile')
+    expect(within(links[1]!).getByTestId('package-usage').querySelectorAll('[data-slot]')).toHaveLength(2)
+    // Both packages belong to one client: the name once, as the heading of the group.
+    const group = within(region).getByRole('heading', { level: 3 })
+    expect(within(region).getAllByText(group.textContent)).toHaveLength(1)
+    expect(within(region).getByRole('list', { name: group.textContent })).toContainElement(
+      links[1]!,
+    )
   })
 
   it('divides income into selectable net, costs and taxes without counting income twice', async () => {

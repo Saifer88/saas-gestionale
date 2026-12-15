@@ -7,6 +7,8 @@ import {
   isAvailable,
   isExhausted,
   isExpiredAt,
+  lessonSlots,
+  lessonUsageSummary,
   packageLabel,
   remaining,
   renewablePackage,
@@ -245,5 +247,20 @@ describe('creditState', () => {
     expect(creditState(pkg({ capacity: 10, usedCredits: 8, bookedCredits: 2 }))).toBe('booked')
     expect(creditState(pkg({ capacity: 10, usedCredits: 10, bookedCredits: 1 }))).toBe('done')
     expect(creditState(pkg({ kind: 'TIME' }))).toBeNull()
+  })
+})
+
+describe('lessonSlots', () => {
+  it('orders done, booked, free and marks lessons beyond the capacity', () => {
+    expect(lessonSlots(pkg({ capacity: 5, usedCredits: 2, bookedCredits: 1 }))).toEqual([
+      'done', 'done', 'booked', 'free', 'free',
+    ])
+    expect(lessonSlots(pkg({ capacity: 3, usedCredits: 2, bookedCredits: 2 }))).toEqual([
+      'done', 'done', 'booked', 'over',
+    ])
+    expect(lessonSlots(pkg({ kind: 'TIME' }))).toBeNull()
+    expect(lessonUsageSummary(pkg({ capacity: 3, usedCredits: 2, bookedCredits: 2 }))).toBe(
+      '2 completate · 1 prenotata · 1 oltre il pacchetto',
+    )
   })
 })

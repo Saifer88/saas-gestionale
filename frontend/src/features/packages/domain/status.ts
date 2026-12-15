@@ -218,6 +218,42 @@ export function allocateLessons(
   })
 }
 
+export type LessonSlot = 'done' | 'booked' | 'free' | 'over'
+
+/**
+ * One entry per lesson of a LESSONS package, in order: completed, then booked, then free.
+ * Lessons beyond the capacity (overbooking) are `over`. `null` for TIME packages.
+ */
+export function lessonSlots(
+  pkg: Pick<LessonPackage, 'kind' | 'capacity' | 'usedCredits' | 'bookedCredits'>,
+): LessonSlot[] | null {
+  if (pkg.kind !== 'LESSONS') return null
+  const used = Math.max(0, pkg.usedCredits)
+  const booked = Math.max(0, pkg.bookedCredits)
+  const total = Math.max(pkg.capacity, used + booked)
+  return Array.from({ length: total }, (_, index) =>
+    index >= pkg.capacity ? 'over' : index < used ? 'done' : index < used + booked ? 'booked' : 'free',
+  )
+}
+
+/** Lessons per kind in display order, only the non-zero groups. */
+export function lessonCounts(slots: readonly LessonSlot[]): { kind: LessonSlot; count: number }[] {
+  return (['done', 'booked', 'free', 'over'] as const)
+    .map((kind) => ({ kind, count: slots.filter((slot) => slot === kind).length }))
+    .filter(({ count }) => count > 0)
+}
+
+/** "4 completate · 2 prenotate · 4 disponibili"; `null` for TIME packages. */
+export function lessonUsageSummary(
+  pkg: Pick<LessonPackage, 'kind' | 'capacity' | 'usedCredits' | 'bookedCredits'>,
+): string | null {
+  const slots = lessonSlots(pkg)
+  if (!slots || slots.length === 0) return null
+  return lessonCounts(slots)
+    .map(({ kind, count }) => i18n.t(`packages:usage.${kind}`, { count }))
+    .join(' · ')
+}
+
 /** Below this share of lessons left a package is "ending" (last lessons). */
 const LOW_SHARE = 0.2
 
