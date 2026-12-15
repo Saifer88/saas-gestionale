@@ -9,12 +9,24 @@ import { renderRoutes, signIn } from '@/test/utils'
 
 const { clients, sessions } = seedIds
 
-/** Martina Rossi also booked at 18:00 today (she already has 09:00). */
+/**
+ * Martina Rossi also booked at 18:00 today (she already has 09:00). Today's course lessons are
+ * dropped: on Tuesdays the seed puts Giulia and Matteo in Pilates at 19:00 too, a second
+ * double booking that would make the scenario depend on the weekday.
+ */
 function bookMartinaTwice() {
   mutateDb((db) => {
+    const today = toLocalDate(new Date())
+    const courseToday = new Set(
+      db.sessions
+        .filter((session) => session.courseId && session.startDate.startsWith(today))
+        .map((session) => session.id),
+    )
+    db.sessions = db.sessions.filter((session) => !courseToday.has(session.id))
+    db.participants = db.participants.filter((p) => !courseToday.has(p.sessionId))
     db.sessions.push({
       id: 'martina-evening',
-      startDate: `${toLocalDate(new Date())}T18:00:00`,
+      startDate: `${today}T18:00:00`,
       durationMinutes: 60,
       serviceId: seedIds.services.personal,
       courseId: null,
