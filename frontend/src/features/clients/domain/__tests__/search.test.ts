@@ -1,4 +1,10 @@
-import { fullName, isClientFilter, matchesClient, type SearchableClient } from '../search'
+import {
+  compactName,
+  fullName,
+  isClientFilter,
+  matchesClient,
+  type SearchableClient,
+} from '../search'
 
 const martina: SearchableClient = {
   firstName: 'Martina',
@@ -61,5 +67,17 @@ describe('ClientSearch.matches port', () => {
     expect(isClientFilter('archived')).toBe(true)
     expect(isClientFilter('archiviati')).toBe(false)
     expect(isClientFilter(null)).toBe(false)
+  })
+})
+
+describe('compactName', () => {
+  it('keeps names up to 18 characters and cuts longer first names to initials', () => {
+    expect(compactName({ firstName: 'Martina', lastName: 'Rossi' })).toBe('Martina Rossi')
+    expect(compactName({ firstName: 'Alessandra', lastName: 'Bianchi' })).toBe('Alessandra Bianchi')
+    expect(compactName({ firstName: 'Margherita', lastName: 'Lombardi' })).toBe('M. Lombardi')
+    expect(compactName({ firstName: ' maria  grazia', lastName: 'Esposito' })).toBe(
+      'M. G. Esposito',
+    )
+    expect(compactName({ firstName: 'Bartolomeo', lastName: '' })).toBe('Bartolomeo')
   })
 })

@@ -12,13 +12,14 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useState, type PointerEvent } from 'react'
-import type { CalendarSlot, LessonPackage, SessionParticipant } from '@/api/types'
+import type { CalendarSlot, ClientSummary, LessonPackage, SessionParticipant } from '@/api/types'
 import { MoneyText } from '@/components/app/MoneyText'
 import { ConfirmDialog } from '@/components/app/ConfirmDialog'
 import { Hint } from '@/components/ui/tooltip'
 import { creditState, lessonUsageSummary } from '@/features/packages/domain/status'
 import { PackageUsageGrid } from '@/features/packages/PackageUsageGrid'
 import { alertsOfClient, useSessionAlerts } from '@/features/alerts/alerts'
+import { compactName } from '@/features/clients/domain/search'
 import { SessionAlertMarker } from '@/features/alerts/AlertMarker'
 import { cn } from '@/lib/cn'
 import { canReschedule, sessionStatusLabel } from './domain/status'
@@ -195,14 +196,14 @@ export function SessionCard({
                 )}
               >
                 <span className="mr-auto flex min-w-0 items-center gap-1.5">
-                  <span
+                  <ClientNameLabel
+                    name={person.name}
+                    client={lookups.client(person.clientId)}
                     className={cn(
                       'min-w-0 break-words text-[0.9375rem] font-semibold',
                       status === 'NO_SHOW' && 'text-muted-foreground line-through decoration-1',
                     )}
-                  >
-                    {person.name}
-                  </span>
+                  />
                   <SessionAlertMarker
                     sessionId={slot.id}
                     alerts={alertsOfClient(alerts, person.clientId)}
@@ -328,6 +329,29 @@ export function PaidToggle({
     </Hint>
   )
 }
+/**
+ * A participant's name on a card: initials for the first name when the full name is long, so
+ * the package squares and prices stay on the same line. Screen readers get the full name.
+ */
+function ClientNameLabel({
+  name,
+  client,
+  className,
+}: {
+  name: string
+  client: Pick<ClientSummary, 'firstName' | 'lastName'> | undefined
+  className?: string
+}) {
+  const short = client ? compactName(client) : name
+  if (short === name) return <span className={className}>{name}</span>
+  return (
+    <span className={className}>
+      <span aria-hidden="true">{short}</span>
+      <span className="sr-only">{name}</span>
+    </span>
+  )
+}
+
 /**
  * Package of a participant on a card: one square per lesson, then the lessons left on the right
  * edge like the prices of direct payers. A completed package shows only its badge.

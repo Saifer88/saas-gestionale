@@ -173,6 +173,19 @@ describe('AgendaPage — phone day view', () => {
     expect(andrea).toHaveTextContent('Tutte le lezioni sono state svolte')
   })
 
+  it('cuts a long first name to initials, keeping the full name for screen readers', async () => {
+    mutateDb((db) => {
+      const martina = db.clients.find((c) => c.id === clients.martina)!
+      martina.firstName = 'Maria Martina'
+      martina.lastName = 'Rossi Esposito'
+    })
+    renderAgenda('/agenda')
+    const martina = await waitFor(() => card(ids.martinaToday))
+    const short = await within(martina).findByText('M. M. Rossi Esposito')
+    expect(short).toHaveAttribute('aria-hidden', 'true')
+    expect(within(martina).getByText('Maria Martina Rossi Esposito')).toHaveClass('sr-only')
+  })
+
   it('marks an unpaid package with the € circle, like an unpaid lesson', async () => {
     mutateDb((db) => {
       db.packages.find((p) => p.id === packages.martina)!.paid = false

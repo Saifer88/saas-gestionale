@@ -25,6 +25,24 @@ export function fullName(client: Pick<SearchableClient, 'firstName' | 'lastName'
   return spaces(`${client.firstName} ${client.lastName}`)
 }
 
+/**
+ * The full name, or with the first name(s) cut to initials when it is longer than `max`
+ * characters: "Maria Grazia Esposito" → "M. G. Esposito". For tight rows (agenda cards).
+ */
+export function compactName(
+  client: Pick<SearchableClient, 'firstName' | 'lastName'>,
+  max = 18,
+): string {
+  const full = fullName(client)
+  const last = spaces(client.lastName)
+  if (full.length <= max || !last) return full
+  const initials = spaces(client.firstName)
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => `${word.charAt(0).toLocaleUpperCase('it')}.`)
+  return [...initials, last].join(' ')
+}
+
 const PHONE_TOKEN = /^[\p{N}+()\-./]+$/u
 
 /**
