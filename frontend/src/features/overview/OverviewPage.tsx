@@ -22,7 +22,6 @@ import {
 import { BestClientsCard } from './BestClientsCard'
 import { ExpensesCard, IncomeCard, PeriodComparison, PersonalCard } from './FinanceCards'
 import { PeriodSwitcher } from './PeriodSwitcher'
-import { ActivePackagesCard } from './ActivePackagesCard'
 import { UnpaidCard } from './UnpaidCard'
 import { useNow, useOverview, useOverviewUnpaid } from './useOverview'
 import { OverviewHelp } from './parts'
@@ -250,7 +249,6 @@ function OverviewBody({
       >
         <p className="text-sm font-semibold text-muted-foreground">{t('current')}</p>
         <UnpaidCard query={unpaid} />
-        <ActivePackagesCard now={now} clientName={clientName} />
       </aside>
       <div className="min-w-0 space-y-5 lg:col-span-8">
         <div {...updating} className={`grid min-w-0 gap-5 lg:grid-cols-2 ${transition}`}>

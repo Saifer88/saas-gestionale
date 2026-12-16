@@ -42,14 +42,15 @@ test.describe('pacchetti', () => {
         page.getByTestId('sidebar').getByRole('link', { name: 'Pacchetti' }),
       ).toHaveAttribute('aria-current', 'page')
     }
-    // "Attivi" is on by default: exhausted and expired packages are hidden.
-    await expect(page.getByRole('switch', { name: 'Attivi' })).toBeChecked()
+    const filters = page.getByRole('navigation', { name: 'Filtri dei pacchetti' })
+    // "Attivi" is the default filter: exhausted and expired packages are hidden.
+    await expect(filters.getByRole('link', { name: 'Attivi' })).toHaveAttribute('aria-current', 'page')
     await expect(rows(page)).toHaveCount(5)
     await expect(row(page, 'Andrea Bruno')).toHaveCount(0)
     await expect(row(page, 'Niccolò Zanardelli')).toHaveCount(0)
     await expect(page.getByText('5 pacchetti')).toBeVisible()
 
-    await page.getByRole('switch', { name: 'Attivi' }).click()
+    await filters.getByRole('link', { name: 'Tutti' }).click()
     await expect(page).toHaveURL(/disponibili=0/)
     await expect(rows(page)).toHaveCount(7)
     await expect(row(page, 'Martina Rossi')).toContainText('6 lezioni rimaste su 10')
@@ -107,7 +108,7 @@ test.describe('pacchetti', () => {
     const created = row(page, 'Lorenzo Ricci')
     await expect(created).toContainText('10 lezioni rimaste su 10')
     await expect(created).toContainText('350,00')
-    await expect(created).toContainText('Senza scadenza')
+    await expect(created).not.toContainText('Valido fino')
   })
 
   test('purchase a TIME package with the computed expiry', async ({ page }) => {
@@ -138,7 +139,7 @@ test.describe('pacchetti', () => {
     await expect(editor).toBeHidden()
     const created = row(page, 'Chiara Marino')
     await expect(created).toContainText('A tempo')
-    await expect(created).toContainText(`Scadenza: ${expected} (compresa)`)
+    await expect(created).toContainText(`Valido fino al ${expected}`)
   })
 
   test('detail: uses and bookings, edit the price, delete disabled for a used package', async ({
@@ -188,7 +189,7 @@ test.describe('pacchetti', () => {
     await confirmPurchase(page)
     await expect(editor).toBeHidden()
     const created = row(page, 'Beatrice Lombardi')
-    await expect(created.getByText('Pacchetto da pagare')).toBeVisible()
+    await expect(created.getByText('Da pagare', { exact: true })).toBeVisible()
     await created.click()
     const toggle = page.getByRole('button', { name: 'Pagato: Beatrice Lombardi' })
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')

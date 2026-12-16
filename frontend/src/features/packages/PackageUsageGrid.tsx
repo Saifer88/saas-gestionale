@@ -4,7 +4,7 @@ import { lessonCounts, lessonSlots, type LessonSlot } from './domain/status'
 import { useTranslation } from 'react-i18next'
 
 /** Above this many lessons the squares stop being readable: legend only (or nothing). */
-const MAX_SQUARES = { sm: 20, md: 30 } as const
+const MAX_SQUARES = { sm: 20, md: 60 } as const
 
 /**
  * App-wide convention for package lessons (tokens in globals.css): solid blue = completed,
@@ -21,7 +21,7 @@ const SQUARE: Record<Exclude<LessonSlot, 'over'>, string> = {
 type PackageLessons = Pick<LessonPackage, 'kind' | 'capacity' | 'usedCredits' | 'bookedCredits'>
 
 /**
- * One square per lesson of a LESSONS package, completed first, in rows of five. `sm` (agenda
+ * One square per lesson of a LESSONS package, completed first, five per row in agenda cards and ten elsewhere. `sm` (agenda
  * cards, before the lessons-left badge): visual only, the badge carries the counts as text. `md` adds a legend with the counts,
  * which is what screen readers get. Nothing for TIME packages.
  */
@@ -29,12 +29,15 @@ export function PackageUsageGrid({
   pkg,
   size = 'sm',
   current = null,
+  legend = true,
   className,
 }: {
   pkg: PackageLessons | null
   size?: 'sm' | 'md'
   /** Index of the lesson being looked at (see `lessonIndex`): enlarged and ringed. */
   current?: number | null
+  /** `md` only: counts per kind under the squares. Off when the row already shows the residue. */
+  legend?: boolean
   className?: string
 }) {
   const { t } = useTranslation('packages')
@@ -48,9 +51,9 @@ export function PackageUsageGrid({
       aria-hidden="true"
       data-testid="package-usage"
       className={cn(
-        // Rows of five, like an abacus: packages stay countable at a glance.
+        // Rows of five in agenda cards (tight), of ten elsewhere: countable at a glance.
         'flex flex-wrap',
-        size === 'sm' ? 'max-w-[calc(3.125rem+12px)] gap-[3px]' : 'max-w-[5.375rem] gap-1',
+        size === 'sm' ? 'max-w-[calc(3.125rem+12px)] gap-[3px]' : 'max-w-[11rem] gap-1',
       )}
     >
       {lessons.map((slot, index) => (
@@ -71,7 +74,7 @@ export function PackageUsageGrid({
       ))}
     </span>
   )
-  if (size === 'sm') {
+  if (size === 'sm' || !legend) {
     if (!squares && over === 0) return null
     return (
       <span aria-hidden="true" className={cn('inline-flex items-center gap-1', className)}>

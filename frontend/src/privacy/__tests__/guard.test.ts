@@ -101,7 +101,6 @@ describe('privacy guard', () => {
       'packages.json:editor.confirmIncome.body',
       'packages.json:editor.confirmUnpaid.body',
       'packages.json:label.lessonSelection',
-      'packages.json:row.purchase',
     ])
   })
 })

@@ -1,15 +1,19 @@
-import { AlertTriangle, Layers, Plus, X } from 'lucide-react'
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { AlertTriangle, Layers, Plus, Search, X } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { AddFab } from '@/components/app/AddFab'
-import { ClientCombobox } from '@/components/app/ClientCombobox'
 import { EmptyState } from '@/components/app/EmptyState'
 import { ListSkeleton } from '@/components/app/ListSkeleton'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
-import { SwitchRow } from '@/features/clients/form'
+import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/cn'
+import { key } from '@/lib/text'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import { isAvailable } from './domain/status'
+import { hasIssue, PACKAGE_ISSUES } from './domain/summary'
+import { PackagesSummary } from './PackagesSummary'
 import { PackageRow } from './PackageRow'
 import {
   usePackageFilters,
@@ -17,7 +21,12 @@ import {
   usePackageNames,
   usePackages,
   useOpenPackageEditor,
+  type PackageFilterMode,
 } from './usePackages'
+
+/** Like Spese: the search appears once the list is long enough to need it. */
+const SEARCH_FROM = 8
+const MODES: readonly PackageFilterMode[] = ['active', 'all', ...PACKAGE_ISSUES]
 
 interface PackagesListPaneProps {
   /** Desktop split: the package open in the detail pane. */
@@ -58,34 +67,39 @@ export function NewPackageButton({ variant = 'header' }: { variant?: 'header' | 
 }
 
 /**
- * Pacchetti list (Swift `PackagesView`): client filter ("Tutti i clienti"), "Attivi" (packages
- * with lessons available, on by default), rows with residue/expiry/badges, newest purchase first.
+ * Pacchetti list (Swift `PackagesView`), laid out like Spese: the summary on top, then
+ * single-choice filter chips ("Attivi" by default, "Tutti", "Da pagare", …) and a search by
+ * client or service; `?cliente=` (from Panoramica and the client page) shows as a removable
+ * chip. Rows with residue/expiry/badges, newest purchase first.
  */
 export function PackagesListPane({ selectedId, className }: PackagesListPaneProps) {
   const { t } = useTranslation(['packages', 'common'])
   const packages = usePackages()
   const names = usePackageNames()
-  const { clientId, onlyAvailable, setClientId, setOnlyAvailable } = usePackageFilters()
+  const { clientId, onlyAvailable, issue, setClientId, modeSearch } = usePackageFilters()
+  const mode: PackageFilterMode = issue ?? (onlyAvailable ? 'active' : 'all')
+  const [search, setSearch] = useState('')
   const filterSearch = usePackageFilterSearch()
-  const clientFieldId = useId()
   // One "now" for the pane: rows and the filter agree on what is expired.
   const [now] = useState(() => new Date())
 
-  // Archived clients with packages stay selectable (Swift picker lists every client).
-  const clientsWithPackages = useMemo(
-    () => [...new Set((packages.data ?? []).map((pkg) => pkg.clientId))],
-    [packages.data],
-  )
-
   const isDesktop = useIsDesktop()
-  const visible = useMemo(
-    () =>
-      (packages.data ?? []).filter(
-        (pkg) =>
-          (!clientId || pkg.clientId === clientId) && (!onlyAvailable || isAvailable(pkg, now)),
-      ),
-    [packages.data, clientId, onlyAvailable, now],
+  // The summary follows the client filter; its issue filter then narrows the list.
+  const ofClient = useMemo(
+    () => (packages.data ?? []).filter((pkg) => !clientId || pkg.clientId === clientId),
+    [packages.data, clientId],
   )
+  const visible = useMemo(() => {
+    const needle = key(search.trim())
+    return ofClient.filter(
+      (pkg) =>
+        (issue ? hasIssue(pkg, issue, now) : !onlyAvailable || isAvailable(pkg, now)) &&
+        (!needle ||
+          key(`${names.clientName(pkg.clientId)} ${names.serviceName(pkg.serviceId)}`).includes(
+            needle,
+          )),
+    )
+  }, [ofClient, issue, onlyAvailable, now, search, names])
 
   let body: ReactNode
   if (packages.isPending) {
@@ -141,46 +155,72 @@ export function PackagesListPane({ selectedId, className }: PackagesListPaneProp
       />
       {!isDesktop && visible.length > 0 && <NewPackageButton variant="fab" />}
       <div className="space-y-2 px-4 pt-1 pb-4">
-        <div
-          role="group"
-          aria-label={t('list.filtersLabel')}
-          className="divide-y rounded-2xl border bg-card shadow-card"
-        >
-          <div className="space-y-2 px-4 py-3">
-            <label htmlFor={clientFieldId} className="text-sm leading-snug font-medium">
-              {t('list.client')}
-            </label>
-            <div className="flex items-center gap-2">
-              <ClientCombobox
-                id={clientFieldId}
-                className="min-w-0 flex-1"
-                value={clientId}
-                includeArchived={clientsWithPackages}
-                placeholder={t('list.allClients')}
-                onChange={setClientId}
-              />
+        {packages.isSuccess && packages.data.length > 0 && (
+          <PackagesSummary packages={ofClient} now={now} className="mb-6" />
+        )}
+        {packages.isSuccess && packages.data.length > 0 && (
+          <>
+            <nav aria-label={t('list.filtersLabel')} className="flex flex-wrap gap-2">
               {clientId && (
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0 text-muted-foreground"
+                  variant="outline"
+                  className="min-h-9 rounded-full border-primary px-3.5 text-sm"
                   aria-label={t('list.showAllClients')}
                   onClick={() => {
                     setClientId(null)
                   }}
                 >
-                  <X className="size-5" aria-hidden="true" />
+                  {t('list.clientFilter', { name: names.clientName(clientId) })}
+                  <X className="size-4" aria-hidden="true" />
                 </Button>
               )}
-            </div>
-          </div>
-          <SwitchRow
-            label={t('list.onlyAvailable')}
-            checked={onlyAvailable}
-            onCheckedChange={setOnlyAvailable}
-          />
-        </div>
+              {MODES.map((value) => {
+                const active = mode === value
+                return (
+                  <Link
+                    key={value}
+                    to={{ search: modeSearch(value) }}
+                    replace
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'inline-flex min-h-9 items-center rounded-full border px-3.5 text-sm font-medium transition-colors',
+                      active
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'bg-card text-foreground hover:bg-accent',
+                    )}
+                  >
+                    {value === 'active'
+                      ? t('list.onlyAvailable')
+                      : value === 'all'
+                        ? t('list.filterAll')
+                        : t(`filter.${value}`)}
+                  </Link>
+                )
+              })}
+            </nav>
+            {ofClient.length >= SEARCH_FROM && (
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  aria-label={t('list.search')}
+                  placeholder={t('list.search')}
+                  enterKeyHint="search"
+                  autoComplete="off"
+                  value={search}
+                  className="pl-10"
+                  onChange={(event) => {
+                    setSearch(event.target.value)
+                  }}
+                />
+              </div>
+            )}
+          </>
+        )}
       </div>
       <div className="border-t lg:border-t-0">{body}</div>
       {packages.isSuccess && (

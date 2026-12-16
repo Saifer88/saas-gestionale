@@ -1,11 +1,11 @@
-import { ChevronRight } from 'lucide-react'
+import { CalendarClock, ChevronRight, Euro, ShoppingBag } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { LessonPackage } from '@/api/types'
+import { MoneyText } from '@/components/app/MoneyText'
 import { useLocale } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { formatDay } from '@/lib/dates'
-import { useAmountFormatter } from '@/privacy/usePrivacy'
 import {
   availableLessons,
   isExhausted,
@@ -13,6 +13,8 @@ import {
   packagePayment,
   remaining,
 } from './domain/status'
+import { PackageUsageGrid } from './PackageUsageGrid'
+import { CompactPackageBadge } from '@/features/agenda/SessionCard'
 
 /** Marks detail entries opened from the list, so "back" can pop instead of pushing. */
 const LIST_STATE = { fromList: true }
@@ -83,8 +85,12 @@ export function PackageResidue({
 }
 
 /**
- * One row of the Pacchetti list: Swift `PackageSummaryRow` + service and status badges. Status
- * badges sit next to the name; payment is shown only when the package is still to be paid.
+ * One row of the Pacchetti list, with the conventions of the agenda: client and status badges
+ * on top, then the service, one square per lesson (completed ones in lesson blue) beside the agenda's
+ * lessons-left pill,
+ * the price on the right edge, with the lessons bought (a property of the
+ * package, like its price) and the orange € circle while unpaid. Purchase date and expiry
+ * (only when there is one) close the row, each with its own icon.
  */
 export function PackageRow({
   pkg,
@@ -96,8 +102,9 @@ export function PackageRow({
 }: PackageRowProps) {
   const { t } = useTranslation('packages')
   const locale = useLocale()
-  const formatAmount = useAmountFormatter()
   const expired = isExpiredAt(pkg, now)
+  const meta = 'inline-flex items-center gap-1'
+  const icon = 'size-3.5 shrink-0'
   return (
     <li className="group">
       <Link
@@ -113,8 +120,8 @@ export function PackageRow({
             'lg:bg-accent lg:hover:bg-accent lg:before:absolute lg:before:inset-y-3 lg:before:left-0 lg:before:w-[3px] lg:before:rounded-full lg:before:bg-primary',
         )}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-3 border-b py-3 pr-4 group-last:border-b-0 lg:border-b-0 lg:pr-3">
-          <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="flex min-w-0 flex-1 items-start gap-3 border-b py-3 pr-4 group-last:border-b-0 lg:border-b-0 lg:pr-3">
+          <div className="min-w-0 flex-1 space-y-1">
             <div className="flex min-w-0 items-center gap-2">
               <p className="truncate text-[1.0625rem] leading-snug font-medium lg:text-[0.9375rem]">
                 {clientName}
@@ -122,27 +129,53 @@ export function PackageRow({
               <PackageBadges pkg={pkg} now={now} />
             </div>
             <p className="truncate text-sm text-muted-foreground">{serviceName}</p>
-            <PackageResidue pkg={pkg} onAccent={selected} />
-            {!pkg.paid && <p className="text-sm font-medium text-warning">{packagePayment(pkg)}</p>}
-            <p className="tabular truncate text-[0.8125rem] text-muted-foreground">
-              {t('row.purchase', {
-                date: formatDay(pkg.purchasedOn, locale),
-                price: formatAmount(pkg.priceCents),
-              })}
-            </p>
-            <p
-              className={cn(
-                'tabular truncate text-[0.8125rem]',
-                expired ? 'font-medium text-warning' : 'text-muted-foreground',
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <PackageUsageGrid pkg={pkg} size="md" legend={false} />
+              {/* The agenda's lessons-left pill; payment is shown by the price on the right. */}
+              <CompactPackageBadge
+                text={availableLessons(pkg)}
+                payment=""
+                quantity={availableLessons(pkg)}
+                paid={null}
+                pkg={pkg}
+              />
+            </div>
+            <p className="tabular flex flex-wrap gap-x-3 gap-y-0.5 text-[0.8125rem] text-muted-foreground">
+              <span className={meta}>
+                <ShoppingBag className={icon} aria-hidden="true" />
+                <span className="sr-only">{t('row.purchasedOnLabel')}</span>
+                {formatDay(pkg.purchasedOn, locale)}
+              </span>
+              {pkg.expiresOn && (
+                <span className={cn(meta, expired && 'font-medium text-warning')}>
+                  <CalendarClock className={icon} aria-hidden="true" />
+                  {t('row.expiry', { date: formatDay(pkg.expiresOn, locale) })}
+                </span>
               )}
-            >
-              {pkg.expiresOn
-                ? t('row.expiry', { date: formatDay(pkg.expiresOn, locale) })
-                : t('row.noExpiry')}
             </p>
           </div>
+          <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
+            <MoneyText cents={pkg.priceCents} peek={false} className="text-[0.9375rem] font-medium" />
+            {pkg.kind === 'LESSONS' && (
+              <span className="tabular text-[0.8125rem] text-muted-foreground">
+                {t('row.lessonsBought', { count: pkg.capacity })}
+              </span>
+            )}
+            {!pkg.paid && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-warning">
+                <span
+                  aria-hidden="true"
+                  className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-warning"
+                >
+                  <Euro className="size-2.5" strokeWidth={2.5} />
+                </span>
+                <span className="sr-only">{packagePayment(pkg)}</span>
+                <span aria-hidden="true">{t('row.unpaid')}</span>
+              </span>
+            )}
+          </div>
           <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground/70 lg:hidden"
+            className="mt-1 size-4 shrink-0 text-muted-foreground/70 lg:hidden"
             aria-hidden="true"
           />
         </div>

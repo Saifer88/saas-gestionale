@@ -7,7 +7,7 @@ import { server } from '@/mocks/node'
 import { buildOverview } from '@/mocks/handlers/overview'
 import { getDb, mutateDb } from '@/mocks/db'
 import { seedIds } from '@/mocks/seed'
-import { addDays, toLocalDate } from '@/lib/dates'
+import { toLocalDate } from '@/lib/dates'
 import { PRIVACY_STORAGE_KEY } from '@/privacy/privacy'
 import { renderRoutes, signIn } from '@/test/utils'
 
@@ -686,54 +686,6 @@ describe('OverviewPage', () => {
     renderOverview()
     expect(await screen.findByText('Impossibile caricare la panoramica.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Riprova' })).toBeVisible()
-  })
-
-  it('shows only active lesson packages and separates completed, booked and free credits regardless of selected month', async () => {
-    const now = new Date()
-    const expiry = (days: number) => `${toLocalDate(addDays(now, days))}T23:59:59`
-    const base = {
-      ...getDb().packages[0]!,
-      purchasedOn: expiry(-14),
-      kind: 'LESSONS',
-      capacity: 2,
-      usedCredits: 1,
-      bookedCredits: 1,
-      expiresOn: null,
-    }
-    server.use(
-      http.get('*/api/packages', () =>
-        HttpResponse.json([
-          { ...base, id: 'last' },
-          { ...base, id: 'two', usedCredits: 0 },
-          { ...base, id: 'spent', usedCredits: 2 },
-          { ...base, id: 'future', purchasedOn: expiry(1) },
-          { ...base, id: 'expired', expiresOn: expiry(-1) },
-          ...[-1, 0, 7, 8].map((days) => ({
-            ...base,
-            id: `time-${days}`,
-            kind: 'TIME',
-            expiresOn: expiry(days),
-          })),
-        ]),
-      ),
-    )
-    renderOverview({ path: '/panoramica?mese=-1' })
-    const region = await screen.findByRole('region', { name: 'Pacchetti attivi' })
-    const links = await within(region).findAllByRole('link')
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/pacchetti/last',
-      '/pacchetti/two',
-    ])
-    expect(links[0]).toHaveTextContent('1 completata1 prenotata')
-    expect(links[0]).not.toHaveTextContent('disponibil')
-    expect(links[1]).toHaveTextContent('1 prenotata1 disponibile')
-    expect(within(links[1]!).getByTestId('package-usage').querySelectorAll('[data-slot]')).toHaveLength(2)
-    // Both packages belong to one client: the name once, as the heading of the group.
-    const group = within(region).getByRole('heading', { level: 3 })
-    expect(within(region).getAllByText(group.textContent)).toHaveLength(1)
-    expect(within(region).getByRole('list', { name: group.textContent })).toContainElement(
-      links[1]!,
-    )
   })
 
   it('divides income into selectable net, costs and taxes without counting income twice', async () => {

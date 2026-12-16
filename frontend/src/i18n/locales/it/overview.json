@@ -117,11 +117,6 @@
   "taxes": "Tasse",
   "taxesDetail": "Rivalsa INPS, imposte e INPS",
   "current": "Situazione di oggi",
-  "activePackages": {
-    "title": "Pacchetti attivi",
-    "empty": "Nessun pacchetto attivo con lezioni residue.",
-    "error": "Impossibile caricare i pacchetti attivi."
-  },
   "period": {
     "month": "Mese · {{month}}",
     "year": "Anno solare {{year}}",

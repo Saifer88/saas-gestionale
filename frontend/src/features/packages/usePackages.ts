@@ -16,6 +16,7 @@ import type { PackageKind, PackagePurchaseDraft, PackageUpdateDraft, Uuid } from
 import { fullName } from '@/features/clients/domain/search'
 import { useAllClients } from '@/features/clients/useClients'
 import { useServices } from '@/features/services/useServices'
+import { PACKAGE_ISSUES, type PackageIssue } from './domain/summary'
 
 /**
  * Every package of the studio (newest purchase first). The client filter and "Solo pacchetti
@@ -129,6 +130,17 @@ export const KIND_PARAM = 'tipo'
 /** List filter by client; also prefills the client of a new package. */
 export const CLIENT_PARAM = 'cliente'
 const AVAILABLE_PARAM = 'disponibili'
+const ISSUE_PARAM = 'stato'
+/** `?stato=` values, Italian like the other params. */
+const ISSUE_VALUES: Record<PackageIssue, string> = {
+  ending: 'ultime-lezioni',
+  unpaid: 'da-pagare',
+}
+/** The single-choice filters of the Pacchetti list. */
+export type PackageFilterMode = 'active' | 'all' | PackageIssue
+
+const issueOf = (value: string | null): PackageIssue | null =>
+  PACKAGE_ISSUES.find((issue) => ISSUE_VALUES[issue] === value) ?? null
 
 export const kindSlugs: Record<PackageKind, string> = { LESSONS: 'lezioni', TIME: 'tempo' }
 
@@ -158,6 +170,7 @@ export function usePackageFilters() {
   const [params, setParams] = useSearchParams()
   const clientId = params.get(CLIENT_PARAM)
   const onlyAvailable = params.get(AVAILABLE_PARAM) !== '0'
+  const issue = issueOf(params.get(ISSUE_PARAM))
   const update = (change: (next: URLSearchParams) => void) => {
     setParams(
       (prev) => {
@@ -171,26 +184,35 @@ export function usePackageFilters() {
   return {
     clientId,
     onlyAvailable,
+    /** A summary filter ("Da pagare", …); while set, it replaces "Attivi"/"Tutti". */
+    issue,
+    /**
+     * The list URL for one of the single-choice filters ("Attivi", "Tutti" or an issue), the
+     * client filter kept. Links rather than setters, like the filters of Spese.
+     */
+    modeSearch: (mode: PackageFilterMode) => {
+      const search = new URLSearchParams(params)
+      search.delete(ISSUE_PARAM)
+      search.delete(AVAILABLE_PARAM)
+      if (mode === 'all') search.set(AVAILABLE_PARAM, '0')
+      else if (mode !== 'active') search.set(ISSUE_PARAM, ISSUE_VALUES[mode])
+      const text = search.toString()
+      return text ? `?${text}` : ''
+    },
     setClientId: (id: Uuid | null) => {
       update((next) => {
         if (id) next.set(CLIENT_PARAM, id)
         else next.delete(CLIENT_PARAM)
       })
     },
-    setOnlyAvailable: (only: boolean) => {
-      update((next) => {
-        if (only) next.delete(AVAILABLE_PARAM)
-        else next.set(AVAILABLE_PARAM, '0')
-      })
-    },
   }
 }
 
-/** `?cliente=…&disponibili=0` to carry over to list/detail links. */
+/** `?cliente=…&disponibili=0&stato=…` to carry over to list/detail links. */
 export function usePackageFilterSearch(): string {
   const [params] = useSearchParams()
   const carried = new URLSearchParams()
-  for (const name of [CLIENT_PARAM, AVAILABLE_PARAM]) {
+  for (const name of [CLIENT_PARAM, AVAILABLE_PARAM, ISSUE_PARAM]) {
     const value = params.get(name)
     if (value) carried.set(name, value)
   }

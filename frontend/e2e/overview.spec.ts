@@ -351,7 +351,7 @@ test.describe('panoramica', () => {
     page,
   }) => {
     await login(page)
-    await expect(page.getByRole('heading', { name: 'Pacchetti attivi' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Da incassare' })).toBeVisible()
     await expect(
       page.getByRole('link', { name: /^Nuovo (appuntamento|cliente|pacchetto)$/ }),
     ).toHaveCount(0)
