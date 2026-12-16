@@ -31,7 +31,7 @@ export default defineConfig({
   webServer: {
     command: `npm run build:mock && npm run preview:mock -- --port ${port}`,
     url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 180_000,
     stdout: 'ignore',
     stderr: 'pipe',

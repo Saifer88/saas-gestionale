@@ -16,6 +16,7 @@ import { Link } from 'react-router'
 import type { SessionDetail } from '@/api/types'
 import { EmptyState } from '@/components/app/EmptyState'
 import { ListSkeleton } from '@/components/app/ListSkeleton'
+import { MoneyText } from '@/components/app/MoneyText'
 import { PageHeader } from '@/components/app/PageHeader'
 import { Button } from '@/components/ui/button'
 import { UpcomingAlerts } from '@/features/alerts/UpcomingAlerts'
@@ -221,6 +222,11 @@ export function TodayPage() {
                               sessionChoices.includes('paid') && sessionChoices.includes('unpaid')
                             const hasPaymentPrimary =
                               sessionChoices.includes('paid') || sessionChoices.includes('paidAll')
+                            const directParticipant =
+                              slot.participants.length === 1 &&
+                              slot.participants[0]?.packageId === null
+                                ? slot.participants[0]
+                                : null
                             return (
                               <li key={slot.id} className="py-3">
                                 <Link
@@ -331,19 +337,42 @@ export function TodayPage() {
                                       if (choice !== 'paid' || !hasCompletionChoices)
                                         return renderAction(choice)
                                       return (
-                                        <fieldset
+                                        <div
                                           key="completed"
-                                          className="col-span-2 grid min-w-0 grid-cols-2 gap-2 rounded-xl border border-success/25 px-2 pb-2 pt-1 sm:col-span-2"
+                                          role="group"
+                                          aria-labelledby={`completed-${slot.id}`}
+                                          className="relative col-span-2 grid min-w-0 grid-cols-2 gap-2 rounded-xl border border-success/25 px-2 pt-3 pb-2 sm:col-span-2"
                                         >
-                                          <legend className="px-1 text-xs font-medium text-success">
+                                          {/* Both labels sit on the top border (a <legend> would cut it open). */}
+                                          <span
+                                            id={`completed-${slot.id}`}
+                                            className="absolute top-0 left-2 -translate-y-1/2 bg-card px-1 text-xs leading-4 font-medium text-success"
+                                          >
                                             {t('today.completed')}
-                                          </legend>
+                                          </span>
+                                          {directParticipant && (
+                                            <span className="absolute top-0 right-2 inline-flex -translate-y-1/2 items-center gap-1 bg-card px-1 text-xs leading-4 font-medium text-foreground">
+                                              <MoneyText
+                                                cents={directParticipant.priceCents}
+                                                peek={false}
+                                                wholeEuros
+                                                className="font-semibold tabular-nums"
+                                              />
+                                              <span className="text-muted-foreground">
+                                                {t(
+                                                  directParticipant.black
+                                                    ? 'common:accounting.black'
+                                                    : 'common:accounting.white',
+                                                )}
+                                              </span>
+                                            </span>
+                                          )}
                                           {sessionChoices
                                             .filter(
                                               (action) => action === 'paid' || action === 'unpaid',
                                             )
                                             .map(renderAction)}
-                                        </fieldset>
+                                        </div>
                                       )
                                     })}
                                   </div>

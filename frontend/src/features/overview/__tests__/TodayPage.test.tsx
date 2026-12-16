@@ -88,7 +88,9 @@ it.each([
       const session = db.sessions.find((s) => s.id === id)!
       session.startDate = `${date}T10:30:00`
       session.status = 'PROVISIONAL'
-      db.participants.find((p) => p.sessionId === id)!.paid = initialPaid
+      const participant = db.participants.find((p) => p.sessionId === id)!
+      participant.paid = initialPaid
+      participant.black = true
     })
     openToday()
     const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
@@ -103,6 +105,9 @@ it.each([
       const completionGroup = within(row).getByRole('group', { name: 'Completata' })
       expect(completionGroup).toContainElement(actionButton)
       expect(completionGroup).toHaveClass('col-span-2')
+      expect(within(completionGroup).getByText(/50\s*€/)).toBeVisible()
+      expect(within(completionGroup).getByText('Nero')).toBeVisible()
+      expect(completionGroup).toHaveClass('border')
       expect(issues.queryByText('Le opzioni di pagamento completano la lezione.')).toBeNull()
       expect(actionButton).toHaveClass('whitespace-nowrap')
       if (action === 'Pagata') {

@@ -38,10 +38,10 @@ jobs:
       sha: ${{ steps.candidate.outputs.sha }}
       version: ${{ steps.candidate.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '24'
       - name: Mostra versione prod e candidato dev
@@ -77,10 +77,10 @@ jobs:
       backend_digest: ${{ steps.promote.outputs.backend_digest }}
       frontend_digest: ${{ steps.promote.outputs.frontend_digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '24'
       - name: Verifica che la proposta approvata sia ancora attuale
