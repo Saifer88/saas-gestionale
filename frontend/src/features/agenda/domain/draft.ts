@@ -26,7 +26,7 @@ import { editableMoney, MONEY_PARSE_ERROR, tryParseMoney } from '@/lib/money'
 import { activeRates } from '@/features/services/domain/draft'
 import { combineDateTime, formatLocalDateTime, parseLocalDate, parseTime } from '@/lib/dates'
 import { DEFAULT_PAYMENT_METHOD, defaultsToBlack } from './payment'
-import type { ParticipantDefaults } from './proposal'
+import type { ParticipantDefaults, Proposal } from './proposal'
 
 /** Swift `Stepper(value: $draft.durationMinutes, in: 5...480, step: 5)`. */
 export const SESSION_DURATION_MIN = 5
@@ -295,5 +295,56 @@ export function toSessionDraftDto(
             : false,
       }
     }),
+  }
+}
+
+/** A new planned appointment with the proposal of the session editor (same as "Programma"). */
+export function proposedDraft(
+  clientId: Uuid,
+  paymentMethod: PaymentMethod,
+  proposal: Proposal,
+): SessionDraft {
+  const values = newSessionValues(proposal.start, clientId, new Date())
+  return toSessionDraftDto(
+    {
+      ...values,
+      serviceId: proposal.serviceId,
+      paymentMethod,
+      durationMinutes: proposal.durationMinutes,
+      participants: values.participants.map((participant) =>
+        withDefaults(participant, {
+          rateId: proposal.rateId,
+          priceCents: proposal.priceCents,
+          packageId: proposal.packageId,
+        }),
+      ),
+    },
+    'PLANNED',
+  )
+}
+
+/** A not yet saved draft as form values (rate = the first one with the same price). */
+export function draftToValues(
+  draft: SessionDraft,
+  services: readonly TrainingService[],
+): SessionFormValues {
+  const options = rateOptions(services, draft.serviceId)
+  const participants = (draft.participants ?? []).map((p): ParticipantValues => ({
+    key: participantKey(),
+    clientId: p.clientId,
+    packageId: p.packageId,
+    rateId: options.find((rate) => rate.priceCents === p.priceCents)?.id ?? null,
+    price: editableMoney(p.priceCents),
+    paid: p.paid,
+    // Not saved yet: the accounting flag keeps following the payment method.
+    black: null,
+  }))
+  return {
+    participants: participants.length ? participants : [emptyParticipant()],
+    serviceId: draft.serviceId,
+    paymentMethod: draft.participants?.[0]?.paymentMethod ?? DEFAULT_PAYMENT_METHOD,
+    ...splitStart(draft.startDate),
+    durationMinutes: draft.durationMinutes,
+    notes: draft.notes,
   }
 }

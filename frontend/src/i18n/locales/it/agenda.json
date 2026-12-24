@@ -244,6 +244,8 @@
   "editor": {
     "newTitle": "Nuovo appuntamento",
     "editTitle": "Appuntamento",
+    "draftTitle": "Dettaglio appuntamento",
+    "apply": "Applica",
     "close": "Chiudi",
     "loadError": "Impossibile caricare l'appuntamento.",
     "notFound": "Questo appuntamento non esiste più.",

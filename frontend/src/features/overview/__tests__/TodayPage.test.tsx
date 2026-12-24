@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { routes } from '@/app/router'
@@ -16,7 +16,7 @@ vi.mock('@/features/agenda/useNow', () => ({
 function openToday() {
   signIn()
   window.scrollTo = () => undefined
-  renderRoutes(routes, '/panoramica/oggi')
+  return renderRoutes(routes, '/panoramica/oggi')
 }
 
 function cancelTodayCourseOccurrences() {
@@ -297,13 +297,143 @@ it('offers weekends when enabled and lets the user choose another day if it is f
   ).toBeTruthy()
   const people = within(nextBooking)
   await user.click(await people.findByRole('button', { name: 'Martina Rossi' }))
-  const sheet = within(await screen.findByRole('dialog', { name: 'Scegli il giorno' }))
-  expect(await sheet.findByRole('button', { name: /^\d+ domenica$/ })).toBeVisible()
-  await user.click(sheet.getByRole('button', { name: /^\d+ sabato$/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Scegli i giorni' }))
+  // Two weeks: every weekday appears twice.
+  expect(await sheet.findAllByRole('button', { name: /^\d+ domenica$/ })).toHaveLength(2)
+  expect(sheet.getAllByRole('button', { name: /^\d+ lunedì$/ })).toHaveLength(2)
+  expect(sheet.getByRole('button', { name: 'Conferma' })).toBeDisabled()
+  await user.click(sheet.getAllByRole('button', { name: /^\d+ sabato$/ })[0]!)
+  await user.click(sheet.getByRole('button', { name: 'Conferma' }))
   expect(await sheet.findByText(/Nessun orario libero/)).toBeVisible()
   expect(sheet.queryByRole('link')).not.toBeInTheDocument()
-  await user.click(sheet.getByRole('button', { name: 'Cambia giorno' }))
-  expect(await sheet.findByRole('button', { name: /^\d+ sabato$/ })).toBeVisible()
+  await user.click(sheet.getByRole('button', { name: 'Cambia giorni' }))
+  expect(await sheet.findByRole('button', { name: /^\d+ sabato$/, pressed: true })).toHaveFocus()
+})
+
+it('picks a time for each selected day, edits one in the review and saves them all', async () => {
+  mutateDb((db) => {
+    db.sessions.find((s) => s.id === seedIds.sessions.martinaNextWeek)!.status = 'CANCELLED'
+  })
+  const user = userEvent.setup()
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(9, 15, 0, 0)))
+  server.use(
+    http.get('*/api/agenda/preferences', () => HttpResponse.json({ showWeekends: true })),
+    http.get('*/api/agenda/free-slots', ({ request }) => {
+      const date = new URL(request.url).searchParams.get('date')
+      return HttpResponse.json([
+        { start: `${date}T10:00:00`, end: `${date}T11:00:00` },
+        { start: `${date}T16:00:00`, end: `${date}T17:00:00` },
+      ])
+    }),
+  )
+  openToday()
+  const people = within(await screen.findByRole('region', { name: 'Prossimo appuntamento per' }))
+  await user.click(await people.findByRole('button', { name: 'Martina Rossi' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Scegli i giorni' }))
+  const first = toLocalDate(addDays(new Date(), 2))
+  const second = toLocalDate(addDays(new Date(), 4))
+  const dayButton = (date: string) =>
+    sheet.getByRole('button', { name: new RegExp(`^${Number(date.slice(8))} `) })
+  await user.click(await sheet.findByRole('button', { name: new RegExp(`^${Number(first.slice(8))} `) }))
+  await user.click(dayButton(second))
+  expect(dayButton(first)).toHaveAttribute('aria-pressed', 'true')
+  expect(sheet.getByText('2 giorni selezionati')).toBeVisible()
+  await user.click(sheet.getByRole('button', { name: 'Conferma' }))
+  expect(await sheet.findByText(/Passaggio 2 di 4/)).toBeVisible()
+  const longDay = (date: string) => {
+    const text = new Date(`${date}T12:00:00`).toLocaleDateString('it-IT', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    })
+    return text.charAt(0).toUpperCase() + text.slice(1)
+  }
+  // The day being booked is the sheet title.
+  expect(await screen.findByRole('dialog', { name: longDay(first) })).toBeVisible()
+  expect(sheet.getByText(/^Scegli un orario libero · Passaggio 2 di 4/)).toBeVisible()
+  const tracker = within(await sheet.findByRole('list', { name: 'Giorni scelti' }))
+  expect(tracker.getAllByRole('listitem')[0]!.firstElementChild).toHaveAttribute('aria-current', 'step')
+  await user.click(await sheet.findByRole('button', { name: '10:00' }))
+  expect(await sheet.findByText(/Passaggio 3 di 4/)).toBeVisible()
+  // Feedback: the chosen time is confirmed and the first day is marked done in the tracker.
+  expect(await screen.findByRole('dialog', { name: longDay(second) })).toBeVisible()
+  // Announced only: the visible feedback is the tracker chip, so the times do not move.
+  expect(sheet.getByText(/alle 10:00 · fissato/)).toHaveClass('sr-only')
+  expect(tracker.getByRole('button', { name: /alle 10:00: cambia orario/ })).toBeVisible()
+  expect(tracker.getAllByRole('listitem')[1]!.firstElementChild).toHaveAttribute('aria-current', 'step')
+  await user.click(sheet.getByRole('button', { name: 'Giorno precedente' }))
+  expect(await sheet.findByRole('button', { name: '10:00', pressed: true })).toBeVisible()
+  await user.click(sheet.getByRole('button', { name: '10:00' }))
+  await user.click(await sheet.findByRole('button', { name: '16:00' }))
+  expect(await sheet.findByText(/Passaggio 4 di 4/)).toBeVisible()
+  const review = within(sheet.getByRole('list', { name: 'Conferma gli appuntamenti' }))
+  expect(review.getAllByRole('listitem')).toHaveLength(2)
+  expect(review.getAllByRole('listitem')[1]).toHaveTextContent('16:00')
+  // Same package badge as the agenda (icon + lessons left) instead of a price.
+  expect(within(review.getAllByRole('listitem')[1]!).getByTestId('session-package')).toBeVisible()
+
+  await user.click(review.getByRole('button', { name: /Modifica appuntamento: .*10:00/ }))
+  const detail = await screen.findByRole('dialog', { name: 'Dettaglio appuntamento' })
+  fireEvent.change(within(detail).getByLabelText('Ora di inizio'), { target: { value: '11:00' } })
+  await user.click(within(detail).getByRole('button', { name: 'Applica' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dettaglio appuntamento' })).toBeNull())
+  expect(review.getAllByRole('listitem')[0]).toHaveTextContent('11:00')
+  expect(getDb().sessions.some((s) => s.startDate.startsWith(`${first}T11:00`))).toBe(false)
+
+  await user.click(sheet.getByRole('button', { name: 'Conferma' }))
+  await waitFor(() =>
+    expect(
+      getDb()
+        .sessions.filter(
+          (s) =>
+            s.status === 'PLANNED' &&
+            [`${first}T11:00`, `${second}T16:00`].some((start) => s.startDate.startsWith(start)),
+        )
+        .map((s) => getDb().participants.find((p) => p.sessionId === s.id)?.clientId),
+    ).toEqual([seedIds.clients.martina, seedIds.clients.martina]),
+  )
+  expect(await screen.findByText('2 appuntamenti programmati')).toBeVisible()
+})
+
+it('shows the lesson price in the review when no package covers it', async () => {
+  mutateDb((db) => {
+    db.sessions.find((s) => s.id === seedIds.sessions.martinaNextWeek)!.status = 'CANCELLED'
+    db.packages = []
+  })
+  const user = userEvent.setup()
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(9, 15, 0, 0)))
+  server.use(
+    http.get('*/api/agenda/free-slots', ({ request }) => {
+      const date = new URL(request.url).searchParams.get('date')
+      return HttpResponse.json([{ start: `${date}T10:00:00`, end: `${date}T11:00:00` }])
+    }),
+  )
+  openToday()
+  const people = within(await screen.findByRole('region', { name: 'Prossimo appuntamento per' }))
+  await user.click(await people.findByRole('button', { name: 'Martina Rossi' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Scegli i giorni' }))
+  await user.click((await sheet.findAllByRole('button', { name: /^\d+ / }))[0]!)
+  await user.click(sheet.getByRole('button', { name: 'Conferma' }))
+  await user.click(await sheet.findByRole('button', { name: '10:00' }))
+  const row = within(await sheet.findByRole('list', { name: 'Conferma gli appuntamenti' }))
+    .getByRole('listitem')
+  expect(row).toHaveTextContent(/\d+,\d{2}\s€/)
+  expect(within(row).queryByTestId('session-package')).toBeNull()
+})
+
+it('lists the lesson underway in "Da sistemare" as soon as it starts', async () => {
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(8, 59, 0, 0)))
+  const { unmount } = openToday()
+  const before = within(await screen.findByRole('region', { name: 'Da sistemare' }))
+  expect(before.queryByRole('link', { name: /09:00.*Martina Rossi/ })).toBeNull()
+  unmount()
+  vi.mocked(useNow).mockReturnValue(new Date(new Date().setHours(9, 0, 0, 0)))
+  openToday()
+  const issues = within(await screen.findByRole('region', { name: 'Da sistemare' }))
+  const row = (
+    await issues.findByRole('link', { name: /09:00.*Martina Rossi.*Lezione in corso da chiudere/ })
+  ).closest('li')!
+  expect(within(row).getByRole('button', { name: 'Completa' })).toBeEnabled()
 })
 
 it.each([

@@ -216,7 +216,7 @@ export function TodayPage() {
                         className="divide-y"
                       >
                         {(!historical || showEarlier) &&
-                          group.map(({ slot, reason, overdue, blocked }) => {
+                          group.map(({ slot, reason, closable, blocked }) => {
                             const sessionChoices = choices(slot)
                             const hasCompletionChoices =
                               sessionChoices.includes('paid') && sessionChoices.includes('unpaid')
@@ -259,7 +259,7 @@ export function TodayPage() {
                                     aria-hidden="true"
                                   />
                                 </Link>
-                                {overdue && (
+                                {closable && (
                                   <div
                                     className={cn(
                                       'mt-2 grid gap-2',

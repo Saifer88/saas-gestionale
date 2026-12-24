@@ -30,7 +30,9 @@ export function useTodayIssues(now: Date, clientName: (id: string) => string = (
   const issues = sessions
     .toReversed()
     .flatMap((slot) => {
-      const overdue = sessionEnd(slot) <= time
+      // Closable from its start: payment and outcome can be recorded while the lesson is underway.
+      const started = slot.startDate <= time
+      const ended = sessionEnd(slot) <= time
       const incomplete = slot.participants.some(
         (p) => p.packageId !== null && !knownPackages.has(p.packageId),
       )
@@ -41,7 +43,9 @@ export function useTodayIssues(now: Date, clientName: (id: string) => string = (
         clientName,
       )
       const reasons = [
-        overdue ? t('today.overdue') : slot.status === 'PROVISIONAL' && t('today.confirm'),
+        started
+          ? t(ended ? 'today.overdue' : 'today.ongoing')
+          : slot.status === 'PROVISIONAL' && t('today.confirm'),
         packages.isSuccess && incomplete && t('today.checkParticipants'),
         packages.isSuccess && problem,
       ].filter(Boolean)
@@ -49,7 +53,7 @@ export function useTodayIssues(now: Date, clientName: (id: string) => string = (
         ? [
             {
               slot,
-              overdue,
+              closable: started,
               blocked: incomplete || !!problem,
               reason: reasons.join(' · '),
               /** Today or yesterday: shown by default and counted on the badge. */

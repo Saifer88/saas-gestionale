@@ -53,6 +53,7 @@ import { useSearchParamSheet } from '@/lib/useSearchParamSheet'
 import { useIsDesktop } from '@/lib/useMediaQuery'
 import {
   dropIncompatiblePackages,
+  draftToValues,
   emptyParticipant,
   hasSessionErrors,
   newSessionValues,
@@ -94,6 +95,83 @@ import {
 } from './useAgenda'
 
 const FORM_ID = 'session-editor-form'
+const DRAFT_FORM_ID = 'session-draft-form'
+
+/**
+ * The session form for an appointment not saved yet (Panoramica "Prossimo appuntamento"):
+ * "Applica" returns the edited draft, the caller saves it.
+ */
+export function SessionDraftEditor({
+  draft,
+  onApply,
+  onClose,
+}: {
+  /** `null` keeps the sheet closed. */
+  draft: SessionDraft | null
+  onApply: (draft: SessionDraft) => void
+  onClose: () => void
+}) {
+  const { t } = useTranslation(['agenda', 'common'])
+  const services = useServices()
+  const packages = usePackages()
+  const lookups = useAgendaLookups()
+  const errorMessage = useAgendaErrorMessage()
+  const statusRef = useRef<SessionStatus>('PLANNED')
+  const [dirty, setDirty] = useState(false)
+  const ready = services.isSuccess && packages.isSuccess
+  return (
+    <ResponsiveSheet
+      open={draft !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      title={t('editor.draftTitle')}
+      dirty={dirty}
+      footer={
+        ready && (
+          <Button type="submit" form={DRAFT_FORM_ID}>
+            {t('editor.apply')}
+          </Button>
+        )
+      }
+    >
+      {services.isError || packages.isError ? (
+        <p role="alert" className="flex items-start gap-2 text-[0.9375rem] text-destructive">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {t('editor.loadError')}
+        </p>
+      ) : !ready || !draft ? (
+        <div role="status" aria-live="polite">
+          <span className="sr-only">{t('common:status.loading')}</span>
+          <Skeleton className="h-80 w-full rounded-2xl" />
+        </div>
+      ) : (
+        <SessionForm
+          formId={DRAFT_FORM_ID}
+          initialValues={draftToValues(draft, services.data)}
+          stored={undefined}
+          initialClient={null}
+          clientLocked
+          presetStart={draft.startDate}
+          fallbackServiceId={null}
+          services={services.data}
+          packages={packages.data}
+          lookups={lookups}
+          readOnly={false}
+          submitted={false}
+          submitError={null}
+          errorMessage={errorMessage}
+          statusRef={statusRef}
+          onDirtyChange={setDirty}
+          onSubmit={(values) => {
+            setDirty(false)
+            onApply(toSessionDraftDto(values, 'PLANNED'))
+          }}
+        />
+      )}
+    </ResponsiveSheet>
+  )
+}
 
 interface SheetState {
   sheet?: string
@@ -330,6 +408,10 @@ export function SessionEditor({ clientId: fixedClientId, onSaved, onPlanMultiple
 }
 
 interface SessionFormProps {
+  /** Defaults to the agenda editor form. */
+  formId?: string
+  /** A new appointment already drafted elsewhere (no proposal on opening). */
+  initialValues?: SessionFormValues
   stored: SessionDetail | undefined
   initialClient: Uuid | null
   clientLocked: boolean
@@ -350,6 +432,8 @@ interface SessionFormProps {
 }
 
 function SessionForm({
+  formId = FORM_ID,
+  initialValues,
   stored,
   initialClient,
   clientLocked,
@@ -378,7 +462,7 @@ function SessionForm({
   const [initial] = useState(() =>
     stored
       ? sessionToValues(stored, services)
-      : newSessionValues(presetStart, initialClient, new Date()),
+      : initialValues ?? newSessionValues(presetStart, initialClient, new Date()),
   )
   const [values, setValues] = useState(initial)
   const [touched, setTouched] = useState(false)
@@ -747,7 +831,7 @@ function SessionForm({
   }, [banner])
 
   return (
-    <form id={FORM_ID} noValidate onSubmit={handleSubmit} className="space-y-6">
+    <form id={formId} noValidate onSubmit={handleSubmit} className="space-y-6">
       {/*
         Default button of the form (first submit button in tree order): Enter in a field
         submits as "Programma" (Swift default action), not as the first footer button.
